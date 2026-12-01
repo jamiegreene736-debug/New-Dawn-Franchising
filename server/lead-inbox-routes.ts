@@ -12,6 +12,7 @@ import {
   type InboxEvent,
 } from "../shared/lead-inbox";
 import {
+  createManualLead,
   listLeads,
   prepareInbox,
   readLead,
@@ -343,6 +344,8 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     guarded(async (req, res) => {
       const input = z
         .object({
+          requestId: z.string().uuid().optional(),
+          leadType: z.enum(leadTypes).default("unassigned"),
           name: z.string().trim().min(1).max(180),
           email: emailField.or(z.literal("")),
           phone: z.string().trim().max(40),
@@ -356,28 +359,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
           input.phone.replace(/\D/g, "").length < 7)
       )
         throw new InboxError(400, "Enter an email or phone number.");
-      const id = randomUUID();
-      await saveEvent({
-        id: "entry:" + id,
-        source: input.source,
-        name: input.name,
-        email: input.email,
-        phone: input.phone,
-        at: new Date().toISOString(),
-        subject: input.source + " inquiry",
-        body: input.note,
-        outgoing: false,
-        sender: "",
-        thread: "",
-        campaign: "",
-        messageId: "",
-      });
-      res.status(201).json({
-        key: input.email
-          ? "email:" + input.email
-          : "tel:" +
-            input.phone.replace(/\D/g, "").replace(/^1(\d{10})$/, "$1"),
-      });
+      const key = await createManualLead(
+        input.requestId || randomUUID(),
+        input,
+      );
+      res.status(201).json({ key });
     }),
   );
   app.post(

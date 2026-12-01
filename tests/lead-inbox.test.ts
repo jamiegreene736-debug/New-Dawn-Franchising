@@ -268,6 +268,42 @@ try {
     (await invoke("GET", "/card", { key: added.data.key })).data.notes[0].body,
     "LinkedIn DM",
   );
+  const intake = {
+    requestId: randomUUID(),
+    name: "New broker",
+    email: "NewBroker@example.net",
+    phone: "",
+    source: "Referral",
+    leadType: "broker",
+    note: "Asked for the franchise overview.",
+  };
+  const manual = await invoke("POST", "/lead", intake);
+  assert.equal(manual.status, 201);
+  assert.equal(manual.data.key, "email:newbroker@example.net");
+  assert.equal(
+    (await invoke("POST", "/lead", intake)).data.key,
+    manual.data.key,
+  );
+  const manualCard = (await invoke("GET", "/card", { key: manual.data.key }))
+    .data;
+  assert.equal(manualCard.lead.leadType, "broker");
+  assert.deepEqual(
+    manualCard.notes.map((n: any) => n.body),
+    [intake.note],
+  );
+  const tel = await invoke("POST", "/lead", {
+    ...intake,
+    requestId: randomUUID(),
+    email: "",
+    phone: "305-555-0124",
+    source: "Phone call",
+    leadType: "unassigned",
+  });
+  assert.equal(tel.data.key, linked.data.key);
+  assert.equal(
+    (await invoke("POST", "/lead", { ...intake, email: "", phone: "" })).status,
+    400,
+  );
   const samples = [
     ["Adam", "Stop.", "opt_out"],
     ["Zoe", "No thanks.", "declined"],

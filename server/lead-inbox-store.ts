@@ -193,6 +193,41 @@ async function updateSignals() {
   }));
 }
 
+export async function createManualLead(
+  id: string,
+  input: Pick<InboxEvent, "name" | "email" | "phone" | "source"> & {
+    note: string;
+    leadType: LeadType;
+  },
+) {
+  await prepareInbox();
+  const eventId = "entry:" + id;
+  await pool.query(
+    `WITH created AS (
+      INSERT INTO lead_inbox_events(id,name,email,phone,source,at,subject,body)
+      VALUES($1,$2,$3,$4,$5,now(),$6,$7)
+      ON CONFLICT(id) DO NOTHING RETURNING id)
+     INSERT INTO lead_inbox_types(event_id,lead_type)
+     SELECT id,$8 FROM created WHERE $8 <> 'unassigned'`,
+    [
+      eventId,
+      input.name,
+      input.email,
+      input.phone,
+      input.source,
+      input.source + " inquiry",
+      input.note,
+      input.leadType,
+    ],
+  );
+  // Phone-only entries may already resolve to a contact with an email address.
+  const { rows } = await pool.query<{ key: string }>(
+    events + " SELECT key FROM timeline WHERE id=$1",
+    [eventId],
+  );
+  return rows[0].key;
+}
+
 export async function listLeads(
   search: string,
   source: Source | "",

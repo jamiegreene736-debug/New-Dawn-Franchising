@@ -292,21 +292,36 @@ function ContactCard({ lead, close }: { lead: InboxLead; close: () => void }) {
 }
 function ContactForm({
   close,
+  source,
+  leadType,
   done,
 }: {
   close: () => void;
+  source: Source | "";
+  leadType: LeadType | "";
   done: (key: string) => void;
 }) {
+  const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
   const add = useMutation({
     mutationFn: (values: Record<string, FormDataEntryValue>) =>
-      api<{ key: string }>(base + "/lead", values),
+      api<{ key: string }>(base + "/lead", { ...values, requestId }),
     onSuccess: (r) => done(r.key),
     onError: (e) => setError(e.message),
   });
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    add.mutate(Object.fromEntries(new FormData(e.currentTarget)));
+    if (add.isPending) return;
+    const values = Object.fromEntries(new FormData(e.currentTarget));
+    if (!String(values.email).trim() && !String(values.phone).trim()) {
+      setError("Enter an email or phone number so you can reach this lead.");
+      e.currentTarget
+        .querySelector<HTMLInputElement>('[name="email"]')
+        ?.focus();
+      return;
+    }
+    setError("");
+    add.mutate(values);
   }
   return (
     <dialog
@@ -319,7 +334,7 @@ function ContactForm({
     >
       <form onSubmit={submit}>
         <header>
-          <h2 id="add-title">Add a lead</h2>
+          <h2 id="add-title">New lead</h2>
           <button type="button" aria-label="Close" onClick={close}>
             <X size={18} />
           </button>
@@ -330,7 +345,10 @@ function ContactForm({
         </label>
         <label>
           Source
-          <select name="source" defaultValue="LinkedIn">
+          <select name="source" defaultValue={source} required>
+            <option value="" disabled>
+              Choose a source
+            </option>
             {sources.map((s) => (
               <option key={s}>{s}</option>
             ))}
@@ -345,12 +363,22 @@ function ContactForm({
           <input name="phone" type="tel" />
         </label>
         <label>
-          Inquiry
+          Lead type
+          <select name="leadType" defaultValue={leadType || "unassigned"}>
+            {leadTypes.map((t) => (
+              <option key={t} value={t}>
+                {leadTypeLabels[t]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Notes (optional)
           <textarea name="note" rows={3} />
         </label>
         {error && <p role="alert">{error}</p>}
         <button className="li-primary" disabled={add.isPending}>
-          Add lead
+          {add.isPending ? "Saving…" : "Save lead"}
         </button>
       </form>
     </dialog>
@@ -657,10 +685,6 @@ export default function LeadInbox() {
             New Dawn<small>Franchising</small>
           </div>
         </div>
-        <button className="li-add" onClick={() => setAdding(true)}>
-          <Plus size={16} />
-          Add lead
-        </button>
         <nav aria-label="Lead sources">
           <button
             className={!source ? "active" : ""}
@@ -694,6 +718,13 @@ export default function LeadInbox() {
           <div className="li-kicker">New Dawn Franchising</div>
           <div className="li-heading">
             <h1>{source || "Lead inbox"}</h1>
+            <button
+              className="li-primary li-new-lead"
+              onClick={() => setAdding(true)}
+            >
+              <Plus size={16} />
+              New lead
+            </button>
             <button
               aria-label="Refresh inbox"
               title="Refresh inbox"
@@ -770,10 +801,6 @@ export default function LeadInbox() {
                 <option key={s}>{s}</option>
               ))}
             </select>
-            <button onClick={() => setAdding(true)}>
-              <Plus size={15} />
-              Add lead
-            </button>
           </div>
         </header>
         {status?.warning && (
@@ -949,7 +976,20 @@ export default function LeadInbox() {
       )}
       {adding && (
         <div className="li-overlay">
-          <ContactForm close={() => setAdding(false)} done={open} />
+          <ContactForm
+            source={source}
+            leadType={typeFilter}
+            close={() => setAdding(false)}
+            done={(key) => {
+              setSearch("");
+              setQ("");
+              setStatusFilter("");
+              setTypeFilter("");
+              setSource("");
+              setSort("newest");
+              open(key);
+            }}
+          />
         </div>
       )}
     </main>

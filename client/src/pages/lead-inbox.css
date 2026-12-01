@@ -114,13 +114,7 @@
 .li-side h3 {
   padding: 22px 12px 6px;
 }
-.li-side .li-add {
-  background: #fff;
-  justify-content: center;
-  border: 1px solid #c8d0de;
-  color: #22314b;
-  margin-bottom: 18px;
-}
+
 .li-side > a {
   margin-top: auto;
 }
@@ -700,4 +694,14 @@
 .li-type-feedback {
   font-size: 13px;
   color: #47556b;
+}
+
+.li-heading {
+  flex-wrap: wrap;
+}
+.li-heading .li-new-lead {
+  margin-left: auto;
+  padding: 7px 10px;
+  font-size: 14px;
+  gap: 5px;
 }

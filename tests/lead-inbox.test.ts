@@ -195,6 +195,68 @@ try {
   assert.equal(r.data.events.length, 4);
   assert.equal(r.data.campaigns.c1, "E-2 brokers");
   assert.equal(r.data.lead.source, "Website");
+  const originalFetch = global.fetch;
+  const sentFixture = {
+    ...raw,
+    id: "s1",
+    ue_type: 1,
+    to_address_email_list: a,
+    to_address_json: [{ name: "Case Smith" }],
+  };
+  global.fetch = (async (url: string, options: any) => {
+    const u = new URL(url);
+    if (u.pathname.endsWith("/analytics/overview")) {
+      assert.match(
+        u.searchParams.get("start_date") || "",
+        /^\d{4}-\d{2}-\d{2}$/,
+      );
+      return Response.json({ emails_sent_count: 73 });
+    }
+    if (
+      u.pathname.endsWith("/emails") &&
+      u.searchParams.get("preview_only") === "true"
+    ) {
+      assert.equal(u.searchParams.get("lead"), a);
+      if (u.searchParams.get("starting_after") === "p2")
+        return Response.json({ items: [] });
+      const item =
+        u.searchParams.get("email_type") === "manual"
+          ? { ...sentFixture, ue_type: 3, id: "s2" }
+          : sentFixture;
+      return Response.json({
+        items: [
+          item,
+          raw,
+          { ...sentFixture, organization_id: "different-org" },
+          { ...sentFixture, ue_type: 4 },
+        ],
+        next_starting_after: "p2",
+      });
+    }
+    return originalFetch(url, options);
+  }) as any;
+  for (const kind of ["sent", "manual"]) {
+    const q = { kind, recipient: a };
+    const sent = await invoke("GET", "/sent", q);
+    assert.equal(sent.status, 200);
+    assert.deepEqual(
+      sent.data.messages.map((m: any) => [
+        m.id,
+        m.recipient,
+        m.name,
+        m.campaign,
+      ]),
+      [[kind === "sent" ? "s1" : "s2", a, "Case Smith", "E-2 brokers"]],
+    );
+    assert.equal(sent.data.next, "p2");
+    assert.equal(
+      (await invoke("GET", "/sent", { ...q, cursor: sent.data.next })).data
+        .messages.length,
+      0,
+    );
+  }
+  assert.equal((await invoke("GET", "/sent-summary", {})).data.sent, 73);
+  global.fetch = originalFetch;
   const phoneKey = "tel:3055550124";
   const note = {
     key: phoneKey,

@@ -23,6 +23,8 @@ import {
   connectInstantly,
   addressPattern,
   campaignName,
+  listSentEmails,
+  sentCampaignSummary,
   feedStatus,
   hydrate,
   InboxError,
@@ -177,6 +179,27 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         leadType,
       );
       res.json({ ...list, status: feedStatus });
+    }),
+  );
+  app.get(
+    path + "/sent",
+    auth,
+    guarded(async (req, res) => {
+      const { kind, recipient, cursor } = z
+        .object({
+          kind: z.enum(["sent", "manual"]).default("sent"),
+          recipient: emailField.or(z.literal("")).default(""),
+          cursor: z.string().min(1).max(500).optional(),
+        })
+        .parse(req.query);
+      res.json(await listSentEmails(kind, recipient, cursor));
+    }),
+  );
+  app.get(
+    path + "/sent-summary",
+    auth,
+    guarded(async (_req, res) => {
+      res.json(await sentCampaignSummary());
     }),
   );
   app.post(

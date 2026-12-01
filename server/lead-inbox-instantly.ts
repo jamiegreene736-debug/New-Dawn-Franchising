@@ -317,3 +317,66 @@ export async function replyInstantly(
   hydrated.delete(parent.email);
   return sent;
 }
+
+export async function listSentEmails(
+  kind: "sent" | "manual",
+  recipient: string,
+  cursor?: string,
+): Promise<import("../shared/lead-inbox").SentPage> {
+  const org = await workspace();
+  const params = new URLSearchParams({
+    email_type: kind,
+    limit: "50",
+    preview_only: "true",
+  });
+  if (cursor) params.set("starting_after", cursor);
+  if (recipient) params.set("lead", recipient);
+  const page = await request<Page>("/emails?" + params);
+  if (!Array.isArray(page.items))
+    throw new InboxError(502, "Instantly could not load sent emails.");
+  const items = page.items.filter(
+    (m) => m.organization_id === org && m.ue_type === (kind === "sent" ? 1 : 3),
+  );
+  const campaigns = new Map<string, string>();
+  await Promise.all(
+    [
+      ...new Set(
+        items.map((m) => m.campaign_id).filter((id): id is string => !!id),
+      ),
+    ].map(async (id) => campaigns.set(id, await campaignName(id))),
+  );
+  if (cursor && page.next_starting_after === cursor)
+    throw new InboxError(
+      502,
+      "Instantly repeated a page. Refresh to try again.",
+    );
+  return {
+    messages: items.map((m) => ({
+      id: m.id,
+      recipient: m.to_address_email_list || m.lead || "",
+      name: m.to_address_json?.[0]?.name || "",
+      sender: m.eaccount,
+      subject: m.subject || "(No subject)",
+      at: m.timestamp_email,
+      campaign: campaigns.get(m.campaign_id || "") || "",
+    })),
+    next: page.next_starting_after || null,
+  };
+}
+
+export async function sentCampaignSummary() {
+  await workspace();
+  const end = new Date();
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - 6);
+  const params = new URLSearchParams({
+    start_date: start.toISOString().slice(0, 10),
+    end_date: end.toISOString().slice(0, 10),
+  });
+  const data = await request<{ emails_sent_count?: number }>(
+    "/campaigns/analytics/overview?" + params,
+  );
+  if (typeof data?.emails_sent_count !== "number")
+    throw new InboxError(502, "Campaign totals are unavailable.");
+  return { sent: data.emails_sent_count };
+}

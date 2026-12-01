@@ -86,3 +86,16 @@ export type LeadCard = {
   }[];
   notes: { id: string; body: string; origin: string; at: string }[];
 };
+
+export type SentPage = {
+  messages: {
+    id: string;
+    recipient: string;
+    name: string;
+    sender: string;
+    subject: string;
+    at: string;
+    campaign: string;
+  }[];
+  next: string | null;
+};

@@ -99,10 +99,19 @@ function Badge({ source }: { source: Source }) {
     </span>
   );
 }
-function StatusBadge({ status }: { status: LeadStatus }) {
+function StatusBadge({ lead }: { lead: InboxLead }) {
+  const { status, name } = lead;
+  let label = statusLabels[status];
+  if (status === "waiting" && name && !name.includes("@")) {
+    // Display names can also arrive in "Last, First" order from the mailbox.
+    const givenName = (name.split(",")[1] || name).trim().split(/\s+/)[0];
+    if (/^[\p{L}][\p{L}\p{M}’'-]*$/u.test(givenName)) {
+      label = `Awaiting ${givenName}’s reply`;
+    }
+  }
   return (
     <span className="li-status" data-status={status}>
-      {statusLabels[status]}
+      {label}
     </span>
   );
 }
@@ -176,7 +185,7 @@ function ContactCard({ lead, close }: { lead: InboxLead; close: () => void }) {
           Contact card
         </DialogDescription>
         <DialogTitle>{name}</DialogTitle>
-        <StatusBadge status={person.status} />
+        <StatusBadge lead={person} />
         <dl>
           {fields
             .filter(([, v]) => v)
@@ -385,7 +394,7 @@ function Reader({
           </div>
         </div>
         <div className="li-tags">
-          <StatusBadge status={lead.status} />
+          <StatusBadge lead={lead} />
           <Badge source={lead.source} />
         </div>
       </header>
@@ -767,7 +776,7 @@ export default function LeadInbox() {
                   {l.preview}
                 </span>
                 <span className="li-tags">
-                  <StatusBadge status={l.status} />
+                  <StatusBadge lead={l} />
                   <Badge source={l.source} />
                 </span>
               </div>

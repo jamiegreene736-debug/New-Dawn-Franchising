@@ -35,9 +35,9 @@ export const leadStatuses = [
 ] as const;
 export type LeadStatus = (typeof leadStatuses)[number];
 export const statusLabels: Record<LeadStatus, string> = {
-  needs_reply: "Needs reply",
+  needs_reply: "Awaiting your reply",
   interested: "Requested follow-up",
-  waiting: "Awaiting reply",
+  waiting: "Awaiting the lead’s reply",
   declined: "Not interested",
   automated: "Automatic reply",
   opt_out: "Opted out",

@@ -680,3 +680,24 @@
 .li-card .li-primary:disabled {
   opacity: 0.55;
 }
+
+.li-type-filter {
+  grid-column: 1/-1;
+}
+.li-card-type {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+.li-card-type select {
+  border: 1px solid #ccd4df;
+  border-radius: 6px;
+  background: white;
+  padding: 5px 8px;
+  font-weight: 400;
+}
+.li-type-feedback {
+  font-size: 13px;
+  color: #47556b;
+}

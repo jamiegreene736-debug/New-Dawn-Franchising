@@ -7,6 +7,7 @@ import { DEFAULT_SENDER, sendEmailFromSender } from "./email-service";
 import {
   sources,
   leadStatuses,
+  leadTypes,
   leadSorts,
   type InboxEvent,
 } from "../shared/lead-inbox";
@@ -153,11 +154,12 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     path,
     auth,
     guarded(async (req, res) => {
-      const { q, source, status, sort, at, key, name } = z
+      const { q, source, status, leadType, sort, at, key, name } = z
         .object({
           q: z.string().max(200).default(""),
           source: z.union([z.enum(sources), z.literal("")]).default(""),
           status: z.union([z.enum(leadStatuses), z.literal("")]).default(""),
+          leadType: z.union([z.enum(leadTypes), z.literal("")]).default(""),
           sort: z.enum(leadSorts).default("newest"),
           name: z.string().optional(),
           at: z.string().datetime({ offset: true }).optional(),
@@ -171,6 +173,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         at && key ? { at, key, name } : undefined,
         status,
         sort,
+        leadType,
       );
       res.json({ ...list, status: feedStatus });
     }),
@@ -293,6 +296,24 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
           (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
         ),
       });
+    }),
+  );
+  app.post(
+    path + "/lead-type",
+    auth,
+    guarded(async (req, res) => {
+      const { key, leadType } = z
+        .object({ key: keyField, leadType: z.enum(leadTypes) })
+        .parse(req.body);
+      const conv = await readLead(key);
+      if (!conv) throw new InboxError(404, "Lead not found.");
+      // Anchoring to an event keeps the tag when a phone-only lead gains an email.
+      await pool.query(
+        `INSERT INTO lead_inbox_types(event_id,lead_type) VALUES($1,$2)
+         ON CONFLICT(event_id) DO UPDATE SET lead_type=excluded.lead_type,updated_at=clock_timestamp()`,
+        [conv.events[0].id, leadType],
+      );
+      res.json({ leadType });
     }),
   );
   app.post(

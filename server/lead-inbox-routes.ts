@@ -1,0 +1,428 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { Express, RequestHandler } from "express";
+import { z } from "zod";
+import { pool } from "./db";
+import { DEFAULT_SENDER, sendEmailFromSender } from "./email-service";
+import { isOnDnc } from "./agent-service";
+import { sources, type InboxEvent } from "../shared/lead-inbox";
+import {
+  listLeads,
+  prepareInbox,
+  readLead,
+  saveEvent,
+} from "./lead-inbox-store";
+import { classifyReply } from "./outreach-signals";
+import {
+  connectInstantly,
+  addressPattern,
+  campaignName,
+  feedStatus,
+  hydrate,
+  InboxError,
+  refreshFeed,
+  replyInstantly,
+} from "./lead-inbox-instantly";
+
+const emailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email()
+  .max(254)
+  .refine((v) => addressPattern.test(v));
+const keyField = z.string().min(3).max(400);
+const guarded =
+  (fn: RequestHandler): RequestHandler =>
+  async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      await fn(req, res, next);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res
+          .status(400)
+          .json({ message: "Check the contact details and try again." });
+        return;
+      }
+      if (err instanceof InboxError) {
+        res.status(err.status).json({ message: err.message });
+        return;
+      }
+      console.error(
+        "[Lead inbox]",
+        err instanceof Error ? err.name : "request failed",
+      );
+      res
+        .status(503)
+        .json({
+          message:
+            "The inbox could not complete that request. Refresh and check the conversation.",
+        });
+    }
+  };
+
+export async function recordIncomingText(id: string) {
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return;
+  const token = process.env.QUO_API_KEY;
+  if (!token || !process.env.QUO_PHONE_NUMBER_ID)
+    throw new Error("Quo line is not configured");
+  const res = await fetch(
+    "https://api.quo.com/v1/messages/" + encodeURIComponent(id),
+    { headers: { Authorization: token }, signal: AbortSignal.timeout(7000) },
+  );
+  if (res.status === 404) return;
+  if (!res.ok) throw new Error("Quo message lookup failed");
+  const { data: m } = await res.json();
+  if (
+    m?.id !== id ||
+    m.direction !== "incoming" ||
+    m.phoneNumberId !== process.env.QUO_PHONE_NUMBER_ID ||
+    !m.from
+  )
+    return;
+  await saveEvent({
+    id: "sms:" + id,
+    source: "Text",
+    name: "",
+    email: "",
+    phone: m.from,
+    at: m.createdAt,
+    subject: "Text message",
+    body: m.text || "Media message",
+    outgoing: false,
+    sender: "",
+    thread: "",
+    campaign: "",
+    messageId: id,
+  });
+}
+
+const escapeHtml = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br>");
+function replySubject(title: string) {
+  return /^re:/i.test(title) ? title : "Re: " + title;
+}
+
+async function ensureClient(
+  email: string,
+  name: string,
+  phone: string,
+  source: string,
+) {
+  const conn = await pool.connect();
+  try {
+    await conn.query("BEGIN");
+    await conn.query("SELECT pg_advisory_xact_lock(hashtext($1))", [email]);
+    let client = (
+      await conn.query(
+        "SELECT id FROM crm_clients WHERE lower(trim(email))=$1 ORDER BY created_at,id LIMIT 1",
+        [email],
+      )
+    ).rows[0];
+    if (!client)
+      client = (
+        await conn.query(
+          "INSERT INTO crm_clients(full_name,email,phone,lead_source) VALUES($1,$2,$3,$4) RETURNING id",
+          [name || email, email, phone || null, source],
+        )
+      ).rows[0];
+    await conn.query("COMMIT");
+    return client.id as string;
+  } catch (err) {
+    await conn.query("ROLLBACK");
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+export function registerLeadInbox(app: Express, auth: RequestHandler) {
+  const path = "/api/crm/inbox";
+  const timer = setInterval(() => {
+    void refreshFeed();
+  }, 15000);
+  timer.unref();
+  app.get(
+    path,
+    auth,
+    guarded(async (req, res) => {
+      const { q, source, at, key } = z
+        .object({
+          q: z.string().max(200).default(""),
+          source: z.union([z.enum(sources), z.literal("")]).default(""),
+          at: z.string().datetime({ offset: true }).optional(),
+          key: keyField.optional(),
+        })
+        .parse(req.query);
+      void refreshFeed();
+      const list = await listLeads(
+        q,
+        source,
+        at && key ? { at, key } : undefined,
+      );
+      res.json({ ...list, status: feedStatus });
+    }),
+  );
+  app.post(
+    path + "/connection",
+    auth,
+    guarded(async (req, res) => {
+      const { key } = z
+        .object({ key: z.string().trim().min(12).max(4096) })
+        .parse(req.body);
+      await connectInstantly(key);
+      res.json({ connected: true });
+    }),
+  );
+  app.post(
+    path + "/refresh",
+    auth,
+    guarded(async (_req, res) => {
+      await refreshFeed();
+      res.json(feedStatus);
+    }),
+  );
+  app.get(
+    path + "/conversation",
+    auth,
+    guarded(async (req, res) => {
+      const key = keyField.parse(req.query.key);
+      let conv = await readLead(key);
+      if (!conv)
+        throw new InboxError(404, "This lead is no longer in the inbox.");
+      let warning = null;
+      if (conv.events.some((e) => e.id.startsWith("inst:"))) {
+        try {
+          await hydrate(conv.lead.email);
+          conv = (await readLead(key)) || conv;
+        } catch (err) {
+          warning =
+            err instanceof InboxError
+              ? err.message
+              : "Some Instantly history could not be loaded.";
+        }
+      }
+      const campaigns: Record<string, string> = {};
+      for (const id of new Set(
+        conv.events.map((e) => e.campaign).filter(Boolean),
+      ))
+        campaigns[id] = await campaignName(id);
+      const email = conv.lead.email;
+      const blocked =
+        conv.events.some(
+          (e) =>
+            e.id.startsWith("inst:") &&
+            !e.outgoing &&
+            classifyReply(e.body, e.subject) === "opt_out",
+        ) || (email ? await isOnDnc(email, null, email.split("@")[1]) : false);
+      res.json({
+        ...conv,
+        warning,
+        campaigns,
+        sender: DEFAULT_SENDER,
+        blocked,
+      });
+    }),
+  );
+  app.post(
+    path + "/lead",
+    auth,
+    guarded(async (req, res) => {
+      const input = z
+        .object({
+          name: z.string().trim().min(1).max(180),
+          email: emailField.or(z.literal("")),
+          phone: z.string().trim().max(40),
+          source: z.enum(sources),
+          note: z.string().trim().max(12000),
+        })
+        .parse(req.body);
+      if (
+        !input.email &&
+        (!/^[+()\d .-]{7,40}$/.test(input.phone) ||
+          input.phone.replace(/\D/g, "").length < 7)
+      )
+        throw new InboxError(400, "Enter an email or phone number.");
+      const id = randomUUID();
+      await saveEvent({
+        id: "entry:" + id,
+        source: input.source,
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        at: new Date().toISOString(),
+        subject: input.source + " inquiry",
+        body: input.note,
+        outgoing: false,
+        sender: "",
+        thread: "",
+        campaign: "",
+        messageId: "",
+      });
+      res
+        .status(201)
+        .json({
+          key: input.email
+            ? "email:" + input.email
+            : "tel:" +
+              input.phone.replace(/\D/g, "").replace(/^1(\d{10})$/, "$1"),
+        });
+    }),
+  );
+  app.post(
+    path + "/address",
+    auth,
+    guarded(async (req, res) => {
+      const { key, email } = z
+        .object({ key: keyField, email: emailField })
+        .parse(req.body);
+      const conv = await readLead(key);
+      if (!conv || conv.lead.email)
+        throw new InboxError(409, "Refresh this lead before adding an email.");
+      await pool.query(
+        "INSERT INTO lead_inbox_addresses(identity,email) VALUES($1,$2) ON CONFLICT DO NOTHING",
+        [key, email],
+      );
+      const linked = (
+        await pool.query(
+          "SELECT email FROM lead_inbox_addresses WHERE identity=$1",
+          [key],
+        )
+      ).rows[0];
+      res.json({ key: "email:" + linked.email });
+    }),
+  );
+  app.post(
+    path + "/send",
+    auth,
+    guarded(async (req, res) => {
+      const input = z
+        .object({
+          key: keyField,
+          parent: z.string().max(300).nullable(),
+          subject: z
+            .string()
+            .trim()
+            .min(1)
+            .max(400)
+            .regex(/^[^\r\n]+$/),
+          text: z.string().trim().min(1).max(50000),
+          requestId: z.string().uuid(),
+        })
+        .parse(req.body);
+      const conv = await readLead(input.key);
+      if (!conv || !addressPattern.test(conv.lead.email))
+        throw new InboxError(400, "Add the lead’s email first.");
+      const { email, name, phone, source } = conv.lead;
+      const parent = input.parent
+        ? conv.events.find((e) => e.id === input.parent)
+        : undefined;
+      if (input.parent && !parent)
+        throw new InboxError(
+          409,
+          "Reload the conversation to select the original message.",
+        );
+      if (
+        conv.events.some(
+          (e) =>
+            e.id.startsWith("inst:") &&
+            !e.outgoing &&
+            classifyReply(e.body, e.subject) === "opt_out",
+        ) ||
+        (await isOnDnc(email, null, email.split("@")[1]))
+      )
+        throw new InboxError(409, "This lead has opted out of email.");
+      if (
+        parent &&
+        !parent.id.startsWith("inst:") &&
+        !parent.id.startsWith("mail:") &&
+        !(parent.id.startsWith("activity:") && parent.source === "Email")
+      ) {
+        throw new InboxError(400, "Select an email to reply to.");
+      }
+      const instant = parent?.id.startsWith("inst:");
+      const subject = parent ? replySubject(parent.subject) : input.subject;
+      const fingerprint = createHash("sha256")
+        .update(JSON.stringify([input.key, input.parent, subject, input.text]))
+        .digest("hex");
+      const claimed = await pool.query(
+        "INSERT INTO lead_inbox_dispatch(id,fingerprint) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",
+        [input.requestId, fingerprint],
+      );
+      if (!claimed.rowCount) {
+        const { rows } = await pool.query(
+          "SELECT state,fingerprint FROM lead_inbox_dispatch WHERE id=$1",
+          [input.requestId],
+        );
+        if (rows[0]?.state === "sent" && rows[0].fingerprint === fingerprint) {
+          res.json({ sent: true });
+          return;
+        }
+        throw new InboxError(
+          409,
+          "This send is pending or its delivery is unconfirmed. Check the thread before trying again.",
+        );
+      }
+      const html = "<p>" + escapeHtml(input.text) + "</p>";
+      const now = new Date().toISOString();
+      if (instant && parent) {
+        const result = await replyInstantly(parent, subject, html, input.text);
+        if (result?.id) {
+          const event: InboxEvent = {
+            ...parent,
+            id: "inst:" + result.id,
+            subject,
+            body: input.text,
+            at: result?.timestamp_email || now,
+            outgoing: true,
+            messageId: result?.message_id || "",
+          };
+          await saveEvent(event);
+        }
+      } else {
+        const client = await ensureClient(email, name, phone, source);
+        const messageId = "<" + input.requestId + "@newdawnfranchising.com>";
+        const ref =
+          parent?.messageId && /^<[^<>\s]+>$/.test(parent.messageId)
+            ? parent.messageId
+            : undefined;
+        const result = await sendEmailFromSender(
+          DEFAULT_SENDER,
+          email,
+          subject,
+          html,
+          undefined,
+          undefined,
+          { messageId, inReplyTo: ref },
+        );
+        if (!result.success)
+          throw new InboxError(
+            502,
+            "The mailbox did not confirm delivery. Check Sent before retrying.",
+          );
+        await pool.query(
+          `INSERT INTO crm_direct_emails(client_id,from_email,from_name,to_email,subject,body_html,body_text,message_id)
+        VALUES($1,$2,$2,$3,$4,$5,$6,$7)`,
+          [
+            client,
+            DEFAULT_SENDER,
+            email,
+            subject,
+            html,
+            input.text,
+            result.messageId || messageId,
+          ],
+        );
+      }
+      await pool.query(
+        "UPDATE lead_inbox_dispatch SET state='sent' WHERE id=$1",
+        [input.requestId],
+      );
+      res.json({ sent: true });
+    }),
+  );
+}

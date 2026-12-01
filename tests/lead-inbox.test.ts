@@ -1,0 +1,220 @@
+import { Pool } from "pg";
+import assert from "node:assert/strict";
+import { getTableConfig } from "drizzle-orm/pg-core";
+import * as schema from "../shared/schema";
+import { pool } from "../server/db";
+import { listLeads, readLead, saveEvent } from "../server/lead-inbox-store";
+import {
+  fromInstantly,
+  refreshFeed,
+  feedStatus,
+} from "../server/lead-inbox-instantly";
+import { registerLeadInbox } from "../server/lead-inbox-routes";
+import { randomUUID } from "node:crypto";
+const dsn = process.env.DESK_TEST_DATABASE_URL;
+if (!dsn)
+  throw Error(
+    "Set DESK_TEST_DATABASE_URL to run the inbox PostgreSQL integration test.",
+  );
+const testPool = new Pool({ connectionString: dsn });
+const conn = await testPool.connect();
+const sql = (q: string, values: any[] = []) => conn.query(q, values);
+await conn.query("BEGIN");
+await conn.query("CREATE SCHEMA inbox_test_" + process.pid);
+await conn.query("SET LOCAL search_path TO inbox_test_" + process.pid);
+(pool as any).query = async (q: any, p: any) =>
+  sql(typeof q === "string" ? q : q.text, p || []);
+try {
+  for (const table of [
+    schema.leads,
+    schema.crmClients,
+    schema.phoneCalls,
+    schema.contacts,
+    schema.crmDirectEmails,
+    schema.crmClientActivities,
+    schema.contactActivities,
+    schema.agentDnc,
+  ]) {
+    const t = getTableConfig(table);
+    await sql(
+      "CREATE TABLE " +
+        t.name +
+        " (" +
+        t.columns.map((c) => '"' + c.name + '" ' + c.getSQLType()).join(",") +
+        ")",
+    );
+  }
+  const add = (table: string, v: Record<string, unknown>) =>
+    sql(
+      "insert into " +
+        table +
+        " (" +
+        Object.keys(v).join(",") +
+        ") values (" +
+        Object.keys(v)
+          .map((_, i) => "$" + (i + 1))
+          .join(",") +
+        ")",
+      Object.values(v),
+    );
+  const a = "case@example.com",
+    t = "2026-11-02T17:00:00Z";
+  await add("leads", {
+    id: "w1",
+    email: a.toUpperCase(),
+    full_name: "Case Smith",
+    phone: "(305) 555-0123",
+    message: "Information please",
+    created_at: t,
+  });
+  await add("leads", {
+    id: "w2",
+    email: "newsletter@example.com",
+    full_name: "Subscriber",
+    message: "[Newsletter Signup] Test",
+    created_at: t,
+  });
+  await add("crm_clients", {
+    id: "c1",
+    email: a,
+    full_name: "Case Smith",
+    phone: "+13055550123",
+    created_at: t,
+  });
+  await add("phone_calls", {
+    id: "p1",
+    direction: "incoming",
+    from_number: "+13055550123",
+    status: "completed",
+    synced_at: "2026-11-04T12:00:00Z",
+  });
+  await add("phone_calls", {
+    id: "p2",
+    direction: "inbound",
+    from_number: "+13055550124",
+    status: "missed",
+    synced_at: t,
+  });
+  const org = "org1";
+  const raw = {
+    id: "m1",
+    lead: a,
+    from_address_email: a,
+    eaccount: "dylan@example.org",
+    ue_type: 2,
+    organization_id: org,
+    campaign_id: "c1",
+    timestamp_email: "2026-11-03T10:00:00Z",
+    subject: "Options",
+    body: { text: "The actual reply" },
+  };
+  assert.equal(fromInstantly(raw, "other"), null);
+  const ev = fromInstantly(raw, org)!;
+  await saveEvent(ev);
+  await saveEvent(ev);
+  let l = await listLeads("", "");
+  assert.equal(l.leads.length, 2);
+  const before = await readLead("email:" + a);
+  assert.equal(before?.events.length, 3);
+  assert.equal(before?.lead.source, "Website");
+  assert.equal((await listLeads("Case", "Website")).leads.length, 1);
+  assert.equal((await listLeads("", "Phone call")).leads.length, 1);
+  const routes = new Map<string, Function>();
+  registerLeadInbox(
+    {
+      get: (p: string, ...h: Function[]) => routes.set("GET " + p, h.at(-1)!),
+      post: (p: string, ...h: Function[]) => routes.set("POST " + p, h.at(-1)!),
+    } as any,
+    () => {},
+  );
+  const invoke = async (method: string, path: string, data: any) => {
+    const output: any = { status: 200 };
+    const res: any = {
+      set: () => res,
+      status: (n: number) => {
+        output.status = n;
+        return res;
+      },
+      json: (j: any) => {
+        output.data = j;
+      },
+    };
+    await routes.get(method + " /api/crm/inbox" + path)!(
+      { body: data, query: data },
+      res,
+      () => {},
+    );
+    return output;
+  };
+  let sends = 0;
+  const outgoing = {
+    ...raw,
+    id: "m2",
+    ue_type: 3,
+    from_address_email: raw.eaccount,
+    body: { text: "Thanks for asking." },
+    timestamp_email: "2026-11-06T03:00:00Z",
+  };
+  process.env.INSTANTLY_API_KEY = "fixture";
+  global.fetch = (async (url: string, opts: any) => {
+    const u = new URL(url);
+    let result: any;
+    if (u.pathname.endsWith("/workspaces/current"))
+      result = { name: "New Dawn Franchising", id: org };
+    else if (u.pathname.endsWith("/emails/reply")) {
+      const b = JSON.parse(opts.body);
+      assert.equal(b.reply_to_uuid, "m1");
+      assert.equal(b.eaccount, raw.eaccount);
+      assert.equal(b.to_address_email_list, a);
+      sends++;
+      result = outgoing;
+    } else if (u.pathname.endsWith("/emails"))
+      result = {
+        items: u.searchParams.get("email_type") === "manual" ? [] : [raw],
+      };
+    else if (u.pathname.includes("/campaigns/"))
+      result = { name: "E-2 brokers" };
+    else throw Error("Unexpected " + u.pathname);
+    return Response.json(result);
+  }) as any;
+  await refreshFeed();
+  assert.equal(feedStatus.warning, null);
+  const request = {
+    requestId: randomUUID(),
+    key: "email:" + a,
+    parent: ev.id,
+    text: "Thanks for asking.",
+    subject: "Options",
+  };
+  let send = await invoke("POST", "/send", request);
+  assert.deepEqual(send, { status: 200, data: { sent: true } });
+  await invoke("POST", "/send", request);
+  assert.equal(sends, 1);
+  const r = await invoke("GET", "/conversation", { key: "email:" + a });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.events.length, 4);
+  assert.equal(r.data.campaigns.c1, "E-2 brokers");
+  assert.equal(r.data.lead.source, "Website");
+  const linked = await invoke("POST", "/address", {
+    key: "tel:3055550124",
+    email: "caller@example.com",
+  });
+  assert.equal(linked.data.key, "email:caller@example.com");
+  assert.equal((await readLead(linked.data.key))?.lead.source, "Phone call");
+  const added = await invoke("POST", "/lead", {
+    source: "LinkedIn",
+    name: "Case Two",
+    note: "LinkedIn DM",
+    email: "other@example.com",
+    phone: "",
+  });
+  assert.equal(added.status, 201);
+  assert.equal((await listLeads("Case Two", "LinkedIn")).leads.length, 1);
+  console.log(
+    "PASS: PostgreSQL timeline, original source, phone/email identity, sender, campaign, reply ID, outbound history, repeat-send guard, LinkedIn intake and search.",
+  );
+} finally {
+  await conn.query("ROLLBACK");
+  conn.release();
+  await testPool.end();
+}

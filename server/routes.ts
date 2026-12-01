@@ -1,3 +1,5 @@
+import { saveEvent as saveInboxEvent } from "./lead-inbox-store";
+import { registerLeadInbox, recordIncomingText } from "./lead-inbox-routes";
 import { registerCampaignPlacementRoutes } from "./campaign-placement-routes";
 import { registerCampaignTemplateRoutes } from "./campaign-template-routes";
 import { TEMPLATE_OUTREACH_POLICY } from "@shared/campaign-templates";
@@ -791,6 +793,16 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  app.use((req, _res, next) => {
+    if (req.method === "GET" && !req.path.startsWith("/api/") && req.session && !req.session.linkedinArrival) {
+      const tagged = String(req.query.utm_source || "").toLowerCase() === "linkedin";
+      const referrer = req.get("referer") || "";
+      if (tagged || /^https?:\/\/(?:[a-z0-9-]+\.)*(?:linkedin\.com|lnkd\.in)(?:\/|$)/i.test(referrer)) {
+        req.session.linkedinArrival = true;
+      }
+    }
+    next();
+  });
   ensureCallQueueSchema().catch((e) => console.error("[CallQueue] schema ensure:", e?.message || e));
 
   // Vanity URL: /broker-portal forwards to the real Referring Broker Portal,
@@ -1100,6 +1112,12 @@ export async function registerRoutes(
       }
       const data = insertLeadSchema.parse(req.body);
       const lead = await storage.createLead(data);
+      if (req.session.linkedinArrival) {
+        await saveInboxEvent({id:"web:"+lead.id,source:"LinkedIn",name:lead.fullName,email:lead.email,
+          phone:lead.phone||"",at:lead.createdAt.toISOString(),subject:"Website inquiry via LinkedIn",
+          body:lead.message||"",outgoing:false,sender:"",thread:"",campaign:"",messageId:""}).catch(() =>
+            console.error("[Lead inbox] LinkedIn attribution could not be saved for website inquiry", lead.id));
+      }
       res.status(201).json(lead);
 
       // Optional `leadType` (sent by the gated brochure forms — not a leads column,
@@ -4830,7 +4848,10 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
         type?: string;
         data?: { object?: any };
       };
-      res.json({ received: true }); // Acknowledge immediately
+      if (event.type === "message.received" && event.data?.object?.id && process.env.QUO_API_KEY && process.env.QUO_PHONE_NUMBER_ID) {
+        await recordIncomingText(String(event.data.object.id));
+      }
+      res.json({ received: true });
 
       // Inbound SMS from CRM prospects
       if (event.type === "message.received") {
@@ -4949,6 +4970,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
       }
     } catch (err) {
       console.error("[OpenPhone webhook]", err);
+      if (!res.headersSent) res.sendStatus(503);
     }
   });
 
@@ -5694,6 +5716,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
     }
   });
 
+  registerLeadInbox(app, requireAdminAuth);
   registerContactRoutes(app);
   registerCallQueueRoutes(app);
   await registerDeskRoutes(app);

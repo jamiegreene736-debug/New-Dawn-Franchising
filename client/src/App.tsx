@@ -46,6 +46,7 @@ import TermsPage from "@/pages/terms";
 // download them, which keeps the homepage bundle small.
 const BrokerPortalPage = lazy(() => import("@/pages/broker-portal"));
 const LoginPage = lazy(() => import("@/pages/login"));
+const LeadInbox = lazy(() => import("@/pages/lead-inbox"));
 const CrmPage = lazy(() => import("@/pages/crm"));
 const CrmContactsPage = lazy(() => import("@/pages/crm-contacts"));
 const CrmContactProfilePage = lazy(() => import("@/pages/crm-contact-profile"));
@@ -67,7 +68,8 @@ function Router() {
     <Suspense fallback={<div className="min-h-screen" />}>
       <Switch>
         {/* Standalone pages — no nav/footer */}
-        <Route path="/crm" component={CrmPage} />
+        <Route path="/crm/tools" component={CrmPage} />
+        <Route path="/crm">{() => new URLSearchParams(window.location.search).has("tab") ? <CrmPage /> : <LeadInbox />}</Route>
         <Route path="/approve/seo/:token" component={ApprovePage} />
         <Route path="/approve/outreach/:token" component={ApprovePage} />
         <Route path="/approve/outreach-plan/:token" component={ApprovePage} />

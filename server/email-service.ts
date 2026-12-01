@@ -110,6 +110,7 @@ export interface EmailSendOptions {
   skipUnsubscribe?: boolean;
   cc?: string;
   messageId?: string;
+  inReplyTo?: string;
   placementTestHeader?: string;
   outreach?: boolean;
   minimalSignature?: boolean;
@@ -268,6 +269,8 @@ ${innerHtml}${footerHtml}
       ...(options?.cc ? { cc: options.cc } : {}),
       replyTo: fromEmail,
       messageId: options?.messageId,
+      inReplyTo: options?.inReplyTo,
+      references: options?.inReplyTo,
       subject,
       html: finalHtml,
       text: textBody,

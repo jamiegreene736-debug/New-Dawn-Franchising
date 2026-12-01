@@ -1,5 +1,12 @@
 import { pool } from "./db";
-import type { InboxEvent, InboxLead, Source } from "../shared/lead-inbox";
+import { classifyReply } from "./outreach-signals";
+import type {
+  InboxEvent,
+  InboxLead,
+  Source,
+  LeadStatus,
+  LeadSort,
+} from "../shared/lead-inbox";
 
 let ready: Promise<void> | undefined;
 export function prepareInbox() {
@@ -14,6 +21,13 @@ export function prepareInbox() {
       message_id text NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS lead_inbox_email ON lead_inbox_events(email, at);
+    CREATE TABLE IF NOT EXISTS lead_inbox_signals (
+      id text PRIMARY KEY, fingerprint text NOT NULL, signal text NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS lead_inbox_notes (
+      id uuid PRIMARY KEY, event_id text NOT NULL, body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS lead_inbox_notes_event ON lead_inbox_notes(event_id);
     CREATE TABLE IF NOT EXISTS lead_inbox_checkpoint (
       lane text PRIMARY KEY, cursor text, since_time timestamptz, window_end timestamptz
     );
@@ -61,7 +75,7 @@ export async function saveEvent(e: InboxEvent) {
 
 // Rows in the old prospect lists are invitations to do outreach. Only an actual
 // inquiry or an explicitly recorded inbound source earns a place in the inbox.
-const events = `WITH raw AS (
+const raw = `WITH raw AS (
   SELECT id,source,name,email,phone,at,subject,body,outgoing,sender,thread,campaign,message_id FROM lead_inbox_events
   UNION ALL
   SELECT 'web:'||id,'Website',full_name,CASE WHEN lower(email)='chat-widget@newdawnfranchising.com' THEN '' ELSE email END,
@@ -98,7 +112,10 @@ const events = `WITH raw AS (
       SELECT a.id,a.activity_type,a.metadata,a.created_at,concat_ws(' ',c.first_name,c.last_name),c.email,c.phone
       FROM contact_activities a JOIN contacts c ON c.id=a.contact_id WHERE a.activity_type IN ('sms_received','sms_sent','email_received')
     ) a WHERE NOT EXISTS (SELECT 1 FROM lead_inbox_events e WHERE e.id='sms:'||(a.meta->>'messageId'))
-), clean AS (
+ )`;
+const events =
+  raw +
+  `, clean AS (
   SELECT id,source,coalesce(name,'') name,lower(trim(coalesce(email,''))) email,coalesce(phone,'') phone,at,
     coalesce(subject,'') subject,coalesce(body,'') body,outgoing,coalesce(sender,'') sender,thread,campaign,
     coalesce(message_id,'') AS "messageId",regexp_replace(regexp_replace(coalesce(phone,''),'[^0-9]','','g'),'^1([0-9]{10})$','\\1') digits FROM raw
@@ -114,33 +131,104 @@ const events = `WITH raw AS (
   SELECT DISTINCT ON (t.key) t.key, CASE WHEN t.source='Email' AND t.thread<>'' AND EXISTS
     (SELECT 1 FROM lead_inbox_events e WHERE e.thread=t.thread AND e.email=t.email AND e.campaign<>'') THEN 'Cold email' ELSE t.source END source
     FROM timeline t WHERE NOT t.outgoing ORDER BY t.key,t.at,t.id
-), summary AS (
+), ranked AS (
   SELECT DISTINCT ON (t.key) t.key,t.address email,date_trunc('milliseconds',t.at) at,t.subject,t.outgoing,i.source,left(t.body,180) preview,
+    sg.signal latest_signal,
+    bool_or(sg.signal='opt_out') OVER (PARTITION BY t.key) opted_out,
     first_value(nullif(t.name,'')) OVER (PARTITION BY t.key ORDER BY (t.name<>'') DESC,t.at DESC,t.id) name,
     first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (t.phone<>'') DESC,t.at DESC,t.id) phone
-  FROM timeline t JOIN incoming i USING(key) ORDER BY t.key,t.at DESC,t.id DESC
+  FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
+  ORDER BY t.key,t.at DESC,t.id DESC
+), summary AS (
+  SELECT r.*,lower(coalesce(nullif(name,''),nullif(email,''),nullif(phone,''),'Website visitor')) sort_name,
+    CASE WHEN opted_out THEN 'opt_out'
+      WHEN EXISTS (SELECT 1 FROM agent_dnc d WHERE
+        (r.email<>'' AND (lower(d.email)=r.email OR lower(d.domain)=split_part(r.email,'@',2))) OR
+        (r.phone<>'' AND regexp_replace(d.phone,'[^0-9]','','g')=regexp_replace(r.phone,'[^0-9]','','g'))) THEN 'dnc'
+      WHEN outgoing THEN 'waiting' WHEN latest_signal='declined' THEN 'declined'
+      WHEN latest_signal='automated' THEN 'automated'
+      WHEN latest_signal IN ('call_requested','information_requested') THEN 'interested'
+      ELSE 'needs_reply' END status FROM ranked r
 )`;
+
+// Cache classification by message content. Historical replies and changes from
+// any connected mailbox follow the same intent policy as the send guard.
+let classifying: Promise<void> | undefined;
+async function updateSignals() {
+  await prepareInbox();
+  return (classifying ??= (async () => {
+    while (true) {
+      const { rows } = await pool.query(
+        raw +
+          `,
+        messages AS (SELECT id,subject,body,md5(concat_ws(chr(31),subject,body)) fingerprint
+          FROM raw WHERE NOT outgoing AND source IN ('Cold email','Email','Text'))
+        SELECT m.* FROM messages m LEFT JOIN lead_inbox_signals s USING(id)
+        WHERE s.fingerprint IS DISTINCT FROM m.fingerprint LIMIT 500`,
+      );
+      if (!rows.length) return;
+      const records = rows.map(({ id, subject, body, fingerprint }) => ({
+        id,
+        fingerprint,
+        signal: classifyReply(body || "", subject || ""),
+      }));
+      await pool.query(
+        `INSERT INTO lead_inbox_signals(id,fingerprint,signal)
+        SELECT id,fingerprint,signal FROM jsonb_to_recordset($1::jsonb) AS r(id text,fingerprint text,signal text)
+        ON CONFLICT(id) DO UPDATE SET fingerprint=excluded.fingerprint,signal=excluded.signal`,
+        [JSON.stringify(records)],
+      );
+      if (rows.length < 500) return;
+    }
+  })().finally(() => {
+    classifying = undefined;
+  }));
+}
 
 export async function listLeads(
   search: string,
   source: Source | "",
-  cursor?: { at: string; key: string },
+  cursor?: { at: string; key: string; name?: string },
+  status: LeadStatus | "" = "",
+  sort: LeadSort = "newest",
 ) {
-  await prepareInbox();
-  const { rows } = await pool.query<InboxLead>(
+  await updateSignals();
+  const byName = sort === "name";
+  const column = byName ? "sort_name" : "at";
+  const direction = sort === "newest" ? "DESC" : "ASC";
+  const comparison = sort === "newest" ? "<" : ">";
+  const cursorType = byName ? "text" : "timestamptz";
+  const { rows } = await pool.query<InboxLead & { sort_name: string }>(
     events +
       `
     SELECT * FROM summary WHERE ($1='' OR source=$1) AND
       ($2='' OR position(lower($2) in lower(concat_ws(' ',name,email,phone,subject,preview)))>0)
-      AND ($3::timestamptz IS NULL OR (at,key)<($3::timestamptz,$4))
-      ORDER BY at DESC,key DESC LIMIT 51`,
-    [source, search, cursor?.at ?? null, cursor?.key ?? ""],
+      AND ($5='' OR status=$5)
+      AND ($3::${cursorType} IS NULL OR (${column},key)${comparison}($3::${cursorType},$4))
+      ORDER BY ${column} ${direction},key ${direction} LIMIT 51`,
+    [
+      source,
+      search,
+      (byName ? cursor?.name : cursor?.at) ?? null,
+      cursor?.key ?? "",
+      status,
+    ],
   );
-  return { leads: rows.slice(0, 50), more: rows.length > 50 };
+  const leads = rows.slice(0, 50);
+  const last = leads.at(-1);
+  const more = rows.length > 50;
+  return {
+    leads,
+    more,
+    next:
+      more && last
+        ? { at: last.at, key: last.key, name: last.sort_name }
+        : null,
+  };
 }
 
 export async function readLead(key: string) {
-  await prepareInbox();
+  await updateSignals();
   const { rows } = await pool.query<InboxEvent & { lead: InboxLead }>(
     events +
       `

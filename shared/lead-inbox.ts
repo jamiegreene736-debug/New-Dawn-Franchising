@@ -24,11 +24,33 @@ export type InboxEvent = {
   campaign: string;
   messageId: string;
 };
+export const leadStatuses = [
+  "needs_reply",
+  "interested",
+  "waiting",
+  "declined",
+  "automated",
+  "opt_out",
+  "dnc",
+] as const;
+export type LeadStatus = (typeof leadStatuses)[number];
+export const statusLabels: Record<LeadStatus, string> = {
+  needs_reply: "Needs reply",
+  interested: "Requested follow-up",
+  waiting: "Awaiting reply",
+  declined: "Not interested",
+  automated: "Automatic reply",
+  opt_out: "Opted out",
+  dnc: "Do not contact",
+};
+export const leadSorts = ["newest", "oldest", "name"] as const;
+export type LeadSort = (typeof leadSorts)[number];
 export type InboxLead = Pick<
   InboxEvent,
   "name" | "email" | "phone" | "at" | "source" | "subject"
 > & {
   key: string;
+  status: LeadStatus;
   preview: string;
   outgoing: boolean;
 };
@@ -39,4 +61,20 @@ export type Conversation = {
   warning: string | null;
   campaigns: Record<string, string>;
   blocked: boolean;
+};
+
+export type LeadCard = {
+  lead: InboxLead;
+  firstSeen: string;
+  campaigns: string[];
+  details: {
+    company: string | null;
+    role: string | null;
+    country: string | null;
+    linkedin: string | null;
+    phone: string | null;
+    investment: string | null;
+    timeline: string | null;
+  }[];
+  notes: { id: string; body: string; origin: string; at: string }[];
 };

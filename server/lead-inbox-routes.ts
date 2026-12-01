@@ -3,15 +3,20 @@ import type { Express, RequestHandler } from "express";
 import { z } from "zod";
 import { pool } from "./db";
 import { DEFAULT_SENDER, sendEmailFromSender } from "./email-service";
-import { isOnDnc } from "./agent-service";
-import { sources, type InboxEvent } from "../shared/lead-inbox";
+
+import {
+  sources,
+  leadStatuses,
+  leadSorts,
+  type InboxEvent,
+} from "../shared/lead-inbox";
 import {
   listLeads,
   prepareInbox,
   readLead,
   saveEvent,
 } from "./lead-inbox-store";
-import { classifyReply } from "./outreach-signals";
+
 import {
   connectInstantly,
   addressPattern,
@@ -52,12 +57,10 @@ const guarded =
         "[Lead inbox]",
         err instanceof Error ? err.name : "request failed",
       );
-      res
-        .status(503)
-        .json({
-          message:
-            "The inbox could not complete that request. Refresh and check the conversation.",
-        });
+      res.status(503).json({
+        message:
+          "The inbox could not complete that request. Refresh and check the conversation.",
+      });
     }
   };
 
@@ -150,10 +153,13 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     path,
     auth,
     guarded(async (req, res) => {
-      const { q, source, at, key } = z
+      const { q, source, status, sort, at, key, name } = z
         .object({
           q: z.string().max(200).default(""),
           source: z.union([z.enum(sources), z.literal("")]).default(""),
+          status: z.union([z.enum(leadStatuses), z.literal("")]).default(""),
+          sort: z.enum(leadSorts).default("newest"),
+          name: z.string().optional(),
           at: z.string().datetime({ offset: true }).optional(),
           key: keyField.optional(),
         })
@@ -162,7 +168,9 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       const list = await listLeads(
         q,
         source,
-        at && key ? { at, key } : undefined,
+        at && key ? { at, key, name } : undefined,
+        status,
+        sort,
       );
       res.json({ ...list, status: feedStatus });
     }),
@@ -211,14 +219,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         conv.events.map((e) => e.campaign).filter(Boolean),
       ))
         campaigns[id] = await campaignName(id);
-      const email = conv.lead.email;
-      const blocked =
-        conv.events.some(
-          (e) =>
-            e.id.startsWith("inst:") &&
-            !e.outgoing &&
-            classifyReply(e.body, e.subject) === "opt_out",
-        ) || (email ? await isOnDnc(email, null, email.split("@")[1]) : false);
+      const blocked = ["opt_out", "dnc"].includes(conv.lead.status);
       res.json({
         ...conv,
         warning,
@@ -226,6 +227,93 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         sender: DEFAULT_SENDER,
         blocked,
       });
+    }),
+  );
+  app.get(
+    path + "/card",
+    auth,
+    guarded(async (req, res) => {
+      const key = keyField.parse(req.query.key);
+      const conv = await readLead(key);
+      if (!conv) throw new InboxError(404, "Lead not found.");
+      const ids = conv.events.map((e) => e.id);
+      const { email } = conv.lead;
+      const profiles = await pool.query(
+        `SELECT company_name company,profession role,country,linkedin_url linkedin,phone,investment_amount investment,NULL::text timeline,notes,created_at at,'CRM' origin,id FROM crm_clients
+      WHERE ($1<>'' AND lower(trim(email))=$1) OR id IN (SELECT crm_client_id FROM phone_calls WHERE 'call:'||id=ANY($2::text[]))
+      UNION ALL SELECT firm_name,job_title,country,linkedin_url,phone,NULL,NULL,notes,created_at,'Contact',id FROM contacts
+      WHERE ($1<>'' AND lower(trim(email))=$1) OR 'contact:'||id=ANY($2::text[])
+      UNION ALL SELECT NULL,NULL,country,NULL,phone,capital_range,timeline,NULL,created_at,'Website',id FROM leads WHERE 'web:'||id=ANY($2::text[])`,
+        [email, ids],
+      );
+      const { rows: notes } = await pool.query(
+        "SELECT id,body,created_at at,'Team note' origin FROM lead_inbox_notes WHERE event_id=ANY($1::text[]) ORDER BY created_at DESC,id",
+        [ids],
+      );
+      for (const p of profiles.rows)
+        if (p.notes?.trim())
+          notes.push({
+            id: p.origin + ":" + p.id,
+            body: p.notes,
+            at: p.at,
+            origin: p.origin,
+          });
+      for (const e of conv.events)
+        if (e.id.startsWith("entry:") && e.body.trim())
+          notes.push({ id: e.id, body: e.body, at: e.at, origin: "Intake" });
+      const campaigns = [];
+      for (const id of new Set(
+        conv.events.map((e) => e.campaign).filter(Boolean),
+      ))
+        campaigns.push(await campaignName(id));
+      res.json({
+        lead: conv.lead,
+        firstSeen: conv.events[0].at,
+        campaigns,
+        details: profiles.rows.map(
+          ({
+            company,
+            role,
+            country,
+            linkedin,
+            phone,
+            investment,
+            timeline,
+          }) => ({
+            company,
+            role,
+            country,
+            linkedin,
+            phone,
+            investment,
+            timeline,
+          }),
+        ),
+        notes: notes.sort(
+          (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
+        ),
+      });
+    }),
+  );
+  app.post(
+    path + "/notes",
+    auth,
+    guarded(async (req, res) => {
+      const { key, id, body } = z
+        .object({
+          key: keyField,
+          id: z.string().uuid(),
+          body: z.string().trim().min(1).max(8000),
+        })
+        .parse(req.body);
+      const conv = await readLead(key);
+      if (!conv) throw new InboxError(404, "Lead not found.");
+      // Anchor the note to an event so linking a phone-only lead to an email keeps its notes.
+      await pool.query(
+        "INSERT INTO lead_inbox_notes(id,event_id,body) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING",
+        [id, conv.events[0].id, body],
+      );
+      res.json({ saved: true });
     }),
   );
   app.post(
@@ -263,14 +351,12 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         campaign: "",
         messageId: "",
       });
-      res
-        .status(201)
-        .json({
-          key: input.email
-            ? "email:" + input.email
-            : "tel:" +
-              input.phone.replace(/\D/g, "").replace(/^1(\d{10})$/, "$1"),
-        });
+      res.status(201).json({
+        key: input.email
+          ? "email:" + input.email
+          : "tel:" +
+            input.phone.replace(/\D/g, "").replace(/^1(\d{10})$/, "$1"),
+      });
     }),
   );
   app.post(
@@ -326,16 +412,8 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
           409,
           "Reload the conversation to select the original message.",
         );
-      if (
-        conv.events.some(
-          (e) =>
-            e.id.startsWith("inst:") &&
-            !e.outgoing &&
-            classifyReply(e.body, e.subject) === "opt_out",
-        ) ||
-        (await isOnDnc(email, null, email.split("@")[1]))
-      )
-        throw new InboxError(409, "This lead has opted out of email.");
+      if (["opt_out", "dnc"].includes(conv.lead.status))
+        throw new InboxError(409, "Email is disabled for this contact.");
       if (
         parent &&
         !parent.id.startsWith("inst:") &&

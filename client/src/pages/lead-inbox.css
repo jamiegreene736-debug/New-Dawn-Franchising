@@ -705,3 +705,123 @@
   font-size: 14px;
   gap: 5px;
 }
+.li-workspace {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: "DM Sans", system-ui, sans-serif;
+  color: #182436;
+}
+.li-workspace > .li-app {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}
+.li-views {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  padding: 0 18px;
+  border-bottom: 1px solid #dce2ea;
+  background: #fff;
+}
+.li-views a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 3px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  text-decoration: none;
+  color: #526077;
+}
+.li-views a[aria-current="page"] {
+  border-color: #235ed5;
+  color: #174cae;
+  font-weight: 650;
+}
+.li-sent {
+  padding: clamp(16px, 3vw, 40px);
+  width: 100%;
+  max-width: 1350px;
+  margin: 0 auto;
+  overflow: auto;
+}
+.li-sent header,
+.li-sent-tools,
+.li-sent-tools form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.li-sent h1 {
+  font-size: 28px;
+  font-weight: 650;
+  margin: 0;
+}
+.li-sent-total {
+  color: #526077;
+  margin: 8px 0 20px;
+}
+.li-sent-total strong {
+  color: #182436;
+}
+.li-sent-tools {
+  align-items: end;
+  margin-bottom: 20px;
+}
+.li-sent-tools form {
+  align-items: end;
+}
+.li-sent-tools label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: #526077;
+}
+.li-sent select,
+.li-sent input,
+.li-sent button {
+  border: 1px solid #ccd4df;
+  border-radius: 6px;
+  background: white;
+  padding: 6px 10px;
+  color: #25334a;
+}
+.li-sent button {
+  cursor: pointer;
+}
+.li-sent-table {
+  overflow: auto;
+}
+.li-sent table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+.li-sent td,
+.li-sent th {
+  padding: 11px 9px;
+  border-bottom: 1px solid #e2e7ee;
+  vertical-align: top;
+}
+.li-sent td {
+  overflow-wrap: anywhere;
+  min-width: 140px;
+}
+.li-sent th,
+.li-sent small {
+  color: #526077;
+}
+.li-sent strong,
+.li-sent small {
+  display: block;
+}
+.li-sent-total strong {
+  display: inline;
+}
+.li-sent-more {
+  margin-top: 12px;
+}

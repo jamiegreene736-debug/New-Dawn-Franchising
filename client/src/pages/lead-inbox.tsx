@@ -36,6 +36,7 @@ import {
   type LeadStatus,
   type LeadSort,
   type LeadCard,
+  type SentPage,
   type Source,
   type InboxLead,
   type InboxEvent,
@@ -595,7 +596,7 @@ function Reader({
   );
 }
 
-export default function LeadInbox() {
+function IncomingLeads() {
   const qc = useQueryClient();
   const [source, setSource] = useState<Source | "">(() =>
     new URLSearchParams(location.search).get("source") === "website"
@@ -993,5 +994,166 @@ export default function LeadInbox() {
         </div>
       )}
     </main>
+  );
+}
+
+function SentEmails() {
+  const [kind, setKind] = useState("sent");
+  const [input, setInput] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const summary = useQuery({
+    queryKey: ["instantly-sent-summary"],
+    queryFn: () => api<{ sent: number }>(base + "/sent-summary"),
+    staleTime: 60000,
+    retry: false,
+  });
+  const sent = useInfiniteQuery({
+    queryKey: ["instantly-sent", kind, recipient],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      api<SentPage>(
+        base +
+          "/sent?" +
+          new URLSearchParams({
+            kind,
+            recipient,
+            ...(pageParam ? { cursor: pageParam } : {}),
+          }),
+      ),
+    getNextPageParam: (page) => page.next || undefined,
+    staleTime: 30000,
+    retry: false,
+  });
+  const messages = Array.from(
+    new Map(
+      sent.data?.pages.flatMap((p) => p.messages).map((m) => [m.id, m]),
+    ).values(),
+  );
+  return (
+    <main className="li-sent">
+      <header>
+        <h1>Sent emails</h1>
+        <button
+          aria-label="Refresh sent emails"
+          disabled={sent.isFetching}
+          onClick={() => {
+            void sent.refetch();
+            void summary.refetch();
+          }}
+        >
+          <RefreshCw size={17} />
+        </button>
+      </header>
+      <p className="li-sent-total">
+        {summary.data ? (
+          <>
+            <strong>{summary.data.sent.toLocaleString()}</strong> campaign
+            emails sent in the last 7 days
+          </>
+        ) : summary.isError ? (
+          "7-day campaign total unavailable."
+        ) : (
+          "Loading 7-day campaign total…"
+        )}
+      </p>
+      <div className="li-sent-tools">
+        <label>
+          Show
+          <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="sent">Campaign emails</option>
+            <option value="manual">Manual emails</option>
+          </select>
+        </label>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setRecipient(input.trim().toLowerCase());
+          }}
+        >
+          <label>
+            Recipient email
+            <input
+              type="email"
+              placeholder="name@company.com"
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (!e.target.value) setRecipient("");
+              }}
+            />
+          </label>
+          <button>Search</button>
+        </form>
+      </div>
+      {sent.isPending ? <p role="status">Loading sent emails…</p> : null}
+      {sent.isError ? (
+        <p role="alert">
+          {sent.error.message}{" "}
+          <button onClick={() => void sent.refetch()}>Retry</button>
+        </p>
+      ) : null}
+      {messages.length > 0 && (
+        <div className="li-sent-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Recipient</th>
+                <th>Subject</th>
+                <th>Campaign</th>
+                <th>Sent</th>
+              </tr>
+            </thead>
+            <tbody>
+              {messages.map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    {m.name && m.name !== m.recipient && (
+                      <strong>{m.name}</strong>
+                    )}
+                    {m.recipient}
+                  </td>
+                  <td>
+                    {m.subject}
+                    <small>From {m.sender}</small>
+                  </td>
+                  <td>{m.campaign || "—"}</td>
+                  <td>{stamp(m.at, true)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {sent.isSuccess && !messages.length && !sent.hasNextPage && (
+        <p>No sent emails match this view.</p>
+      )}
+      {sent.hasNextPage && (
+        <button
+          className="li-sent-more"
+          disabled={sent.isFetchingNextPage}
+          onClick={() => void sent.fetchNextPage()}
+        >
+          {sent.isFetchingNextPage ? "Loading…" : "Load more"}
+        </button>
+      )}
+    </main>
+  );
+}
+export default function LeadInbox() {
+  const sent = new URLSearchParams(location.search).get("view") === "sent";
+  return (
+    <div className="li-workspace">
+      <nav aria-label="Inbox views" className="li-views">
+        <a aria-current={!sent ? "page" : undefined} href="/crm">
+          <Inbox size={16} />
+          Lead inbox
+        </a>
+        <a aria-current={sent ? "page" : undefined} href="/crm?view=sent">
+          <Send size={16} />
+          Sent emails
+        </a>
+      </nav>
+      {sent ? <SentEmails /> : <IncomingLeads />}
+    </div>
   );
 }

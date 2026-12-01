@@ -195,6 +195,14 @@ try {
   assert.equal(r.data.events.length, 4);
   assert.equal(r.data.campaigns.c1, "E-2 brokers");
   assert.equal(r.data.lead.source, "Website");
+  const phoneKey = "tel:3055550124";
+  const note = {
+    key: phoneKey,
+    id: randomUUID(),
+    body: "Follow up after the tour.",
+  };
+  assert.equal((await invoke("POST", "/notes", note)).status, 200);
+  assert.equal((await invoke("POST", "/notes", note)).status, 200);
   const linked = await invoke("POST", "/address", {
     key: "tel:3055550124",
     email: "caller@example.com",
@@ -210,6 +218,98 @@ try {
   });
   assert.equal(added.status, 201);
   assert.equal((await listLeads("Case Two", "LinkedIn")).leads.length, 1);
+  const card = await invoke("GET", "/card", { key: linked.data.key });
+  assert.equal(card.status, 200);
+  assert.deepEqual(
+    card.data.notes.map((n: any) => n.body),
+    [note.body],
+  );
+  await sql(
+    "update crm_clients set notes='Original CRM note',company_name='Fixture Realty' where id='c1'",
+  );
+  const existing = await invoke("GET", "/card", { key: "email:" + a });
+  assert(existing.data.notes.some((n: any) => n.body === "Original CRM note"));
+  assert(
+    existing.data.details.some((p: any) => p.company === "Fixture Realty"),
+  );
+  assert.equal(
+    (await invoke("GET", "/card", { key: added.data.key })).data.notes[0].body,
+    "LinkedIn DM",
+  );
+  const samples = [
+    ["Adam", "Stop.", "opt_out"],
+    ["Zoe", "No thanks.", "declined"],
+    ["Beth", "Please send me the brochure.", "interested"],
+    ["Chris", "I am out of office.", "automated"],
+    [
+      "Dee",
+      "Got the email.\n\nOn Friday, Jamie wrote:\n> Reply STOP to opt out.",
+      "needs_reply",
+    ],
+    ["Frank", "Hello", "dnc"],
+  ] as const;
+  for (const [name, body] of samples) {
+    await saveEvent({
+      ...ev,
+      id: "sample:" + name,
+      email: name.toLowerCase() + "@example.net",
+      name,
+      body,
+    });
+  }
+  await add("agent_dnc", { email: "frank@example.net" });
+  await saveEvent({
+    ...ev,
+    id: "out:adam",
+    email: "adam@example.net",
+    name: "Adam",
+    outgoing: true,
+    at: "2026-11-25T10:00:00Z",
+    body: "Historical outgoing message",
+  });
+  for (const [name, , status] of samples) {
+    assert.deepEqual(
+      (await listLeads(name, "Cold email", undefined, status)).leads.map(
+        (l) => l.name,
+      ),
+      [name],
+    );
+  }
+  assert.equal(
+    (await listLeads("Case Smith", "Website", undefined, "waiting")).leads
+      .length,
+    1,
+  );
+  const blocked = await invoke("POST", "/send", {
+    ...request,
+    key: "email:adam@example.net",
+    parent: "sample:Adam",
+    requestId: randomUUID(),
+  });
+  assert.equal(blocked.status, 409);
+  assert.match(blocked.data.message,/disabled/);
+  assert.equal(sends, 1);
+  for (let i = 0; i < 52; i++)
+    await saveEvent({
+      ...ev,
+      id: "tie:" + i,
+      email: "p" + i + "@example.net",
+      name: "Same name",
+      body: "Hello",
+    });
+  for (const sort of ["newest", "oldest", "name"] as const) {
+    const first = await listLeads("Same name", "", undefined, "", sort);
+    assert(first.next);
+    const second = await listLeads("Same name", "", first.next, "", sort);
+    assert.equal(
+      new Set([...first.leads, ...second.leads].map((l) => l.key)).size,
+      52,
+    );
+    assert.equal(second.leads.length, 2);
+  }
+  console.log(
+    "PASS: all seven statuses, sticky opt-out and send blocking, combined filters, paginated sorts, contact details and persistent notes.",
+  );
   console.log(
     "PASS: PostgreSQL timeline, original source, phone/email identity, sender, campaign, reply ID, outbound history, repeat-send guard, LinkedIn intake and search.",
   );

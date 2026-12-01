@@ -28,11 +28,22 @@ import {
 } from "lucide-react";
 import {
   sources,
+  leadStatuses,
+  statusLabels,
+  type LeadStatus,
+  type LeadSort,
+  type LeadCard,
   type Source,
   type InboxLead,
   type InboxEvent,
   type Conversation,
 } from "@shared/lead-inbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import "./lead-inbox.css";
 
 const icons = {
@@ -49,6 +60,7 @@ const base = "/api/crm/inbox";
 type Feed = {
   leads: InboxLead[];
   more: boolean;
+  next: { at: string; key: string; name: string } | null;
   status: {
     lastSync: string | null;
     warning: string | null;
@@ -85,6 +97,146 @@ function Badge({ source }: { source: Source }) {
       <Icon size={13} />
       {source}
     </span>
+  );
+}
+function StatusBadge({ status }: { status: LeadStatus }) {
+  return (
+    <span className="li-status" data-status={status}>
+      {statusLabels[status]}
+    </span>
+  );
+}
+function ContactCard({ lead, close }: { lead: InboxLead; close: () => void }) {
+  const qc = useQueryClient();
+  const [note, setNote] = useState("");
+  const [id, setId] = useState(() => crypto.randomUUID());
+  const queryKey = ["lead-card", lead.key];
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
+  const card = useQuery({
+    queryKey,
+    queryFn: () =>
+      api<LeadCard>(base + "/card?" + new URLSearchParams({ key: lead.key })),
+    staleTime: 0,
+  });
+  const save = useMutation({
+    mutationFn: () =>
+      api(base + "/notes", { key: lead.key, id, body: note.trim() }),
+    onSuccess: () => {
+      setNote("");
+      setId(crypto.randomUUID());
+      void qc.invalidateQueries({ queryKey });
+    },
+  });
+  const c = card.data;
+  const person = c?.lead || lead;
+  const name = person.name || person.email || person.phone || "Website visitor";
+  const fields: [string, string | undefined][] = [
+    ["Email", person.email],
+    [
+      "Phone",
+      person.phone || c?.details.find((p) => p.phone)?.phone || undefined,
+    ],
+    ["Source", person.source],
+    ["Campaign", c?.campaigns.join(", ")],
+    ["First seen", c ? stamp(c.firstSeen, true) : undefined],
+    ["Latest activity", stamp(person.at, true)],
+  ];
+  for (const [label, k] of [
+    ["Company", "company"],
+    ["Role", "role"],
+    ["Country", "country"],
+    ["LinkedIn", "linkedin"],
+    ["Investment", "investment"],
+    ["Timeline", "timeline"],
+  ] as const) {
+    const values = [
+      ...new Set(c?.details.map((p) => p[k]).filter(Boolean)),
+    ].join(" · ");
+    if (values) fields.push([label, values]);
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent
+        className="li-card"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          opener?.focus();
+        }}
+      >
+        <DialogDescription className="li-card-kicker">
+          Contact card
+        </DialogDescription>
+        <DialogTitle>{name}</DialogTitle>
+        <StatusBadge status={person.status} />
+        <dl>
+          {fields
+            .filter(([, v]) => v)
+            .map(([label, v]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+        </dl>
+        <h3>Notes</h3>
+        {card.isLoading ? (
+          <p>Loading contact details…</p>
+        ) : card.error ? (
+          <p role="alert">{card.error.message}</p>
+        ) : !c?.notes.length ? (
+          <p>No notes yet.</p>
+        ) : (
+          <ol>
+            {c.notes.map((n) => (
+              <li key={n.id}>
+                <small>
+                  {n.origin} · {stamp(n.at, true)}
+                </small>
+                <p>{n.body}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (note.trim() && !save.isPending) save.mutate();
+          }}
+        >
+          <label htmlFor="li-note">Add a team note</label>
+          <textarea
+            id="li-note"
+            rows={3}
+            disabled={save.isPending}
+            value={note}
+            maxLength={8000}
+            onChange={(e) => setNote(e.target.value)}
+            required
+          />
+          <div>
+            <span role="status">
+              {save.error?.message ||
+                (save.isSuccess && !note ? "Note saved." : "")}
+            </span>
+            <button
+              className="li-primary"
+              disabled={!note.trim() || save.isPending}
+            >
+              {save.isPending ? "Saving…" : "Save note"}
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 function ContactForm({
@@ -162,11 +314,13 @@ function Reader({
   goBack,
   changed,
   onLink,
+  showCard,
 }: {
   conv: Conversation;
   goBack: () => void;
   changed: () => void;
   onLink: (id: string) => void;
+  showCard: (lead: InboxLead) => void;
 }) {
   const { lead, events } = conv;
   const history = useRef<HTMLDivElement>(null);
@@ -216,17 +370,24 @@ function Reader({
   }
   return (
     <>
-      <header className="li-reader-head">
+      <header className="li-reader-head" data-status={lead.status}>
         <button className="li-back" onClick={goBack} aria-label="Back to leads">
           <ArrowLeft />
         </button>
         <div>
-          <h2>{lead.name || lead.email || lead.phone || "Website visitor"}</h2>
+          <h2>
+            <button className="li-name" onClick={() => showCard(lead)}>
+              {lead.name || lead.email || lead.phone || "Website visitor"}
+            </button>
+          </h2>
           <div className="li-meta">
             {[lead.email, lead.phone].filter(Boolean).join(" · ")}
           </div>
         </div>
-        <Badge source={lead.source} />
+        <div className="li-tags">
+          <StatusBadge status={lead.status} />
+          <Badge source={lead.source} />
+        </div>
       </header>
       {conv.warning && (
         <div className="li-alert" role="status">
@@ -362,6 +523,9 @@ export default function LeadInbox() {
       ? "Website"
       : "",
   );
+  const [statusFilter, setStatusFilter] = useState<LeadStatus | "">("");
+  const [sort, setSort] = useState<LeadSort>("newest");
+  const [profile, setProfile] = useState<InboxLead | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -372,17 +536,22 @@ export default function LeadInbox() {
     return () => clearTimeout(t);
   }, [search]);
   const feed = useInfiniteQuery({
-    queryKey: ["lead-inbox", source, q],
-    initialPageParam: null as { at: string; key: string } | null,
+    queryKey: ["lead-inbox", source, q, statusFilter, sort],
+    initialPageParam: null as { at: string; key: string; name: string } | null,
     queryFn: ({ pageParam }) =>
-      api<Feed>(base + "?" + new URLSearchParams({ source, q, ...pageParam })),
+      api<Feed>(
+        base +
+          "?" +
+          new URLSearchParams({
+            source,
+            q,
+            status: statusFilter,
+            sort,
+            ...pageParam,
+          }),
+      ),
     refetchInterval: 30000,
-    getNextPageParam: (page) => {
-      const last = page.leads.at(-1);
-      return page.more && last
-        ? { at: new Date(last.at).toISOString(), key: last.key }
-        : undefined;
-    },
+    getNextPageParam: (page) => page.next ?? undefined,
   });
   const leads = Array.from(
     new Map(
@@ -490,6 +659,36 @@ export default function LeadInbox() {
               placeholder="Search leads"
             />
           </div>
+          <div className="li-filters">
+            <label>
+              Status
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as LeadStatus | "");
+                  setSelected("");
+                }}
+              >
+                <option value="">All statuses</option>
+                {leadStatuses.map((v) => (
+                  <option key={v} value={v}>
+                    {statusLabels[v]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sort by
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as LeadSort)}
+              >
+                <option value="newest">Newest activity</option>
+                <option value="oldest">Oldest activity</option>
+                <option value="name">Name A–Z</option>
+              </select>
+            </label>
+          </div>
           <div className="li-mobile-tools">
             <select
               aria-label="Filter source"
@@ -527,28 +726,51 @@ export default function LeadInbox() {
             </p>
           ) : leads.length === 0 ? (
             <p className="li-pad">
-              {q
-                ? "No leads match your search."
+              {q || statusFilter
+                ? "No leads match these filters."
                 : "No incoming leads for this source yet."}
             </p>
           ) : (
             leads.map((l) => (
-              <button
+              <div
                 key={l.key}
+                data-status={l.status}
                 className={"li-row " + (selected === l.key ? "chosen" : "")}
-                onClick={() => setSelected(l.key)}
               >
                 <span className="li-rowtop">
-                  <b>{l.name || l.email || l.phone || "Website visitor"}</b>
+                  <button
+                    className="li-name"
+                    aria-label={
+                      "Open contact card for " +
+                      (l.name || l.email || l.phone || "Website visitor")
+                    }
+                    onClick={() => setProfile(l)}
+                  >
+                    {l.name || l.email || l.phone || "Website visitor"}
+                  </button>
                   <time>{stamp(l.at)}</time>
                 </span>
-                <span className="li-subject">{l.subject}</span>
+                <button
+                  className="li-open-thread"
+                  aria-label={
+                    "Open conversation with " +
+                    (l.name || l.email || l.phone || "Website visitor")
+                  }
+                  onClick={() => setSelected(l.key)}
+                >
+                  <span className="li-subject">
+                    {l.subject || "Conversation"}
+                  </span>
+                </button>
                 <span className="li-preview">
                   {l.outgoing ? "You · " : ""}
                   {l.preview}
                 </span>
-                <Badge source={l.source} />
-              </button>
+                <span className="li-tags">
+                  <StatusBadge status={l.status} />
+                  <Badge source={l.source} />
+                </span>
+              </div>
             ))
           )}
           {feed.hasNextPage && (
@@ -590,6 +812,7 @@ export default function LeadInbox() {
             conv={conv.data}
             changed={refresh}
             onLink={open}
+            showCard={setProfile}
             goBack={() => setSelected("")}
           />
         ) : (
@@ -599,6 +822,13 @@ export default function LeadInbox() {
           </div>
         )}
       </section>
+      {profile && (
+        <ContactCard
+          key={profile.key}
+          lead={profile}
+          close={() => setProfile(null)}
+        />
+      )}
       {connecting && (
         <div className="li-overlay">
           <dialog open className="li-modal" aria-labelledby="connect-title">

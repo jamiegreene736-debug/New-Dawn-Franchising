@@ -30,6 +30,9 @@ import {
   sources,
   leadStatuses,
   statusLabels,
+  leadTypes,
+  leadTypeLabels,
+  type LeadType,
   type LeadStatus,
   type LeadSort,
   type LeadCard,
@@ -140,6 +143,21 @@ function ContactCard({ lead, close }: { lead: InboxLead; close: () => void }) {
       void qc.invalidateQueries({ queryKey });
     },
   });
+  const tag = useMutation({
+    mutationFn: (leadType: LeadType) =>
+      api<{ leadType: LeadType }>(base + "/lead-type", {
+        key: lead.key,
+        leadType,
+      }),
+    onSuccess: ({ leadType }) => {
+      qc.setQueryData<LeadCard>(
+        queryKey,
+        (old) => old && { ...old, lead: { ...old.lead, leadType } },
+      );
+      void qc.invalidateQueries({ queryKey: ["lead-inbox"] });
+      void qc.invalidateQueries({ queryKey: ["lead-conversation", lead.key] });
+    },
+  });
   const c = card.data;
   const person = c?.lead || lead;
   const name = person.name || person.email || person.phone || "Website visitor";
@@ -186,6 +204,30 @@ function ContactCard({ lead, close }: { lead: InboxLead; close: () => void }) {
         </DialogDescription>
         <DialogTitle>{name}</DialogTitle>
         <StatusBadge lead={person} />
+        <label className="li-card-type">
+          Lead type
+          <select
+            disabled={!c || tag.isPending}
+            value={
+              tag.isPending ? tag.variables : person.leadType || "unassigned"
+            }
+            onChange={(e) => tag.mutate(e.target.value as LeadType)}
+          >
+            {leadTypes.map((t) => (
+              <option key={t} value={t}>
+                {leadTypeLabels[t]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="li-type-feedback" role="status">
+          {tag.error?.message ||
+            (tag.isPending
+              ? "Saving…"
+              : tag.isSuccess
+                ? "Lead type saved."
+                : "")}
+        </span>
         <dl>
           {fields
             .filter(([, v]) => v)
@@ -533,6 +575,7 @@ export default function LeadInbox() {
       : "",
   );
   const [statusFilter, setStatusFilter] = useState<LeadStatus | "">("");
+  const [typeFilter, setTypeFilter] = useState<LeadType | "">("");
   const [sort, setSort] = useState<LeadSort>("newest");
   const [profile, setProfile] = useState<InboxLead | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -545,7 +588,7 @@ export default function LeadInbox() {
     return () => clearTimeout(t);
   }, [search]);
   const feed = useInfiniteQuery({
-    queryKey: ["lead-inbox", source, q, statusFilter, sort],
+    queryKey: ["lead-inbox", source, q, statusFilter, typeFilter, sort],
     initialPageParam: null as { at: string; key: string; name: string } | null,
     queryFn: ({ pageParam }) =>
       api<Feed>(
@@ -555,6 +598,7 @@ export default function LeadInbox() {
             source,
             q,
             status: statusFilter,
+            leadType: typeFilter,
             sort,
             ...pageParam,
           }),
@@ -697,6 +741,23 @@ export default function LeadInbox() {
                 <option value="name">Name A–Z</option>
               </select>
             </label>
+            <label className="li-type-filter">
+              Lead type
+              <select
+                value={typeFilter}
+                onChange={(e) => {
+                  setTypeFilter(e.target.value as LeadType | "");
+                  setSelected("");
+                }}
+              >
+                <option value="">All lead types</option>
+                {leadTypes.map((t) => (
+                  <option key={t} value={t}>
+                    {leadTypeLabels[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <div className="li-mobile-tools">
             <select
@@ -735,7 +796,7 @@ export default function LeadInbox() {
             </p>
           ) : leads.length === 0 ? (
             <p className="li-pad">
-              {q || statusFilter
+              {q || statusFilter || typeFilter
                 ? "No leads match these filters."
                 : "No incoming leads for this source yet."}
             </p>
@@ -778,6 +839,11 @@ export default function LeadInbox() {
                 <span className="li-tags">
                   <StatusBadge lead={l} />
                   <Badge source={l.source} />
+                  {l.leadType && l.leadType !== "unassigned" && (
+                    <span className="li-badge">
+                      {leadTypeLabels[l.leadType]}
+                    </span>
+                  )}
                 </span>
               </div>
             ))

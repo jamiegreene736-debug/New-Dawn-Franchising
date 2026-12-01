@@ -24,6 +24,13 @@ export type InboxEvent = {
   campaign: string;
   messageId: string;
 };
+export const leadTypes = ["direct_client", "broker", "unassigned"] as const;
+export type LeadType = (typeof leadTypes)[number];
+export const leadTypeLabels: Record<LeadType, string> = {
+  direct_client: "Direct client",
+  broker: "Broker",
+  unassigned: "Unassigned",
+};
 export const leadStatuses = [
   "needs_reply",
   "interested",
@@ -51,6 +58,7 @@ export type InboxLead = Pick<
 > & {
   key: string;
   status: LeadStatus;
+  leadType: LeadType;
   preview: string;
   outgoing: boolean;
 };

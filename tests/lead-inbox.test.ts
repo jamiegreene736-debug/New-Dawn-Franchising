@@ -203,12 +203,44 @@ try {
   };
   assert.equal((await invoke("POST", "/notes", note)).status, 200);
   assert.equal((await invoke("POST", "/notes", note)).status, 200);
+  const setType = (key: string, leadType: string) =>
+    invoke("POST", "/lead-type", { key, leadType });
+  assert.equal((await readLead(phoneKey))?.lead.leadType, "unassigned");
+  assert.equal((await setType(phoneKey, "broker")).status, 200);
+  assert.equal((await setType(phoneKey, "unknown")).status, 400);
+  assert.equal((await setType("record:missing", "broker")).status, 404);
   const linked = await invoke("POST", "/address", {
     key: "tel:3055550124",
     email: "caller@example.com",
   });
   assert.equal(linked.data.key, "email:caller@example.com");
   assert.equal((await readLead(linked.data.key))?.lead.source, "Phone call");
+  assert.equal((await readLead(linked.data.key))?.lead.leadType, "broker");
+  const brokers = await invoke("GET", "", {
+    source: "Phone call",
+    status: "needs_reply",
+    sort: "oldest",
+    leadType: "broker",
+  });
+  assert.deepEqual(
+    brokers.data.leads.map((l: any) => l.key),
+    [linked.data.key],
+  );
+  assert.equal((await setType(linked.data.key, "direct_client")).status, 200);
+  assert.equal(
+    (await invoke("GET", "", { leadType: "broker" })).data.leads.length,
+    0,
+  );
+  assert.equal(
+    (await invoke("GET", "/card", { key: linked.data.key })).data.lead.leadType,
+    "direct_client",
+  );
+  assert.equal((await setType(linked.data.key, "unassigned")).status, 200);
+  assert(
+    (await invoke("GET", "", { leadType: "unassigned" })).data.leads.some(
+      (l: any) => l.key === linked.data.key,
+    ),
+  );
   const added = await invoke("POST", "/lead", {
     source: "LinkedIn",
     name: "Case Two",
@@ -287,7 +319,7 @@ try {
     requestId: randomUUID(),
   });
   assert.equal(blocked.status, 409);
-  assert.match(blocked.data.message,/disabled/);
+  assert.match(blocked.data.message, /disabled/);
   assert.equal(sends, 1);
   for (let i = 0; i < 52; i++)
     await saveEvent({

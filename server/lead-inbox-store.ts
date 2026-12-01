@@ -6,6 +6,7 @@ import type {
   Source,
   LeadStatus,
   LeadSort,
+  LeadType,
 } from "../shared/lead-inbox";
 
 let ready: Promise<void> | undefined;
@@ -23,6 +24,10 @@ export function prepareInbox() {
     CREATE INDEX IF NOT EXISTS lead_inbox_email ON lead_inbox_events(email, at);
     CREATE TABLE IF NOT EXISTS lead_inbox_signals (
       id text PRIMARY KEY, fingerprint text NOT NULL, signal text NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS lead_inbox_types (
+      event_id text PRIMARY KEY, lead_type text NOT NULL CHECK (lead_type IN ('direct_client','broker','unassigned')),
+      updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
     );
     CREATE TABLE IF NOT EXISTS lead_inbox_notes (
       id uuid PRIMARY KEY, event_id text NOT NULL, body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
@@ -139,8 +144,11 @@ const events =
     first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (t.phone<>'') DESC,t.at DESC,t.id) phone
   FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
   ORDER BY t.key,t.at DESC,t.id DESC
+), tagged AS (
+  SELECT DISTINCT ON (t.key) t.key, a.lead_type FROM lead_inbox_types a JOIN timeline t ON t.id=a.event_id
+    ORDER BY t.key,a.updated_at DESC,a.event_id
 ), summary AS (
-  SELECT r.*,lower(coalesce(nullif(name,''),nullif(email,''),nullif(phone,''),'Website visitor')) sort_name,
+  SELECT r.*,coalesce(tagged.lead_type,'unassigned') AS "leadType",lower(coalesce(nullif(name,''),nullif(email,''),nullif(phone,''),'Website visitor')) sort_name,
     CASE WHEN opted_out THEN 'opt_out'
       WHEN EXISTS (SELECT 1 FROM agent_dnc d WHERE
         (r.email<>'' AND (lower(d.email)=r.email OR lower(d.domain)=split_part(r.email,'@',2))) OR
@@ -148,7 +156,7 @@ const events =
       WHEN outgoing THEN 'waiting' WHEN latest_signal='declined' THEN 'declined'
       WHEN latest_signal='automated' THEN 'automated'
       WHEN latest_signal IN ('call_requested','information_requested') THEN 'interested'
-      ELSE 'needs_reply' END status FROM ranked r
+      ELSE 'needs_reply' END status FROM ranked r LEFT JOIN tagged USING(key)
 )`;
 
 // Cache classification by message content. Historical replies and changes from
@@ -191,6 +199,7 @@ export async function listLeads(
   cursor?: { at: string; key: string; name?: string },
   status: LeadStatus | "" = "",
   sort: LeadSort = "newest",
+  leadType: LeadType | "" = "",
 ) {
   await updateSignals();
   const byName = sort === "name";
@@ -203,7 +212,7 @@ export async function listLeads(
       `
     SELECT * FROM summary WHERE ($1='' OR source=$1) AND
       ($2='' OR position(lower($2) in lower(concat_ws(' ',name,email,phone,subject,preview)))>0)
-      AND ($5='' OR status=$5)
+      AND ($5='' OR status=$5) AND ($6='' OR "leadType"=$6)
       AND ($3::${cursorType} IS NULL OR (${column},key)${comparison}($3::${cursorType},$4))
       ORDER BY ${column} ${direction},key ${direction} LIMIT 51`,
     [
@@ -212,6 +221,7 @@ export async function listLeads(
       (byName ? cursor?.name : cursor?.at) ?? null,
       cursor?.key ?? "",
       status,
+      leadType,
     ],
   );
   const leads = rows.slice(0, 50);

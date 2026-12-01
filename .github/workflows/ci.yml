@@ -103,6 +103,8 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run test:unit
+      - name: Lead inbox integration
+        run: node --import tsx tests/lead-inbox.test.ts
       - run: npm run test:outreach-email
       - name: Campaign templates and permission integration
         env:

@@ -27,6 +27,7 @@ declare module "http" {
 
 declare module "express-session" {
   interface SessionData {
+    linkedinArrival?: boolean;
     brokerId?: string;
     adminId?: string;
   }

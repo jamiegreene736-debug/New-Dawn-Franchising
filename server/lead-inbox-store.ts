@@ -1,3 +1,4 @@
+import { directoryProfiles, inferredRole } from "./lead-directory-profiles";
 import { pool } from "./db";
 import { classifyReply } from "./outreach-signals";
 import type {
@@ -7,6 +8,8 @@ import type {
   LeadStatus,
   LeadSort,
   LeadType,
+  DirectoryContact,
+  ContactRole,
 } from "../shared/lead-inbox";
 
 let ready: Promise<void> | undefined;
@@ -42,6 +45,14 @@ export function prepareInbox() {
     CREATE TABLE IF NOT EXISTS lead_inbox_connection (
       singleton boolean PRIMARY KEY CHECK(singleton), encrypted bytea NOT NULL, iv bytea NOT NULL, tag bytea NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS directory_contact_roles (
+      event_id text PRIMARY KEY, role text NOT NULL, updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+    );
+    CREATE TABLE IF NOT EXISTS directory_instantly_leads (
+      id text PRIMARY KEY,email text NOT NULL,name text NOT NULL,phone text NOT NULL,company text NOT NULL,
+      title text NOT NULL,blocked boolean NOT NULL,created_at timestamptz NOT NULL,seen_at timestamptz NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS directory_instantly_email ON directory_instantly_leads(email);
     CREATE TABLE IF NOT EXISTS lead_inbox_addresses (identity text PRIMARY KEY, email text NOT NULL);
   `,
     )
@@ -80,7 +91,7 @@ export async function saveEvent(e: InboxEvent) {
 
 // Rows in the old prospect lists are invitations to do outreach. Only an actual
 // inquiry or an explicitly recorded inbound source earns a place in the inbox.
-const raw = `WITH raw AS (
+const rawRows = `
   SELECT id,source,name,email,phone,at,
     CASE WHEN id LIKE 'entry:%' AND subject=(source || ' inquiry') THEN 'Manual lead' ELSE subject END AS subject,
     body,outgoing,sender,thread,campaign,message_id FROM lead_inbox_events
@@ -119,25 +130,25 @@ const raw = `WITH raw AS (
       SELECT a.id,a.activity_type,a.metadata,a.created_at,concat_ws(' ',c.first_name,c.last_name),c.email,c.phone
       FROM contact_activities a JOIN contacts c ON c.id=a.contact_id WHERE a.activity_type IN ('sms_received','sms_sent','email_received')
     ) a WHERE NOT EXISTS (SELECT 1 FROM lead_inbox_events e WHERE e.id='sms:'||(a.meta->>'messageId'))
- )`;
-const events =
-  raw +
-  `, clean AS (
+ `;
+const raw = `WITH raw AS (${rawRows})`;
+const timeline = `, clean AS (
   SELECT id,source,coalesce(name,'') name,lower(trim(coalesce(email,''))) email,coalesce(phone,'') phone,at,
     coalesce(subject,'') subject,coalesce(body,'') body,outgoing,coalesce(sender,'') sender,thread,campaign,
     coalesce(message_id,'') AS "messageId",regexp_replace(regexp_replace(coalesce(phone,''),'[^0-9]','','g'),'^1([0-9]{10})$','\\1') digits FROM raw
 ), phones AS (
-  SELECT digits,min(email) email FROM clean WHERE digits<>'' AND email<>'' GROUP BY digits HAVING count(DISTINCT email)=1
+  SELECT digits,min(email) email FROM clean WHERE digits<>'' AND email<>'' AND id NOT LIKE 'dir:%' GROUP BY digits HAVING count(DISTINCT email)=1
 ), resolved AS (
   SELECT c.*,coalesce(nullif(c.email,''),a.email,p.email,'') address FROM clean c
   LEFT JOIN phones p USING(digits)
   LEFT JOIN lead_inbox_addresses a ON a.identity=CASE WHEN c.digits<>'' THEN 'tel:'||c.digits ELSE 'record:'||c.id END
 ), timeline AS (
   SELECT *,CASE WHEN address<>'' THEN 'email:'||address WHEN digits<>'' THEN 'tel:'||digits ELSE 'record:'||id END key FROM resolved
-), incoming AS (
+)`;
+const ranking = `, incoming AS (
   SELECT DISTINCT ON (t.key) t.key, CASE WHEN t.source='Email' AND t.thread<>'' AND EXISTS
     (SELECT 1 FROM lead_inbox_events e WHERE e.thread=t.thread AND e.email=t.email AND e.campaign<>'') THEN 'Cold email' ELSE t.source END source
-    FROM timeline t WHERE NOT t.outgoing ORDER BY t.key,t.at,t.id
+    FROM timeline t WHERE NOT t.outgoing ORDER BY t.key,(t.id LIKE 'dir:%'),t.at,t.id
 ), ranked AS (
   SELECT DISTINCT ON (t.key) t.key,t.address email,date_trunc('milliseconds',t.at) at,t.subject,t.outgoing,i.source,left(t.body,180) preview,
     sg.signal latest_signal,
@@ -145,9 +156,9 @@ const events =
     first_value(nullif(t.name,'')) OVER (PARTITION BY t.key ORDER BY (t.name<>'') DESC,t.at DESC,t.id) name,
     first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (t.phone<>'') DESC,t.at DESC,t.id) phone
   FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
-  ORDER BY t.key,t.at DESC,t.id DESC
+  ORDER BY t.key,(t.id LIKE 'dir:%'),t.at DESC,t.id DESC
 ), tagged AS (
-  SELECT DISTINCT ON (t.key) t.key, a.lead_type FROM lead_inbox_types a JOIN timeline t ON t.id=a.event_id
+  SELECT DISTINCT ON (t.key) t.key, a.lead_type FROM lead_inbox_types a JOIN timeline t ON a.event_id IN (t.id,'directory:'||t.key)
     ORDER BY t.key,a.updated_at DESC,a.event_id
 ), summary AS (
   SELECT r.*,coalesce(tagged.lead_type,'unassigned') AS "leadType",lower(coalesce(nullif(name,''),nullif(email,''),nullif(phone,''),'Website visitor')) sort_name,
@@ -160,6 +171,54 @@ const events =
       WHEN latest_signal IN ('call_requested','information_requested') THEN 'interested'
       ELSE 'needs_reply' END status FROM ranked r LEFT JOIN tagged USING(key)
 )`;
+
+const events = raw + timeline + ranking;
+function directoryTimeline(single: boolean) {
+  // Keep full historical inbox identities; only add profiles for the requested person on card reads.
+  const filter = single
+    ? `WHERE lower(trim(p.email))=substring($1 from 7) OR nullif(trim(p.email),'') IS NULL`
+    : "";
+  const profiles =
+    directoryProfiles +
+    `, profiles AS (SELECT * FROM all_profiles p ${filter})`;
+  return (
+    `WITH ${profiles}, raw AS (${rawRows}
+    UNION ALL SELECT p.id, CASE WHEN origin='Instantly' THEN 'Cold email' ELSE 'Other' END,
+      name,email,phone,at,'Contact profile','',false,'','','','' FROM profiles p)` +
+    timeline
+  );
+}
+const directoryGroups = (single: boolean) => `, grouped AS (
+  SELECT t.key, max(t.address) email, min(nullif(t.name,'')) FILTER (WHERE t.name<>t.email) AS name,
+    max(t.phone) phone, min(nullif(p.company,'')) company, string_agg(DISTINCT replace(p.evidence,'_',' '),' ') evidence,
+    array_agg(DISTINCT coalesce(p.origin,CASE WHEN t.id LIKE 'inst:%' THEN 'Instantly' ELSE 'CRM' END)) origins,
+    (array_agg(r.role ORDER BY r.updated_at DESC,r.event_id) FILTER (WHERE r.role IS NOT NULL))[1] AS override_role
+  FROM timeline t LEFT JOIN profiles p USING(id) LEFT JOIN directory_contact_roles r ON r.event_id IN (t.id,'directory:'||t.key)
+  ${single ? "WHERE t.key=$1" : ""} GROUP BY t.key
+), people AS (
+  SELECT key,email,coalesce(name,'') name,phone,coalesce(company,'') company,origins,coalesce(override_role,${inferredRole}) role FROM grouped
+)`;
+export async function listDirectory(
+  q: string,
+  role: ContactRole | "",
+  origin: string,
+  offset: number,
+) {
+  await prepareInbox();
+  const result = await pool.query<DirectoryContact & { total: number }>(
+    directoryTimeline(false) +
+      directoryGroups(false) +
+      `
+    SELECT *,count(*) OVER()::int total FROM people WHERE ($1='' OR position(lower($1) in lower(concat_ws(' ',name,email,phone,company)))>0)
+    AND ($2='' OR role=$2) AND ($3='' OR $3=ANY(origins))
+    ORDER BY lower(coalesce(nullif(name,''),nullif(email,''),phone)),key LIMIT 50 OFFSET $4`,
+    [q, role, origin, offset],
+  );
+  return {
+    contacts: result.rows.map(({ total, ...contact }) => contact),
+    total: result.rows[0]?.total || 0,
+  };
+}
 
 // Cache classification by message content. Historical replies and changes from
 // any connected mailbox follow the same intent policy as the send guard.
@@ -276,16 +335,81 @@ export async function listLeads(
 
 export async function readLead(key: string) {
   await updateSignals();
-  const { rows } = await pool.query<InboxEvent & { lead: InboxLead }>(
-    events +
+  const { rows } = await pool.query<
+    InboxEvent & {
+      lead: InboxLead;
+      company: string | null;
+      title: string | null;
+      note: string | null;
+      origin: string;
+      role: ContactRole;
+      suppressed: boolean;
+    }
+  >(
+    directoryTimeline(true) +
+      ranking +
+      directoryGroups(true) +
       `
-    SELECT t.id,t.source,t.name,t.address email,t.phone,t.at,t.subject,t.body,t.outgoing,t.sender,t.thread,t.campaign,t."messageId",
-      row_to_json(s) lead FROM timeline t JOIN summary s USING(key) WHERE t.key=$1 ORDER BY t.at,t.id`,
+    SELECT t.id,t.source,t.name,t.address email,t.phone,t.at,t.subject,t.outgoing,t.body,t.sender,t.thread,t.campaign,t."messageId",
+      row_to_json(s) lead,p.company,p.title,p.note,p.origin,people.role,
+      bool_or(coalesce(p.blocked,false)) OVER () suppressed
+      FROM timeline t JOIN summary s USING(key) JOIN people USING(key) LEFT JOIN profiles p ON p.id=t.id
+      WHERE t.key=$1 ORDER BY t.at,t.id`,
     [key],
   );
   if (!rows.length) return null;
+  const lead = rows[0].lead;
+  if (rows[0].suppressed && lead.status !== "opt_out") lead.status = "dnc";
+  const activity = rows.filter((r) => !r.id.startsWith("dir:"));
+  const visible = activity.length ? activity : rows.slice(0, 1);
   return {
-    lead: rows[0].lead,
-    events: rows.map(({ lead, ...event }) => event),
+    lead,
+    role: rows[0].role,
+    editAnchor:
+      !activity.length && key.startsWith("email:")
+        ? "directory:" + key
+        : visible[0].id,
+    anchors: [...rows.map((r) => r.id), "directory:" + key],
+    directoryProfiles: rows
+      .filter((r) => r.origin)
+      .map((r) => ({
+        id: r.id,
+        company: r.company,
+        role: r.title,
+        note: r.note,
+        origin: r.origin,
+        at: r.at,
+      })),
+    events: visible.map(
+      ({
+        id,
+        source,
+        name,
+        email,
+        phone,
+        at,
+        subject,
+        body,
+        outgoing,
+        sender,
+        thread,
+        campaign,
+        messageId,
+      }) => ({
+        id,
+        source,
+        name,
+        email,
+        phone,
+        at,
+        subject,
+        body,
+        outgoing,
+        sender,
+        thread,
+        campaign,
+        messageId,
+      }),
+    ),
   };
 }

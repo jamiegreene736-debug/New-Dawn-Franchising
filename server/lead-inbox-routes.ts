@@ -12,6 +12,7 @@ import {
 
 import {
   sources,
+  contactRoles,
   leadStatuses,
   leadTypes,
   leadSorts,
@@ -20,6 +21,7 @@ import {
 import {
   createManualLead,
   listLeads,
+  listDirectory,
   prepareInbox,
   readLead,
   saveEvent,
@@ -27,6 +29,8 @@ import {
 
 import {
   connectInstantly,
+  refreshDirectory,
+  directorySyncMessage,
   addressPattern,
   campaignName,
   listSentEmails,
@@ -163,6 +167,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
   const path = "/api/crm/inbox";
   const timer = setInterval(() => {
     void refreshFeed();
+    void refreshDirectory();
   }, 15000);
   timer.unref();
   app.get(
@@ -191,6 +196,41 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         leadType,
       );
       res.json({ ...list, status: feedStatus });
+    }),
+  );
+  app.get(
+    path + "/contacts",
+    auth,
+    guarded(async (req, res) => {
+      const { q, role, source, offset } = z
+        .object({
+          q: z.string().max(200).default(""),
+          role: z.enum(contactRoles).or(z.literal("")).default(""),
+          source: z.enum(["CRM", "Instantly", ""]).default(""),
+          offset: z.coerce.number().int().min(0).default(0),
+        })
+        .parse(req.query);
+      void refreshDirectory();
+      res.json({
+        ...(await listDirectory(q, role, source, offset)),
+        syncMessage: directorySyncMessage,
+      });
+    }),
+  );
+  app.post(
+    path + "/contact-role",
+    auth,
+    guarded(async (req, res) => {
+      const { key, role } = z
+        .object({ key: keyField, role: z.enum(contactRoles) })
+        .parse(req.body);
+      const contact = await readLead(key);
+      if (!contact) throw new InboxError(404, "Contact not found.");
+      await pool.query(
+        "INSERT INTO directory_contact_roles(event_id,role) VALUES($1,$2) ON CONFLICT(event_id) DO UPDATE SET role=excluded.role,updated_at=clock_timestamp()",
+        [contact.editAnchor, role],
+      );
+      res.json({ role });
     }),
   );
   app.get(
@@ -249,7 +289,12 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       if (!conv)
         throw new InboxError(404, "This lead is no longer in the inbox.");
       let warning = null;
-      if (conv.events.some((e) => e.id.startsWith("inst:"))) {
+      if (
+        conv.lead.email &&
+        conv.anchors.some(
+          (id) => id.startsWith("inst:") || id.startsWith("dir:inst:"),
+        )
+      ) {
         try {
           await hydrate(conv.lead.email);
           conv = (await readLead(key)) || conv;
@@ -267,7 +312,8 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         campaigns[id] = await campaignName(id);
       const blocked = ["opt_out", "dnc"].includes(conv.lead.status);
       res.json({
-        ...conv,
+        lead: conv.lead,
+        events: conv.events,
         warning,
         campaigns,
         sender: FRANCHISING_MAILBOX,
@@ -283,13 +329,13 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       const key = keyField.parse(req.query.key);
       const conv = await readLead(key);
       if (!conv) throw new InboxError(404, "Lead not found.");
-      const ids = conv.events.map((e) => e.id);
+      const ids = conv.anchors;
       const { email } = conv.lead;
       const profiles = await pool.query(
         `SELECT company_name company,profession role,country,linkedin_url linkedin,phone,investment_amount investment,NULL::text timeline,notes,created_at at,'CRM' origin,id FROM crm_clients
       WHERE ($1<>'' AND lower(trim(email))=$1) OR id IN (SELECT crm_client_id FROM phone_calls WHERE 'call:'||id=ANY($2::text[]))
       UNION ALL SELECT firm_name,job_title,country,linkedin_url,phone,NULL,NULL,notes,created_at,'Contact',id FROM contacts
-      WHERE ($1<>'' AND lower(trim(email))=$1) OR 'contact:'||id=ANY($2::text[])
+      WHERE ($1<>'' AND lower(trim(email))=$1) OR 'contact:'||id=ANY($2::text[]) OR 'dir:contact:'||id=ANY($2::text[])
       UNION ALL SELECT NULL,NULL,country,NULL,phone,capital_range,timeline,NULL,created_at,'Website',id FROM leads WHERE 'web:'||id=ANY($2::text[])`,
         [email, ids],
       );
@@ -305,6 +351,10 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
             at: p.at,
             origin: p.origin,
           });
+      for (const p of conv.directoryProfiles) {
+        if (p.note?.trim() && !notes.some((n) => n.body === p.note))
+          notes.push({ id: p.id, body: p.note, origin: p.origin, at: p.at });
+      }
       for (const e of conv.events)
         if (e.id.startsWith("entry:") && e.body.trim())
           notes.push({ id: e.id, body: e.body, at: e.at, origin: "Intake" });
@@ -315,9 +365,13 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         campaigns.push(await campaignName(id));
       res.json({
         lead: conv.lead,
+        role: conv.role,
+        directoryOrigins: [
+          ...new Set(conv.directoryProfiles.map((p) => p.origin)),
+        ],
         firstSeen: conv.events[0].at,
         campaigns,
-        details: profiles.rows.map(
+        details: [...profiles.rows, ...conv.directoryProfiles].map(
           ({
             company,
             role,
@@ -355,7 +409,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       await pool.query(
         `INSERT INTO lead_inbox_types(event_id,lead_type) VALUES($1,$2)
          ON CONFLICT(event_id) DO UPDATE SET lead_type=excluded.lead_type,updated_at=clock_timestamp()`,
-        [conv.events[0].id, leadType],
+        [conv.editAnchor, leadType],
       );
       res.json({ leadType });
     }),
@@ -376,7 +430,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       // Anchor the note to an event so linking a phone-only lead to an email keeps its notes.
       await pool.query(
         "INSERT INTO lead_inbox_notes(id,event_id,body) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING",
-        [id, conv.events[0].id, body],
+        [id, conv.editAnchor, body],
       );
       res.json({ saved: true });
     }),

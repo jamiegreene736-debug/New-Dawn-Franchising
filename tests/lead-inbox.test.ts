@@ -8,6 +8,7 @@ import { listLeads, readLead, saveEvent } from "../server/lead-inbox-store";
 import {
   fromInstantly,
   refreshFeed,
+  refreshDirectory,
   feedStatus,
 } from "../server/lead-inbox-instantly";
 import { registerLeadInbox } from "../server/lead-inbox-routes";
@@ -35,6 +36,11 @@ try {
     schema.crmClientActivities,
     schema.contactActivities,
     schema.agentDnc,
+    schema.prospects,
+    schema.brokers,
+    schema.agentLeads,
+    schema.partnerLeads,
+    schema.outreachLeads,
   ]) {
     const t = getTableConfig(table);
     await sql(
@@ -570,6 +576,125 @@ try {
   assert.equal(sends, 1);
   console.log(
     "PASS: franchising mailbox, From, Reply-To, signature, lead history, duplicate protection and reply threading.",
+  );
+  const priorFetch = global.fetch;
+  global.fetch = (async (url: string, opts: any) => {
+    if (!url.endsWith("/leads/list")) return priorFetch(url, opts);
+    const payload = JSON.parse(opts.body);
+    const item = {
+      id: "inst-only",
+      organization: org,
+      email: " SOLO@example.net ",
+      first_name: "Solo",
+      last_name: "Person",
+      company_name: "Sun Partners",
+      payload: { jobTitle: "Immigration Attorney" },
+      status: 1,
+      timestamp_created: t,
+    };
+    return Response.json(
+      payload.starting_after
+        ? {
+            items: [
+              { ...item, id: "dupe", email: a },
+              {
+                ...item,
+                id: "unsub",
+                email: "blocked@example.net",
+                status: -2,
+              },
+              { ...item, id: "foreign", organization: "other-org" },
+            ],
+          }
+        : { items: [item], next_starting_after: "page2" },
+    );
+  }) as any;
+  await refreshDirectory();
+  const directory = await invoke("GET", "/contacts", {
+    role: "Attorney",
+    source: "Instantly",
+  });
+  assert.equal(directory.status, 200);
+  assert.equal(directory.data.total, 3);
+  const both = directory.data.contacts.find((p: any) => p.email === a);
+  assert.deepEqual(both.origins.sort(), ["CRM", "Instantly"]);
+  const solo = "email:solo@example.net";
+  assert.equal(
+    (await invoke("GET", "/card", { key: solo })).data.role,
+    "Attorney",
+  );
+  assert.equal(
+    (
+      await invoke("POST", "/notes", {
+        id: randomUUID(),
+        key: solo,
+        body: "Discuss referral options",
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await invoke("POST", "/lead-type", { key: solo, leadType: "broker" }))
+      .status,
+    200,
+  );
+  assert.equal(
+    (await invoke("POST", "/contact-role", { key: solo, role: "Consultant" }))
+      .status,
+    200,
+  );
+  const edited = (await invoke("GET", "/card", { key: solo })).data;
+  assert.equal(edited.role, "Consultant");
+  assert.equal(edited.lead.leadType, "broker");
+  assert.ok(
+    edited.notes.some((n: any) => n.body === "Discuss referral options"),
+  );
+  assert.equal(
+    (
+      await invoke("GET", "/contacts", {
+        q: "solo@example.net",
+        role: "Attorney",
+      })
+    ).data.total,
+    0,
+  );
+  assert.equal(
+    (
+      await invoke("GET", "/contacts", {
+        q: "solo@example.net",
+        role: "Consultant",
+      })
+    ).data.total,
+    1,
+  );
+  assert.equal((await listLeads("solo@example.net", "")).leads.length, 0);
+  await saveEvent({
+    ...ev,
+    id: "inst:solo-reply",
+    name: "Solo",
+    email: "solo@example.net",
+    body: "Hello!",
+  });
+  assert.equal(
+    (await listLeads("solo@example.net", "")).leads[0].leadType,
+    "broker",
+  );
+  assert.equal(
+    (await invoke("GET", "/card", { key: solo })).data.role,
+    "Consultant",
+  );
+  assert.equal(
+    (
+      await invoke("POST", "/send", {
+        ...direct,
+        key: "email:blocked@example.net",
+        requestId: randomUUID(),
+      })
+    ).status,
+    409,
+  );
+  console.log(
+    "PASS: Instantly pagination, directory-only contacts, normalized email deduplication, role correction, source/role filters, contact notes and blocked sends.",
   );
 } finally {
   await conn.query("ROLLBACK");

@@ -24,6 +24,7 @@ import {
   addressPattern,
   campaignName,
   listSentEmails,
+  readSentEmail,
   sentCampaignSummary,
   feedStatus,
   hydrate,
@@ -193,6 +194,13 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         })
         .parse(req.query);
       res.json(await listSentEmails(kind, recipient, cursor));
+    }),
+  );
+  app.get(
+    path + "/sent-message",
+    auth,
+    guarded(async (req, res) => {
+      res.json(await readSentEmail(z.string().uuid().parse(req.query.id)));
     }),
   );
   app.get(

@@ -256,6 +256,33 @@ try {
     );
   }
   assert.equal((await invoke("GET", "/sent-summary", {})).data.sent, 73);
+  const detailId = randomUUID();
+  let sentDetail = {
+    ...raw,
+    id: detailId,
+    ue_type: 1,
+    body: { text: "Full campaign message", html: "" },
+  };
+  global.fetch = (async (url: string) => {
+    assert(new URL(url).pathname.endsWith("/emails/" + detailId));
+    return Response.json(sentDetail);
+  }) as any;
+  const openSent = () => invoke("GET", "/sent-message", { id: detailId });
+  assert.equal((await openSent()).data.body, "Full campaign message");
+  sentDetail = {
+    ...sentDetail,
+    ue_type: 3,
+    body: {
+      text: "",
+      html: "<div>Manual reply</div><div>Second paragraph</div>",
+    },
+  };
+  assert.match((await openSent()).data.body, /Manual reply\nSecond paragraph/);
+  sentDetail.ue_type = 2;
+  assert.equal((await openSent()).status, 404);
+  sentDetail.ue_type = 1;
+  sentDetail.organization_id = "other";
+  assert.equal((await openSent()).status, 404);
   global.fetch = originalFetch;
   const phoneKey = "tel:3055550124";
   const note = {

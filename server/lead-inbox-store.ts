@@ -217,7 +217,7 @@ export async function listDirectory(
     directoryTimeline(false) +
       directoryGroups(false) +
       `
-    , targets AS (SELECT *,count(*) OVER()::int total FROM people WHERE ($1='' OR position(lower($1) in lower(concat_ws(' ',name,email,phone,company)))>0)
+    , targets AS (SELECT *,count(*) OVER()::int total FROM people WHERE ($1='' OR position(lower($1) in lower(concat_ws(' ',name,email,phone,company)))>0 OR key='tel:'||$1)
     AND ($2='' OR role=$2) AND ($3='' OR $3=ANY(origins))
     ORDER BY lower(coalesce(nullif(name,''),nullif(email,''),phone)),key LIMIT 50 OFFSET $4)
     ${contactActivity}, latest AS (SELECT DISTINCT ON (key) key,id,at,channel FROM activity ORDER BY key,at DESC,id)

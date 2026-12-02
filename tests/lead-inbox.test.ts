@@ -635,6 +635,18 @@ try {
   });
   assert.equal(directory.status, 200);
   assert.equal(directory.data.total, 3);
+  const directoryMatch = await invoke("GET", "/contacts", {
+    q: intake.email,
+    source: "CRM",
+  });
+  assert.deepEqual(
+    directoryMatch.data.contacts.map((c: { key: string }) => c.key),
+    [manual.data.key],
+  );
+  assert.equal(
+    (await listLeads(intake.email, "")).leads[0].key,
+    manual.data.key,
+  );
   const both = directory.data.contacts.find((p: any) => p.email === a);
   assert.deepEqual(both.origins.sort(), ["CRM", "Instantly"]);
   const solo = "email:solo@example.net";

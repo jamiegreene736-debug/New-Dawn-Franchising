@@ -421,6 +421,7 @@
   overflow: auto;
 }
 .li-modal form,
+.li-modal label,
 .li-app label {
   display: grid;
   gap: 6px;
@@ -431,6 +432,9 @@
 .li-app label {
   font-size: 14px;
 }
+.li-modal label input,
+.li-modal label select,
+.li-modal label textarea,
 .li-app label input,
 .li-app label select,
 .li-app label textarea,
@@ -878,6 +882,23 @@
   margin: 0;
 }
 .li-last-contact {
+  color: #174cae;
+  text-decoration: underline;
+}
+
+.li-sent button.li-add-contact {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #235ed5;
+  color: white;
+}
+.li-save-confirmation {
+  margin: 12px 0;
+}
+.li-save-confirmation a,
+.li-directory-link {
   color: #174cae;
   text-decoration: underline;
 }

@@ -997,7 +997,77 @@ function IncomingLeads() {
   );
 }
 
+type SentMessage = SentPage["messages"][number];
+function SentMessageDialog({
+  message,
+  close,
+  opener,
+}: {
+  message: SentMessage;
+  close: () => void;
+  opener: HTMLButtonElement | null;
+}) {
+  const detail = useQuery({
+    queryKey: ["sent-message", message.id],
+    queryFn: () =>
+      api<{ body: string }>(
+        base + "/sent-message?" + new URLSearchParams({ id: message.id }),
+      ),
+    retry: false,
+    staleTime: 300000,
+  });
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent
+        className="li-card li-sent-dialog"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          opener?.focus();
+        }}
+      >
+        <DialogTitle>{message.subject}</DialogTitle>
+        <DialogDescription>Sent {stamp(message.at, true)}</DialogDescription>
+        <dl>
+          <div>
+            <dt>From</dt>
+            <dd>{message.sender}</dd>
+          </div>
+          <div>
+            <dt>To</dt>
+            <dd>{message.recipient}</dd>
+          </div>
+          {message.campaign && (
+            <div>
+              <dt>Campaign</dt>
+              <dd>{message.campaign}</dd>
+            </div>
+          )}
+        </dl>
+        {detail.isPending ? (
+          <p role="status">Loading message…</p>
+        ) : detail.isError ? (
+          <div role="alert">
+            {detail.error.message}{" "}
+            <button onClick={() => void detail.refetch()}>Retry</button>
+          </div>
+        ) : (
+          <div className="li-sent-body">
+            {detail.data.body ||
+              "Instantly returned no message text for this email."}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 function SentEmails() {
+  const [selected, setSelected] = useState<SentMessage | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const [kind, setKind] = useState("sent");
   const [input, setInput] = useState("");
   const [recipient, setRecipient] = useState("");
@@ -1105,7 +1175,13 @@ function SentEmails() {
             </thead>
             <tbody>
               {messages.map((m) => (
-                <tr key={m.id}>
+                <tr
+                  key={m.id}
+                  onClick={(e) => {
+                    opener.current = e.currentTarget.querySelector("button");
+                    setSelected(m);
+                  }}
+                >
                   <td>
                     {m.name && m.name !== m.recipient && (
                       <strong>{m.name}</strong>
@@ -1113,7 +1189,13 @@ function SentEmails() {
                     {m.recipient}
                   </td>
                   <td>
-                    {m.subject}
+                    <button
+                      type="button"
+                      className="li-sent-subject"
+                      aria-haspopup="dialog"
+                    >
+                      {m.subject}
+                    </button>
                     <small>From {m.sender}</small>
                   </td>
                   <td>{m.campaign || "—"}</td>
@@ -1126,6 +1208,14 @@ function SentEmails() {
       )}
       {sent.isSuccess && !messages.length && !sent.hasNextPage && (
         <p>No sent emails match this view.</p>
+      )}
+      {selected && (
+        <SentMessageDialog
+          key={selected.id}
+          message={selected}
+          opener={opener.current}
+          close={() => setSelected(null)}
+        />
       )}
       {sent.hasNextPage && (
         <button

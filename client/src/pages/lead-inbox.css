@@ -825,3 +825,35 @@
 .li-sent-more {
   margin-top: 12px;
 }
+
+.li-sent-table tbody tr {
+  cursor: pointer;
+}
+.li-sent-table tbody tr:hover,
+.li-sent-table tbody tr:focus-within {
+  background: #f3f6fb;
+}
+.li-sent .li-sent-subject {
+  padding: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: #174cae;
+}
+.li-sent-subject:hover,
+.li-sent-subject:focus-visible {
+  text-decoration: underline;
+}
+.li-card.li-sent-dialog {
+  width: min(680px, 94vw);
+  max-width: 680px;
+}
+.li-sent-dialog h2 {
+  padding-right: 24px;
+  overflow-wrap: anywhere;
+}
+.li-sent-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}

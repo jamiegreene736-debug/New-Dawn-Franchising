@@ -364,6 +364,21 @@ export async function listSentEmails(
   };
 }
 
+export async function readSentEmail(id: string) {
+  const org = await workspace();
+  const email = await request<Email>("/emails/" + encodeURIComponent(id));
+  if (
+    email.id !== id ||
+    email.organization_id !== org ||
+    ![1, 3].includes(email.ue_type)
+  ) {
+    throw new InboxError(404, "This sent email is unavailable.");
+  }
+  return {
+    body: email.body?.text?.trim() || htmlToPlainText(email.body?.html || ""),
+  };
+}
+
 export async function sentCampaignSummary() {
   await workspace();
   const end = new Date();

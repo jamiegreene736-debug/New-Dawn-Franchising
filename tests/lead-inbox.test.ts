@@ -514,7 +514,8 @@ try {
         messages.push(mail);
         assert.match(mail.from, /<franchising@newdawnfranchising\.com>$/);
         assert.equal(mail.replyTo, mailbox);
-        assert.ok(mail.html.includes("mailto:" + mailbox));
+        if (messages.length === 1)
+          assert.ok(mail.html.includes("mailto:" + mailbox));
         assert.equal(mail.to, a);
         return { accepted: [a], messageId: mail.messageId };
       },
@@ -542,6 +543,8 @@ try {
       await invoke("POST", "/send", {
         ...direct,
         parent: delivered.id,
+        hasTemplateSignature: true,
+        text: "Hi Case,\n\nCan we talk?\n\nDylan\nNew Dawn Franchising\n(346) 597-9994",
         requestId: randomUUID(),
       })
     ).status,
@@ -549,6 +552,9 @@ try {
   );
   assert.equal(messages.length, 2);
   assert.equal(messages[1].inReplyTo, messages[0].messageId);
+  assert.equal(messages[1].html.split("(346) 597-9994").length, 2);
+  assert.ok(messages[1].html.includes("Dylan<br>New Dawn Franchising"));
+  assert.ok(messages[1].html.includes("Unsubscribe"));
   assert.equal(sends, 1);
   console.log(
     "PASS: franchising mailbox, From, Reply-To, signature, lead history, duplicate protection and reply threading.",

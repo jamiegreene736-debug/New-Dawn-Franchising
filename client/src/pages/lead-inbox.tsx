@@ -303,6 +303,20 @@ function ContactCard({
             </button>
           </div>
         </form>
+        {!("origins" in lead) && (
+          <a
+            className="li-directory-link"
+            href={
+              "/crm?" +
+              new URLSearchParams({
+                view: "contacts",
+                q: person.email || person.phone || person.name,
+              })
+            }
+          >
+            View in Contacts
+          </a>
+        )}
         {"status" in person && <StatusBadge lead={person} />}
         {person.email &&
           "status" in person &&
@@ -371,6 +385,7 @@ function ContactCard({
   );
 }
 function ContactForm({
+  kind = "lead",
   close,
   source,
   leadType,
@@ -379,14 +394,26 @@ function ContactForm({
   close: () => void;
   source: Source | "";
   leadType: LeadType | "";
+  kind?: "contact" | "lead";
   done: (key: string) => void;
 }) {
+  const qc = useQueryClient();
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
   const add = useMutation({
     mutationFn: (values: Record<string, FormDataEntryValue>) =>
       api<{ key: string }>(base + "/lead", { ...values, requestId }),
-    onSuccess: (r) => done(r.key),
+    onSuccess: ({ key }) => {
+      for (const queryKey of [
+        ["contact-directory"],
+        ["lead-inbox"],
+        ["lead-card", key],
+        ["lead-conversation", key],
+      ]) {
+        void qc.invalidateQueries({ queryKey });
+      }
+      done(key);
+    },
     onError: (e) => setError(e.message),
   });
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -394,7 +421,7 @@ function ContactForm({
     if (add.isPending) return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
     if (!String(values.email).trim() && !String(values.phone).trim()) {
-      setError("Enter an email or phone number so you can reach this lead.");
+      setError("Enter an email or phone number so you can reach this person.");
       e.currentTarget
         .querySelector<HTMLInputElement>('[name="email"]')
         ?.focus();
@@ -414,7 +441,7 @@ function ContactForm({
     >
       <form onSubmit={submit}>
         <header>
-          <h2 id="add-title">New lead</h2>
+          <h2 id="add-title">New {kind}</h2>
           <button type="button" aria-label="Close" onClick={close}>
             <X size={18} />
           </button>
@@ -430,7 +457,9 @@ function ContactForm({
               Choose a source
             </option>
             {sources.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>
+                {s === "Other" ? "Manual entry" : s}
+              </option>
             ))}
           </select>
         </label>
@@ -458,7 +487,7 @@ function ContactForm({
         </label>
         {error && <p role="alert">{error}</p>}
         <button className="li-primary" disabled={add.isPending}>
-          {add.isPending ? "Saving…" : "Save lead"}
+          {add.isPending ? "Saving…" : "Save " + kind}
         </button>
       </form>
     </dialog>
@@ -1459,8 +1488,12 @@ function ContactActivityDialog({
   );
 }
 function Contacts() {
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [savedKey, setSavedKey] = useState("");
+  const [search, setSearch] = useState(
+    () => new URLSearchParams(location.search).get("q") || "",
+  );
+  const [q, setQ] = useState(search);
   const [role, setRole] = useState<string>(
     () =>
       contactRoles.find(
@@ -1507,6 +1540,13 @@ function Contacts() {
     <main className="li-sent">
       <header>
         <h1>Contacts</h1>
+        <button
+          className="li-primary li-add-contact"
+          onClick={() => setAdding(true)}
+        >
+          <Plus size={16} />
+          Add contact
+        </button>
       </header>
       <p className="li-sent-total" aria-live="polite">
         {first
@@ -1546,6 +1586,33 @@ function Contacts() {
           </select>
         </label>
       </div>
+      {savedKey && (
+        <p role="status" className="li-save-confirmation">
+          Contact saved.{" "}
+          <a href={"/crm?" + new URLSearchParams({ contact: savedKey })}>
+            Open in Lead Inbox
+          </a>
+        </p>
+      )}
+      {adding && (
+        <div className="li-overlay">
+          <ContactForm
+            kind="contact"
+            source="Other"
+            leadType=""
+            close={() => setAdding(false)}
+            done={(key) => {
+              const lookup = key.slice(key.indexOf(":") + 1);
+              setAdding(false);
+              setSearch(lookup);
+              setQ(lookup);
+              setRole("");
+              setSource("");
+              setSavedKey(key);
+            }}
+          />
+        </div>
+      )}
       {first?.syncMessage && <p role="status">{first.syncMessage}</p>}
       {directory.error && (
         <p role="alert">

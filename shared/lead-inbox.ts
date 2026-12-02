@@ -80,6 +80,7 @@ export type LeadCard = {
   campaigns: string[];
   details: {
     company: string | null;
+    address: string | null;
     role: string | null;
     country: string | null;
     linkedin: string | null;
@@ -120,6 +121,7 @@ export type DirectoryContact = Pick<
   company: string;
   role: ContactRole;
   origins: string[];
+  lastContact: { id: string; at: string; channel: string } | null;
 };
 export type DirectoryPage = {
   contacts: DirectoryContact[];

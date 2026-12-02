@@ -1,3 +1,5 @@
+import { contactActivity } from "./directory-contact-activity";
+import { htmlToPlainText } from "./unsubscribe-service";
 import { directoryProfiles, inferredRole } from "./lead-directory-profiles";
 import { pool } from "./db";
 import { classifyReply } from "./outreach-signals";
@@ -45,6 +47,10 @@ export function prepareInbox() {
     CREATE TABLE IF NOT EXISTS lead_inbox_connection (
       singleton boolean PRIMARY KEY CHECK(singleton), encrypted bytea NOT NULL, iv bytea NOT NULL, tag bytea NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS directory_campaign_emails (
+      id text PRIMARY KEY,email text NOT NULL,at timestamptz NOT NULL,subject text NOT NULL,body text NOT NULL,sender text NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS directory_campaign_recipient ON directory_campaign_emails(email,at DESC);
     CREATE TABLE IF NOT EXISTS directory_contact_roles (
       event_id text PRIMARY KEY, role text NOT NULL, updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
     );
@@ -52,6 +58,7 @@ export function prepareInbox() {
       id text PRIMARY KEY,email text NOT NULL,name text NOT NULL,phone text NOT NULL,company text NOT NULL,
       title text NOT NULL,blocked boolean NOT NULL,created_at timestamptz NOT NULL,seen_at timestamptz NOT NULL
     );
+    ALTER TABLE directory_instantly_leads ADD COLUMN IF NOT EXISTS address text;
     CREATE INDEX IF NOT EXISTS directory_instantly_email ON directory_instantly_leads(email);
     CREATE TABLE IF NOT EXISTS lead_inbox_addresses (identity text PRIMARY KEY, email text NOT NULL);
   `,
@@ -104,13 +111,14 @@ const rawRows = `
   SELECT 'call:'||p.id,'Phone call',coalesce(c.full_name,p.caller_name),c.email,
     CASE WHEN p.direction IN ('inbound','incoming') THEN p.from_number ELSE p.to_number END,
     coalesce(p.openphone_created_at,p.synced_at),concat_ws(' · ','Phone call',p.status),
-    coalesce(p.voicemail_transcript,p.ai_summary,p.transcript_text,''),p.direction NOT IN ('inbound','incoming'),'','','',''
+    coalesce(p.voicemail_transcript,p.ai_summary,p.transcript_text,''),p.direction IN ('outbound','outgoing'),'','','',''
     FROM phone_calls p LEFT JOIN crm_clients c ON c.id=p.crm_client_id
   UNION ALL
   SELECT 'mail:'||m.id,'Email',c.full_name,c.email,c.phone,m.sent_at,m.subject,
     coalesce(nullif(m.body_text,''),regexp_replace(m.body_html,'<[^>]*>',' ','g')),
     m.direction<>'inbound',CASE WHEN m.direction='inbound' THEN m.to_email ELSE m.from_email END,'','',m.message_id
     FROM crm_direct_emails m JOIN crm_clients c ON c.id=m.client_id
+    WHERE m.direction='inbound' OR coalesce(m.status,'sent') NOT IN ('failed','draft','pending','scheduled','bounced')
   UNION ALL
   SELECT 'profile:'||id,CASE WHEN lower(lead_source) LIKE '%linkedin%' THEN 'LinkedIn' ELSE 'Referral' END,
     full_name,email,phone,created_at,lead_source,notes,false,'','','','' FROM crm_clients
@@ -120,9 +128,9 @@ const rawRows = `
     FROM contacts WHERE lower(source) IN ('linkedin inquiry','linkedin inbound','linkedin referral')
   UNION ALL
   SELECT 'activity:'||a.id,CASE WHEN a.kind='email_received' THEN 'Email' ELSE 'Text' END,
-    a.name,a.email,coalesce(nullif(a.phone,''),a.meta->>'from'),a.at,
+    a.name,a.email,coalesce(nullif(a.phone,''),CASE WHEN a.kind='sms_sent' THEN a.meta->>'to' ELSE a.meta->>'from' END),a.at,
     coalesce(a.meta->>'subject','Text message'),coalesce(a.meta->>'replyText',a.meta->>'message',a.meta->>'body',''),
-    a.kind='sms_sent',coalesce(a.meta->>'to',''),'','',a.meta->>'messageId'
+    a.kind='sms_sent',coalesce(CASE WHEN a.kind='sms_sent' THEN a.meta->>'from' ELSE a.meta->>'to' END,''),'','',a.meta->>'messageId'
     FROM (
       SELECT a.id,a.activity_type kind,a.metadata meta,a.created_at at,c.full_name name,c.email,c.phone
       FROM crm_client_activities a JOIN crm_clients c ON c.id=a.client_id WHERE a.activity_type IN ('sms_received','sms_sent')
@@ -209,14 +217,34 @@ export async function listDirectory(
     directoryTimeline(false) +
       directoryGroups(false) +
       `
-    SELECT *,count(*) OVER()::int total FROM people WHERE ($1='' OR position(lower($1) in lower(concat_ws(' ',name,email,phone,company)))>0)
+    , targets AS (SELECT *,count(*) OVER()::int total FROM people WHERE ($1='' OR position(lower($1) in lower(concat_ws(' ',name,email,phone,company)))>0)
     AND ($2='' OR role=$2) AND ($3='' OR $3=ANY(origins))
-    ORDER BY lower(coalesce(nullif(name,''),nullif(email,''),phone)),key LIMIT 50 OFFSET $4`,
+    ORDER BY lower(coalesce(nullif(name,''),nullif(email,''),phone)),key LIMIT 50 OFFSET $4)
+    ${contactActivity}, latest AS (SELECT DISTINCT ON (key) key,id,at,channel FROM activity ORDER BY key,at DESC,id)
+    SELECT targets.*, CASE WHEN latest.id IS NOT NULL THEN json_build_object('id',latest.id,'at',latest.at,'channel',latest.channel) END AS "lastContact"
+    FROM targets LEFT JOIN latest USING(key) ORDER BY lower(coalesce(nullif(name,''),nullif(email,''),phone)),key`,
     [q, role, origin, offset],
   );
   return {
     contacts: result.rows.map(({ total, ...contact }) => contact),
     total: result.rows[0]?.total || 0,
+  };
+}
+
+export async function readDirectoryActivity(key: string, id: string) {
+  await prepareInbox();
+  const { rows } = await pool.query(
+    directoryTimeline(true) +
+      `, targets AS (SELECT $1::text key)` +
+      contactActivity +
+      `SELECT id,at,channel,subject,body,sender,recipient,is_html FROM activity WHERE key=$1 AND id=$2 LIMIT 1`,
+    [key, id],
+  );
+  if (!rows.length) return null;
+  const { is_html, body, ...record } = rows[0];
+  return {
+    ...record,
+    body: is_html ? htmlToPlainText(body || "") : body || "",
   };
 }
 
@@ -339,6 +367,7 @@ export async function readLead(key: string) {
     InboxEvent & {
       lead: InboxLead;
       company: string | null;
+      address: string | null;
       title: string | null;
       note: string | null;
       origin: string;
@@ -351,7 +380,7 @@ export async function readLead(key: string) {
       directoryGroups(true) +
       `
     SELECT t.id,t.source,t.name,t.address email,t.phone,t.at,t.subject,t.outgoing,t.body,t.sender,t.thread,t.campaign,t."messageId",
-      row_to_json(s) lead,p.company,p.title,p.note,p.origin,people.role,
+      row_to_json(s) lead,p.company,p.title,p.note,p.origin,p.address,people.role,
       bool_or(coalesce(p.blocked,false)) OVER () suppressed
       FROM timeline t JOIN summary s USING(key) JOIN people USING(key) LEFT JOIN profiles p ON p.id=t.id
       WHERE t.key=$1 ORDER BY t.at,t.id`,
@@ -375,6 +404,8 @@ export async function readLead(key: string) {
       .map((r) => ({
         id: r.id,
         company: r.company,
+        phone: r.phone,
+        address: r.address,
         role: r.title,
         note: r.note,
         origin: r.origin,

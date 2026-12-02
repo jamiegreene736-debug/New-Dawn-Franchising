@@ -81,7 +81,9 @@ export async function saveEvent(e: InboxEvent) {
 // Rows in the old prospect lists are invitations to do outreach. Only an actual
 // inquiry or an explicitly recorded inbound source earns a place in the inbox.
 const raw = `WITH raw AS (
-  SELECT id,source,name,email,phone,at,subject,body,outgoing,sender,thread,campaign,message_id FROM lead_inbox_events
+  SELECT id,source,name,email,phone,at,
+    CASE WHEN id LIKE 'entry:%' AND subject=(source || ' inquiry') THEN 'Manual lead' ELSE subject END AS subject,
+    body,outgoing,sender,thread,campaign,message_id FROM lead_inbox_events
   UNION ALL
   SELECT 'web:'||id,'Website',full_name,CASE WHEN lower(email)='chat-widget@newdawnfranchising.com' THEN '' ELSE email END,
     phone,created_at,'Website inquiry',message,false,'','','','' FROM leads
@@ -215,7 +217,7 @@ export async function createManualLead(
       input.email,
       input.phone,
       input.source,
-      input.source + " inquiry",
+      "Manual lead",
       input.note,
       input.leadType,
     ],

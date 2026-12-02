@@ -48,6 +48,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { leadEmailTemplates, templateBody } from "./lead-email-templates";
 import "./lead-inbox.css";
 
 const icons = {
@@ -432,7 +433,9 @@ function Reader({
   }, [lead.key, events.length]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [body, setBody] = useState("");
-  const [subject, setSubject] = useState("Your New Dawn Franchising inquiry");
+  const defaultSubject = "Your New Dawn Franchising inquiry";
+  const [subject, setSubject] = useState(defaultSubject);
+  const [templateLabel, setTemplateLabel] = useState("");
   const [id, setId] = useState(() => crypto.randomUUID());
   const [notice, setNotice] = useState("");
   const [addr, setAddr] = useState("");
@@ -454,12 +457,15 @@ function Reader({
         parent: parent?.id || null,
         subject: parent?.subject || subject,
         text: body,
+        hasTemplateSignature: !!templateLabel,
         requestId: id,
       }),
     onSuccess: () => {
       setBody("");
       setId(crypto.randomUUID());
       setNotice("Email sent.");
+      setTemplateLabel("");
+      setSubject(defaultSubject);
       setChosen(null);
       changed();
     },
@@ -469,6 +475,29 @@ function Reader({
       api<{ key: string }>(base + "/address", { key: lead.key, email: addr }),
     onSuccess: (r) => onLink(r.key),
   });
+  function applyTemplate(label: string) {
+    const next = leadEmailTemplates.find((t) => t.label === label);
+    const previous = leadEmailTemplates.find((t) => t.label === templateLabel);
+    const editedBody =
+      body.trim() &&
+      (!previous || body !== templateBody(previous.message, lead.name));
+    const editedSubject =
+      !parent && subject !== (previous?.subject ?? defaultSubject);
+    if (
+      (editedBody || editedSubject) &&
+      !window.confirm(
+        next
+          ? "Replace your draft with the selected template?"
+          : "Clear your draft and start a new message?",
+      )
+    )
+      return;
+    setTemplateLabel(label);
+    setBody(next ? templateBody(next.message, lead.name) : "");
+    if (!parent) setSubject(next?.subject ?? defaultSubject);
+    setNotice("");
+    messageInput.current?.focus();
+  }
   function target(e: InboxEvent) {
     setChosen(e.id);
     setNotice("");
@@ -599,6 +628,19 @@ function Reader({
             <div className="li-meta">
               From {parent && instantlyReply ? parent.sender : conv.sender}
             </div>
+            <label className="li-template">
+              Email template
+              <select
+                value={templateLabel}
+                disabled={send.isPending}
+                onChange={(e) => applyTemplate(e.target.value)}
+              >
+                <option value="">Write your own</option>
+                {leadEmailTemplates.map((t) => (
+                  <option key={t.label}>{t.label}</option>
+                ))}
+              </select>
+            </label>
             {senderUnavailable && (
               <p role="status">
                 Connect the franchising mailbox before sending.

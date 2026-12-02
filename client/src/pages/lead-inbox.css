@@ -337,6 +337,19 @@
 .li-compose .li-meta {
   margin: 4px 0;
 }
+.li-compose .li-template {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.li-template select {
+  max-width: 100%;
+  border: 1px solid #c9d3e3;
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: white;
+}
 .li-compose textarea {
   width: 100%;
   border: 0;

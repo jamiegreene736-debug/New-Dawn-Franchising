@@ -4,6 +4,7 @@ import { z } from "zod";
 import { pool } from "./db";
 import {
   FRANCHISING_MAILBOX,
+  SIGNATURE_SENTINEL,
   getSenderPassword,
   getSenderProfile,
   sendEmailFromSender,
@@ -446,6 +447,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
             .max(400)
             .regex(/^[^\r\n]+$/),
           text: z.string().trim().min(1).max(50000),
+          hasTemplateSignature: z.boolean().optional(),
           requestId: z.string().uuid(),
         })
         .parse(req.body);
@@ -478,8 +480,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
           "Connect the franchising mailbox before sending.",
         );
       const subject = parent ? replySubject(parent.subject) : input.subject;
+      const content = [input.key, input.parent, subject, input.text];
+      if (input.hasTemplateSignature && !instant)
+        content.push("template-signature");
       const fingerprint = createHash("sha256")
-        .update(JSON.stringify([input.key, input.parent, subject, input.text]))
+        .update(JSON.stringify(content))
         .digest("hex");
       const claimed = await pool.query(
         "INSERT INTO lead_inbox_dispatch(id,fingerprint) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",
@@ -499,7 +504,12 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
           "This send is pending or its delivery is unconfirmed. Check the thread before trying again.",
         );
       }
-      const html = "<p>" + escapeHtml(input.text) + "</p>";
+      // The template already includes the editable sign-off. Keep the mailer's normal footer.
+      const paragraph =
+        input.hasTemplateSignature && !instant
+          ? `<p ${SIGNATURE_SENTINEL}>`
+          : "<p>";
+      const html = paragraph + escapeHtml(input.text) + "</p>";
       const now = new Date().toISOString();
       if (instant && parent) {
         const result = await replyInstantly(parent, subject, html, input.text);

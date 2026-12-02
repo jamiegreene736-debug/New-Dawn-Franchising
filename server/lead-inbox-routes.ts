@@ -22,6 +22,7 @@ import {
   createManualLead,
   listLeads,
   listDirectory,
+  readDirectoryActivity,
   prepareInbox,
   readLead,
   saveEvent,
@@ -213,8 +214,29 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       void refreshDirectory();
       res.json({
         ...(await listDirectory(q, role, source, offset)),
-        syncMessage: directorySyncMessage,
+        syncMessage:
+          directorySyncMessage ||
+          feedStatus.warning ||
+          (feedStatus.campaignHistoryPending
+            ? "Syncing Instantly email history…"
+            : null),
       });
+    }),
+  );
+  app.get(
+    path + "/contact-activity",
+    auth,
+    guarded(async (req, res) => {
+      const { key, id } = z
+        .object({ key: keyField, id: z.string().min(1).max(400) })
+        .parse(req.query);
+      const record = await readDirectoryActivity(key, id);
+      if (!record)
+        throw new InboxError(
+          404,
+          "This contact activity is no longer available.",
+        );
+      res.json(record);
     }),
   );
   app.post(
@@ -374,6 +396,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         details: [...profiles.rows, ...conv.directoryProfiles].map(
           ({
             company,
+            address,
             role,
             country,
             linkedin,
@@ -382,6 +405,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
             timeline,
           }) => ({
             company,
+            address,
             role,
             country,
             linkedin,

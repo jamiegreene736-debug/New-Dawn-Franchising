@@ -870,3 +870,14 @@
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
+
+.li-card dl.li-contact-core {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.li-last-contact {
+  color: #174cae;
+  text-decoration: underline;
+}

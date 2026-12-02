@@ -134,6 +134,7 @@ function ContactCard({
   compose: () => void;
 }) {
   const composing = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const qc = useQueryClient();
   const [note, setNote] = useState("");
   const [id, setId] = useState(() => crypto.randomUUID());
@@ -186,20 +187,33 @@ function ContactCard({
   });
   const c = card.data;
   const person = c?.lead || lead;
-  const name = person.name || person.email || person.phone || "Website visitor";
-  const fields: [string, string | undefined][] = [
-    ["Email", person.email],
+  const rawName = person.name?.trim();
+  const name =
+    rawName && rawName !== person.email && rawName !== person.phone
+      ? rawName
+      : "NA";
+  const info = (key: "company" | "address") =>
+    [...new Set(c?.details.map((d) => d[key]?.trim()).filter(Boolean))].join(
+      " · ",
+    );
+  const core = [
+    ["Company", info("company") || ("company" in lead && lead.company) || "NA"],
+    ["Email", person.email?.trim() || "NA"],
     [
-      "Phone",
-      person.phone || c?.details.find((p) => p.phone)?.phone || undefined,
+      "Telephone",
+      person.phone?.trim() ||
+        c?.details.find((d) => d.phone?.trim())?.phone ||
+        "NA",
     ],
+    ["Address", info("address") || "NA"],
+  ];
+  const fields: [string, string | undefined][] = [
     ["Source", "origins" in lead ? lead.origins.join(" · ") : lead.source],
     ["Campaign", c?.campaigns.join(", ")],
     ["First seen", c ? stamp(c.firstSeen, true) : undefined],
     ["Latest activity", "at" in person ? stamp(person.at, true) : undefined],
   ];
   for (const [label, k] of [
-    ["Company", "company"],
     ["Job title", "role"],
     ["Country", "country"],
     ["LinkedIn", "linkedin"],
@@ -220,15 +234,75 @@ function ContactCard({
     >
       <DialogContent
         className="li-card"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          heading.current?.focus({ preventScroll: true });
+        }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           if (!composing.current) opener?.focus();
         }}
       >
-        <DialogDescription className="li-card-kicker">
-          Contact card
-        </DialogDescription>
-        <DialogTitle>{name}</DialogTitle>
+        <DialogDescription className="sr-only">Contact card</DialogDescription>
+        <DialogTitle ref={heading} tabIndex={-1}>
+          {name}
+        </DialogTitle>
+        <dl className="li-contact-core">
+          {core.map(([key, value]) => (
+            <div key={key}>
+              <dt>{key}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3>Notes</h3>
+        {card.isLoading ? (
+          <p>Loading contact details…</p>
+        ) : card.error ? (
+          <p role="alert">{card.error.message}</p>
+        ) : !c?.notes.length ? (
+          <p>NA</p>
+        ) : (
+          <ol>
+            {c.notes.map((n) => (
+              <li key={n.id}>
+                <small>
+                  {n.origin} · {stamp(n.at, true)}
+                </small>
+                <p>{n.body}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (note.trim() && !save.isPending) save.mutate();
+          }}
+        >
+          <label htmlFor="li-note">Add a team note</label>
+          <textarea
+            id="li-note"
+            rows={3}
+            disabled={save.isPending}
+            value={note}
+            maxLength={8000}
+            onChange={(e) => setNote(e.target.value)}
+            required
+          />
+          <div>
+            <span role="status">
+              {save.error?.message ||
+                (save.isSuccess && !note ? "Note saved." : "")}
+            </span>
+            <button
+              className="li-primary"
+              disabled={!note.trim() || save.isPending}
+            >
+              {save.isPending ? "Saving…" : "Save note"}
+            </button>
+          </div>
+        </form>
         {"status" in person && <StatusBadge lead={person} />}
         {person.email &&
           "status" in person &&
@@ -292,54 +366,6 @@ function ContactCard({
               </div>
             ))}
         </dl>
-        <h3>Notes</h3>
-        {card.isLoading ? (
-          <p>Loading contact details…</p>
-        ) : card.error ? (
-          <p role="alert">{card.error.message}</p>
-        ) : !c?.notes.length ? (
-          <p>No notes yet.</p>
-        ) : (
-          <ol>
-            {c.notes.map((n) => (
-              <li key={n.id}>
-                <small>
-                  {n.origin} · {stamp(n.at, true)}
-                </small>
-                <p>{n.body}</p>
-              </li>
-            ))}
-          </ol>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (note.trim() && !save.isPending) save.mutate();
-          }}
-        >
-          <label htmlFor="li-note">Add a team note</label>
-          <textarea
-            id="li-note"
-            rows={3}
-            disabled={save.isPending}
-            value={note}
-            maxLength={8000}
-            onChange={(e) => setNote(e.target.value)}
-            required
-          />
-          <div>
-            <span role="status">
-              {save.error?.message ||
-                (save.isSuccess && !note ? "Note saved." : "")}
-            </span>
-            <button
-              className="li-primary"
-              disabled={!note.trim() || save.isPending}
-            >
-              {save.isPending ? "Saving…" : "Save note"}
-            </button>
-          </div>
-        </form>
       </DialogContent>
     </Dialog>
   );
@@ -1364,6 +1390,74 @@ function SentEmails() {
     </main>
   );
 }
+type ActivityLink = { key: string; id: string };
+function ContactActivityDialog({
+  activity,
+  close,
+}: {
+  activity: ActivityLink;
+  close: () => void;
+}) {
+  const detail = useQuery({
+    queryKey: ["directory-activity", activity.key, activity.id],
+    queryFn: () =>
+      api<{
+        channel: string;
+        at: string;
+        subject: string | null;
+        body: string;
+        sender: string | null;
+        recipient: string | null;
+      }>(base + "/contact-activity?" + new URLSearchParams(activity)),
+    retry: false,
+  });
+  const record = detail.data;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent className="li-card li-sent-dialog">
+        <DialogTitle>
+          {record?.subject || record?.channel || "Contact activity"}
+        </DialogTitle>
+        <DialogDescription>
+          {record
+            ? record.channel + " · " + stamp(record.at, true)
+            : "Contact activity details"}
+        </DialogDescription>
+        {detail.isPending ? (
+          <p role="status">Loading activity…</p>
+        ) : detail.isError ? (
+          <p role="alert">
+            {detail.error.message}{" "}
+            <button onClick={() => void detail.refetch()}>Retry</button>
+          </p>
+        ) : (
+          <>
+            <dl>
+              {record?.sender && (
+                <div>
+                  <dt>From</dt>
+                  <dd>{record.sender}</dd>
+                </div>
+              )}
+              {record?.recipient && (
+                <div>
+                  <dt>To</dt>
+                  <dd>{record.recipient}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="li-sent-body">{record?.body || "NA"}</div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 function Contacts() {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -1375,6 +1469,12 @@ function Contacts() {
   );
   const [source, setSource] = useState("");
   const [selected, setSelected] = useState<DirectoryContact | null>(null);
+  const [activity, setActivity] = useState<ActivityLink | null>(() => {
+    const q = new URLSearchParams(location.search),
+      key = q.get("contact"),
+      id = q.get("activity");
+    return key && id ? { key, id } : null;
+  });
   useEffect(() => {
     const timer = setTimeout(() => setQ(search.trim()), 220);
     return () => clearTimeout(timer);
@@ -1463,6 +1563,7 @@ function Contacts() {
                 <th>Company</th>
                 <th>Role</th>
                 <th>Source</th>
+                <th>Last contacted</th>
               </tr>
             </thead>
             <tbody>
@@ -1474,9 +1575,44 @@ function Contacts() {
                     </button>
                     {c.name && <small>{c.email || c.phone}</small>}
                   </td>
-                  <td>{c.company || "—"}</td>
+                  <td>{c.company || "NA"}</td>
                   <td>{c.role}</td>
                   <td>{c.origins.join(" · ")}</td>
+                  <td>
+                    {c.lastContact ? (
+                      <a
+                        className="li-last-contact"
+                        href={
+                          "/crm?" +
+                          new URLSearchParams({
+                            view: "contacts",
+                            role,
+                            contact: c.key,
+                            activity: c.lastContact.id,
+                          })
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (
+                            !e.metaKey &&
+                            !e.ctrlKey &&
+                            !e.shiftKey &&
+                            !e.altKey
+                          ) {
+                            e.preventDefault();
+                            setActivity({ key: c.key, id: c.lastContact!.id });
+                          }
+                        }}
+                      >
+                        <time dateTime={c.lastContact.at}>
+                          {stamp(c.lastContact.at, true)}
+                        </time>
+                        <small>{c.lastContact.channel}</small>
+                      </a>
+                    ) : (
+                      "NA"
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -1491,6 +1627,20 @@ function Contacts() {
         >
           Load more
         </button>
+      )}
+      {activity && (
+        <ContactActivityDialog
+          activity={activity}
+          close={() => {
+            setActivity(null);
+            const url = new URL(location.href);
+            if (url.searchParams.has("activity")) {
+              url.searchParams.delete("activity");
+              url.searchParams.delete("contact");
+              history.replaceState(null, "", url);
+            }
+          }}
+        />
       )}
       {selected && (
         <ContactCard

@@ -41,6 +41,12 @@ try {
     schema.agentLeads,
     schema.partnerLeads,
     schema.outreachLeads,
+    schema.dripSends,
+    schema.agentMessages,
+    schema.outreachSequenceEvents,
+    schema.partnerSequenceEvents,
+    schema.callQueue,
+    schema.callQueueAttempts,
   ]) {
     const t = getTableConfig(table);
     await sql(
@@ -177,7 +183,20 @@ try {
       result = outgoing;
     } else if (u.pathname.endsWith("/emails"))
       result = {
-        items: u.searchParams.get("email_type") === "manual" ? [] : [raw],
+        items:
+          u.searchParams.get("email_type") === "sent"
+            ? [
+                {
+                  ...outgoing,
+                  id: "campaign-1",
+                  ue_type: 1,
+                  lead: "solo@example.net",
+                  body: { text: "Original campaign email." },
+                },
+              ]
+            : u.searchParams.get("email_type") === "manual"
+              ? []
+              : [raw],
       };
     else if (u.pathname.includes("/campaigns/"))
       result = { name: "E-2 brokers" };
@@ -695,6 +714,79 @@ try {
   );
   console.log(
     "PASS: Instantly pagination, directory-only contacts, normalized email deduplication, role correction, source/role filters, contact notes and blocked sends.",
+  );
+  const directoryPerson = async (email: string) =>
+    (await invoke("GET", "/contacts", { q: email })).data.contacts.find(
+      (c: any) => c.email === email,
+    );
+  const touch = await directoryPerson("solo@example.net");
+  assert.equal(touch.lastContact.id, "campaign:campaign-1");
+  const getDetail = (key: string, id: string) =>
+    invoke("GET", "/contact-activity", { key, id });
+  assert.equal(
+    (await getDetail(solo, touch.lastContact.id)).data.body,
+    "Original campaign email.",
+  );
+  assert.equal(
+    (await getDetail("email:wrong@example.net", touch.lastContact.id)).status,
+    404,
+  );
+  assert.equal(
+    (await directoryPerson("blocked@example.net")).lastContact,
+    null,
+  );
+  await sql(
+    "UPDATE crm_clients SET address='101 Main St',company_name='Fixture Realty' WHERE id='c1'",
+  );
+  const profile = (await invoke("GET", "/card", { key: direct.key })).data;
+  assert(
+    profile.details.some(
+      (d: any) => d.address === "101 Main St" && d.company === "Fixture Realty",
+    ),
+  );
+  await sql("UPDATE crm_direct_emails SET sent_at=$1 WHERE message_id=$2", [
+    "2032-12-01T08:00:00Z",
+    messages[1].messageId,
+  ]);
+  const lastMail = (await directoryPerson(a)).lastContact;
+  assert.equal(lastMail.channel, "Email");
+  assert.equal(
+    (await getDetail(direct.key, lastMail.id)).data.body,
+    "Hi Case,\n\nCan we talk?\n\nDylan\nNew Dawn Franchising\n(346) 597-9994",
+  );
+  await add("crm_client_activities", {
+    id: "sms-qa",
+    client_id: "c1",
+    activity_type: "sms_sent",
+    metadata: { body: "Sent text." },
+    created_at: "2033-01-01T11:00:00Z",
+  });
+  await add("crm_client_activities", {
+    id: "in-qa",
+    client_id: "c1",
+    activity_type: "sms_received",
+    metadata: { body: "Later reply" },
+    created_at: "2033-01-02T11:00:00Z",
+  });
+  const sms = (await directoryPerson(a)).lastContact;
+  assert.equal(sms.id, "activity:sms-qa");
+  assert.equal((await getDetail(direct.key, sms.id)).data.body, "Sent text.");
+  await add("phone_calls", {
+    id: "call-qa",
+    crm_client_id: "c1",
+    direction: "outbound",
+    to_number: "+13055550123",
+    status: "completed",
+    openphone_created_at: "2033-01-03T11:00:00Z",
+    transcript_text: "Called the lead.",
+  });
+  assert.equal((await directoryPerson(a)).lastContact.channel, "Phone call");
+  assert.equal(
+    (await getDetail(direct.key, "call:call-qa")).data.body,
+    "Called the lead.",
+  );
+  console.log(
+    "PASS: card mailing address, exact campaign, direct email, text and call links, inbound exclusion and empty history.",
   );
 } finally {
   await conn.query("ROLLBACK");

@@ -190,7 +190,19 @@ async function emailPage(params: URLSearchParams) {
     throw new InboxError(502, "Instantly returned an unreadable inbox page.");
   return page;
 }
-async function syncLane(type: "received" | "manual", org: string) {
+async function saveCampaignEmails(page: Page, org: string) {
+  const events = page.items
+    .filter((m) => m.ue_type === 1)
+    .map((m) => fromInstantly(m, org))
+    .filter((e) => e !== null);
+  await pool.query(
+    `INSERT INTO directory_campaign_emails(id,email,at,subject,body,sender)
+       SELECT DISTINCT ON(id) id,email,at,subject,body,sender FROM jsonb_to_recordset($1::jsonb) r(id text,email text,at timestamptz,subject text,body text,sender text)
+       ON CONFLICT(id) DO UPDATE SET email=excluded.email,at=excluded.at,subject=excluded.subject,body=excluded.body,sender=excluded.sender`,
+    [JSON.stringify(events.map((e) => ({ ...e, id: e.id.slice(5) })))],
+  );
+}
+async function syncLane(type: "received" | "manual" | "sent", org: string) {
   // Pin the upper bound until all pages have been saved. The overlap handles
   // equal timestamps and replays are harmless because message IDs are unique.
   const lane = org + ":" + type;
@@ -211,9 +223,13 @@ async function syncLane(type: "received" | "manual", org: string) {
     );
   if (old?.cursor) params.set("starting_after", old.cursor);
   const page = await emailPage(params);
-  for (const item of page.items) {
-    const e = fromInstantly(item, org);
-    if (e) await saveEvent(e);
+  if (type === "sent") {
+    await saveCampaignEmails(page, org);
+  } else {
+    for (const item of page.items) {
+      const e = fromInstantly(item, org);
+      if (e) await saveEvent(e);
+    }
   }
   const cursor = page.next_starting_after || null;
   await pool.query(
@@ -228,9 +244,11 @@ export const feedStatus = {
   lastSync: null as string | null,
   warning: null as string | null,
   backfilling: false,
+  campaignHistoryPending: true,
 };
 let running: Promise<void> | undefined;
 let next = 0;
+let nextCampaignHead = 0;
 export function refreshFeed() {
   if (running) return running;
   if (Date.now() < next) return Promise.resolve();
@@ -239,10 +257,20 @@ export function refreshFeed() {
     const org = await workspace();
     const moreReceived = await syncLane("received", org);
     const moreManual = await syncLane("manual", org);
+    const moreSent = await syncLane("sent", org);
+    if (moreSent && Date.now() >= nextCampaignHead) {
+      // Keep recent sends visible while older campaign pages are being indexed.
+      await saveCampaignEmails(
+        await emailPage(new URLSearchParams({ email_type: "sent" })),
+        org,
+      );
+      nextCampaignHead = Date.now() + 60000;
+    }
     Object.assign(feedStatus, {
       lastSync: new Date().toISOString(),
       warning: null,
-      backfilling: moreReceived || moreManual,
+      backfilling: moreReceived || moreManual || moreSent,
+      campaignHistoryPending: moreSent,
     });
   })()
     .catch((err) => {
@@ -466,6 +494,15 @@ async function syncDirectoryBatch() {
         name: [lead.first_name, lead.last_name].filter(Boolean).join(" "),
         phone: lead.phone || "",
         company: lead.company_name || "",
+        address:
+          Object.entries(payload).find(
+            ([k, v]) =>
+              ["mailingaddress", "streetaddress", "address"].includes(
+                k.toLowerCase().replace(/[^a-z]/g, ""),
+              ) &&
+              typeof v === "string" &&
+              v.trim(),
+          )?.[1] || null,
         title: values.join(" "),
         blocked: [-1, -2].includes(lead.status || 0),
         created_at: lead.timestamp_created,
@@ -492,9 +529,9 @@ async function syncDirectoryBatch() {
       current?.window_end?.getTime() === state?.window_end?.getTime()
     ) {
       await db.query(
-        `INSERT INTO directory_instantly_leads(id,email,name,phone,company,title,blocked,created_at,seen_at)
-       SELECT r.*,$2 FROM jsonb_to_recordset($1::jsonb) r(id text,email text,name text,phone text,company text,title text,blocked boolean,created_at timestamptz)
-       ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,phone=excluded.phone,company=excluded.company,title=excluded.title,blocked=excluded.blocked,seen_at=excluded.seen_at`,
+        `INSERT INTO directory_instantly_leads(id,email,name,phone,company,title,blocked,created_at,address,seen_at)
+       SELECT r.*,$2 FROM jsonb_to_recordset($1::jsonb) r(id text,email text,name text,phone text,company text,title text,blocked boolean,created_at timestamptz,address text)
+       ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,phone=excluded.phone,company=excluded.company,title=excluded.title,address=excluded.address,blocked=excluded.blocked,seen_at=excluded.seen_at`,
         [JSON.stringify([...records.values()]), generation],
       );
       if (!cursor)

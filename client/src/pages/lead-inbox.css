@@ -508,9 +508,9 @@
   --stripe: #bd3f47;
 }
 [data-status="needs_reply"] {
-  --tint: #fff8e6;
-  --ink: #765300;
-  --stripe: #bd8a21;
+  --tint: #dbf5f3;
+  --ink: #155956;
+  --stripe: #168078;
 }
 [data-status="interested"] {
   --tint: #e8f7ef;

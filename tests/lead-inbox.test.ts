@@ -377,6 +377,18 @@ try {
   const manualCard = (await invoke("GET", "/card", { key: manual.data.key }))
     .data;
   assert.equal(manualCard.lead.leadType, "broker");
+  assert.equal(manualCard.lead.subject, "Manual lead");
+  await sql(
+    "UPDATE lead_inbox_events SET source='Other', subject='Other inquiry' WHERE id=$1",
+    ["entry:" + intake.requestId],
+  );
+  const legacy = await readLead(manual.data.key);
+  assert.equal(legacy?.events[0].subject, "Manual lead");
+  assert.equal(legacy?.lead.source, "Other");
+  assert.equal(
+    (await listLeads("Manual lead", "Other")).leads[0].key,
+    manual.data.key,
+  );
   assert.deepEqual(
     manualCard.notes.map((n: any) => n.body),
     [intake.note],

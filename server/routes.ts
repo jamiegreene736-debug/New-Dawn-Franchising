@@ -19,7 +19,7 @@ import { storage } from "./storage";
 import { insertLeadSchema, insertBrokerSchema, insertBrokerClientSchema, insertCrmClientSchema, insertProspectSchema } from "@shared/schema";
 import { ingestWebsiteLeadToCrm } from "./website-leads";
 import type { WebsiteLeadSource } from "@shared/website-leads";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generateBlogPost, scheduleWeeklyBlogGeneration } from "./blog-generator";
 import { generateBrochurePDF } from "./brochure";
@@ -215,6 +215,11 @@ async function verifyAddressForEnroll(
 
 const ADMIN_EMAIL = readRequiredEnvironmentValue("ADMIN_EMAIL").toLowerCase();
 const ADMIN_PASSWORD = readRequiredEnvironmentValue("ADMIN_PASSWORD");
+const namedAdminHashes = new Map(Object.entries(
+  z.record(z.string().email(), z.string().regex(/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/))
+    .parse(JSON.parse(process.env.CRM_ADMIN_PASSWORD_HASHES || "{}"))
+).map(([email, hash]) => [email.toLowerCase(), hash] as const));
+
 
 // Per-scene narration for the homepage overview. Each segment corresponds 1:1
 // with a scene in the front-end player, so the voice stays in sync with the
@@ -793,6 +798,11 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  app.use((req, _res, next) => {
+    const id = req.session?.adminId;
+    if (id && id !== "admin" && !namedAdminHashes.has(id)) delete req.session.adminId;
+    next();
+  });
   app.use((req, _res, next) => {
     if (req.method === "GET" && !req.path.startsWith("/api/") && req.session && !req.session.linkedinArrival) {
       const tagged = String(req.query.utm_source || "").toLowerCase() === "linkedin";
@@ -1380,6 +1390,7 @@ export async function registerRoutes(
         company: data.company,
         passwordHash,
       });
+      delete req.session.adminId;
       req.session.brokerId = broker.id;
       res.status(201).json({ id: broker.id, fullName: broker.fullName, email: broker.email, agreementSigned: broker.agreementSigned });
     } catch (err) {
@@ -1405,6 +1416,7 @@ export async function registerRoutes(
       if (!valid) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
+      delete req.session.adminId;
       req.session.brokerId = broker.id;
       res.json({ id: broker.id, fullName: broker.fullName, email: broker.email, agreementSigned: broker.agreementSigned });
     } catch (err) {
@@ -1535,13 +1547,23 @@ export async function registerRoutes(
   app.post("/api/auth/login", async (req, res) => {
     try {
       const { email, password } = req.body;
-      if (!email || !password) {
+      if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
         return res.status(400).json({ message: "Email and password are required" });
       }
 
-      if (email.toLowerCase().trim() === ADMIN_EMAIL && password.trim() === ADMIN_PASSWORD) {
-        req.session.adminId = "admin";
-        return res.json({ role: "admin", email: ADMIN_EMAIL });
+      const normalizedEmail = email.trim().toLowerCase();
+      const isPrimary = normalizedEmail === ADMIN_EMAIL;
+      const hash = namedAdminHashes.get(normalizedEmail);
+      if (isPrimary || hash) {
+        const valid = isPrimary
+          ? password.trim() === ADMIN_PASSWORD
+          : await bcrypt.compare(password, hash!);
+        if (!valid) return res.status(401).json({ message: "Invalid email or password" });
+        await new Promise<void>((resolve, reject) =>
+          req.session.regenerate(err => err ? reject(err) : resolve())
+        );
+        req.session.adminId = isPrimary ? "admin" : normalizedEmail;
+        return res.json({ role: "admin", email: normalizedEmail });
       }
 
       const broker = await storage.getBrokerByEmail(email);
@@ -1552,6 +1574,7 @@ export async function registerRoutes(
       if (!valid) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
+      delete req.session.adminId;
       req.session.brokerId = broker.id;
       return res.json({ role: "broker", id: broker.id, fullName: broker.fullName, email: broker.email, agreementSigned: broker.agreementSigned });
     } catch (err) {
@@ -1562,7 +1585,7 @@ export async function registerRoutes(
 
   app.get("/api/auth/me", (req, res) => {
     if (req.session.adminId) {
-      return res.json({ role: "admin", email: ADMIN_EMAIL });
+      return res.json({ role: "admin", email: req.session.adminId === "admin" ? ADMIN_EMAIL : req.session.adminId });
     }
     if (req.session.brokerId) {
       return res.json({ role: "broker", brokerId: req.session.brokerId });

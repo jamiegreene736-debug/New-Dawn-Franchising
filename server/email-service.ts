@@ -14,11 +14,13 @@ export interface SenderProfile {
   envVar: string; // name of the env var holding the Gmail App Password
 }
 
+export const FRANCHISING_MAILBOX = "franchising@newdawnfranchising.com";
+
 export const ALL_SENDER_PROFILES: SenderProfile[] = [
   // From-name matches the signature signer (Dylan) — a "New Dawn Franchising"
   // From over a "Dylan Delaney" sign-off reads as a mismatch to both spam
   // filters and skeptical recipients.
-  { email: "franchising@newdawnfranchising.com", name: "Dylan Delaney — New Dawn Franchising", envVar: "GMAIL_APP_PASSWORD_FRANCHISING" },
+  { email: FRANCHISING_MAILBOX, name: "Dylan Delaney — New Dawn Franchising", envVar: "GMAIL_APP_PASSWORD_FRANCHISING" },
   { email: "dylan@newdawnfranchising.com", name: "Dylan Delaney", envVar: "GMAIL_APP_PASSWORD_DYLAN" },
   { email: "info@newdawnfranchising.com", name: "New Dawn Franchising — Info", envVar: "GMAIL_APP_PASSWORD_INFO" },
   { email: "support@newdawnfranchising.com", name: "New Dawn Franchising Support", envVar: "GMAIL_APP_PASSWORD_SUPPORT" },
@@ -347,10 +349,10 @@ export async function cacheDylanCalendlyUrl(): Promise<void> {
 
 const SIGNER_MAP: Record<string, SignerInfo> = {
   // Retain historical sender profiles for mailbox reconciliation.
-  "franchising@newdawnfranchising.com": {
+  [FRANCHISING_MAILBOX]: {
     name: "Dylan Delaney",
     title: "Director of Franchise Development",
-    email: "dylan@newdawnfranchising.com",
+    email: FRANCHISING_MAILBOX,
     phone: "(346) 597-9994",
     linkedin: "https://www.linkedin.com/in/dylanmdelaney",
     photoKey: "dylan-headshot-email.jpg",

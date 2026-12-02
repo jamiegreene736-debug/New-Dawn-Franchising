@@ -66,6 +66,7 @@ export type Conversation = {
   lead: InboxLead;
   events: InboxEvent[];
   sender: string;
+  senderConfigured: boolean;
   warning: string | null;
   campaigns: Record<string, string>;
   blocked: boolean;

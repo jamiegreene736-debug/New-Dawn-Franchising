@@ -73,6 +73,8 @@ export type Conversation = {
 };
 
 export type LeadCard = {
+  role: ContactRole;
+  directoryOrigins: string[];
   lead: InboxLead;
   firstSeen: string;
   campaigns: string[];
@@ -99,4 +101,28 @@ export type SentPage = {
     campaign: string;
   }[];
   next: string | null;
+};
+
+export const contactRoles = [
+  "Attorney",
+  "Broker",
+  "Real estate agent",
+  "Consultant",
+  "Financial advisor",
+  "Investor",
+  "Unclassified",
+] as const;
+export type ContactRole = (typeof contactRoles)[number];
+export type DirectoryContact = Pick<
+  InboxLead,
+  "key" | "name" | "email" | "phone"
+> & {
+  company: string;
+  role: ContactRole;
+  origins: string[];
+};
+export type DirectoryPage = {
+  contacts: DirectoryContact[];
+  total: number;
+  syncMessage: string | null;
 };

@@ -395,3 +395,147 @@ export async function sentCampaignSummary() {
     throw new InboxError(502, "Campaign totals are unavailable.");
   return { sent: data.emails_sent_count };
 }
+
+type InstantlyLead = {
+  id: string;
+  organization: string;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  phone?: string;
+  company_name?: string;
+  payload?: Record<string, unknown>;
+  status?: number;
+  timestamp_created: string;
+};
+
+let directorySync: Promise<void> | undefined;
+let nextDirectorySync = 0;
+export let directorySyncMessage: string | null = "Loading Instantly contacts…";
+
+async function syncDirectoryBatch() {
+  await prepareInbox();
+  const org = await workspace();
+  const lane = org + ":contacts";
+  const state = (
+    await pool.query("SELECT * FROM lead_inbox_checkpoint WHERE lane=$1", [
+      lane,
+    ])
+  ).rows[0];
+  if (
+    !state?.cursor &&
+    state?.since_time &&
+    Date.now() - state.since_time.getTime() < 3600000
+  ) {
+    directorySyncMessage = null;
+    nextDirectorySync = state.since_time.getTime() + 3600000;
+    return;
+  }
+  const generation = state?.window_end || new Date();
+  const records = new Map<string, object>();
+  let cursor: string | null = state?.cursor || null;
+  for (let i = 0; i < 5; i++) {
+    const page: { items: InstantlyLead[]; next_starting_after?: string } =
+      await request("/leads/list", {
+        limit: 100,
+        ...(cursor ? { starting_after: cursor } : {}),
+      });
+    if (!Array.isArray(page.items)) throw new Error("Invalid contacts page");
+    for (const lead of page.items) {
+      if (lead.organization !== org || !lead.id) continue;
+      const payload = lead.payload || {};
+      const values = Object.entries(payload)
+        .filter(([k]) =>
+          [
+            "title",
+            "jobtitle",
+            "position",
+            "role",
+            "occupation",
+            "profession",
+            "persona",
+            "category",
+            "tags",
+          ].includes(k.toLowerCase().replace(/[^a-z]/g, "")),
+        )
+        .map(([, v]) => v)
+        .filter((v) => typeof v === "string");
+      records.set(lead.id, {
+        id: lead.id,
+        email: (lead.email || "").trim().toLowerCase(),
+        name: [lead.first_name, lead.last_name].filter(Boolean).join(" "),
+        phone: lead.phone || "",
+        company: lead.company_name || "",
+        title: values.join(" "),
+        blocked: [-1, -2].includes(lead.status || 0),
+        created_at: lead.timestamp_created,
+      });
+    }
+    const nextCursor: string | null = page.next_starting_after || null;
+    if (nextCursor && cursor === nextCursor)
+      throw new Error("Repeated contacts cursor");
+    cursor = nextCursor;
+    if (!cursor) break;
+  }
+  const db = await pool.connect();
+  try {
+    await db.query("BEGIN");
+    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lane]);
+    const current = (
+      await db.query("SELECT * FROM lead_inbox_checkpoint WHERE lane=$1", [
+        lane,
+      ])
+    ).rows[0];
+    if (
+      (current?.cursor || null) === (state?.cursor || null) &&
+      current?.since_time?.getTime() === state?.since_time?.getTime() &&
+      current?.window_end?.getTime() === state?.window_end?.getTime()
+    ) {
+      await db.query(
+        `INSERT INTO directory_instantly_leads(id,email,name,phone,company,title,blocked,created_at,seen_at)
+       SELECT r.*,$2 FROM jsonb_to_recordset($1::jsonb) r(id text,email text,name text,phone text,company text,title text,blocked boolean,created_at timestamptz)
+       ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,phone=excluded.phone,company=excluded.company,title=excluded.title,blocked=excluded.blocked,seen_at=excluded.seen_at`,
+        [JSON.stringify([...records.values()]), generation],
+      );
+      if (!cursor)
+        await db.query(
+          "DELETE FROM directory_instantly_leads WHERE seen_at < $1",
+          [generation],
+        );
+      await db.query(
+        `INSERT INTO lead_inbox_checkpoint(lane,cursor,since_time,window_end) VALUES($1,$2,$3,$4) ON CONFLICT(lane) DO UPDATE SET cursor=excluded.cursor,since_time=excluded.since_time,window_end=excluded.window_end`,
+        [
+          lane,
+          cursor,
+          cursor ? state?.since_time || null : new Date(),
+          cursor ? generation : null,
+        ],
+      );
+    }
+    await db.query("COMMIT");
+  } catch (e) {
+    await db.query("ROLLBACK");
+    throw e;
+  } finally {
+    db.release();
+  }
+  directorySyncMessage = cursor ? "Syncing more Instantly contacts…" : null;
+  nextDirectorySync = Date.now() + (cursor ? 2000 : 60000);
+}
+
+export function refreshDirectory() {
+  if (directorySync) return directorySync;
+  if (Date.now() < nextDirectorySync) return Promise.resolve();
+  directorySync = syncDirectoryBatch()
+    .catch((err) => {
+      directorySyncMessage =
+        err instanceof InboxError && err.status === 429
+          ? "Instantly is rate limiting contact sync. Retrying shortly."
+          : "Instantly contact sync is unavailable. Showing saved contacts. Check the workspace’s lead-read permission.";
+      nextDirectorySync = Date.now() + 60000;
+    })
+    .finally(() => {
+      directorySync = undefined;
+    });
+  return directorySync;
+}

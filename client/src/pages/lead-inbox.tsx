@@ -28,6 +28,10 @@ import {
 } from "lucide-react";
 import {
   sources,
+  contactRoles,
+  type DirectoryContact,
+  type DirectoryPage,
+  type ContactRole,
   leadStatuses,
   statusLabels,
   leadTypes,
@@ -125,7 +129,7 @@ function ContactCard({
   close,
   compose,
 }: {
-  lead: InboxLead;
+  lead: InboxLead | DirectoryContact;
   close: () => void;
   compose: () => void;
 }) {
@@ -169,6 +173,17 @@ function ContactCard({
       void qc.invalidateQueries({ queryKey: ["lead-conversation", lead.key] });
     },
   });
+  const setRole = useMutation({
+    mutationFn: (role: ContactRole) =>
+      api<{ role: ContactRole }>(base + "/contact-role", {
+        key: lead.key,
+        role,
+      }),
+    onSuccess: ({ role }) => {
+      qc.setQueryData<LeadCard>(queryKey, (old) => old && { ...old, role });
+      void qc.invalidateQueries({ queryKey: ["contact-directory"] });
+    },
+  });
   const c = card.data;
   const person = c?.lead || lead;
   const name = person.name || person.email || person.phone || "Website visitor";
@@ -178,14 +193,14 @@ function ContactCard({
       "Phone",
       person.phone || c?.details.find((p) => p.phone)?.phone || undefined,
     ],
-    ["Source", person.source],
+    ["Source", "origins" in lead ? lead.origins.join(" · ") : lead.source],
     ["Campaign", c?.campaigns.join(", ")],
     ["First seen", c ? stamp(c.firstSeen, true) : undefined],
-    ["Latest activity", stamp(person.at, true)],
+    ["Latest activity", "at" in person ? stamp(person.at, true) : undefined],
   ];
   for (const [label, k] of [
     ["Company", "company"],
-    ["Role", "role"],
+    ["Job title", "role"],
     ["Country", "country"],
     ["LinkedIn", "linkedin"],
     ["Investment", "investment"],
@@ -214,24 +229,26 @@ function ContactCard({
           Contact card
         </DialogDescription>
         <DialogTitle>{name}</DialogTitle>
-        <StatusBadge lead={person} />
-        {person.email && !["dnc", "opt_out"].includes(person.status) && (
-          <button
-            className="li-primary"
-            onClick={() => {
-              composing.current = true;
-              compose();
-            }}
-          >
-            <Mail size={15} /> Email lead
-          </button>
-        )}
+        {"status" in person && <StatusBadge lead={person} />}
+        {person.email &&
+          "status" in person &&
+          !["dnc", "opt_out"].includes(person.status) && (
+            <button
+              className="li-primary"
+              onClick={() => {
+                composing.current = true;
+                compose();
+              }}
+            >
+              <Mail size={15} /> Email lead
+            </button>
+          )}
         <label className="li-card-type">
           Lead type
           <select
             disabled={!c || tag.isPending}
             value={
-              tag.isPending ? tag.variables : person.leadType || "unassigned"
+              tag.isPending ? tag.variables : c?.lead.leadType || "unassigned"
             }
             onChange={(e) => tag.mutate(e.target.value as LeadType)}
           >
@@ -250,6 +267,21 @@ function ContactCard({
                 ? "Lead type saved."
                 : "")}
         </span>
+        <label className="li-card-type">
+          Role
+          <select
+            disabled={!c || setRole.isPending}
+            value={
+              setRole.isPending ? setRole.variables : c?.role || "Unclassified"
+            }
+            onChange={(e) => setRole.mutate(e.target.value as ContactRole)}
+          >
+            {contactRoles.map((role) => (
+              <option key={role}>{role}</option>
+            ))}
+          </select>
+        </label>
+        {setRole.error && <p role="alert">{setRole.error.message}</p>}
         <dl>
           {fields
             .filter(([, v]) => v)
@@ -703,7 +735,9 @@ function IncomingLeads() {
   const [connecting, setConnecting] = useState(false);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(
+    () => new URLSearchParams(location.search).get("contact") || "",
+  );
   const [composeRequest, setComposeRequest] = useState(0);
   const [adding, setAdding] = useState(false);
   useEffect(() => {
@@ -1330,21 +1364,173 @@ function SentEmails() {
     </main>
   );
 }
+function Contacts() {
+  const [search, setSearch] = useState("");
+  const [q, setQ] = useState("");
+  const [role, setRole] = useState<string>(
+    () =>
+      contactRoles.find(
+        (r) => r === new URLSearchParams(location.search).get("role"),
+      ) || "",
+  );
+  const [source, setSource] = useState("");
+  const [selected, setSelected] = useState<DirectoryContact | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(search.trim()), 220);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const directory = useInfiniteQuery({
+    queryKey: ["contact-directory", q, role, source],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      api<DirectoryPage>(
+        base +
+          "/contacts?" +
+          new URLSearchParams({ q, role, source, offset: String(pageParam) }),
+      ),
+    getNextPageParam: (page, pages) => {
+      const loaded = pages.reduce((sum, p) => sum + p.contacts.length, 0);
+      return page.contacts.length && loaded < page.total ? loaded : undefined;
+    },
+    refetchInterval: (query) =>
+      query.state.data?.pages[0]?.syncMessage ? 15000 : 60000,
+  });
+  const first = directory.data?.pages[0];
+  const rows = Array.from(
+    new Map(
+      directory.data?.pages
+        .flatMap((page) => page.contacts)
+        .map((c) => [c.key, c]),
+    ).values(),
+  );
+  return (
+    <main className="li-sent">
+      <header>
+        <h1>Contacts</h1>
+      </header>
+      <p className="li-sent-total" aria-live="polite">
+        {first
+          ? first.total.toLocaleString() +
+            " " +
+            (first.total === 1 ? "contact" : "contacts")
+          : directory.isPending
+            ? "Loading contacts…"
+            : ""}
+      </p>
+      <div className="li-sent-tools">
+        <label>
+          Search
+          <input
+            type="search"
+            maxLength={200}
+            placeholder="Name, email or company"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <label>
+          Role
+          <select value={role} onChange={(e) => setRole(e.target.value)}>
+            <option value="">All roles</option>
+            {contactRoles.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Source
+          <select value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">All sources</option>
+            <option>CRM</option>
+            <option>Instantly</option>
+          </select>
+        </label>
+      </div>
+      {first?.syncMessage && <p role="status">{first.syncMessage}</p>}
+      {directory.error && (
+        <p role="alert">
+          {directory.error.message}{" "}
+          <button onClick={() => void directory.refetch()}>Retry</button>
+        </p>
+      )}
+      {first && !rows.length && <p>No contacts match these filters.</p>}
+      {!!rows.length && (
+        <div className="li-sent-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Contact</th>
+                <th>Company</th>
+                <th>Role</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((c) => (
+                <tr key={c.key} onClick={() => setSelected(c)}>
+                  <td>
+                    <button className="li-sent-subject" aria-haspopup="dialog">
+                      {c.name || c.email || c.phone || "Unnamed contact"}
+                    </button>
+                    {c.name && <small>{c.email || c.phone}</small>}
+                  </td>
+                  <td>{c.company || "—"}</td>
+                  <td>{c.role}</td>
+                  <td>{c.origins.join(" · ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {directory.hasNextPage && (
+        <button
+          className="li-sent-more"
+          disabled={directory.isFetchingNextPage}
+          onClick={() => void directory.fetchNextPage()}
+        >
+          Load more
+        </button>
+      )}
+      {selected && (
+        <ContactCard
+          key={selected.key}
+          lead={selected}
+          close={() => setSelected(null)}
+          compose={() =>
+            location.assign(
+              "/crm?" + new URLSearchParams({ contact: selected.key }),
+            )
+          }
+        />
+      )}
+    </main>
+  );
+}
 export default function LeadInbox() {
-  const sent = new URLSearchParams(location.search).get("view") === "sent";
+  const view = new URLSearchParams(location.search).get("view");
+  const sent = view === "sent";
+  const contacts = view === "contacts";
   return (
     <div className="li-workspace">
       <nav aria-label="Inbox views" className="li-views">
-        <a aria-current={!sent ? "page" : undefined} href="/crm">
+        <a aria-current={!sent && !contacts ? "page" : undefined} href="/crm">
           <Inbox size={16} />
           Lead inbox
+        </a>
+        <a
+          aria-current={contacts ? "page" : undefined}
+          href="/crm?view=contacts"
+        >
+          <Users size={16} />
+          Contacts
         </a>
         <a aria-current={sent ? "page" : undefined} href="/crm?view=sent">
           <Send size={16} />
           Sent emails
         </a>
       </nav>
-      {sent ? <SentEmails /> : <IncomingLeads />}
+      {sent ? <SentEmails /> : contacts ? <Contacts /> : <IncomingLeads />}
     </div>
   );
 }

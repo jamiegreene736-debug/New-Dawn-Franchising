@@ -119,7 +119,16 @@ function StatusBadge({ lead }: { lead: InboxLead }) {
     </span>
   );
 }
-function ContactCard({ lead, close }: { lead: InboxLead; close: () => void }) {
+function ContactCard({
+  lead,
+  close,
+  compose,
+}: {
+  lead: InboxLead;
+  close: () => void;
+  compose: () => void;
+}) {
+  const composing = useRef(false);
   const qc = useQueryClient();
   const [note, setNote] = useState("");
   const [id, setId] = useState(() => crypto.randomUUID());
@@ -197,7 +206,7 @@ function ContactCard({ lead, close }: { lead: InboxLead; close: () => void }) {
         className="li-card"
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          opener?.focus();
+          if (!composing.current) opener?.focus();
         }}
       >
         <DialogDescription className="li-card-kicker">
@@ -205,6 +214,17 @@ function ContactCard({ lead, close }: { lead: InboxLead; close: () => void }) {
         </DialogDescription>
         <DialogTitle>{name}</DialogTitle>
         <StatusBadge lead={person} />
+        {person.email && !["dnc", "opt_out"].includes(person.status) && (
+          <button
+            className="li-primary"
+            onClick={() => {
+              composing.current = true;
+              compose();
+            }}
+          >
+            <Mail size={15} /> Email lead
+          </button>
+        )}
         <label className="li-card-type">
           Lead type
           <select
@@ -395,12 +415,14 @@ function Reader({
   changed,
   onLink,
   showCard,
+  composeRequest,
 }: {
   conv: Conversation;
   goBack: () => void;
   changed: () => void;
   onLink: (id: string) => void;
   showCard: (lead: InboxLead) => void;
+  composeRequest: number;
 }) {
   const { lead, events } = conv;
   const history = useRef<HTMLDivElement>(null);
@@ -414,14 +436,17 @@ function Reader({
   const [id, setId] = useState(() => crypto.randomUUID());
   const [notice, setNotice] = useState("");
   const [addr, setAddr] = useState("");
-  const lastEmail = [...events].reverse().find(canReply);
-  const parent = events.find((e) => e.id === chosen) || lastEmail;
-  // Pin the reply target when writing begins, even if a background refresh brings in another thread.
-  const startDraft = (value: string) => {
-    if (!body && parent) setChosen(parent.id);
-    setBody(value);
-    setNotice("");
-  };
+  const parent = events.find((event) => event.id === chosen);
+  const instantlyReply = parent?.id.startsWith("inst:");
+  const senderUnavailable = !instantlyReply && conv.senderConfigured === false;
+  const messageInput = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (composeRequest) {
+      setChosen(null);
+      setNotice("");
+      messageInput.current?.focus();
+    }
+  }, [composeRequest]);
   const send = useMutation({
     mutationFn: () =>
       api(base + "/send", {
@@ -435,6 +460,7 @@ function Reader({
       setBody("");
       setId(crypto.randomUUID());
       setNotice("Email sent.");
+      setChosen(null);
       changed();
     },
   });
@@ -446,7 +472,7 @@ function Reader({
   function target(e: InboxEvent) {
     setChosen(e.id);
     setNotice("");
-    document.getElementById("inbox-reply")?.focus();
+    messageInput.current?.focus();
   }
   return (
     <>
@@ -510,7 +536,10 @@ function Reader({
                   disabled={send.isPending}
                   onClick={() => target(m)}
                 >
-                  <Reply size={14} /> Reply to this email
+                  <Reply size={14} />{" "}
+                  {m.id.startsWith("inst:")
+                    ? "Reply via Instantly"
+                    : "Reply to this email"}
                 </button>
               )}
             </article>
@@ -545,18 +574,36 @@ function Reader({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!send.isPending) send.mutate();
+              if (!send.isPending && !senderUnavailable) send.mutate();
             }}
           >
             <div className="li-composetitle">
               <Reply size={17} />
               <b>{parent ? "Reply" : "New email"}</b>
               <span>to {lead.email}</span>
+              {parent && (
+                <button
+                  type="button"
+                  className="li-reply-link"
+                  disabled={send.isPending}
+                  onClick={() => {
+                    setChosen(null);
+                    setNotice("");
+                    messageInput.current?.focus();
+                  }}
+                >
+                  New email
+                </button>
+              )}
             </div>
             <div className="li-meta">
-              From{" "}
-              {parent?.id.startsWith("inst:") ? parent.sender : conv.sender}
+              From {parent && instantlyReply ? parent.sender : conv.sender}
             </div>
+            {senderUnavailable && (
+              <p role="status">
+                Connect the franchising mailbox before sending.
+              </p>
+            )}
             {parent ? (
               <div className="li-re">{parent.subject}</div>
             ) : (
@@ -570,12 +617,16 @@ function Reader({
               </label>
             )}
             <textarea
+              ref={messageInput}
               id="inbox-reply"
               aria-label="Email message"
               placeholder="Write your email…"
               value={body}
               disabled={send.isPending}
-              onChange={(e) => startDraft(e.target.value)}
+              onChange={(e) => {
+                setBody(e.target.value);
+                setNotice("");
+              }}
               required
               maxLength={50000}
             />
@@ -583,7 +634,7 @@ function Reader({
               <span role="status">{send.error?.message || notice}</span>
               <button
                 className="li-primary"
-                disabled={send.isPending || !body.trim()}
+                disabled={send.isPending || senderUnavailable || !body.trim()}
               >
                 <Send size={15} />
                 {send.isPending ? "Sending…" : "Send email"}
@@ -611,6 +662,7 @@ function IncomingLeads() {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState("");
+  const [composeRequest, setComposeRequest] = useState(0);
   const [adding, setAdding] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setQ(search.trim()), 250);
@@ -667,6 +719,7 @@ function IncomingLeads() {
   });
   const status = feed.data?.pages[0]?.status;
   function open(key: string) {
+    setComposeRequest(0);
     setSelected(key);
     setAdding(false);
     refresh();
@@ -913,6 +966,7 @@ function IncomingLeads() {
           <Reader
             key={selected}
             conv={conv.data}
+            composeRequest={composeRequest}
             changed={refresh}
             onLink={open}
             showCard={setProfile}
@@ -929,6 +983,11 @@ function IncomingLeads() {
         <ContactCard
           key={profile.key}
           lead={profile}
+          compose={() => {
+            open(profile.key);
+            setComposeRequest(performance.now());
+            setProfile(null);
+          }}
           close={() => setProfile(null)}
         />
       )}

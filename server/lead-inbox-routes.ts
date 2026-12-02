@@ -2,7 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { z } from "zod";
 import { pool } from "./db";
-import { DEFAULT_SENDER, sendEmailFromSender } from "./email-service";
+import {
+  FRANCHISING_MAILBOX,
+  getSenderPassword,
+  getSenderProfile,
+  sendEmailFromSender,
+} from "./email-service";
 
 import {
   sources,
@@ -32,6 +37,11 @@ import {
   refreshFeed,
   replyInstantly,
 } from "./lead-inbox-instantly";
+
+const mailboxConfigured = () => {
+  const profile = getSenderProfile(FRANCHISING_MAILBOX);
+  return Boolean(profile && getSenderPassword(profile));
+};
 
 const emailField = z
   .string()
@@ -259,7 +269,8 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         ...conv,
         warning,
         campaigns,
-        sender: DEFAULT_SENDER,
+        sender: FRANCHISING_MAILBOX,
+        senderConfigured: mailboxConfigured(),
         blocked,
       });
     }),
@@ -461,6 +472,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         throw new InboxError(400, "Select an email to reply to.");
       }
       const instant = parent?.id.startsWith("inst:");
+      if (!instant && !mailboxConfigured())
+        throw new InboxError(
+          503,
+          "Connect the franchising mailbox before sending.",
+        );
       const subject = parent ? replySubject(parent.subject) : input.subject;
       const fingerprint = createHash("sha256")
         .update(JSON.stringify([input.key, input.parent, subject, input.text]))
@@ -507,7 +523,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
             ? parent.messageId
             : undefined;
         const result = await sendEmailFromSender(
-          DEFAULT_SENDER,
+          FRANCHISING_MAILBOX,
           email,
           subject,
           html,
@@ -525,7 +541,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         VALUES($1,$2,$2,$3,$4,$5,$6,$7)`,
           [
             client,
-            DEFAULT_SENDER,
+            FRANCHISING_MAILBOX,
             email,
             subject,
             html,

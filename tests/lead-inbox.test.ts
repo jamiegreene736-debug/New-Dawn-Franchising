@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer";
 import { Pool } from "pg";
 import assert from "node:assert/strict";
 import { getTableConfig } from "drizzle-orm/pg-core";
@@ -469,6 +470,88 @@ try {
   );
   console.log(
     "PASS: PostgreSQL timeline, original source, phone/email identity, sender, campaign, reply ID, outbound history, repeat-send guard, LinkedIn intake and search.",
+  );
+  // Keep the send handler's nested transaction inside the isolated fixture.
+  (pool as any).connect = async () => ({
+    query: (query: string, values?: any[]) =>
+      sql(
+        (
+          {
+            BEGIN: "SAVEPOINT ensure_client",
+            COMMIT: "RELEASE SAVEPOINT ensure_client",
+            ROLLBACK: "ROLLBACK TO SAVEPOINT ensure_client",
+          } as Record<string, string>
+        )[query] || query,
+        values,
+      ),
+    release() {},
+  });
+  const mailbox = "franchising@newdawnfranchising.com";
+  const direct = {
+    ...request,
+    parent: null,
+    requestId: randomUUID(),
+    subject: "Franchise information",
+    text: "Here are the details.",
+  };
+  delete process.env.GMAIL_APP_PASSWORD_FRANCHISING;
+  const missingMailbox = await invoke("POST", "/send", direct);
+  assert.equal(missingMailbox.status, 503);
+  assert.equal(
+    (
+      await sql("SELECT id FROM lead_inbox_dispatch WHERE id=$1", [
+        direct.requestId,
+      ])
+    ).rows.length,
+    0,
+  );
+  process.env.GMAIL_APP_PASSWORD_FRANCHISING = "fixture-password";
+  const messages: any[] = [];
+  nodemailer.createTransport = ((options: any) => {
+    assert.equal(options.auth.user, mailbox);
+    return {
+      sendMail: async (mail: any) => {
+        messages.push(mail);
+        assert.match(mail.from, /<franchising@newdawnfranchising\.com>$/);
+        assert.equal(mail.replyTo, mailbox);
+        assert.ok(mail.html.includes("mailto:" + mailbox));
+        assert.equal(mail.to, a);
+        return { accepted: [a], messageId: mail.messageId };
+      },
+    };
+  }) as typeof nodemailer.createTransport;
+  await sql(
+    "ALTER TABLE crm_direct_emails ALTER COLUMN id SET DEFAULT gen_random_uuid(), ALTER COLUMN sent_at SET DEFAULT now(), ALTER COLUMN direction SET DEFAULT 'outbound'",
+  );
+  assert.equal((await invoke("POST", "/send", direct)).status, 200);
+  assert.equal((await invoke("POST", "/send", direct)).status, 200);
+  assert.equal(messages.length, 1);
+  const conversation = (
+    await invoke("GET", "/conversation", { key: direct.key })
+  ).data;
+  assert.equal(conversation.sender, mailbox);
+  assert.equal(conversation.senderConfigured, true);
+  const delivered = conversation.events.find(
+    (e: any) => e.messageId === messages[0].messageId,
+  );
+  assert.ok(delivered?.outgoing);
+  assert.equal(delivered.sender, mailbox);
+  assert.equal(delivered.body, direct.text);
+  assert.equal(
+    (
+      await invoke("POST", "/send", {
+        ...direct,
+        parent: delivered.id,
+        requestId: randomUUID(),
+      })
+    ).status,
+    200,
+  );
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].inReplyTo, messages[0].messageId);
+  assert.equal(sends, 1);
+  console.log(
+    "PASS: franchising mailbox, From, Reply-To, signature, lead history, duplicate protection and reply threading.",
   );
 } finally {
   await conn.query("ROLLBACK");

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, ArrowLeft, CheckCircle2, RotateCcw } from "lucide-react";
+import { ArrowRight, ArrowLeft, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -195,114 +195,94 @@ export default function QuizPage() {
   );
   const result = getResult(totalScore);
 
-  const tierColors = {
-    strong: "text-green-700 bg-green-50 border-green-200",
-    good: "text-amber-700 bg-amber-50 border-amber-200",
-    early: "text-blue-700 bg-blue-50 border-blue-200",
+  // Monochrome tier marker: the one warm accent is reserved for the strongest tier.
+  const tierDot = {
+    strong: "bg-[color:var(--nd-highlight)]",
+    good: "bg-[color:var(--nd-ink)]",
+    early: "border border-[color:var(--nd-ink-50)]",
   };
 
   return (
     <div data-testid="page-quiz" className="min-h-screen">
-      <section className="border-b">
-        <div className="nh-container py-8 md:py-10">
-          <div className="mx-auto max-w-3xl text-center">
-            <h1
-              data-testid="quiz-title"
-              className="text-balance text-3xl font-semibold tracking-tight md:text-5xl"
-            >
-              Franchise Readiness Quiz
+      <section className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center max-w-[640px]">
+            <span className="nd-eyebrow">Readiness quiz</span>
+            <h1 data-testid="quiz-title" className="nd-display text-[clamp(36px,4.8vw,56px)]">
+              Franchise readiness quiz.{" "}
+              <span className="nd-soft">See where you stand.</span>
             </h1>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg">
-              Answer {QUESTIONS.length} quick questions to see how well you align with the
-              New Dawn franchise model.
+            <p className="nd-lead">
+              Answer {QUESTIONS.length} questions to see how well you align with the New Dawn franchise model.
             </p>
           </div>
 
-          <div className="mx-auto mt-8 max-w-2xl">
-            <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+          <div className="mx-auto mt-12 max-w-[640px] md:mt-16">
+            <div className="mb-3 flex items-center justify-between text-[13px] text-[color:var(--nd-ink-70)]">
               <span>
                 {showResult
                   ? "Results"
                   : `Question ${step + 1} of ${QUESTIONS.length}`}
               </span>
-              <span>{Math.round(progress)}%</span>
+              <span className="tabular-nums text-[color:var(--nd-ink-50)]">{Math.round(progress)}%</span>
             </div>
-            <Progress data-testid="quiz-progress" value={progress} className="h-2" />
+            <Progress
+              data-testid="quiz-progress"
+              value={progress}
+              aria-label="Quiz progress"
+              className="h-[3px] bg-[color:var(--nd-line)]"
+            />
           </div>
 
-          <div className="mx-auto mt-8 max-w-2xl">
+          <div className="mx-auto mt-10 max-w-[640px]">
             {showResult ? (
-              <Card
-                data-testid="quiz-result"
-                className="nh-surface nh-noise border-card-border/80 p-6 md:p-8"
-              >
+              <Card data-testid="quiz-result" className="border-0 p-6 shadow-none md:p-10">
                 <div className="flex flex-col items-center gap-4 text-center">
-                  <div
-                    data-testid="quiz-result-badge"
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold ${tierColors[result.tier]}`}
-                  >
-                    <CheckCircle2 className="size-4" />
+                  <div data-testid="quiz-result-badge" className="nd-chip bg-white px-3 py-1 text-[13px]">
+                    <span aria-hidden="true" className={`size-1.5 rounded-full ${tierDot[result.tier]}`} />
                     {result.title}
                   </div>
 
                   <div
                     data-testid="quiz-result-score"
-                    className="text-3xl font-bold text-foreground"
+                    className="nd-stat-value text-[clamp(56px,9vw,84px)] tabular-nums"
                   >
                     {totalScore}/{QUESTIONS.length * 4}
                   </div>
 
-                  <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
-                    {result.subtitle}
-                  </p>
+                  <p className="nd-body max-w-lg text-[16px]">{result.subtitle}</p>
                 </div>
 
-                <div className="mt-6 grid gap-3">
+                <ul className="nd-panel nd-check-list mt-8 p-5 md:p-6">
                   {result.details.map((d, i) => (
-                    <div
-                      key={i}
-                      data-testid={`quiz-detail-${i}`}
-                      className="flex items-start gap-3 rounded-2xl border bg-white/60 px-4 py-3"
-                    >
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" />
-                      <div className="text-sm text-muted-foreground">{d}</div>
-                    </div>
+                    <li key={i} data-testid={`quiz-detail-${i}`}>
+                      {d}
+                    </li>
                   ))}
-                </div>
+                </ul>
 
-                <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-                  <Button data-testid="quiz-cta" className="gap-2" asChild>
-                    <Link href="/contact">
-                      Request the overview deck
-                      <ArrowRight className="size-4" />
-                    </Link>
-                  </Button>
+                <div className="nd-actions mt-8 justify-center">
                   <Button
                     data-testid="quiz-restart"
-                    variant="secondary"
-                    className="gap-2"
+                    variant="ghost"
+                    className="min-h-[42px] gap-2 px-4 text-[15px] text-[color:var(--nd-ink-70)]"
                     onClick={restart}
                   >
-                    <RotateCcw className="size-4" />
-                    Retake quiz
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    Retake the quiz
                   </Button>
+                  <Link href="/contact" data-testid="quiz-cta" className="nd-btn nd-btn-primary">
+                    Request the overview deck
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
                 </div>
               </Card>
             ) : (
-              <Card
-                data-testid={`quiz-question-${current.id}`}
-                className="nh-surface nh-noise border-card-border/80 p-6 md:p-8"
-              >
-                <h2 className="text-xl font-semibold leading-tight md:text-2xl">
-                  {current.question}
-                </h2>
-                {current.subtitle && (
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {current.subtitle}
-                  </p>
-                )}
+              <div data-testid={`quiz-question-${current.id}`}>
+                <h2 className="nd-subtitle text-[clamp(23px,2.6vw,28px)]">{current.question}</h2>
+                {current.subtitle && <p className="nd-body mt-2">{current.subtitle}</p>}
 
-                <div className="mt-6 grid gap-3">
+                <div className="mt-7 grid gap-2" role="group" aria-label={current.question}>
                   {current.answers.map((a, i) => {
                     const isSelected = selectedIndices[step] === i;
                     return (
@@ -310,55 +290,59 @@ export default function QuizPage() {
                         key={i}
                         data-testid={`quiz-answer-${current.id}-${i}`}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => selectAnswer(i)}
                         className={
-                          "flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left text-sm transition-all " +
+                          "flex w-full items-center gap-3.5 rounded-2xl border px-5 py-4 text-left text-[15px] leading-[1.45] transition-colors " +
                           (isSelected
-                            ? "border-[hsl(var(--primary))] bg-[hsl(var(--primary))]/[0.06] font-medium text-foreground shadow-sm"
-                            : "bg-white/60 text-muted-foreground hover:border-foreground/20 hover:bg-white/80")
+                            ? "border-[color:var(--nd-ink)] bg-[color:var(--nd-tile)] font-medium text-[color:var(--nd-ink)]"
+                            : "border-[color:var(--nd-line)] bg-white text-[color:var(--nd-ink-70)] hover:border-[color:var(--nd-ink-50)] hover:text-[color:var(--nd-ink)]")
                         }
                       >
-                        <div
+                        <span
+                          aria-hidden="true"
                           className={
-                            "grid size-5 shrink-0 place-items-center rounded-full border transition-colors " +
+                            "grid size-[18px] shrink-0 place-items-center rounded-full border transition-colors " +
                             (isSelected
-                              ? "border-[hsl(var(--primary))] bg-[hsl(var(--primary))]"
-                              : "border-muted-foreground/30")
+                              ? "border-[color:var(--nd-ink)] bg-[color:var(--nd-ink)]"
+                              : "border-[color:var(--nd-ink-50)]")
                           }
                         >
-                          {isSelected && (
-                            <div className="size-2 rounded-full bg-white" />
-                          )}
-                        </div>
+                          {isSelected && <span className="size-1.5 rounded-full bg-white" />}
+                        </span>
                         {a.label}
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="mt-6 flex items-center justify-between">
+                <div className="mt-8 flex items-center justify-between">
                   <Button
                     data-testid="quiz-back"
                     variant="ghost"
-                    className="gap-2"
+                    className="min-h-[42px] gap-2 px-3 text-[15px] text-[color:var(--nd-ink-70)]"
                     onClick={goBack}
                     disabled={step === 0}
                   >
-                    <ArrowLeft className="size-4" />
+                    <ArrowLeft className="size-4" aria-hidden="true" />
                     Back
                   </Button>
                   <Button
                     data-testid="quiz-next"
-                    className="gap-2"
+                    className="min-h-[42px] gap-2 px-5 text-[15px]"
                     onClick={goNext}
                     disabled={!canGoNext}
                   >
                     {isLast ? "See results" : "Next"}
-                    <ArrowRight className="size-4" />
+                    <ArrowRight className="size-4" aria-hidden="true" />
                   </Button>
                 </div>
-              </Card>
+              </div>
             )}
+
+            <p className="nd-fine mt-10 text-center">
+              This quiz is a general guide to fit with the franchise model. It is not legal or immigration advice.
+            </p>
           </div>
         </div>
       </section>

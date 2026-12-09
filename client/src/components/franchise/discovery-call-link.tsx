@@ -17,6 +17,8 @@ type DiscoveryCallLinkProps = {
   testId?: string;
   tabIndex?: number;
   hideArrow?: boolean;
+  /** Solid ink pill (default) or the hairline pill used in the header. */
+  variant?: "primary" | "outline";
 };
 
 export function DiscoveryCallLink({
@@ -25,10 +27,15 @@ export function DiscoveryCallLink({
   testId,
   tabIndex,
   hideArrow = false,
+  variant = "primary",
 }: DiscoveryCallLinkProps) {
   return (
     <a
-      className="button primary"
+      className={
+        variant === "outline"
+          ? "nd-btn nd-btn-outline"
+          : "nd-btn nd-btn-primary"
+      }
       href={DISCOVERY_CALL_URL}
       target="_blank"
       rel="noopener"

@@ -19,9 +19,9 @@ import { serveStatic } from "../server/static";
 test("homepage search content describes the approved offer without old visa promises", () => {
   const home = getPageShell("/");
   assert.ok(home);
-  assert.match(home.html, /Your next chapter/);
+  assert.match(home.html, /Immigration through <span>business ownership/);
   assert.match(home.html, /FOR IMMIGRATION ATTORNEYS/);
-  assert.match(home.html, /FOR FRANCHISE &amp; BUSINESS BROKERS/);
+  assert.match(home.html, /FOR BROKERS/);
   assert.equal(home.title, PARTNER_HOME_TITLE);
   assert.equal(home.description, PARTNER_HOME_DESCRIPTION);
   assert.match(home.html, /property management franchise/i);

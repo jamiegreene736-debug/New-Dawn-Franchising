@@ -1,24 +1,5 @@
 import { useEffect } from "react";
-import {
-  ArrowRight,
-  BadgeCheck,
-  Banknote,
-  Briefcase,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Gavel,
-  Globe2,
-  HelpCircle,
-  Landmark,
-  MapPin,
-  Phone,
-  Repeat,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { MapPin, Phone } from "lucide-react";
 import {
   Accordion,
   AccordionContent,
@@ -120,10 +101,16 @@ const FAQS = [
   },
 ];
 
+// Shared type styles for this page (the theme owns colors, fonts and tiles).
+const TILE_TITLE = "text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]";
+const INLINE_LINK = "underline underline-offset-2 transition-colors hover:text-[color:var(--nd-ink)]";
+
 function SectionEyebrow({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">{children}</div>
-  );
+  return <div className="nd-eyebrow text-center">{children}</div>;
+}
+
+function Arrow() {
+  return <span aria-hidden="true">→</span>;
 }
 
 // Set/replace a <meta> tag by name or property; returns a cleanup that restores
@@ -191,76 +178,65 @@ function useE2VisaProcessSeo() {
   }, []);
 }
 
+
 export default function E2VisaProcessPage() {
   useE2VisaProcessSeo();
 
   return (
     <div data-testid="page-e2-visa-process" className="min-h-screen">
       {/* ── HERO ── */}
-      <section data-testid="section-e2-hero" className="border-b">
-        <div className="nh-container py-10 md:py-14">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border bg-white/60 px-3 py-1 text-[13px] font-medium text-foreground/80 shadow-sm backdrop-blur">
-              <Globe2 className="size-3.5 text-[hsl(var(--accent))]" />
-              For treaty investors exploring the United States
-            </div>
-            <h1
-              data-testid="e2-hero-title"
-              className="text-balance text-4xl font-semibold tracking-tight md:text-5xl"
-            >
-              The E-2 Treaty Investor Visa Process, Step by Step
+      <section data-testid="section-e2-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center max-w-[820px]">
+            <div className="nd-eyebrow text-center">For treaty investors exploring the United States</div>
+            <h1 data-testid="e2-hero-title" className="nd-display">
+              The E-2 Treaty Investor Visa Process,{" "}
+              <span className="nd-soft">Step by Step</span>
             </h1>
-            <p
-              data-testid="e2-hero-subtitle"
-              className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg"
-            >
+            <p data-testid="e2-hero-subtitle" className="nd-lead">
               A clear, in-depth walkthrough of how the E-2 visa works — treaty countries, the substantial
               at-risk investment, the own-and-direct requirement, marginality, and a typical timeline — and how a
               New Dawn franchise (from $225,000) gives you a real, operating U.S. business to own and direct.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button data-testid="button-e2-hero-fdd" className="gap-2" asChild>
-                <Link href="/request-fdd">
-                  Request the FDD
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-e2-hero-call" variant="secondary" className="gap-2" asChild>
-                <Link href="/contact">
-                  Schedule an Intro Call
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
+            <div className="nd-actions mt-3 justify-center">
+              <Link href="/contact" data-testid="button-e2-hero-call" className="nd-btn nd-btn-ghost">
+                Schedule an Intro Call
+                <Arrow />
+              </Link>
+              <Link href="/request-fdd" data-testid="button-e2-hero-fdd" className="nd-btn nd-btn-primary">
+                Request the FDD
+                <Arrow />
+              </Link>
             </div>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 2 — What is the E-2 visa ── */}
-      <section data-testid="section-e2-what" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-e2-what" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>The basics</SectionEyebrow>
-            <h2 data-testid="e2-what-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="e2-what-title" className="nd-title">
               What is the E-2 visa?
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               The E-2 is a nonimmigrant treaty investor visa that lets a national of a treaty country come to the
               United States to develop and direct a business in which they have invested a substantial amount of
               capital. It is renewable as long as the business continues to qualify. Spouses are typically eligible
               for work authorization, and unmarried children under 21 can accompany the investor as dependents.
             </p>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               New Dawn Franchising is a registered franchisor offering three recurring-revenue verticals —{" "}
-              <Link href="/property-management" className="underline underline-offset-2 hover:text-foreground">
+              <Link href="/property-management" className={INLINE_LINK}>
                 Property Management
               </Link>
               ,{" "}
-              <Link href="/telecom" className="underline underline-offset-2 hover:text-foreground">
+              <Link href="/telecom" className={INLINE_LINK}>
                 Telecom
               </Link>
               , and{" "}
-              <Link href="/insurance" className="underline underline-offset-2 hover:text-foreground">
+              <Link href="/insurance" className={INLINE_LINK}>
                 Insurance
               </Link>{" "}
               — each designed to be a genuine operating business an investor can own and direct.
@@ -270,34 +246,33 @@ export default function E2VisaProcessPage() {
       </section>
 
       {/* ── SECTION 3 — Treaty countries ── */}
-      <section data-testid="section-e2-treaty" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-e2-treaty" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Who qualifies by nationality</SectionEyebrow>
-            <h2 data-testid="e2-treaty-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="e2-treaty-title" className="nd-title">
               Treaty countries
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               The E-2 is open to nationals of more than 80 countries that maintain a qualifying treaty of commerce
               and navigation with the United States. Examples include the countries below — but the official list
               changes over time, so always confirm your eligibility with a licensed immigration attorney.
             </p>
           </div>
 
-          <div className="mx-auto mt-10 flex max-w-3xl flex-wrap justify-center gap-2">
+          <ul className="mx-auto mt-12 grid max-w-3xl grid-cols-2 gap-x-8 sm:grid-cols-3 md:grid-cols-4">
             {TREATY_EXAMPLES.map((c) => (
-              <span
+              <li
                 key={c}
                 data-testid={`chip-e2-treaty-${c.toLowerCase().replace(/\s+/g, "-")}`}
-                className="inline-flex items-center gap-1.5 rounded-full border bg-white/70 px-3 py-1.5 text-sm font-medium text-foreground/80 shadow-sm"
+                className="border-t border-[color:var(--nd-line)] py-3 text-[15px] text-[color:var(--nd-ink)]"
               >
-                <Globe2 className="size-3.5 text-[hsl(var(--accent))]" />
                 {c}
-              </span>
+              </li>
             ))}
-          </div>
+          </ul>
 
-          <p className="mx-auto mt-6 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground">
+          <p className="nd-fine mx-auto mt-8 max-w-2xl text-center">
             Examples include — and are not limited to — the nations above. Inclusion here is illustrative and does
             not confirm current eligibility for any individual; treaty status and reciprocity terms change.
           </p>
@@ -305,14 +280,14 @@ export default function E2VisaProcessPage() {
       </section>
 
       {/* ── SECTION 4 — Substantial & at-risk investment ── */}
-      <section data-testid="section-e2-investment" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-e2-investment" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Requirement #1</SectionEyebrow>
-            <h2 data-testid="e2-investment-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="e2-investment-title" className="nd-title">
               The substantial &amp; at-risk investment requirement
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               The E-2 requires a substantial investment. There is no fixed legal minimum — instead, &ldquo;substantial&rdquo;
               is judged proportionally to the total cost of establishing or purchasing the business. The capital must
               also be irrevocably committed and genuinely at commercial risk. A properly structured purchase
@@ -321,90 +296,83 @@ export default function E2VisaProcessPage() {
             </p>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
-            <Card data-testid="card-e2-investment-amount" className="nh-surface nh-noise border-card-border/80 p-6 text-center">
-              <Banknote className="mx-auto size-6 text-[hsl(var(--accent))]" />
-              <div className="mt-3 text-3xl font-semibold text-[hsl(var(--primary))]">$225,000</div>
-              <div className="mt-1 text-sm text-muted-foreground">Franchise investment from</div>
-            </Card>
-            <Card data-testid="card-e2-investment-explain" className="nh-surface nh-noise border-card-border/80 p-6 md:col-span-2">
-              <div className="text-base font-semibold">A real business, not a deposit</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <div className="nd-bento nd-bento-3 mt-12">
+            <div data-testid="card-e2-investment-amount" className="nd-card flex flex-col justify-between gap-10">
+              <div className="nd-stat-value">$225,000</div>
+              <div className="nd-stat-label">Franchise investment from</div>
+            </div>
+            <div data-testid="card-e2-investment-explain" className="nd-card md:col-span-2">
+              <h3 className={TILE_TITLE}>A real business, not a deposit</h3>
+              <p className="nd-body mt-3">
                 A New Dawn franchise investment from $225,000 funds a genuine operating enterprise — license, training,
                 technology, and operational setup — so the capital is committed to building and running a real business
                 rather than sitting idle. Full details, including any financing options, are provided in the{" "}
-                <Link href="/request-fdd" className="underline underline-offset-2 hover:text-foreground">
+                <Link href="/request-fdd" className={INLINE_LINK}>
                   Franchise Disclosure Document
                 </Link>
                 .
               </p>
-            </Card>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 5 — Own and direct ── */}
-      <section data-testid="section-e2-own-direct" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-e2-own-direct" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Requirement #2</SectionEyebrow>
-            <h2 data-testid="e2-own-direct-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="e2-own-direct-title" className="nd-title">
               The &ldquo;own and direct&rdquo; requirement
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               An E-2 investor must own at least 50% of the enterprise and must develop and direct it. This is a real,
               substantive role — not a passive investment. You hold ownership and control, make the key decisions, and
               are responsible for the direction of the business.
             </p>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-2">
-            <Card data-testid="card-e2-direct-you" className="nh-surface nh-noise border-card-border/80 p-6">
-              <BadgeCheck className="size-6 text-[hsl(var(--primary))]" />
-              <div className="mt-3 text-base font-semibold">What you direct</div>
-              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-muted-foreground">
-                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" /> Majority ownership and control of the company</li>
-                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" /> Control of the business bank accounts and finances</li>
-                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" /> Key decisions, budgets, and strategic direction</li>
-                <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" /> Hiring, supervision, and review of performance reporting</li>
+          <div className="nd-bento nd-bento-2 mt-12">
+            <div data-testid="card-e2-direct-you" className="nd-card">
+              <h3 className={TILE_TITLE}>What you direct</h3>
+              <ul className="nd-check-list mt-4">
+                <li>Majority ownership and control of the company</li>
+                <li>Control of the business bank accounts and finances</li>
+                <li>Key decisions, budgets, and strategic direction</li>
+                <li>Hiring, supervision, and review of performance reporting</li>
               </ul>
-            </Card>
-            <Card data-testid="card-e2-direct-teams" className="nh-surface nh-noise border-card-border/80 p-6">
-              <Users className="size-6 text-[hsl(var(--primary))]" />
-              <div className="mt-3 text-base font-semibold">What New Dawn implements</div>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            </div>
+            <div data-testid="card-e2-direct-teams" className="nd-card">
+              <h3 className={TILE_TITLE}>What New Dawn implements</h3>
+              <p className="nd-body mt-4">
                 New Dawn implements the day-to-day operations under your direction while you keep substantive
                 control. You are not a passive owner — you actively direct the enterprise, manage the bank account, make
                 the payments, oversee the people doing the daily work, and review the numbers. That directing role is exactly what the E-2 &ldquo;develop and direct&rdquo;
                 standard is built around, and it produces an auditable record that supports renewals.
               </p>
-            </Card>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 6 — Marginality ── */}
-      <section data-testid="section-e2-marginality" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-e2-marginality" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Requirement #3</SectionEyebrow>
-            <h2 data-testid="e2-marginality-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="e2-marginality-title" className="nd-title">
               The &ldquo;more than marginal&rdquo; requirement
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               An E-2 business must do more than earn a minimal living for the investor and their family. It should have
               the present or future capacity to generate more than that — typically by creating jobs and contributing to
               the U.S. economy. Recurring-revenue verticals that employ U.S. workers directly address this standard.
             </p>
           </div>
 
-          <div
-            data-testid="e2-marginality-note"
-            className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-[hsl(var(--accent))]/30 bg-[hsl(var(--accent))]/5 p-5"
-          >
-            <Repeat className="mt-0.5 size-5 shrink-0 text-[hsl(var(--accent))]" />
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              <span className="font-medium text-foreground">Why New Dawn fits:</span> Each vertical builds recurring
+          <div data-testid="e2-marginality-note" className="nd-card mx-auto mt-12 max-w-3xl">
+            <p className="nd-body">
+              <span className="font-medium text-[color:var(--nd-ink)]">Why New Dawn fits:</span> Each vertical builds recurring
               revenue and is staffed to operate as a real business that employs people in the United States. That
               combination — compounding income plus U.S. job creation — is what addresses the marginality test.
             </p>
@@ -413,42 +381,40 @@ export default function E2VisaProcessPage() {
       </section>
 
       {/* ── SECTION 7 — Typical timeline ── */}
-      <section data-testid="section-e2-timeline" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-e2-timeline" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>From discovery to admission</SectionEyebrow>
-            <h2 data-testid="e2-timeline-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="e2-timeline-title" className="nd-title">
               A typical E-2 timeline
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               Every case is different, but the path generally moves through the steps below. From start to consular
               approval, the process commonly takes roughly four to eight months, varying by country and consulate. Once
               approved, the E-2 is renewable in two- to five-year increments.
             </p>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2">
+          <ol className="nd-steps mx-auto mt-12 max-w-4xl">
             {TIMELINE.map((s, i) => (
-              <Card key={i} data-testid={`card-e2-timeline-${i + 1}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="flex items-start gap-4">
-                  <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-[hsl(var(--primary))]/10 text-base font-semibold text-[hsl(var(--primary))]">
-                    {i + 1}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-base font-semibold">{s.title}</div>
-                    <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.desc}</div>
-                  </div>
+              <li
+                key={i}
+                data-testid={`card-e2-timeline-${i + 1}`}
+                className="nd-step bg-[color:var(--nd-tile)] md:grid-cols-[72px_minmax(0,1fr)]"
+              >
+                <span className="nd-step-tag" aria-hidden="true">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div className="min-w-0">
+                  <h3 className={TILE_TITLE}>{s.title}</h3>
+                  <p className="nd-body mt-2">{s.desc}</p>
                 </div>
-              </Card>
+              </li>
             ))}
-          </div>
+          </ol>
 
-          <div
-            data-testid="e2-timeline-note"
-            className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border bg-white/60 p-5 shadow-sm"
-          >
-            <Clock className="mt-0.5 size-5 shrink-0 text-[hsl(var(--primary))]" />
-            <p className="text-sm leading-relaxed text-muted-foreground">
+          <div data-testid="e2-timeline-note" className="nd-card-white mx-auto mt-[6px] max-w-4xl">
+            <p className="nd-body">
               Timelines are estimates only. Actual processing depends on your nationality, the specific consulate or
               USCIS workload, and the completeness of your petition. Your attorney sets realistic expectations for your
               situation.
@@ -458,62 +424,68 @@ export default function E2VisaProcessPage() {
       </section>
 
       {/* ── SECTION 8 — Role of partner immigration attorneys ── */}
-      <section data-testid="section-e2-attorneys" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-e2-attorneys" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Who does what</SectionEyebrow>
-            <h2 data-testid="e2-attorneys-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="e2-attorneys-title" className="nd-title">
               The role of partner immigration attorneys
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               New Dawn works with partner and independent immigration attorneys who prepare and file the E-2 petition.
               New Dawn is a franchisor, not a law firm, and does not provide legal or immigration advice. Investors
               retain their own licensed counsel, who is responsible for the petition and for advising on eligibility.
             </p>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-2">
-            <Card data-testid="card-e2-attorney-newdawn" className="nh-surface nh-noise border-card-border/80 p-6">
-              <Briefcase className="size-6 text-[hsl(var(--accent))]" />
-              <div className="mt-3 text-base font-semibold">New Dawn provides the business</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <div className="nd-bento nd-bento-2 mt-12">
+            <div data-testid="card-e2-attorney-newdawn" className="nd-card">
+              <h3 className="nd-subtitle">New Dawn provides the business</h3>
+              <p className="nd-body mt-3">
                 A real, operating franchise to own and direct, the operating model, technology, and the financials and
                 documentation your attorney needs to build a credible business plan.
               </p>
-            </Card>
-            <Card data-testid="card-e2-attorney-counsel" className="nh-surface nh-noise border-card-border/80 p-6">
-              <Gavel className="size-6 text-[hsl(var(--accent))]" />
-              <div className="mt-3 text-base font-semibold">Your attorney provides the law</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            </div>
+            <div data-testid="card-e2-attorney-counsel" className="nd-card">
+              <h3 className="nd-subtitle">Your attorney provides the law</h3>
+              <p className="nd-body mt-3">
                 Independent legal advice, eligibility assessment, petition preparation, and filing. The attorney-client
                 relationship is between you and your counsel — not New Dawn.
               </p>
-            </Card>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 9 — FAQ ── */}
-      <section data-testid="section-e2-faq" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-e2-faq" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Frequently asked questions</SectionEyebrow>
-            <h2 data-testid="e2-faq-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="e2-faq-title" className="nd-title">
               The E-2 process, answered
             </h2>
           </div>
 
-          <div className="mx-auto mt-10 max-w-3xl">
-            <Accordion type="single" collapsible className="w-full">
+          <div className="mx-auto mt-12 max-w-3xl">
+            <Accordion type="single" collapsible className="w-full border-t border-[color:var(--nd-line)]">
               {FAQS.map((f, i) => (
-                <AccordionItem key={i} value={`faq-${i}`} data-testid={`e2-faq-item-${i}`}>
-                  <AccordionTrigger className="text-left text-base font-semibold">
-                    <span className="flex items-start gap-2">
-                      <HelpCircle className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" />
-                      {f.q}
+                <AccordionItem
+                  key={i}
+                  value={`faq-${i}`}
+                  data-testid={`e2-faq-item-${i}`}
+                  className="border-[color:var(--nd-line)]"
+                >
+                  <AccordionTrigger className="group gap-6 py-[22px] text-left text-[17px] font-medium tracking-[-0.012em] text-[color:var(--nd-ink)] hover:no-underline [&>svg]:hidden">
+                    <span>{f.q}</span>
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-[22px] font-light leading-none text-[color:var(--nd-ink-50)] transition-transform duration-200 group-data-[state=open]:rotate-45"
+                    >
+                      +
                     </span>
                   </AccordionTrigger>
-                  <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                  <AccordionContent className="max-w-[68ch] pb-6 text-[15px] leading-[1.65] text-[color:var(--nd-ink-70)]">
                     {f.a}
                   </AccordionContent>
                 </AccordionItem>
@@ -524,66 +496,62 @@ export default function E2VisaProcessPage() {
       </section>
 
       {/* ── SECTION 10 — CTA / contact ── */}
-      <section data-testid="section-e2-cta" className="py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-2xl rounded-3xl border bg-white/60 p-8 text-center shadow-sm">
-            <Landmark className="mx-auto size-10 text-[hsl(var(--accent))]" />
-            <h2 data-testid="e2-cta-title" className="mt-4 text-2xl font-semibold md:text-3xl">
-              Own and Direct a Real U.S. Business Built for the E-2 Visa
+      <section data-testid="section-e2-cta" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-4 text-center md:py-16">
+            <h2 data-testid="e2-cta-title" className="nd-title max-w-[640px]">
+              Own and Direct a Real U.S. Business{" "}
+              <span className="nd-soft">Built for the E-2 Visa</span>
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-base">
+            <p className="nd-lead">
               Request the FDD and schedule an intro call to see how a New Dawn franchise — across{" "}
-              <Link href="/property-management" className="underline underline-offset-2 hover:text-foreground">
+              <Link href="/property-management" className={INLINE_LINK}>
                 Property Management
               </Link>
               ,{" "}
-              <Link href="/telecom" className="underline underline-offset-2 hover:text-foreground">
+              <Link href="/telecom" className={INLINE_LINK}>
                 Telecom
               </Link>
               , or{" "}
-              <Link href="/insurance" className="underline underline-offset-2 hover:text-foreground">
+              <Link href="/insurance" className={INLINE_LINK}>
                 Insurance
               </Link>{" "}
               — fits your E-2 strategy.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button data-testid="button-e2-cta-fdd" className="gap-2" asChild>
-                <Link href="/request-fdd">
-                  Request the FDD
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-e2-cta-call" variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  Call {COMPANY.phone}
-                </a>
-              </Button>
+            <div className="nd-actions mt-3 justify-center">
+              <a data-testid="button-e2-cta-call" href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-outline">
+                <Phone className="size-4" aria-hidden="true" />
+                Call {COMPANY.phone}
+              </a>
+              <Link href="/request-fdd" data-testid="button-e2-cta-fdd" className="nd-btn nd-btn-primary">
+                Request the FDD
+                <Arrow />
+              </Link>
             </div>
 
-            <div className="mt-8 flex flex-col items-center gap-2 border-t pt-6 text-sm text-muted-foreground">
+            <div className="mt-6 flex w-full flex-col items-center gap-x-6 gap-y-2 border-t border-[color:var(--nd-line)] pt-6 text-[14px] text-[color:var(--nd-ink-70)] md:flex-row md:justify-center">
               <a
                 data-testid="link-e2-address"
                 href={COMPANY.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[color:var(--nd-ink)]"
               >
-                <MapPin className="size-4 shrink-0" />
+                <MapPin className="size-4 shrink-0" aria-hidden="true" />
                 {COMPANY.addressFull}
               </a>
               <a
                 data-testid="link-e2-phone"
                 href={`tel:${COMPANY.phoneTel}`}
-                className="flex items-center gap-1.5 transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[color:var(--nd-ink)]"
               >
-                <Phone className="size-4 shrink-0" />
+                <Phone className="size-4 shrink-0" aria-hidden="true" />
                 {COMPANY.phone}
               </a>
               <a
                 data-testid="link-e2-email"
                 href={`mailto:${COMPANY.email}`}
-                className="transition-colors hover:text-foreground"
+                className="break-all transition-colors hover:text-[color:var(--nd-ink)]"
               >
                 {COMPANY.email}
               </a>
@@ -593,13 +561,13 @@ export default function E2VisaProcessPage() {
       </section>
 
       {/* ── Page-level fine-print disclaimer (in addition to the site-wide footer disclaimer) ── */}
-      <section data-testid="section-e2-disclaimer" className="border-t bg-white/50">
-        <div className="nh-container py-8">
-          <div className="mx-auto max-w-4xl">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">
+      <section data-testid="section-e2-disclaimer" className="border-t border-[color:var(--nd-line)]">
+        <div className="nd-container py-10">
+          <div className="max-w-4xl">
+            <div className="text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]">
               Important disclaimer
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/65">
+            <p className="nd-fine mt-2">
               This page is for informational purposes only and is not an offer to sell or the solicitation of an offer
               to buy a franchise. Franchises are offered solely through a Franchise Disclosure Document in compliance
               with the FTC Franchise Rule and applicable state law, and only in states where New Dawn Franchising is

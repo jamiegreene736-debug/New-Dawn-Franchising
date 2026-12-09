@@ -1,4 +1,4 @@
-import { CheckCircle2, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowRight, CheckCircle2, Mail, MapPin, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -51,6 +51,14 @@ const DEFAULTS: LeadFormState = {
   capitalRange: "",
   message: "",
 };
+
+const LABEL = "text-[13px] font-medium text-[color:var(--nd-ink)]";
+const FIELD = "h-11 rounded-[10px] px-3.5 text-base shadow-none md:text-[15px]";
+const SELECT =
+  "flex h-11 w-full rounded-[10px] border border-input bg-background px-3.5 text-base text-[color:var(--nd-ink)] md:text-[15px]";
+const ROW = "flex items-start gap-3 border-t border-[color:var(--nd-line)] py-4 text-[15px] leading-[1.5]";
+const ROW_ICON = "mt-[3px] size-[17px] shrink-0 text-[color:var(--nd-ink)]";
+const ROW_LINK = "font-medium text-[color:var(--nd-ink)] underline-offset-4 hover:underline";
 
 export default function ContactPage() {
   const { toast } = useToast();
@@ -125,38 +133,53 @@ export default function ContactPage() {
 
   const isAttorney = state.visitorType === "attorney";
 
+  const nextSteps = isAttorney
+    ? [
+        { t: "We send you our attorney partnership overview", id: "a1" },
+        { t: "We confirm your client's country and timeline", id: "a2" },
+        { t: "We schedule a brief intro call", id: "a3" },
+        { t: "We provide the FDD and required materials", id: "a4" },
+      ]
+    : [
+        { t: "We send the overview deck + operating model", id: "w1" },
+        { t: "We confirm your timeline and territory interest", id: "w2" },
+        { t: "We schedule a short intro call", id: "w3" },
+        { t: "We share next steps and required materials", id: "w4" },
+      ];
+
   return (
     <div data-testid="page-contact" className="min-h-screen">
-      <section data-testid="section-contact-hero" className="border-b">
-        <div className="nh-container py-10 md:py-14">
-          <div className="mx-auto max-w-3xl text-center">
-            <h1 data-testid="contact-title" className="text-balance text-4xl font-semibold tracking-tight md:text-5xl">
-              Request information
-            </h1>
-            <p
-              data-testid="contact-subtitle"
-              className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg"
-            >
-              Share a few details and we will send you our overview deck and next steps. <span lang="es" className="text-foreground/50">También hablamos español.</span>
-            </p>
-          </div>
+      <section data-testid="section-contact-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="grid gap-x-10 gap-y-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-x-16 md:grid-rows-[auto_1fr] md:gap-y-12">
+            <div className="flex flex-col items-start gap-4 md:col-start-1 md:row-start-1 md:pt-4">
+              <span className="nd-eyebrow">Contact</span>
+              <h1 data-testid="contact-title" className="nd-display text-[clamp(38px,4.6vw,56px)]">
+                Request information.{" "}
+                <span className="nd-soft">A few details is all we need to start.</span>
+              </h1>
+              <p data-testid="contact-subtitle" className="nd-lead">
+                Share a few details and we will send you our overview deck and next steps.{" "}
+                <span lang="es" className="text-[color:var(--nd-ink-50)]">También hablamos español.</span>
+              </p>
+            </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-6 md:grid-cols-[1.1fr_.9fr]">
-            <Card data-testid="card-contact-form" className="nh-surface nh-noise border-card-border/80 p-6">
+            <Card
+              data-testid="card-contact-form"
+              className="self-start border-0 p-6 shadow-none md:col-start-2 md:row-span-2 md:row-start-1 md:p-8"
+            >
               {submitted ? (
-                <div data-testid="form-success" className="flex flex-col items-center gap-4 py-10 text-center">
-                  <div className="grid size-14 place-items-center rounded-full border bg-[hsl(var(--accent))]/10">
-                    <CheckCircle2 className="size-7 text-[hsl(var(--accent))]" />
-                  </div>
-                  <div className="text-xl font-semibold">Confirmed — we've received your request</div>
-                  <p className="max-w-sm text-sm text-muted-foreground">
-                    Thanks, {state.fullName.split(" ")[0]}! A member of our team will be in touch with you shortly.
+                <div data-testid="form-success" className="flex flex-col items-center gap-4 py-12 text-center">
+                  <CheckCircle2 className="size-7 text-[color:var(--nd-ink)]" strokeWidth={1.5} aria-hidden="true" />
+                  <div className="nd-subtitle">Confirmed — we've received your request</div>
+                  <p className="nd-body max-w-sm">
+                    Thanks, {state.fullName.split(" ")[0]}. A member of our team will be in touch with you shortly.
                   </p>
                 </div>
               ) : (
-                <form onSubmit={onSubmit} className="grid gap-4">
+                <form onSubmit={onSubmit} className="grid gap-5">
                   <div className="grid gap-2">
-                    <Label data-testid="label-visitor-type" htmlFor="visitorType">
+                    <Label data-testid="label-visitor-type" htmlFor="visitorType" className={LABEL}>
                       I am a… *
                     </Label>
                     <select
@@ -165,7 +188,7 @@ export default function ContactPage() {
                       value={state.visitorType}
                       onChange={(e) => update("visitorType", e.target.value)}
                       required
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className={SELECT}
                     >
                       {VISITOR_TYPES.map((t) => (
                         <option key={t.value} value={t.value} disabled={t.value === ""}>
@@ -176,7 +199,7 @@ export default function ContactPage() {
                   </div>
 
                   <div className="grid gap-2">
-                    <Label data-testid="label-fullname" htmlFor="fullName">
+                    <Label data-testid="label-fullname" htmlFor="fullName" className={LABEL}>
                       Full name *
                     </Label>
                     <Input
@@ -186,12 +209,13 @@ export default function ContactPage() {
                       onChange={(e) => update("fullName", e.target.value)}
                       placeholder="Your name"
                       required
+                      className={FIELD}
                     />
                   </div>
 
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-5 sm:grid-cols-2 sm:gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-2 lg:gap-3">
                     <div className="grid gap-2">
-                      <Label data-testid="label-email" htmlFor="email">
+                      <Label data-testid="label-email" htmlFor="email" className={LABEL}>
                         Email *
                       </Label>
                       <Input
@@ -202,10 +226,11 @@ export default function ContactPage() {
                         onChange={(e) => update("email", e.target.value)}
                         placeholder="you@example.com"
                         required
+                        className={FIELD}
                       />
                     </div>
                     <div className="grid gap-2">
-                      <Label data-testid="label-phone" htmlFor="phone">
+                      <Label data-testid="label-phone" htmlFor="phone" className={LABEL}>
                         Phone (optional)
                       </Label>
                       <Input
@@ -214,12 +239,13 @@ export default function ContactPage() {
                         value={state.phone}
                         onChange={(e) => update("phone", e.target.value)}
                         placeholder="+1 (___) ___-____"
+                        className={FIELD}
                       />
                     </div>
                   </div>
 
                   <div className="grid gap-2">
-                    <Label data-testid="label-country" htmlFor="country">
+                    <Label data-testid="label-country" htmlFor="country" className={LABEL}>
                       Country of residence
                     </Label>
                     <select
@@ -227,7 +253,7 @@ export default function ContactPage() {
                       id="country"
                       value={state.country}
                       onChange={(e) => update("country", e.target.value)}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className={SELECT}
                     >
                       <option value="">Select country…</option>
                       {COUNTRIES.filter(Boolean).map((c) => (
@@ -238,9 +264,9 @@ export default function ContactPage() {
 
                   {!isAttorney && (
                     <>
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid gap-5 sm:grid-cols-2 sm:gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-2 lg:gap-3">
                         <div className="grid gap-2">
-                          <Label data-testid="label-timeline" htmlFor="timeline">
+                          <Label data-testid="label-timeline" htmlFor="timeline" className={LABEL}>
                             Investment timeline
                           </Label>
                           <Input
@@ -249,10 +275,11 @@ export default function ContactPage() {
                             value={state.timeline}
                             onChange={(e) => update("timeline", e.target.value)}
                             placeholder="e.g., 3–6 months"
+                            className={FIELD}
                           />
                         </div>
                         <div className="grid gap-2">
-                          <Label data-testid="label-capital" htmlFor="capitalRange">
+                          <Label data-testid="label-capital" htmlFor="capitalRange" className={LABEL}>
                             Investment range
                           </Label>
                           <Input
@@ -261,6 +288,7 @@ export default function ContactPage() {
                             value={state.capitalRange}
                             onChange={(e) => update("capitalRange", e.target.value)}
                             placeholder="e.g., $225k–$350k"
+                            className={FIELD}
                           />
                         </div>
                       </div>
@@ -268,7 +296,7 @@ export default function ContactPage() {
                   )}
 
                   <div className="grid gap-2">
-                    <Label data-testid="label-message" htmlFor="message">
+                    <Label data-testid="label-message" htmlFor="message" className={LABEL}>
                       {isAttorney ? "How can we help your client?" : "Notes (optional)"}
                     </Label>
                     <Textarea
@@ -281,82 +309,77 @@ export default function ContactPage() {
                           ? "Tell us about your client's situation or your preferred way to collaborate…"
                           : "What are you looking for in a franchise?"
                       }
-                      className="min-h-28"
+                      className="min-h-28 rounded-[10px] px-3.5 py-3 text-base shadow-none md:text-[15px]"
                     />
                   </div>
 
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <Button data-testid="button-submit-lead" type="submit" className="gap-2" disabled={isSubmitting}>
-                      <Mail className="size-4" />
-                      {isSubmitting ? "Submitting…" : "Send request"}
-                    </Button>
-                  </div>
+                  <Button
+                    data-testid="button-submit-lead"
+                    type="submit"
+                    className="mt-1 min-h-12 w-full gap-2 text-[15px]"
+                    disabled={isSubmitting}
+                  >
+                    {isSubmitting ? "Submitting…" : "Send request"}
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Button>
 
-                  <div data-testid="text-form-note" className="text-xs text-muted-foreground">
+                  <div data-testid="text-form-note" className="nd-fine">
                     By submitting, you're requesting information about the franchise. This is not legal or immigration advice.
                   </div>
                 </form>
               )}
             </Card>
 
-            <Card data-testid="card-contact-what" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="text-sm font-semibold">What happens next</div>
-              <div className="mt-4 grid gap-3">
-                {(isAttorney
-                  ? [
-                      { t: "We send you our attorney partnership overview", id: "a1" },
-                      { t: "We confirm your client's country and timeline", id: "a2" },
-                      { t: "We schedule a brief intro call", id: "a3" },
-                      { t: "We provide the FDD and required materials", id: "a4" },
-                    ]
-                  : [
-                      { t: "We send the overview deck + operating model", id: "w1" },
-                      { t: "We confirm your timeline and territory interest", id: "w2" },
-                      { t: "We schedule a short intro call", id: "w3" },
-                      { t: "We share next steps and required materials", id: "w4" },
-                    ]
-                ).map((x) => (
-                  <div
-                    key={x.id}
-                    data-testid={`row-next-${x.id}`}
-                    className="flex items-start gap-3 rounded-2xl border bg-white/60 px-4 py-3"
-                  >
-                    <CheckCircle2 className="mt-0.5 size-4 text-[hsl(var(--accent))]" />
-                    <div className="text-sm text-muted-foreground">{x.t}</div>
-                  </div>
+            <div data-testid="card-contact-what" className="md:col-start-1 md:row-start-2">
+              <h2 className="nd-subtitle">What happens next</h2>
+              <ol className="mt-5 grid list-none gap-3.5 p-0">
+                {nextSteps.map((x, i) => (
+                  <li key={x.id} data-testid={`row-next-${x.id}`} className="flex items-start gap-3.5">
+                    <span className="nd-step-tag shrink-0" aria-hidden="true">
+                      <span>{String(i + 1).padStart(2, "0")}</span>
+                    </span>
+                    <span className="nd-body pt-[3px]">{x.t}</span>
+                  </li>
                 ))}
-              </div>
+              </ol>
 
-              <div className="mt-6 grid gap-3">
-                <div className="rounded-2xl border bg-white/60 p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <Phone className="size-4 text-[hsl(var(--primary))]" />
-                    Give us a call
-                  </div>
-                  <div className="mt-2 text-sm text-muted-foreground">
-                    Call us at <a href={`tel:${COMPANY.phoneTel}`} className="font-semibold text-foreground hover:underline">{COMPANY.phone}</a>
-                  </div>
-                </div>
-                <div className="rounded-2xl border bg-white/60 p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <Mail className="size-4 text-[hsl(var(--primary))]" />
-                    Prefer email?
-                  </div>
-                  <div className="mt-2 text-sm text-muted-foreground">
-                    Send a note to <a href={`mailto:${COMPANY.email}`} className="font-semibold text-foreground hover:underline">{COMPANY.email}</a>
+              <div className="mt-9 border-b border-[color:var(--nd-line)]">
+                <div className={ROW}>
+                  <Phone className={ROW_ICON} strokeWidth={1.5} aria-hidden="true" />
+                  <div>
+                    <div className="font-medium text-[color:var(--nd-ink)]">Give us a call</div>
+                    <div className="text-[color:var(--nd-ink-70)]">
+                      Call us at{" "}
+                      <a href={`tel:${COMPANY.phoneTel}`} className={ROW_LINK}>{COMPANY.phone}</a>
+                    </div>
                   </div>
                 </div>
-                <a href={COMPANY.mapsUrl} target="_blank" rel="noopener noreferrer" className="block rounded-2xl border bg-white/60 p-4 transition-colors hover:bg-white/80">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <MapPin className="size-4 text-[hsl(var(--primary))]" />
-                    Visit our office
+                <div className={ROW}>
+                  <Mail className={ROW_ICON} strokeWidth={1.5} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <div className="font-medium text-[color:var(--nd-ink)]">Prefer email?</div>
+                    <div className="break-words text-[color:var(--nd-ink-70)]">
+                      Send a note to{" "}
+                      <a href={`mailto:${COMPANY.email}`} className={ROW_LINK}>{COMPANY.email}</a>
+                    </div>
                   </div>
-                  <div className="mt-2 text-sm text-muted-foreground">
-                    {COMPANY.addressFull}
+                </div>
+                <a
+                  href={COMPANY.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={ROW + " group"}
+                >
+                  <MapPin className={ROW_ICON} strokeWidth={1.5} aria-hidden="true" />
+                  <div>
+                    <div className="font-medium text-[color:var(--nd-ink)]">Visit our office</div>
+                    <div className="text-[color:var(--nd-ink-70)] underline-offset-4 group-hover:underline">
+                      {COMPANY.addressFull}
+                    </div>
                   </div>
                 </a>
               </div>
-            </Card>
+            </div>
           </div>
         </div>
       </section>

@@ -66,14 +66,14 @@ export function CrmLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isLoading && (!auth || (auth as { role?: string }).role !== "admin")) {
-      setLocation("/login");
+      setLocation("/login?portal=staff");
     }
   }, [auth, isLoading, setLocation]);
 
   const handleLogout = async () => {
     try {
       await apiRequest("POST", "/api/auth/logout");
-      setLocation("/login");
+      setLocation("/login?portal=staff");
     } catch {
       toast({ title: "Logout failed", variant: "destructive" });
     }

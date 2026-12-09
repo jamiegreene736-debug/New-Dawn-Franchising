@@ -1,7 +1,4 @@
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, Circle, Clock, FileText, Landmark, Plane, RefreshCw, Search, ShieldCheck, Star, TrendingUp, UserCheck, Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Link } from "wouter";
 
 const TIMELINE_STEPS = [
@@ -10,7 +7,6 @@ const TIMELINE_STEPS = [
     phase: "Phase 1",
     title: "Discovery & consultation",
     duration: "1–2 weeks",
-    icon: Search,
     details: [
       "Schedule a call with our team to discuss the franchise opportunity",
       "Review the Franchise Disclosure Document (FDD) including Item 19 financial projections",
@@ -23,7 +19,6 @@ const TIMELINE_STEPS = [
     phase: "Phase 2",
     title: "Franchise agreement & investment",
     duration: "2–4 weeks",
-    icon: FileText,
     details: [
       "Sign the franchise agreement and complete your investment",
       "Business entity formation and bank account setup",
@@ -36,7 +31,6 @@ const TIMELINE_STEPS = [
     phase: "Phase 3",
     title: "Business plan & visa preparation",
     duration: "4–6 weeks",
-    icon: Landmark,
     details: [
       "Comprehensive E-2 business plan developed with your immigration attorney",
       "Gather supporting documents: financials, credentials, investment proof",
@@ -49,7 +43,6 @@ const TIMELINE_STEPS = [
     phase: "Phase 4",
     title: "E-2 visa filing & processing",
     duration: "2–4 months",
-    icon: Clock,
     details: [
       "Visa petition filed at the U.S. consulate or via change of status (if in the U.S.)",
       "Consular interview scheduled (if filing from abroad)",
@@ -62,31 +55,14 @@ const TIMELINE_STEPS = [
     phase: "Phase 5",
     title: "Visa approval & launch",
     duration: "Immediate",
-    icon: UserCheck,
     details: [
       "E-2 visa approved — you're authorized to enter or remain in the U.S.",
       "Your territory-approved manager begins or continues day-to-day operations",
       "90-day contract replacement guarantee kicks in to protect your portfolio",
-      "Live anywhere in the USA while your franchise operates in El Paso, Texas",
+      "Oversee your business remotely while your franchise operates in El Paso, Texas",
     ],
   },
 ];
-
-function Heading({ title, subtitle, testId }: { title: string; subtitle: string; testId: string }) {
-  return (
-    <div className="mx-auto max-w-3xl text-center">
-      <h1 data-testid={`${testId}-title`} className="text-balance text-4xl font-semibold tracking-tight md:text-5xl">
-        {title}
-      </h1>
-      <p
-        data-testid={`${testId}-subtitle`}
-        className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg"
-      >
-        {subtitle}
-      </p>
-    </div>
-  );
-}
 
 const VISA_TYPES = [
   {
@@ -185,159 +161,127 @@ const WHY_E2 = [
   },
 ];
 
+// Shared type styles for this page (the theme owns colors, fonts and tiles).
+const TILE_TITLE = "text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]";
+const TABLE_HEAD =
+  "whitespace-nowrap px-5 py-4 text-left text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]";
+
+const FIT_GOOD = [
+  { t: "Want operational control without daily work", id: "g1" },
+  { t: "Prefer a service business with clear systems", id: "g2" },
+  { t: "Value transparency, reporting, and oversight", id: "g3" },
+  { t: "Want a focused Texas market model", id: "g4" },
+];
+
+const FIT_NOT = [
+  { t: "Want a passive investment with zero oversight", id: "n1" },
+  { t: "Prefer short-term rentals or multi-family only", id: "n2" },
+  { t: "Are looking for legal/visa representation", id: "n3" },
+  { t: "Want a purely remote, no-US presence model", id: "n4" },
+];
+
+function Arrow() {
+  return <span aria-hidden="true">→</span>;
+}
+
 function TimelineSection() {
   const [activeStep, setActiveStep] = useState(0);
 
   return (
-    <section data-testid="section-timeline" className="border-b bg-white/50 py-8 md:py-20">
-      <div className="nh-container">
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">Your journey</div>
-          <h2 data-testid="timeline-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-            E-2 visa application timeline
+    <section data-testid="section-timeline" className="nd-section-alt">
+      <div className="nd-container">
+        <div className="nd-center">
+          <div className="nd-eyebrow">Your journey</div>
+          <h2 data-testid="timeline-title" className="nd-title">
+            The E-2 application timeline. <span className="nd-soft">Five phases, in order.</span>
           </h2>
-          <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-            From your first call to visa approval — here's what to expect at each stage. Click any step to see the details.
+          <p className="nd-lead">
+            Here is what to expect at each stage, from your first call onward. Select a phase to see the details.
           </p>
         </div>
 
-        <div className="mx-auto mt-10 max-w-4xl">
-          <div className="hidden md:flex items-center justify-between mb-8">
-            {TIMELINE_STEPS.map((step, i) => {
-              const Icon = step.icon;
-              const isActive = i === activeStep;
-              const isCompleted = i < activeStep;
-              return (
-                <div key={step.id} className="flex items-center flex-1 last:flex-none">
+        <ol className="nd-steps mx-auto mt-12 max-w-4xl">
+          {TIMELINE_STEPS.map((step, i) => {
+            const isActive = i === activeStep;
+            const panelId = `timeline-panel-${step.id}`;
+            return (
+              <li
+                key={step.id}
+                data-testid={isActive ? `card-timeline-detail-${step.id}` : undefined}
+                className="nd-step"
+              >
+                <span className="nd-step-tag">
+                  <span>{String(i + 1).padStart(2, "0")}</span>
+                  {step.duration}
+                </span>
+
+                <div className="min-w-0">
                   <button
+                    type="button"
                     data-testid={`button-timeline-${step.id}`}
                     onClick={() => setActiveStep(i)}
-                    className={
-                      "relative flex flex-col items-center gap-2 group cursor-pointer transition-all duration-200 " +
-                      (isActive ? "scale-105" : "hover:scale-105")
-                    }
+                    aria-expanded={isActive}
+                    aria-controls={isActive ? panelId : undefined}
+                    className="flex w-full cursor-pointer items-start justify-between gap-6 text-left"
                   >
-                    <div
-                      className={
-                        "grid size-12 place-items-center rounded-full border-2 transition-all duration-300 " +
-                        (isActive
-                          ? "border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-white shadow-lg shadow-[hsl(var(--primary))]/20"
-                          : isCompleted
-                            ? "border-[hsl(var(--accent))] bg-[hsl(var(--accent))]/10 text-[hsl(var(--accent))]"
-                            : "border-border bg-white text-muted-foreground group-hover:border-[hsl(var(--primary))]/50")
-                      }
-                    >
-                      <Icon className="size-5" />
-                    </div>
+                    <span className={TILE_TITLE}>{step.title}</span>
                     <span
+                      aria-hidden="true"
                       className={
-                        "text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap " +
-                        (isActive ? "text-[hsl(var(--primary))]" : "text-muted-foreground")
+                        "shrink-0 text-[22px] font-light leading-none text-[color:var(--nd-ink-50)] transition-transform duration-200 " +
+                        (isActive ? "rotate-45" : "")
                       }
                     >
-                      {step.phase}
+                      +
                     </span>
                   </button>
-                  {i < TIMELINE_STEPS.length - 1 && (
-                    <div className="flex-1 mx-2 mt-[-20px]">
-                      <div
-                        className={
-                          "h-0.5 w-full rounded-full transition-colors duration-300 " +
-                          (i < activeStep ? "bg-[hsl(var(--accent))]" : "bg-border")
-                        }
-                      />
+
+                  {isActive && (
+                    <div id={panelId}>
+                      <ul className="nd-check-list mt-5">
+                        {step.details.map((detail, j) => (
+                          <li key={j} data-testid={`text-timeline-detail-${j}`}>
+                            {detail}
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="mt-6 flex items-center justify-between gap-4 border-t border-[color:var(--nd-line)] pt-4">
+                        <button
+                          type="button"
+                          data-testid="button-timeline-prev"
+                          onClick={() => setActiveStep(Math.max(0, activeStep - 1))}
+                          disabled={activeStep === 0}
+                          className="nd-btn nd-btn-ghost text-[14px] disabled:cursor-not-allowed disabled:opacity-30"
+                        >
+                          Previous step
+                        </button>
+                        {activeStep < TIMELINE_STEPS.length - 1 ? (
+                          <button
+                            type="button"
+                            data-testid="button-timeline-next"
+                            onClick={() => setActiveStep(activeStep + 1)}
+                            className="nd-btn nd-btn-ghost text-[14px] text-[color:var(--nd-ink)]"
+                          >
+                            Next step <Arrow />
+                          </button>
+                        ) : (
+                          <Link href="/contact" className="nd-btn nd-btn-ghost text-[14px] text-[color:var(--nd-ink)]">
+                            Contact our team <Arrow />
+                          </Link>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
-              );
-            })}
-          </div>
+              </li>
+            );
+          })}
+        </ol>
 
-          <div className="md:hidden flex gap-2 mb-6 overflow-x-auto pb-2">
-            {TIMELINE_STEPS.map((step, i) => {
-              const isActive = i === activeStep;
-              return (
-                <button
-                  key={step.id}
-                  data-testid={`button-timeline-mobile-${step.id}`}
-                  onClick={() => setActiveStep(i)}
-                  className={
-                    "shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-all " +
-                    (isActive
-                      ? "bg-[hsl(var(--primary))] text-white shadow-md"
-                      : "border bg-white text-muted-foreground hover:border-[hsl(var(--primary))]/50")
-                  }
-                >
-                  {step.phase}
-                </button>
-              );
-            })}
-          </div>
-
-          <Card
-            data-testid={`card-timeline-detail-${TIMELINE_STEPS[activeStep].id}`}
-            className="nh-surface nh-noise border-card-border/80 p-6 md:p-8 transition-all duration-300"
-          >
-            <div className="flex items-start gap-4">
-              <div className="hidden md:grid size-12 shrink-0 place-items-center rounded-2xl border bg-[hsl(var(--primary))]/10 text-[hsl(var(--primary))]">
-                {(() => { const Icon = TIMELINE_STEPS[activeStep].icon; return <Icon className="size-5" />; })()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <h3 className="text-xl font-semibold">{TIMELINE_STEPS[activeStep].title}</h3>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border bg-[hsl(var(--accent))]/10 px-3 py-1 text-xs font-semibold text-[hsl(var(--accent))]">
-                    <Clock className="size-3" />
-                    {TIMELINE_STEPS[activeStep].duration}
-                  </span>
-                </div>
-                <div className="mt-4 grid gap-3">
-                  {TIMELINE_STEPS[activeStep].details.map((detail, j) => (
-                    <div
-                      key={j}
-                      data-testid={`text-timeline-detail-${j}`}
-                      className="flex items-start gap-3 rounded-xl border bg-white/60 px-4 py-3"
-                    >
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" />
-                      <span className="text-sm leading-relaxed text-muted-foreground">{detail}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 flex items-center justify-between">
-              <button
-                data-testid="button-timeline-prev"
-                onClick={() => setActiveStep(Math.max(0, activeStep - 1))}
-                disabled={activeStep === 0}
-                className="text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                Previous step
-              </button>
-              {activeStep < TIMELINE_STEPS.length - 1 ? (
-                <button
-                  data-testid="button-timeline-next"
-                  onClick={() => setActiveStep(activeStep + 1)}
-                  className="flex items-center gap-1 text-sm font-semibold text-[hsl(var(--primary))] hover:underline"
-                >
-                  Next step <ArrowRight className="size-3.5" />
-                </button>
-              ) : (
-                <Link href="/contact">
-                  <span className="flex items-center gap-1 text-sm font-semibold text-[hsl(var(--primary))] hover:underline cursor-pointer">
-                    Get started today <ArrowRight className="size-3.5" />
-                  </span>
-                </Link>
-              )}
-            </div>
-          </Card>
-
-          <div className="mt-6 text-center">
-            <p className="text-xs text-muted-foreground">
-              Estimated total timeline: 4–7 months from initial consultation to visa approval. Timelines vary based on consulate and individual circumstances. This is informational only — not legal or immigration advice.
-            </p>
-          </div>
-        </div>
+        <p className="nd-fine mx-auto mt-8 max-w-3xl text-center">
+          Estimated total timeline: 4–7 months from initial consultation to visa approval. Timelines vary based on consulate and individual circumstances. This is informational only — not legal or immigration advice.
+        </p>
       </div>
     </section>
   );
@@ -346,137 +290,130 @@ function TimelineSection() {
 export default function E2FitPage() {
   return (
     <div data-testid="page-e2-fit" className="min-h-screen">
-      <section data-testid="section-e2-hero" className="border-b">
-        <div className="nh-container py-10 md:py-14">
-          <Heading
-            testId="e2"
-            title="Why E-2?"
-            subtitle="The E-2 Treaty Investor visa is one of the most practical paths to business ownership in the U.S. Here's how it compares — and why it's a strong fit for franchise investors."
-          />
+      {/* ── HERO ── */}
+      <section data-testid="section-e2-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <div className="nd-eyebrow">The E-2 visa</div>
+            <h1 data-testid="e2-title" className="nd-display">
+              Why E-2? <span className="nd-soft">A practical path to owning a U.S. business.</span>
+            </h1>
+            <p data-testid="e2-subtitle" className="nd-lead">
+              Here is how the E-2 Treaty Investor visa compares with other U.S. visas, and why it suits franchise
+              investors.
+            </p>
+            <div className="nd-actions mt-3 justify-center">
+              <Link href="/e-2-visa-process" className="nd-btn nd-btn-ghost">
+                See the E-2 process <Arrow />
+              </Link>
+              <Link href="/request-fdd" className="nd-btn nd-btn-primary">
+                Request the FDD <Arrow />
+              </Link>
+            </div>
+          </div>
 
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            <Card data-testid="card-e2-1" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="flex items-start gap-3">
-                <Wallet className="mt-0.5 size-5 text-[hsl(var(--primary))]" />
-                <div>
-                  <div className="text-sm font-semibold">Owner control</div>
-                  <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    You retain business oversight and financial control while operations are executed by an approved territory representative.
-                  </div>
-                </div>
-              </div>
-            </Card>
+          <div className="nd-bento nd-bento-3 mt-14 md:mt-20">
+            <div data-testid="card-e2-1" className="nd-card">
+              <p className={TILE_TITLE}>Owner control</p>
+              <p className="nd-body mt-2">
+                You retain business oversight and financial control while operations are executed by an approved territory representative.
+              </p>
+            </div>
 
-            <Card data-testid="card-e2-2" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 size-5 text-[hsl(var(--accent))]" />
-                <div>
-                  <div className="text-sm font-semibold">Clear operating roles</div>
-                  <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    Structured responsibilities help reduce confusion: owners manage oversight; the territory rep manages execution.
-                  </div>
-                </div>
-              </div>
-            </Card>
+            <div data-testid="card-e2-2" className="nd-card">
+              <p className={TILE_TITLE}>Clear operating roles</p>
+              <p className="nd-body mt-2">
+                Structured responsibilities help reduce confusion: owners manage oversight; the territory rep manages execution.
+              </p>
+            </div>
 
-            <Card data-testid="card-e2-3" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 size-5 text-[hsl(var(--accent))]" />
-                <div>
-                  <div className="text-sm font-semibold">Portfolio operations</div>
-                  <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    The franchise centers on long-term rental management contracts for single-family homes in Texas.
-                  </div>
-                </div>
-              </div>
-            </Card>
+            <div data-testid="card-e2-3" className="nd-card">
+              <p className={TILE_TITLE}>Portfolio operations</p>
+              <p className="nd-body mt-2">
+                The franchise centers on long-term rental management contracts for single-family homes in Texas.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      <section data-testid="section-visa-comparison" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">Visa comparison</div>
-            <h2 data-testid="visa-table-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              How does the E-2 stack up?
+      {/* ── VISA COMPARISON ── */}
+      <section data-testid="section-visa-comparison" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
+            <div className="nd-eyebrow">Visa comparison</div>
+            <h2 data-testid="visa-table-title" className="nd-title">
+              How the E-2 compares. <span className="nd-soft">Six common visas, side by side.</span>
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               A side-by-side look at the most common U.S. investor and work visas. This is informational only — consult an immigration attorney for your specific situation.
             </p>
           </div>
 
-          <div className="mx-auto mt-10 max-w-6xl overflow-x-auto">
-            <table data-testid="table-visa-comparison" className="w-full min-w-[700px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b text-left">
-                  <th className="px-4 py-3 font-semibold text-foreground/80">Visa type</th>
-                  <th className="px-4 py-3 font-semibold text-foreground/80">Investment</th>
-                  <th className="px-4 py-3 font-semibold text-foreground/80">Processing</th>
-                  <th className="px-4 py-3 font-semibold text-foreground/80">Duration</th>
-                  <th className="px-4 py-3 font-semibold text-foreground/80">Green card path</th>
-                  <th className="px-4 py-3 font-semibold text-foreground/80">Spouse work</th>
-                  <th className="px-4 py-3 font-semibold text-foreground/80">Owner control</th>
-                </tr>
-              </thead>
-              <tbody>
-                {VISA_TYPES.map((v) => (
-                  <tr
-                    key={v.id}
-                    data-testid={`row-visa-${v.id}`}
-                    className={
-                      "border-b transition-colors " +
-                      (v.highlight
-                        ? "bg-[hsl(var(--accent))]/[0.07] font-medium"
-                        : "hover:bg-black/[0.02]")
-                    }
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        {v.highlight && <Star className="size-4 text-[hsl(var(--accent))]" />}
-                        {v.visa}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.investment}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.processing}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.duration}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.pathToGreen}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.spouseWork}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{v.ownerControl}</td>
+          <div className="nd-card-white mt-12 overflow-hidden p-0">
+            <div className="overflow-x-auto">
+              <table data-testid="table-visa-comparison" className="w-full min-w-[860px] border-collapse text-[14px] leading-snug">
+                <thead>
+                  <tr>
+                    <th scope="col" className={TABLE_HEAD}>Visa type</th>
+                    <th scope="col" className={TABLE_HEAD}>Investment</th>
+                    <th scope="col" className={TABLE_HEAD}>Processing</th>
+                    <th scope="col" className={TABLE_HEAD}>Duration</th>
+                    <th scope="col" className={TABLE_HEAD}>Green card path</th>
+                    <th scope="col" className={TABLE_HEAD}>Spouse work</th>
+                    <th scope="col" className={TABLE_HEAD}>Owner control</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {VISA_TYPES.map((v) => {
+                    const cell =
+                      "px-5 py-4 align-top " +
+                      (v.highlight ? "text-[color:var(--nd-ink)]" : "text-[color:var(--nd-ink-70)]");
+                    return (
+                      <tr key={v.id} data-testid={`row-visa-${v.id}`} className="border-t border-[color:var(--nd-line)]">
+                        <th scope="row" className="px-5 py-4 text-left align-top font-medium text-[color:var(--nd-ink)]">
+                          {v.visa}
+                        </th>
+                        <td className={cell}>{v.investment}</td>
+                        <td className={cell}>{v.processing}</td>
+                        <td className={cell}>{v.duration}</td>
+                        <td className={cell}>{v.pathToGreen}</td>
+                        <td className={cell}>{v.spouseWork}</td>
+                        <td className={cell}>{v.ownerControl}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
+          <p className="nd-fine mt-3 text-center md:hidden">Scroll sideways to see every column.</p>
         </div>
       </section>
 
-      <section data-testid="section-why-e2" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">The E-2 advantage</div>
-            <h2 data-testid="why-e2-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Five reasons the E-2 stands out
+      {/* ── FIVE REASONS ── */}
+      <section data-testid="section-why-e2" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <div className="nd-eyebrow">The E-2 advantage</div>
+            <h2 data-testid="why-e2-title" className="nd-title">
+              Five reasons the E-2 stands out. <span className="nd-soft">Capital, control, speed, renewal and family.</span>
             </h2>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-3xl gap-4">
+          <div className="nd-bento mt-12 md:grid-cols-6">
             {WHY_E2.map((item, i) => (
-              <Card
+              <div
                 key={item.id}
                 data-testid={`card-why-e2-${item.id}`}
-                className="nh-surface nh-noise border-card-border/80 p-6"
+                className={"nd-card " + (i < 3 ? "md:col-span-2" : "md:col-span-3")}
               >
-                <div className="flex items-start gap-4">
-                  <div className="grid size-9 shrink-0 place-items-center rounded-full border bg-[hsl(var(--accent))]/10 text-sm font-bold text-[hsl(var(--accent))]">
-                    {i + 1}
-                  </div>
-                  <div>
-                    <div className="text-base font-semibold">{item.title}</div>
-                    <div className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.desc}</div>
-                  </div>
-                </div>
-              </Card>
+                <span className="nd-step-tag" aria-hidden="true">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <h3 className={TILE_TITLE + " mt-6"}>{item.title}</h3>
+                <p className="nd-body mt-2">{item.desc}</p>
+              </div>
             ))}
           </div>
         </div>
@@ -484,112 +421,98 @@ export default function E2FitPage() {
 
       <TimelineSection />
 
-      <section data-testid="section-e2-advantages" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">New Dawn advantages</div>
-            <h2 data-testid="advantages-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              More reasons to move forward with confidence
+      {/* ── NEW DAWN ADVANTAGES ── */}
+      <section data-testid="section-e2-advantages" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <div className="nd-eyebrow">New Dawn advantages</div>
+            <h2 data-testid="advantages-title" className="nd-title">
+              What New Dawn adds. <span className="nd-soft">Three things beyond the visa itself.</span>
             </h2>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 md:grid-cols-3">
-            <Card data-testid="card-adv-live" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="flex items-start gap-3">
-                <Plane className="mt-0.5 size-5 text-[hsl(var(--accent))]" />
-                <div>
-                  <div className="text-sm font-semibold">Live anywhere in the USA</div>
-                  <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    Your franchise operates in Texas, but you're free to live anywhere in the United States. No relocation to your territory is required — manage your business from coast to coast.
-                  </div>
-                </div>
-              </div>
-            </Card>
+          <div className="nd-bento nd-bento-3 mt-12">
+            <div data-testid="card-adv-live" className="nd-card">
+              <h3 className={TILE_TITLE}>Oversee your business remotely</h3>
+              <p className="nd-body mt-2">
+                Your franchise operates in Texas. No relocation to your territory is required — you can oversee the business remotely. Review your location plans and E-2 responsibilities with your attorney.
+              </p>
+            </div>
 
-            <Card data-testid="card-adv-guarantee" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="flex items-start gap-3">
-                <RefreshCw className="mt-0.5 size-5 text-[hsl(var(--accent))]" />
-                <div>
-                  <div className="text-sm font-semibold">90-day contract replacement guarantee</div>
-                  <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    The highest risk of losing contracts is when you first acquire the franchise. We replace any lost contracts — for any reason — with new ones at no cost during the first 90 days. If your E-2 visa is declined, we replace your money.
-                  </div>
-                </div>
-              </div>
-            </Card>
+            <div data-testid="card-adv-guarantee" className="nd-card">
+              <h3 className={TILE_TITLE}>90-day contract replacement guarantee</h3>
+              <p className="nd-body mt-2">
+                The highest risk of losing contracts is when you first acquire the franchise. We replace any lost contracts — for any reason — with new ones at no cost during the first 90 days. If your E-2 visa is declined, we replace your money.
+              </p>
+            </div>
 
-            <Card data-testid="card-adv-eb5" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="flex items-start gap-3">
-                <TrendingUp className="mt-0.5 size-5 text-[hsl(var(--accent))]" />
-                <div>
-                  <div className="text-sm font-semibold">E-2 to EB-5 pathway</div>
-                  <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    Your E-2 franchise can be a stepping stone to permanent residency. As your business grows and meets EB-5 thresholds, you can transition to a green card — often on an accelerated timeline compared to starting from scratch.
-                  </div>
-                </div>
-              </div>
-            </Card>
+            <div data-testid="card-adv-eb5" className="nd-card">
+              <h3 className={TILE_TITLE}>E-2 to EB-5 pathway</h3>
+              <p className="nd-body mt-2">
+                Your E-2 franchise can be a stepping stone to permanent residency. As your business grows and meets EB-5 thresholds, you can transition to a green card — often on an accelerated timeline compared to starting from scratch.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      <section data-testid="section-e2-checklist" className="py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-5xl">
-            <div className="grid gap-4 md:grid-cols-2">
-              <Card data-testid="card-e2-good" className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="text-sm font-semibold">This can be a fit if you…</div>
-                <div className="mt-4 grid gap-3">
-                  {[
-                    { t: "Want operational control without daily work", id: "g1" },
-                    { t: "Prefer a service business with clear systems", id: "g2" },
-                    { t: "Value transparency, reporting, and oversight", id: "g3" },
-                    { t: "Want a focused Texas market model", id: "g4" },
-                  ].map((x) => (
-                    <div
-                      key={x.id}
-                      data-testid={`row-e2-good-${x.id}`}
-                      className="flex items-start gap-3 rounded-2xl border bg-white/60 px-4 py-3"
-                    >
-                      <CheckCircle2 className="mt-0.5 size-4 text-[hsl(var(--accent))]" />
-                      <div className="text-sm text-muted-foreground">{x.t}</div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
+      {/* ── FIT / NOT A FIT ── */}
+      <section data-testid="section-e2-checklist" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
+            <div className="nd-eyebrow">Fit check</div>
+            <h2 className="nd-title">
+              Is this a fit? <span className="nd-soft">We&rsquo;ll tell you plainly if it isn&rsquo;t.</span>
+            </h2>
+          </div>
 
-              <Card data-testid="card-e2-not" className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="text-sm font-semibold">This may not be a fit if you…</div>
-                <div className="mt-4 grid gap-3">
-                  {[
-                    { t: "Want a passive investment with zero oversight", id: "n1" },
-                    { t: "Prefer short-term rentals or multi-family only", id: "n2" },
-                    { t: "Are looking for legal/visa representation", id: "n3" },
-                    { t: "Want a purely remote, no-US presence model", id: "n4" },
-                  ].map((x) => (
-                    <div
-                      key={x.id}
-                      data-testid={`row-e2-not-${x.id}`}
-                      className="flex items-start gap-3 rounded-2xl border bg-white/60 px-4 py-3"
-                    >
-                      <Circle className="mt-0.5 size-4 text-muted-foreground/40" />
-                      <div className="text-sm text-muted-foreground">{x.t}</div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
+          <div className="nd-bento nd-bento-2 mt-12">
+            <div data-testid="card-e2-good" className="nd-card">
+              <h3 className={TILE_TITLE}>This can be a fit if you…</h3>
+              <ul className="nd-check-list mt-5">
+                {FIT_GOOD.map((x) => (
+                  <li key={x.id} data-testid={`row-e2-good-${x.id}`}>
+                    {x.t}
+                  </li>
+                ))}
+              </ul>
             </div>
 
-            <div className="mt-8 text-center">
-              <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
-                Want to see the numbers? Request our FDD to review Item 19 — detailed financial projections showing expected revenue and expenses — and schedule a call with our team.
-              </p>
-              <Button data-testid="button-e2-cta" className="gap-2" asChild>
-                <Link href="/contact">
-                  Request our FDD today
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
+            <div data-testid="card-e2-not" className="nd-card">
+              <h3 className={TILE_TITLE}>This may not be a fit if you…</h3>
+              <ul className="mt-5 grid gap-[10px] text-[15px] leading-[1.5] text-[color:var(--nd-ink-70)]">
+                {FIT_NOT.map((x) => (
+                  <li key={x.id} data-testid={`row-e2-not-${x.id}`} className="relative pl-[26px]">
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-[2px] top-[0.72em] h-px w-[11px] bg-[color:var(--nd-ink-50)]"
+                    />
+                    {x.t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── CLOSING CTA ── */}
+      <section data-testid="section-e2-cta" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-4 text-center md:py-16">
+            <h2 className="nd-title">
+              Want to see the numbers? <span className="nd-soft">Start with the FDD.</span>
+            </h2>
+            <p className="nd-lead">
+              Request our FDD to review Item 19 — detailed financial projections showing expected revenue and expenses — and schedule a call with our team.
+            </p>
+            <div className="nd-actions mt-3 justify-center">
+              <Link href="/e2-visa-franchise" className="nd-btn nd-btn-ghost">
+                See the E-2 franchise <Arrow />
+              </Link>
+              <Link href="/contact" data-testid="button-e2-cta" className="nd-btn nd-btn-primary">
+                Request the FDD <Arrow />
+              </Link>
             </div>
           </div>
         </div>

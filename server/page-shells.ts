@@ -23,48 +23,38 @@ const shells: Record<string, PageShell> = {
 <link rel="preload" as="image" href="/images/arrival-hero.png"/>
 <div>
 <section aria-labelledby="hero-title">
-<div>
-<div>
-<i>
-</i> PROPERTY MANAGEMENT · E-2 PLANS</div>
-<h1 id="hero-title">Your next chapter.<br/>
-<span>A business of your own.</span>
+<h1 id="hero-title">Immigration through <span>business ownership.</span>
 </h1>
-<h2>You direct. We handle the day-to-day.</h2>
-<p>Own a U.S. property management business with a local team, office space and operating support. You keep control of the business and its key decisions, with your own advisers by your side.</p>
+<p>We help simplify the E-2 visa journey through a U.S. property management franchise. Our local team handles the day-to-day, while you own the business and control its key decisions.</p>
 <div>
 <a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call<span aria-hidden="true">↗</span>
 </a>
-<a href="#opportunities">Explore the franchise <span aria-hidden="true">↓</span>
-</a>
-</div>
-<div>
-<div>
-<strong>70+ E-2 visa approvals</strong>
-<span>supported by our team</span>
-</div>
-<div>
-<strong>Operating roots in El Paso, Texas</strong>
-</div>
-<div>
-<strong>English &amp; Spanish support</strong>
-</div>
-</div>
-<p>Past outcomes do not guarantee future visa approval.</p>
 </div>
 <figure>
 <img src="/images/arrival-hero.png" alt="Concept image of the Statue of Liberty, New York skyline, and an American flag at sunrise"/>
-<figcaption>
-<span>A NEW CHAPTER IN AMERICA</span>
-<strong>Your ambition.<br/>Support for the journey.</strong>
-</figcaption>
 </figure>
+</section>
+<section aria-label="At a glance">
+<div>
+<div>
+70+ E-2 visa approvals supported by our team
+</div>
+<div>
+<strong>4–8 months</strong>
+<span>Typical timeline</span>
+</div>
+<div>
+<strong>98%</strong>
+<span>of petitions approved</span>
+</div>
+</div>
 </section>
 <section id="opportunities" aria-labelledby="business-title">
 <div>
-<div>THE PROPERTY MANAGEMENT FRANCHISE</div>
-<h2 id="business-title">You direct.<br/>We handle the daily work.</h2>
-<p>A business built around recurring property management fees. You set the direction and oversee performance. Our team handles leasing, tenant communication and property coordination under your direction.</p>
+<div>THE FRANCHISE</div>
+<h2 id="business-title">You direct. <span>We handle the daily work.</span>
+</h2>
+<p>A business built around recurring property management fees. Here is what comes with it.</p>
 </div>
 <div>
 <article>
@@ -84,38 +74,66 @@ const shells: Record<string, PageShell> = {
 <p>Online training and owner dashboards help you lead with confidence. Business reports document your active oversight and give your attorney records to review for applications and renewals.</p>
 </article>
 </div>
+</section>
+<section id="how-it-works" aria-labelledby="how-title">
+<div>
+<div>HOW IT WORKS</div>
+<h2 id="how-title">Three steps. <span>One informed decision.</span>
+</h2>
+</div>
+<ol>
+<li>
+<span>01 Conversation</span>
+<h3>Explore the business.</h3>
+<p>Discuss your goals, owner responsibilities and available territories with our team.</p>
+<p>Discovery call · 30 minutes with Dylan Delaney, your contact at New Dawn. Choose a time that suits you.</p>
+</li>
+<li>
+<span>02 Review</span>
+<h3>Review the details.</h3>
+<p>Read the current FDD and agreements with your advisers.</p>
+<p>Franchise Disclosure Document: current. What to understand:</p>
+<ul>
+<li>Full investment</li>
+<li>Services</li>
+<li>Your obligations</li>
+<li>Escrow terms</li>
+</ul>
+</li>
+<li>
+<span>03 Next steps</span>
+<h3>Plan your next steps.</h3>
+<p>Your independently retained attorney assesses your E-2 eligibility and handles legal advice and applications.</p>
+<p>Your attorney: independent. The decision is yours. New Dawn is a franchisor, not a law firm.</p>
+</li>
+</ol>
+</section>
+<section id="questions" aria-labelledby="questions-title">
+<div>
+<div>THE DETAILS</div>
+<h2 id="questions-title">FAQ
+</h2>
+</div>
 <div>
 <details id="owner-details">
 <summary>
-<strong>The owner’s role and our operating support</strong>
-<span aria-hidden="true">
-<b>Read more</b>
-<b>Show less</b>
-</span>
-<i aria-hidden="true">
-</i>
+<span>The owner’s role and our operating support</span>
 </summary>
 <div>
 <div>
-<h4>You lead the business.</h4>
+<h3>You lead the business.</h3>
 <p>The owner sets strategy, controls the business bank account, approves budgets and oversees the team. This is an actively directed business.</p>
 <p>Remote oversight gives you flexibility without giving up those responsibilities. Discuss the office arrangement, territory and your proposed location with our team and your attorney.</p>
 </div>
 <div>
-<h4>Our team supports daily work.</h4>
+<h3>Our team supports daily work.</h3>
 <p>Local teams handle daily operations under your direction. Online training, owner dashboards and reporting help you monitor the business and document decisions. The current FDD and agreements define the services and responsibilities.</p>
 </div>
 </div>
 </details>
 <details id="how">
 <summary>
-<strong>From first conversation to an informed decision</strong>
-<span aria-hidden="true">
-<b>Read more</b>
-<b>Show less</b>
-</span>
-<i aria-hidden="true">
-</i>
+<span>From first conversation to an informed decision</span>
 </summary>
 <div>
 <ol>
@@ -130,13 +148,7 @@ const shells: Record<string, PageShell> = {
 </details>
 <details id="investment">
 <summary>
-<strong>Escrow, the full refund and investment details</strong>
-<span aria-hidden="true">
-<b>Read more</b>
-<b>Show less</b>
-</span>
-<i aria-hidden="true">
-</i>
+<span>Escrow, the full refund and investment details</span>
 </summary>
 <div>
 <p>All franchise investment funds stay in escrow pending your E-2 visa approval. If approval is not granted, those funds are refunded in full. Review the written escrow agreement with your independent attorney before transferring funds, including who holds them and how release or refund works.</p>
@@ -148,13 +160,7 @@ const shells: Record<string, PageShell> = {
 </details>
 <details id="referral-details">
 <summary>
-<strong>If a broker introduced you</strong>
-<span aria-hidden="true">
-<b>Read more</b>
-<b>Show less</b>
-</span>
-<i aria-hidden="true">
-</i>
+<span>If a broker introduced you</span>
 </summary>
 <div>
 <p>New Dawn may compensate participating brokers when a referred client completes a qualifying franchise purchase. Ask your broker who pays them and how their compensation is calculated.</p>
@@ -163,13 +169,7 @@ const shells: Record<string, PageShell> = {
 </details>
 <details id="team-details">
 <summary>
-<strong>Meet the people behind New Dawn</strong>
-<span aria-hidden="true">
-<b>Read more</b>
-<b>Show less</b>
-</span>
-<i aria-hidden="true">
-</i>
+<span>Meet the people behind New Dawn</span>
 </summary>
 <div>
 <p>Our team brings experience in business operations, real estate, finance and technology, with operating roots in El Paso, Texas. Dylan Delaney is your contact for franchise conversations, the FDD and next steps.</p>
@@ -179,13 +179,7 @@ const shells: Record<string, PageShell> = {
 </details>
 <details id="eligibility-details">
 <summary>
-<strong>E-2 eligibility and independent legal advice</strong>
-<span aria-hidden="true">
-<b>Read more</b>
-<b>Show less</b>
-</span>
-<i aria-hidden="true">
-</i>
+<span>E-2 eligibility and independent legal advice</span>
 </summary>
 <div>
 <p>E-2 requirements include treaty-country nationality, a substantial investment in a real operating enterprise, and developing and directing that business. The client’s independently retained attorney assesses all applicable criteria.</p>
@@ -195,44 +189,87 @@ const shells: Record<string, PageShell> = {
 </details>
 </div>
 </section>
+<section aria-labelledby="team-title">
+<div>
+<div>MEET THE TEAM</div>
+<h2 id="team-title">The people behind New Dawn. <span>Operations, real estate, finance and technology.</span>
+</h2>
+<p>Dylan Delaney is your contact for franchise conversations, the FDD and next steps.</p>
+</div>
+<ul>
+<li>
+<a href="/team">Chris von Pohlot <span>Managing Director</span>
+</a>
+</li>
+<li>
+<a href="/team">Tom Meister <span>Founding Member</span>
+</a>
+</li>
+<li>
+<a href="/team">Kamal Obbad <span>Founding Member</span>
+</a>
+</li>
+<li>
+<a href="/team">Zachary Bohlender <span>Founding Member</span>
+</a>
+</li>
+<li>
+<a href="/team">Dylan Delaney <span>Founding Member</span>
+</a>
+</li>
+<li>
+<a href="/team">Kevin Quinn <span>Technological Infrastructure</span>
+</a>
+</li>
+<li>
+<a href="/team">Jeffrey Tung <span>Founding Member</span>
+</a>
+</li>
+</ul>
+<a href="/team">Meet the full team <span aria-hidden="true">→</span>
+</a>
+</section>
 <section aria-labelledby="professionals-title">
 <div>
-<div>FOR PROFESSIONAL PARTNERS</div>
-<h2 id="professionals-title">Help clients take an informed next step.</h2>
-<p>Separate ways to work together, with your client’s interests at the center.</p>
+<div>ATTORNEYS &amp; BROKERS</div>
+<h2 id="professionals-title">Your client needs a business. <span>That’s the part we do.</span>
+</h2>
+<p>We work with attorneys and brokers on different terms. In both, the client decides.</p>
 </div>
 <div>
 <article id="attorneys" aria-labelledby="attorney-title">
 <div>FOR IMMIGRATION ATTORNEYS</div>
-<h3 id="attorney-title">Support your client relationships.</h3>
-<p>Help clients feel informed and supported while you remain their independent legal adviser. Review franchise information with our team and coordinate next steps with your client’s permission.</p>
+<h3 id="attorney-title">A business option for your E-2 clients.</h3>
+<p>Some E-2 clients have the funds and the treaty passport but no business to invest in. We franchise a property management business they can own and direct. Whether it fits is your call.</p>
 <ul>
-<li>Continuity of legal representation</li>
-<li>Operating, staffing and ownership records for your review</li>
-<li>Coordination that respects client choice and confidentiality</li>
+<li>Investment held in escrow and refunded in full if the visa is not approved</li>
+<li>Operating, staffing and ownership records to review for applications and renewals</li>
+<li>Join your client’s calls and read the FDD before they sign</li>
 </ul>
-<a href="mailto:franchising@newdawnfranchising.com?subject=Attorney%20inquiry%20%E2%80%94%20E-2%20franchise%20collaboration&amp;body=Hello%20New%20Dawn%2C%0A%0AI%20am%20an%20immigration%20attorney%20interested%20in%20discussing%20your%20franchise%20and%20how%20we%20can%20coordinate%20for%20clients.%0A%0AName%3A%0AFirm%3A%0APreferred%20contact%3A%0A%0APlease%20send%20information%20about%20the%20business%20model%20and%20attorney%20collaboration%20process.">Discuss attorney collaboration <span aria-hidden="true">→</span>
+<a href="mailto:franchising@newdawnfranchising.com?subject=Attorney%20inquiry%20%E2%80%94%20E-2%20franchise%20collaboration&amp;body=Hello%20New%20Dawn%2C%0A%0AI%20am%20an%20immigration%20attorney%20interested%20in%20discussing%20your%20franchise%20and%20how%20we%20can%20coordinate%20for%20clients.%0A%0AName%3A%0AFirm%3A%0APreferred%20contact%3A%0A%0APlease%20send%20information%20about%20the%20business%20model%20and%20attorney%20collaboration%20process.">Email our team <span aria-hidden="true">→</span>
 </a>
-<p>This attorney pathway does not offer referral compensation. Your professional obligations and independent judgment remain yours.</p>
+<p>This attorney pathway does not offer referral compensation. We don’t pay attorneys and we don’t give legal advice.</p>
 </article>
 <article id="brokers" aria-labelledby="broker-title">
-<div>FOR FRANCHISE &amp; BUSINESS BROKERS</div>
-<h3 id="broker-title">Make a thoughtful introduction.</h3>
-<p>Explore whether New Dawn’s property management franchise fits your client’s goals. Get a direct contact, a clear introduction process and written partnership terms.</p>
+<div>FOR BROKERS</div>
+<h3 id="broker-title">Refer clients who need an E-2 business.</h3>
+<p>Introduce the client and we take it from there: the calls, the FDD and their questions. We pay participating brokers a referral fee under a written agreement you see before your first introduction.</p>
 <ul>
-<li>Business and operating support information</li>
-<li>A conversation about your client’s goals</li>
-<li>Clear roles from introduction onward</li>
+<li>Your client’s funds stay in escrow, with a full refund if the visa is not approved</li>
+<li>Your client directs the business and our local team handles the day-to-day</li>
+<li>You tell your client how you are paid before the introduction</li>
 </ul>
-<a href="/partners">Explore the broker partnership <span aria-hidden="true">→</span>
+<a href="/partners">See how referrals work <span aria-hidden="true">→</span>
 </a>
+<p>Referral fees are paid only under the written agreement. Eligibility and any licensing requirements apply.</p>
 </article>
 </div>
 </section>
-<section id="contact">
+<section id="contact" aria-labelledby="contact-title">
 <div>
-<div>ONE CONVERSATION TO GET STARTED</div>
-<h2>Let’s talk about<br/>your next chapter.</h2>
+<div>GET STARTED</div>
+<h2 id="contact-title">Let’s talk about <span>your next chapter.</span>
+</h2>
 <p>Get your questions answered. Discuss the business, operating support and whether a New Dawn franchise fits your plans. Your broker or attorney is welcome to join with your permission.</p>
 <ul>
 <li>The business and your responsibilities as owner</li>
@@ -250,18 +287,19 @@ const shells: Record<string, PageShell> = {
 </div>
 </div>
 <div>
-<span>DISCOVERY CALL</span>
-<span>30 MINUTES</span>
+<span>Discovery call</span>
+<span>30 minutes</span>
 </div>
-<h3>A conversation.<br/>A clearer next step.</h3>
-<p>Choose a time on Dylan’s calendar.<br/>Bring your questions.</p>
+<h3>A conversation. <span>A clearer next step.</span>
+</h3>
+<p>Choose a time on Dylan’s calendar. Bring your questions.</p>
 <a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Choose a time with Dylan<span aria-hidden="true">↗</span>
 </a>
 <small>Opens Calendly to select a time.</small>
 </div>
 </section>
 </div>
-</main><footer><p>New York imagery expresses arrival in America and does not represent an available franchise territory. New Dawn Franchising LLC is a franchisor, not a law firm. No visa or financial outcome is guaranteed. Franchise offers are made only through the applicable Franchise Disclosure Document and subject to applicable law.</p></footer>`,
+</main><footer><p>New York imagery expresses arrival in America and does not represent an available franchise territory. New Dawn Franchising LLC is a franchisor, not a law firm. No visa or financial outcome is guaranteed. Past outcomes do not guarantee future visa approval, and timelines vary by country and consulate. Franchise offers are made only through the applicable Franchise Disclosure Document and subject to applicable law.</p></footer>`,
   },
 
   "/other-businesses": {
@@ -269,9 +307,9 @@ const shells: Record<string, PageShell> = {
     description:
       "Explore New Dawn’s other supported business verticals: telecom and insurance. Own and direct your business with training and operational support. Book a discovery call.",
     html: `
-<main><section><a href="/">← Back to property management</a><div>OTHER SUPPORTED BUSINESSES</div><h1>More ways to build<br><span>your American chapter.</span></h1><p>Property management is our lead franchise opportunity.<br>If your interests point elsewhere, explore these other supported business verticals with our team.</p></section>
-<section><article><span>⌁</span><div>01 / TELECOM</div><h2>Keep people<br>connected.</h2><p>A service business centered on connectivity, with centralized sales workflows, training, and reporting tools.</p><ul><li>Sales and service workflows</li><li>Team training and operational support</li><li>Owner oversight and performance reporting</li></ul><a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call </a></article><article><span>◇</span><div>02 / INSURANCE</div><h2>Build lasting<br>relationships.</h2><p>A client-service business with systems and training to support the operating team you lead.</p><ul><li>Client relationship workflows</li><li>Operational training and support</li><li>Owner direction and team supervision</li></ul><a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call </a></article></section>
-<section><div><div>START WITH OUR LEAD OPPORTUNITY</div><h2>Explore property management.</h2><p>Understand the model, your role, and the support behind your business.</p></div><a href="/#opportunities">See the franchise <span>↗</span></a></section><p>New Dawn Franchising LLC is a franchisor, not a law firm. No visa or financial outcome is guaranteed. Franchise offers are made only through the applicable Franchise Disclosure Document and subject to applicable law.</p>
+<main><section><div>OTHER BUSINESSES</div><h1>More ways to build <span>your American chapter.</span></h1><p>Property management is our lead franchise opportunity. If your interests point elsewhere, explore these other supported business verticals with our team.</p><a href="/">← Back to property management</a></section>
+<section><article><div>01 · TELECOM</div><h2>Keep people <span>connected.</span></h2><p>A service business centered on connectivity, with centralized sales workflows, training, and reporting tools.</p><ul><li>Sales and service workflows</li><li>Team training and operational support</li><li>Owner oversight and performance reporting</li></ul><a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call </a><a href="/telecom">More about telecom</a></article><article><div>02 · INSURANCE</div><h2>Build lasting <span>relationships.</span></h2><p>A client-service business with systems and training to support the operating team you lead.</p><ul><li>Client relationship workflows</li><li>Operational training and support</li><li>Owner direction and team supervision</li></ul><a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call </a><a href="/insurance">More about insurance</a></article>
+<div><div>OUR LEAD OPPORTUNITY</div><h2>Start with property management. <span>The model, your role and the support behind it.</span></h2><a href="/#opportunities">See the franchise <span>→</span></a></div></section><p>New Dawn Franchising LLC is a franchisor, not a law firm. No visa or financial outcome is guaranteed. Franchise offers are made only through the applicable Franchise Disclosure Document and subject to applicable law.</p>
 </main>`,
   },
 
@@ -1039,67 +1077,102 @@ const shells: Record<string, PageShell> = {
 <section>
 <div>
 <div>
-<p>For franchise &amp; business brokers</p>
-<h1>A partnership built around your client.</h1>
-<p>Introduce clients to a property management franchise with local operating support. Explore the business, understand the fit and agree on clear referral terms before making an introduction.</p>
+<p>FOR BROKERS</p>
+<h1>Refer clients who need <span>an E-2 business.</span>
+</h1>
+<p>Some buyers need a visa as much as they need a business. Introduce them to our property management franchise and we take it from there. We pay participating brokers a referral fee under a written agreement.</p>
 <div>
 <a href="mailto:franchising@newdawnfranchising.com?subject=Broker%20inquiry%20%E2%80%94%20request%20referral%20terms&amp;body=Hello%20New%20Dawn%2C%0A%0AI%20am%20interested%20in%20your%20broker%20referral%20program.%20Please%20send%20the%20written%20agreement%2C%20eligibility%20requirements%2C%20commission%20basis%2C%20rate%2C%20payment%20conditions%20and%20timing%2C%20and%20client%20disclosure%20guidance.%0A%0AName%3A%0ACompany%3A%0APreferred%20contact%3A">Request referral terms</a>
-<a href="#broker-conversation">Talk with our team</a>
+<a href="#broker-conversation">Talk to Dylan first</a>
 </div>
 <p>Already a partner? <a href="/brokers">Open the broker portal</a>
 </p>
 </div>
 </div>
 </section>
-<section aria-labelledby="broker-support-title">
+<section aria-labelledby="broker-offer-title">
 <div>
-<h2 id="broker-support-title">A clear opportunity. A supported introduction.</h2>
+<div>THE FRANCHISE</div>
+<h2 id="broker-offer-title">What your client <span>is buying.</span>
+</h2>
 <div>
 <article>
-<h3>A business to evaluate</h3>
-<p>Understand the property management model, owner responsibilities and operating support before recommending it to a client.</p>
+<h3>A property management business.</h3>
+<p>It is built around recurring monthly management fees. The FDD sets out the full investment, fees and obligations.</p>
 </article>
 <article>
-<h3>A direct team contact</h3>
-<p>Discuss client fit, territory availability, the FDD and the introduction process with our franchise team.</p>
+<h3>They own it. A local team runs the day-to-day.</h3>
+<p>Your client owns the business and controls its key decisions. Our team handles the day-to-day from an office we provide.</p>
 </article>
 <article>
-<h3>Written referral terms</h3>
-<p>Eligible brokers may receive compensation for qualifying franchise sales. Request the rate, commission basis, eligibility, payment conditions and timing.</p>
+<h3>Funds in escrow. Full refund if not approved.</h3>
+<p>All franchise investment funds are held in escrow. If the E-2 visa is not approved, they are refunded in full under the written escrow agreement.</p>
 </article>
 </div>
+</div>
+</section>
+<section aria-labelledby="broker-fit-title">
+<div>
+<div>THE CLIENT</div>
+<h2 id="broker-fit-title">Who to refer.</h2>
+<ul>
+<li>A citizen of an E-2 treaty country</li>
+<li>Has funds to invest and wants to own a U.S. business</li>
+<li>Does not have a business lined up yet</li>
+<li>Wants to direct the business, with a team for the day-to-day</li>
+</ul>
+<p>Whether a client is eligible for an E-2 visa is for their own immigration attorney to assess, not you or us.</p>
 </div>
 </section>
 <section aria-labelledby="broker-process-title">
 <div>
 <div>
-<h2 id="broker-process-title">Start with clarity.</h2>
+<div>HOW A REFERRAL WORKS</div>
+<h2 id="broker-process-title">Three steps, <span>in this order.</span>
+</h2>
 <ol>
 <li>
-<span>01</span>
-<h3>Review the partnership.</h3>
-<p>Talk through the business and request the written referral agreement. Confirm eligibility and compensation terms before referring.</p>
+<span>01 Terms</span>
+<h3>Get the agreement first.</h3>
+<p>Email us and we send the written referral agreement before you introduce anyone.</p>
+<p>Referral agreement, in writing. What it sets out:</p>
+<ul>
+<li>Who is eligible</li>
+<li>How the fee is calculated</li>
+<li>Payment conditions</li>
+<li>Timing</li>
+</ul>
 </li>
 <li>
-<span>02</span>
-<h3>Explain your role early.</h3>
-<p>Before introducing a client, explain that New Dawn may pay you, how your compensation is calculated and any relevant conditions. Provide required disclosures and answer compensation questions accurately.</p>
+<span>02 Disclosure</span>
+<h3>Tell your client you are paid.</h3>
+<p>Before you introduce a client, explain that New Dawn may pay you and how your compensation is calculated. Answer their questions about it accurately.</p>
+<p>Something like: “If you buy this franchise, New Dawn may pay my firm a referral fee.” Then say how it is calculated and what conditions apply.</p>
 </li>
 <li>
-<span>03</span>
-<h3>Introduce with permission.</h3>
-<p>Get your client’s permission before sharing their information. New Dawn handles franchise discussions; the client’s independently retained attorney handles legal advice.</p>
+<span>03 Introduction</span>
+<h3>Introduce them, with their permission.</h3>
+<p>Ask before you share their details. New Dawn handles the franchise conversation, and the client’s independently retained attorney handles legal advice.</p>
+<p>Discovery call · 30 minutes with Dylan Delaney, Director of Franchise Development. You are welcome to join, if your client agrees.</p>
 </li>
 </ol>
 <p>The written agreement and applicable law govern eligibility, commission basis, rate, payment conditions and timing. An introduction alone does not earn a fee.</p>
 </div>
 </div>
 </section>
-<section id="broker-conversation">
+<section id="broker-conversation" aria-labelledby="broker-call-title">
 <div>
-<p>DYLAN DELANEY · DIRECTOR OF FRANCHISE DEVELOPMENT</p>
-<h2>Let’s discuss the right fit.</h2>
-<p>Book a conversation about the franchise, your clients and the partnership. Bring professional contact details; please leave confidential client information out of your initial inquiry.</p>
+<div>GET STARTED</div>
+<h2 id="broker-call-title">Talk to Dylan <span>before you refer anyone.</span>
+</h2>
+<p>Thirty minutes to go through the franchise and the referral agreement, and to ask whatever you need to.</p>
+<ul>
+<li>How the franchise works and which clients it suits</li>
+<li>The referral agreement and how fees are calculated</li>
+<li>Which territories are open</li>
+</ul>
+<p>Please leave confidential client information out of your first message.</p>
+<p>Dylan Delaney, Director of Franchise Development. Broker call, 30 minutes. Choose a time on Dylan’s calendar. Bring your questions.</p>
 <div>
 <a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a broker call<span aria-hidden="true">↗</span>
 </a>

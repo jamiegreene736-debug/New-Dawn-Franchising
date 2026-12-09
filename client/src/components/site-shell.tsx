@@ -1,12 +1,12 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useRoute } from "wouter";
-import { ArrowRight, ChevronDown, Globe2, Loader2, Mail, MapPin, Menu, Phone, Send, X, MessageCircle, GraduationCap, Megaphone, ShieldCheck, Handshake } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { Check, ChevronDown, Globe, Loader2, Mail, MapPin, Menu, Phone, Send, X } from "lucide-react";
+import { LanguageSwitcher, LOCALES, currentLocale } from "@/components/language-switcher";
 import { FranchiseLayout } from "@/components/franchise/franchise-layout";
-import logo from "@assets/Gemini_Generated_Image_t1u2o5t1u2o5t1u2_1771946732580.png";
+import { DISCOVERY_CALL_URL } from "@/components/franchise/discovery-call-link";
+import { trackEvent } from "@/lib/analytics";
+import { BrandLogo } from "@/components/brand-logo";
 import mark from "@/assets/images/nhf-mark.png";
 
 const COMPANY = {
@@ -41,19 +41,15 @@ const LEGAL_DISCLAIMER = {
 // particular should get a native-speaker & legal review before being relied on.
 const FOOTER_I18N = {
   en: {
-    groupPrefix: "Part of the ",
-    groupSuffix: " — proprietary technology, decades of experience",
-    outreachLine: "Servimos a inversionistas de todo el mundo — hablamos español",
-    outreachLang: "es",
-    followFacebook: "Follow us on Facebook",
     stayUpdated: "Stay updated",
     newsletterDesc:
       "Get the latest franchise news, E-2 visa updates, and industry insights delivered to your inbox.",
     newsletterPlaceholder: "Enter your email",
     subscribe: "Subscribe",
     newsletterSuccess: "You're signed up! We'll keep you updated with the latest news.",
-    requestInfo: "Request info",
     legalHeading: "Legal Disclaimer",
+    readFullDisclaimer: "Read the full disclaimer",
+    hideFullDisclaimer: "Hide the full disclaimer",
     disclaimerLead: LEGAL_DISCLAIMER.lead,
     disclaimerParagraphs: LEGAL_DISCLAIMER.paragraphs as readonly string[],
     seeFullPrefix: "See our full ",
@@ -65,19 +61,15 @@ const FOOTER_I18N = {
     legal: "Legal & Disclaimers",
   },
   es: {
-    groupPrefix: "Parte del ",
-    groupSuffix: " — tecnología propia y décadas de experiencia",
-    outreachLine: "Servimos a inversionistas de todo el mundo — hablamos español",
-    outreachLang: "es",
-    followFacebook: "Síganos en Facebook",
     stayUpdated: "Manténgase informado",
     newsletterDesc:
       "Reciba las últimas noticias sobre franquicias, novedades de la visa E-2 e información del sector directamente en su correo.",
     newsletterPlaceholder: "Ingrese su correo electrónico",
     subscribe: "Suscribirse",
     newsletterSuccess: "¡Listo! Le mantendremos informado con las últimas noticias.",
-    requestInfo: "Solicitar información",
     legalHeading: "Aviso legal",
+    readFullDisclaimer: "Leer el aviso legal completo",
+    hideFullDisclaimer: "Ocultar el aviso legal completo",
     disclaimerLead:
       "Este sitio web es solo de carácter informativo general — no es una oferta para vender una franquicia ni constituye asesoría legal, migratoria, fiscal o financiera.",
     disclaimerParagraphs: [
@@ -94,19 +86,15 @@ const FOOTER_I18N = {
     legal: "Aviso Legal",
   },
   fr: {
-    groupPrefix: "Membre du ",
-    groupSuffix: " — technologie propriétaire, des décennies d'expérience",
-    outreachLine: "Nous accompagnons des investisseurs du monde entier — nous parlons français",
-    outreachLang: "fr",
-    followFacebook: "Suivez-nous sur Facebook",
     stayUpdated: "Restez informé",
     newsletterDesc:
       "Recevez les dernières actualités sur les franchises, les nouveautés du visa E-2 et des analyses du secteur directement dans votre boîte mail.",
     newsletterPlaceholder: "Saisissez votre adresse e-mail",
     subscribe: "S'abonner",
     newsletterSuccess: "Vous êtes inscrit ! Nous vous tiendrons informé des dernières actualités.",
-    requestInfo: "Demander des informations",
     legalHeading: "Mentions légales",
+    readFullDisclaimer: "Lire les mentions légales complètes",
+    hideFullDisclaimer: "Masquer les mentions légales complètes",
     disclaimerLead:
       "Ce site web est fourni à titre d'information générale uniquement — il ne s'agit pas d'une offre de vente d'une franchise, ni d'un conseil juridique, d'immigration, fiscal ou financier.",
     disclaimerParagraphs: [
@@ -123,19 +111,15 @@ const FOOTER_I18N = {
     legal: "Mentions légales",
   },
   zh: {
-    groupPrefix: "隶属于 ",
-    groupSuffix: " —— 自有专利技术，数十年经验",
-    outreachLine: "我们服务来自世界各地的投资者 —— 我们会说中文",
-    outreachLang: "zh",
-    followFacebook: "在 Facebook 上关注我们",
     stayUpdated: "保持关注",
     newsletterDesc:
       "在您的邮箱中获取最新的特许经营新闻、E-2 签证动态和行业洞见。",
     newsletterPlaceholder: "输入您的电子邮箱",
     subscribe: "订阅",
     newsletterSuccess: "订阅成功！我们会向您推送最新消息。",
-    requestInfo: "索取资料",
     legalHeading: "法律声明",
+    readFullDisclaimer: "阅读完整法律声明",
+    hideFullDisclaimer: "收起完整法律声明",
     disclaimerLead:
       "本网站仅供一般参考之用 —— 它并非出售特许经营的要约，也不构成法律、移民、税务或财务建议。",
     disclaimerParagraphs: [
@@ -152,19 +136,15 @@ const FOOTER_I18N = {
     legal: "法律与免责声明",
   },
   ja: {
-    groupPrefix: "",
-    groupSuffix: " の一員 —— 自社技術と数十年の経験",
-    outreachLine: "世界中の投資家をサポートしています —— 日本語対応可能",
-    outreachLang: "ja",
-    followFacebook: "Facebook でフォローする",
     stayUpdated: "最新情報を受け取る",
     newsletterDesc:
       "最新のフランチャイズ情報、E-2ビザの最新動向、業界インサイトをメールでお届けします。",
     newsletterPlaceholder: "メールアドレスを入力",
     subscribe: "登録",
     newsletterSuccess: "登録が完了しました！最新情報をお届けします。",
-    requestInfo: "資料を請求する",
     legalHeading: "法的免責事項",
+    readFullDisclaimer: "免責事項の全文を読む",
+    hideFullDisclaimer: "免責事項の全文を閉じる",
     disclaimerLead:
       "本ウェブサイトは一般的な情報提供のみを目的としており、フランチャイズの販売の申し出ではなく、法律・移民・税務・財務に関する助言でもありません。",
     disclaimerParagraphs: [
@@ -181,19 +161,15 @@ const FOOTER_I18N = {
     legal: "法的事項・免責事項",
   },
   ko: {
-    groupPrefix: "",
-    groupSuffix: " 의 일원 —— 자체 기술과 수십 년의 경험",
-    outreachLine: "전 세계 투자자를 지원합니다 —— 한국어 상담 가능",
-    outreachLang: "ko",
-    followFacebook: "Facebook에서 팔로우하기",
     stayUpdated: "최신 소식 받기",
     newsletterDesc:
       "최신 프랜차이즈 소식, E-2 비자 업데이트, 업계 인사이트를 이메일로 받아보세요.",
     newsletterPlaceholder: "이메일 주소를 입력하세요",
     subscribe: "구독",
     newsletterSuccess: "구독이 완료되었습니다! 최신 소식을 전해 드리겠습니다.",
-    requestInfo: "자료 요청",
     legalHeading: "법적 고지",
+    readFullDisclaimer: "법적 고지 전문 보기",
+    hideFullDisclaimer: "법적 고지 전문 접기",
     disclaimerLead:
       "본 웹사이트는 일반적인 정보 제공만을 목적으로 하며, 프랜차이즈 판매 제안이 아니며 법률·이민·세무·재무 자문도 아닙니다.",
     disclaimerParagraphs: [
@@ -210,19 +186,15 @@ const FOOTER_I18N = {
     legal: "법적 고지 및 면책조항",
   },
   tr: {
-    groupPrefix: "",
-    groupSuffix: " bünyesindedir —— özel teknoloji, onlarca yıllık deneyim",
-    outreachLine: "Dünyanın her yerinden yatırımcılara hizmet veriyoruz —— Türkçe konuşuyoruz",
-    outreachLang: "tr",
-    followFacebook: "Bizi Facebook'ta takip edin",
     stayUpdated: "Güncel kalın",
     newsletterDesc:
       "En son franchise haberlerini, E-2 vizesi güncellemelerini ve sektör analizlerini e-postanıza alın.",
     newsletterPlaceholder: "E-posta adresinizi girin",
     subscribe: "Abone ol",
     newsletterSuccess: "Kaydınız alındı! Sizi en son haberlerle güncel tutacağız.",
-    requestInfo: "Bilgi isteyin",
     legalHeading: "Yasal Uyarı",
+    readFullDisclaimer: "Yasal uyarının tamamını okuyun",
+    hideFullDisclaimer: "Yasal uyarının tamamını gizleyin",
     disclaimerLead:
       "Bu web sitesi yalnızca genel bilgilendirme amaçlıdır — bir franchise satış teklifi değildir ve hukuki, göçmenlik, vergi veya mali danışmanlık niteliği taşımaz.",
     disclaimerParagraphs: [
@@ -257,268 +229,283 @@ function FacebookIcon({ className }: { className?: string }) {
   );
 }
 
+// ─── Chrome styling ───────────────────────────────────────────────────────────
+// The chrome is styled with Tailwind token classes (border-border, text-foreground,
+// bg-primary…) rather than the --nd-* theme variables, because this shell also wraps
+// /brokers and /crm/*, where body.nd-site — and so those variables — is
+// absent. The one variable used (the footer surface) carries a token fallback, and the
+// soft panel shadow repeats the theme's --nd-shadow-panel as a literal for the same reason.
+const SURFACE = "bg-[color:var(--nd-surface,hsl(var(--muted)))]";
+const SOFT_SHADOW = "shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-12px_rgb(0_0_0/0.16)]";
+const MICRO_LABEL = "text-[11px] font-medium uppercase leading-[1.4] tracking-[0.09em] text-foreground/[0.46]";
+const NAV_LINK =
+  "inline-flex h-9 items-center gap-1 rounded-full px-3 text-[15px] whitespace-nowrap transition-colors hover:bg-foreground/[0.05] hover:text-foreground";
+const MENU_PANEL = `rounded-[14px] border border-border bg-white p-1.5 ${SOFT_SHADOW}`;
+const MENU_ROW =
+  "block rounded-[10px] px-3 py-2 text-[14px] leading-snug transition-colors hover:bg-foreground/[0.05] hover:text-foreground";
+const MOBILE_ROW =
+  "flex items-center border-b border-border py-3.5 text-[20px] leading-[1.25] tracking-[-0.012em] text-foreground transition-opacity hover:opacity-70";
+const FOOTER_LINK = "text-[14px] leading-snug text-foreground/70 transition-colors hover:text-foreground";
+
+const TAGLINE = "A new chapter. A business of your own.";
+
+function tone(active: boolean) {
+  return active ? "font-medium text-foreground" : "text-foreground/70";
+}
+
+function isCurrent(loc: string, href: string) {
+  return loc === href || (href !== "/" && loc.startsWith(`${href}/`));
+}
+
+// Homepage section links ("/#attorneys") are plain anchors: the router ignores a change
+// of hash alone, so a router Link would not scroll when the visitor is already home.
+function NavHref({ href, ...props }: Omit<React.ComponentProps<"a">, "href"> & { href: string }) {
+  return href.includes("#") ? <a href={href} {...props} /> : <Link href={href} {...props} />;
+}
+
 type NavItem = { href: string; label: string; id: string };
-type NavGroup = { label: string; id: string; items: NavItem[] };
+type NavSection = { label: string; items: NavItem[] };
+// `sections` are labelled blocks after the group's own links: a second column in the
+// desktop dropdown, further labelled lists in the drawer and their own footer column.
+type NavGroup = { label: string; id: string; items: NavItem[]; sections?: NavSection[] };
 type DesktopNavEntry = NavItem | NavGroup;
 
-// Top-level entries and the items inside each dropdown are kept in alphabetical
-// order by label. (Portals stays a separate trailing utility dropdown.)
+// One source for the desktop nav, the mobile drawer and the footer columns, so a
+// destination added here shows up in all three. Ordered by the path a visitor takes
+// (the opportunity, then the E-2 context, then how to proceed).
+const OTHER_BUSINESSES_LINK: NavItem = { href: "/other-businesses", label: "Other businesses", id: "other-businesses" };
+
+// The franchise's business lines, then the services that support them.
+const BUSINESSES_SECTION: NavSection = {
+  label: "Businesses",
+  items: [
+    { href: "/property-management", label: "Property management", id: "property-management" },
+    { href: "/insurance", label: "Insurance", id: "insurance" },
+    { href: "/telecom", label: "Telecom (VoIP)", id: "telecom" },
+    OTHER_BUSINESSES_LINK,
+  ],
+};
+
+const SERVICES_SECTION: NavSection = {
+  label: "Services",
+  items: [
+    { href: "/marketing", label: "Marketing", id: "marketing" },
+    { href: "/real-estate", label: "Real estate", id: "real-estate" },
+  ],
+};
+
+const FRANCHISE_GROUP: NavGroup = {
+  label: "Franchise", id: "franchise-group",
+  items: [
+    { href: "/e2-visa-franchise", label: "E-2 visa franchise", id: "e2-visa-franchise" },
+    { href: "/e2-fit", label: "Why E-2?", id: "e2" },
+    { href: "/e-2-visa-process", label: "E-2 visa process", id: "e2-process" },
+    { href: "/process", label: "Franchise process", id: "process" },
+    { href: "/territories", label: "Territories", id: "territories" },
+  ],
+  sections: [BUSINESSES_SECTION, SERVICES_SECTION],
+};
+
+// Footer only: the header leads with the broker referral and the discovery call instead.
+const REQUEST_FDD_LINK: NavItem = { href: "/request-fdd", label: "Request FDD", id: "request-fdd" };
+
+const ABOUT_GROUP: NavGroup = {
+  label: "About", id: "about-group",
+  items: [
+    { href: "/about", label: "About us", id: "about" },
+    { href: "/team", label: "Meet the team", id: "team" },
+    { href: "/why-new-dawn", label: "What makes us different", id: "why-new-dawn" },
+    { href: "/blog", label: "Blog", id: "blog" },
+    { href: "/contact", label: "Contact", id: "contact" },
+  ],
+};
+
+const PARTNERS_LINK: NavItem = { href: "/partners", label: "For brokers", id: "partners" };
+// One sign-in page for staff, brokers and franchisees; it sends each to their portal.
+const LOGIN_LINK: NavItem = { href: "/login", label: "Log in", id: "login" };
+// The attorney section lives on the homepage; see NavHref for why it is a plain anchor.
+const ATTORNEYS_LINK: NavItem = { href: "/#attorneys", label: "For attorneys", id: "attorneys" };
+const QUIZ_LINK: NavItem = { href: "/quiz", label: "Quiz", id: "quiz" };
+
+// The portals are reached through the "Log in" button at the right, so it does not repeat here.
 const DESKTOP_NAV: DesktopNavEntry[] = [
-  {
-    label: "About", id: "about-group",
-    items: [
-      { href: "/about", label: "About Us", id: "about" },
-      { href: "/insurance", label: "Insurance", id: "insurance" },
-      { href: "/team", label: "Our Team", id: "team" },
-      { href: "/property-management", label: "Property Management", id: "property-management" },
-      { href: "/telecom", label: "Telecom (VoIP)", id: "telecom" },
-      { href: "/why-new-dawn", label: "What Makes Us Different", id: "why-new-dawn" },
-    ],
-  },
-  { href: "/blog", label: "Blog", id: "blog" },
-  { href: "/contact", label: "Contact", id: "contact" },
-  {
-    label: "Franchise", id: "franchise-group",
-    items: [
-      { href: "/e2-visa-franchise", label: "E-2 Visa Franchise", id: "e2-visa-franchise" },
-      { href: "/e-2-visa-process", label: "E-2 Visa Process", id: "e2-process" },
-      { href: "/process", label: "Process", id: "process" },
-      { href: "/request-fdd", label: "Request FDD", id: "request-fdd" },
-      { href: "/territories", label: "Territories", id: "territories" },
-      { href: "/e2-fit", label: "Why E-2?", id: "e2" },
-    ],
-  },
-  { href: "/partners", label: "Partners", id: "partners" },
-  {
-    label: "Services", id: "services-group",
-    items: [
-      { href: "/marketing", label: "Marketing", id: "marketing" },
-      { href: "/real-estate", label: "Real Estate", id: "real-estate" },
-    ],
-  },
+  FRANCHISE_GROUP,
+  ABOUT_GROUP,
+  ATTORNEYS_LINK,
+  PARTNERS_LINK,
 ];
 
 function isNavGroup(entry: DesktopNavEntry): entry is NavGroup {
   return "items" in entry;
 }
 
-// Mobile nav mirrors the desktop grouping so sub-items render nested (indented)
-// beneath their parent. Items not part of a group stay as top-level links.
-// Home stays first (conventional); every other entry — and the items inside each
-// group — is alphabetical by label, mirroring the desktop nav.
+function groupItems(group: NavGroup): NavItem[] {
+  return [...group.items, ...(group.sections ?? []).flatMap((section) => section.items)];
+}
+
+// The drawer lists every destination: Home, the same two groups as the desktop
+// nav, then the remaining single pages (Quiz and Legal are drawer/footer only).
 const MOBILE_NAV: DesktopNavEntry[] = [
   { href: "/", label: "Home", id: "home" },
+  FRANCHISE_GROUP,
+  ABOUT_GROUP,
   {
-    label: "About", id: "about-group",
+    label: "More", id: "more-group",
     items: [
-      { href: "/about", label: "About Us", id: "about" },
-      { href: "/insurance", label: "Insurance", id: "insurance" },
-      { href: "/team", label: "Our Team", id: "team" },
-      { href: "/property-management", label: "Property Management", id: "property-management" },
-      { href: "/telecom", label: "Telecom (VoIP)", id: "telecom" },
-      { href: "/why-new-dawn", label: "What Makes Us Different", id: "why-new-dawn" },
-    ],
-  },
-  { href: "/blog", label: "Blog", id: "blog" },
-  { href: "/contact", label: "Contact", id: "contact" },
-  {
-    label: "Franchise", id: "franchise-group",
-    items: [
-      { href: "/e2-visa-franchise", label: "E-2 Visa Franchise", id: "e2-visa-franchise" },
-      { href: "/e-2-visa-process", label: "E-2 Visa Process", id: "e2-process" },
-      { href: "/process", label: "Process", id: "process" },
-      { href: "/request-fdd", label: "Request FDD", id: "request-fdd" },
-      { href: "/territories", label: "Territories", id: "territories" },
-      { href: "/e2-fit", label: "Why E-2?", id: "e2" },
-    ],
-  },
-  { href: "/legal", label: "Legal & Disclaimers", id: "legal" },
-  { href: "/quiz", label: "Quiz", id: "quiz" },
-  { href: "/partners", label: "Partners", id: "partners" },
-  {
-    label: "Services", id: "services-group",
-    items: [
-      { href: "/marketing", label: "Marketing", id: "marketing" },
-      { href: "/real-estate", label: "Real Estate", id: "real-estate" },
+      ATTORNEYS_LINK,
+      PARTNERS_LINK,
+      QUIZ_LINK,
+      { href: "/legal", label: "Legal & disclaimers", id: "legal" },
+      LOGIN_LINK,
     ],
   },
 ];
 
-const PORTALS = [
-  {
-    href: "/training",
-    icon: GraduationCap,
-    iconBg: "bg-blue-50",
-    iconColor: "text-blue-600",
-    title: "Franchisee Training Academy",
-    description: "Access your training, modules and resources",
-    id: "training-portal",
-  },
-  {
-    href: "/marketing-portal",
-    icon: Megaphone,
-    iconBg: "bg-indigo-50",
-    iconColor: "text-indigo-600",
-    title: "Franchisee Marketing Academy",
-    description: "Manage your leads and outreach tools",
-    id: "marketing-portal",
-  },
-  {
-    href: "/brokers",
-    icon: Handshake,
-    iconBg: "bg-emerald-50",
-    iconColor: "text-emerald-600",
-    title: "Broker's Portal",
-    description: "Register clients and track their pipeline stage",
-    id: "brokers-portal",
-  },
-  {
-    href: "/login",
-    icon: ShieldCheck,
-    iconBg: "bg-slate-100",
-    iconColor: "text-slate-600",
-    title: "Admin",
-    description: "Internal CRM, AI agent & reporting",
-    id: "admin-portal",
-  },
-];
-
-function PortalsDropdown({ location: loc }: { location: string }) {
+// Shared open/close behaviour for the header dropdowns: a mouse opens on hover, any
+// pointer toggles on click, and the menu closes on Escape, on focus leaving it and on
+// navigation. Hover is limited to real mice so a tap does not open-then-toggle shut.
+function useNavMenu(loc: string) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
   const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const isActive = PORTALS.some((p) => loc.startsWith(p.href) && p.href !== "/login") || loc === "/login";
-  const handleEnter = () => { clearTimeout(timeout.current); setOpen(true); };
-  const handleLeave = () => { timeout.current = setTimeout(() => setOpen(false), 150); };
-
   useEffect(() => { setOpen(false); }, [loc]);
+  useEffect(() => () => clearTimeout(timeout.current), []);
 
-  return (
-    <div ref={ref} className="relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
-      <button
-        data-testid="link-nav-portals"
-        className={
-          "flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm whitespace-nowrap transition-colors hover:bg-black/[0.03] " +
-          (isActive ? "text-foreground font-medium" : "text-foreground/70 hover:text-foreground")
-        }
-        onClick={() => setOpen((v) => !v)}
-      >
-        Portals
-        <ChevronDown className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-xl border bg-white p-2 shadow-xl">
-          {PORTALS.map((portal) => (
-            <Link
-              key={portal.id}
-              data-testid={`link-nav-${portal.id}`}
-              href={portal.href}
-              className="flex items-center gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-slate-50 group"
-            >
-              <div className={`size-9 rounded-lg ${portal.iconBg} flex items-center justify-center shrink-0`}>
-                <portal.icon className={`size-4 ${portal.iconColor}`} />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">{portal.title}</p>
-                <p className="text-xs text-foreground/60 mt-0.5 leading-snug">{portal.description}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return {
+    open,
+    toggle: () => setOpen((v) => !v),
+    containerProps: {
+      onPointerEnter: (e: React.PointerEvent) => {
+        if (e.pointerType !== "mouse") return;
+        clearTimeout(timeout.current);
+        setOpen(true);
+      },
+      onPointerLeave: (e: React.PointerEvent) => {
+        if (e.pointerType !== "mouse") return;
+        timeout.current = setTimeout(() => setOpen(false), 150);
+      },
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key === "Escape") setOpen(false);
+      },
+      onBlur: (e: React.FocusEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      },
+    },
+  };
 }
+
+const SECTION_LABEL = `${MICRO_LABEL} px-3 pb-1 pt-2.5`;
 
 function NavDropdown({ group, location: loc }: { group: NavGroup; location: string }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const menu = useNavMenu(loc);
+  const isGroupActive = groupItems(group).some((item) => isCurrent(loc, item.href));
 
-  const isGroupActive = group.items.some((item) => loc === item.href);
-
-  const handleEnter = () => { clearTimeout(timeout.current); setOpen(true); };
-  const handleLeave = () => { timeout.current = setTimeout(() => setOpen(false), 150); };
-
-  useEffect(() => { setOpen(false); }, [loc]);
+  const row = (item: NavItem) => {
+    const isActive = isCurrent(loc, item.href);
+    return (
+      <Link
+        key={item.id}
+        data-testid={`link-nav-${item.id}`}
+        href={item.href}
+        aria-current={isActive ? "page" : undefined}
+        className={`${MENU_ROW} ${tone(isActive)}`}
+      >
+        {item.label}
+      </Link>
+    );
+  };
 
   return (
-    <div ref={ref} className="relative" onMouseEnter={handleEnter} onMouseLeave={handleLeave}>
+    <div className="relative" {...menu.containerProps}>
       <button
+        type="button"
         data-testid={`link-nav-${group.id}`}
-        className={
-          "flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm whitespace-nowrap transition-colors hover:bg-black/[0.03] " +
-          (isGroupActive ? "text-foreground font-medium" : "text-foreground/70 hover:text-foreground")
-        }
-        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="true"
+        aria-expanded={menu.open}
+        className={`${NAV_LINK} ${tone(isGroupActive)}`}
+        onClick={menu.toggle}
       >
         {group.label}
-        <ChevronDown className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`size-3.5 opacity-60 transition-transform ${menu.open ? "rotate-180" : ""}`} />
       </button>
-      {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 min-w-[180px] rounded-xl border bg-white p-1.5 shadow-lg">
-          {group.items.map((item) => (
-            <Link
-              key={item.id}
-              data-testid={`link-nav-${item.id}`}
-              href={item.href}
-              className={
-                "block rounded-lg px-3 py-2 text-sm transition-colors hover:bg-black/[0.03] " +
-                (loc === item.href ? "text-foreground font-medium" : "text-foreground/70 hover:text-foreground")
-              }
-            >
-              {item.label}
-            </Link>
-          ))}
+      {menu.open && (
+        <div className="absolute left-0 top-full z-50 pt-2">
+          {group.sections ? (
+            <div className={`${MENU_PANEL} grid w-[480px] grid-cols-2 gap-x-1.5`}>
+              <div>
+                <p className={SECTION_LABEL}>Overview</p>
+                {group.items.map(row)}
+              </div>
+              <div className="border-l border-border pl-1.5">
+                {group.sections.map((section, i) => (
+                  <div key={section.label} className={i > 0 ? "mt-2" : undefined}>
+                    <p className={SECTION_LABEL}>{section.label}</p>
+                    {section.items.map(row)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className={`${MENU_PANEL} min-w-[230px]`}>{group.items.map(row)}</div>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function MobileNavGroup({ group, location: loc }: { group: NavGroup; location: string }) {
-  const hasActiveChild = group.items.some((item) => loc === item.href);
-  const [open, setOpen] = useState(hasActiveChild);
+function MobileNavLink({ item, location: loc }: { item: NavItem; location: string }) {
+  const isActive = isCurrent(loc, item.href);
+  return (
+    <NavHref
+      data-testid={`link-mobile-nav-${item.id}`}
+      href={item.href}
+      aria-current={isActive ? "page" : undefined}
+      className={`${MOBILE_ROW} ${isActive ? "font-medium" : ""}`}
+    >
+      {item.label}
+    </NavHref>
+  );
+}
 
+// Drawer groups are always expanded: a small label, then the group's links.
+function MobileNavGroup({ group, location: loc }: { group: NavGroup; location: string }) {
   return (
     <div>
-      <button
-        type="button"
-        data-testid={`link-mobile-nav-${group.id}`}
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className={
-          "flex w-full items-center justify-between rounded-lg px-3 py-3 text-sm font-medium transition-colors hover:bg-black/[0.03] " +
-          (hasActiveChild ? "text-foreground" : "text-foreground/70 hover:text-foreground")
-        }
-      >
+      <p data-testid={`link-mobile-nav-${group.id}`} className={`${MICRO_LABEL} pb-1 pt-8`}>
         {group.label}
-        <ChevronDown className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <div className="ml-3 flex flex-col border-l pl-2">
-          {group.items.map((item) => {
-            const isActive = loc === item.href;
-            return (
-              <Link
-                key={item.id}
-                data-testid={`link-mobile-nav-${item.id}`}
-                href={item.href}
-                className={
-                  "rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-black/[0.03] " +
-                  (isActive
-                    ? "bg-[hsl(var(--primary))]/5 text-[hsl(var(--primary))] font-medium"
-                    : "text-foreground/60 hover:text-foreground")
-                }
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+      </p>
+      {group.items.map((item) => (
+        <MobileNavLink key={item.id} item={item} location={loc} />
+      ))}
+      {group.sections?.map((section) => (
+        <div key={section.label}>
+          <p className={`${MICRO_LABEL} pb-1 pt-8`}>{section.label}</p>
+          {section.items.map((item) => (
+            <MobileNavLink key={item.id} item={item} location={loc} />
+          ))}
         </div>
-      )}
+      ))}
     </div>
+  );
+}
+
+function FooterColumn({ heading, children }: { heading: string; children: React.ReactNode }) {
+  return (
+    <nav aria-label={heading}>
+      <p className={MICRO_LABEL}>{heading}</p>
+      <ul className="mt-4 grid gap-2.5">{children}</ul>
+    </nav>
+  );
+}
+
+function FooterItem({ href, testId, children }: { href: string; testId: string; children: React.ReactNode }) {
+  return (
+    <li>
+      <NavHref href={href} data-testid={testId} className={FOOTER_LINK}>
+        {children}
+      </NavHref>
+    </li>
   );
 }
 
@@ -551,8 +538,8 @@ function NewsletterSignup({ t }: { t: FooterCopy }) {
 
   if (status === "success") {
     return (
-      <div data-testid="newsletter-success" className="flex items-center gap-2 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">
-        <Mail className="size-4 shrink-0" />
+      <div data-testid="newsletter-success" role="status" className="flex items-start gap-2 text-[14px] leading-snug text-foreground">
+        <Check className="mt-0.5 size-4 shrink-0" />
         {t.newsletterSuccess}
       </div>
     );
@@ -561,22 +548,30 @@ function NewsletterSignup({ t }: { t: FooterCopy }) {
   return (
     <form data-testid="form-newsletter" onSubmit={handleSubmit} className="flex flex-col gap-2">
       <div className="flex gap-2">
-        <Input
+        <input
           data-testid="input-newsletter-email"
           type="email"
           required
+          autoComplete="email"
+          aria-label={t.newsletterPlaceholder}
           placeholder={t.newsletterPlaceholder}
           value={email}
           onChange={(e) => { setEmail(e.target.value); if (status === "error") setStatus("idle"); }}
-          className="h-9 bg-white text-sm"
+          className="h-11 min-w-0 flex-1 rounded-full border border-border bg-white px-4 text-base text-foreground transition-colors placeholder:text-foreground/[0.46] focus:border-foreground/40 md:text-[14px]"
         />
-        <Button data-testid="button-newsletter-submit" type="submit" size="sm" disabled={status === "loading"} className="shrink-0 gap-1.5">
-          {status === "loading" ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+        <button
+          data-testid="button-newsletter-submit"
+          type="submit"
+          disabled={status === "loading"}
+          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-5 text-[14px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+        >
+          {status === "loading" && <Loader2 className="size-3.5 animate-spin" />}
           {t.subscribe}
-        </Button>
+          {status !== "loading" && <span aria-hidden="true">→</span>}
+        </button>
       </div>
       {status === "error" && (
-        <p data-testid="text-newsletter-error" className="text-xs text-red-600">{errorMsg}</p>
+        <p data-testid="text-newsletter-error" role="alert" className="px-4 text-[12.5px] text-destructive">{errorMsg}</p>
       )}
     </form>
   );
@@ -607,7 +602,7 @@ function renderMsgContent(text: string) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center justify-center gap-2 mt-2 bg-[#25D366] text-white rounded-xl px-3 py-2 text-xs font-semibold hover:bg-[#1ebe5d] transition-colors"
+        className="mt-2 flex items-center justify-center gap-2 rounded-full bg-primary px-3 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
       >
         📅 Book a Call with Dylan →
       </a>
@@ -698,46 +693,50 @@ function AIChatWidget() {
       : "Hi! I'm interested in the New Dawn Franchise opportunity."
   )}`;
 
+  const chatField =
+    "w-full border border-border bg-white px-3.5 py-2 text-[13px] text-foreground transition-colors placeholder:text-foreground/[0.46] focus:border-foreground/40";
+
   return (
     <>
       {/* ── Chat window ── */}
       <div
-        className={`fixed bottom-24 right-5 z-50 flex flex-col rounded-2xl bg-white shadow-2xl ring-1 ring-black/8 transition-all duration-300 ${
+        inert={!open}
+        className={`fixed bottom-24 right-5 z-50 flex flex-col overflow-hidden rounded-[20px] border border-border bg-white text-foreground ${SOFT_SHADOW} transition-all duration-300 ${
           open ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-5 pointer-events-none"
         }`}
         style={{ width: "min(22rem, calc(100vw - 2.5rem))", maxHeight: "min(560px, 80vh)" }}
       >
         {/* Header */}
-        <div className="flex items-center gap-3 rounded-t-2xl bg-[#25D366] px-4 py-3 shrink-0">
+        <div className="flex shrink-0 items-center gap-3 bg-primary px-4 py-3 text-primary-foreground">
           <div className="relative shrink-0">
-            <img src="/dylan-headshot.png" alt="Dylan" className="w-10 h-10 rounded-full object-cover border-2 border-white/30" onError={(e) => { (e.target as HTMLImageElement).src = "https://ui-avatars.com/api/?name=Dylan+Delaney&background=1a3a4a&color=fff&size=80"; }} />
-            <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-200 border-2 border-[#25D366] rounded-full" />
+            <img src="/dylan-headshot.png" alt="Dylan" className="size-10 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = "https://ui-avatars.com/api/?name=Dylan+Delaney&background=1a3a4a&color=fff&size=80"; }} />
+            <span className="absolute bottom-0 right-0 size-3 rounded-full border-2 border-primary bg-[#25D366]" />
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-white leading-tight">Dylan Delaney</p>
-            <p className="text-xs text-white/80">Typically replies instantly</p>
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-medium leading-tight">Dylan Delaney</p>
+            <p className="mt-0.5 text-[12px] leading-tight opacity-70">Typically replies instantly</p>
           </div>
-          <button onClick={() => setOpen(false)} className="rounded-full p-1 text-white/70 hover:bg-white/20 hover:text-white transition-colors" aria-label="Close chat">
-            <X className="w-4 h-4" />
+          <button type="button" onClick={() => setOpen(false)} className="rounded-full p-1.5 opacity-70 transition-opacity hover:opacity-100" aria-label="Close chat">
+            <X className="size-4" />
           </button>
         </div>
 
         {/* Messages */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-3" style={{ background: "#e5ddd5" }}>
+        <div ref={scrollRef} className={`min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 ${SURFACE}`}>
           {messages.map((m, i) => (
             <div key={i} className={`flex items-end gap-1.5 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               {m.role === "assistant" && (
-                <img src="/dylan-headshot.png" alt="Dylan" className="w-6 h-6 rounded-full object-cover shrink-0 mb-0.5" onError={(e) => { (e.target as HTMLImageElement).src = "https://ui-avatars.com/api/?name=D&background=1a3a4a&color=fff&size=40"; }} />
+                <img src="/dylan-headshot.png" alt="Dylan" className="mb-0.5 size-6 shrink-0 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = "https://ui-avatars.com/api/?name=D&background=1a3a4a&color=fff&size=40"; }} />
               )}
               <div
-                className={`max-w-[78%] rounded-2xl px-3 py-2 text-sm leading-relaxed shadow-sm ${
+                className={`max-w-[78%] rounded-[18px] px-3.5 py-2 text-[14px] leading-relaxed ${
                   m.role === "user"
-                    ? "bg-[#dcf8c6] text-gray-800 rounded-br-none"
-                    : "bg-white text-gray-800 rounded-bl-none"
+                    ? "rounded-br-[6px] bg-primary text-primary-foreground"
+                    : "rounded-bl-[6px] border border-border bg-white text-foreground"
                 }`}
               >
                 {m.role === "assistant" ? renderMsgContent(m.content) : <span>{m.content}</span>}
-                <div className="text-[10px] mt-0.5 text-gray-400 text-right">
+                <div className="mt-0.5 text-right text-[10px] opacity-50">
                   {new Date(m.ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                 </div>
               </div>
@@ -747,55 +746,58 @@ function AIChatWidget() {
           {/* Typing indicator */}
           {loading && (
             <div className="flex items-end gap-1.5 justify-start">
-              <img src="/dylan-headshot.png" alt="Dylan" className="w-6 h-6 rounded-full object-cover shrink-0" onError={(e) => { (e.target as HTMLImageElement).src = "https://ui-avatars.com/api/?name=D&background=1a3a4a&color=fff&size=40"; }} />
-              <div className="bg-white rounded-2xl rounded-bl-none px-4 py-3 shadow-sm flex items-center gap-1">
-                <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
-                <span className="ml-1.5 text-[11px] text-gray-400">Dylan is typing…</span>
+              <img src="/dylan-headshot.png" alt="Dylan" className="size-6 shrink-0 rounded-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = "https://ui-avatars.com/api/?name=D&background=1a3a4a&color=fff&size=40"; }} />
+              <div className="flex items-center gap-1 rounded-[18px] rounded-bl-[6px] border border-border bg-white px-4 py-3">
+                <span className="size-1.5 animate-bounce rounded-full bg-foreground/40" style={{ animationDelay: "0ms" }} />
+                <span className="size-1.5 animate-bounce rounded-full bg-foreground/40" style={{ animationDelay: "150ms" }} />
+                <span className="size-1.5 animate-bounce rounded-full bg-foreground/40" style={{ animationDelay: "300ms" }} />
+                <span className="ml-1.5 text-[11px] text-foreground/50">Dylan is typing…</span>
               </div>
             </div>
           )}
         </div>
 
         {/* Input row */}
-        <div className="px-3 py-2 bg-[#f0f0f0] border-t border-black/5 shrink-0 flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-white px-3 py-2.5">
           <input
             ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
             placeholder="Message Dylan…"
+            aria-label="Message Dylan"
             disabled={loading}
-            className="flex-1 text-sm bg-white rounded-full px-4 py-2 outline-none focus:ring-2 focus:ring-[#25D366]/40 transition-all shadow-sm"
+            className="h-10 min-w-0 flex-1 rounded-full border border-border bg-white px-4 text-[14px] text-foreground transition-colors placeholder:text-foreground/[0.46] focus:border-foreground/40"
           />
           <button
+            type="button"
             onClick={sendMessage}
             disabled={loading || !input.trim()}
-            className="w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center hover:bg-[#1ebe5d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="Send"
           >
-            <Send className="w-4 h-4" />
+            <Send className="size-4" />
           </button>
         </div>
 
         {/* Bottom CTAs */}
-        <div className="px-3 pb-3 pt-2 bg-white rounded-b-2xl shrink-0 space-y-2">
+        <div className="shrink-0 space-y-2 bg-white px-3 pb-3">
           <div className="flex gap-2">
             <a
               href={waUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#25D366] border border-[#25D366] rounded-xl py-2 hover:bg-[#25D366]/5 transition-colors"
+              className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-foreground/20 text-[12px] font-medium text-foreground transition-colors hover:border-foreground"
             >
-              <WAIcon className="w-3.5 h-3.5" />
+              <WAIcon className="size-3.5 text-[#25D366]" />
               Continue on WhatsApp
             </a>
             <button
+              type="button"
               onClick={() => { setShowLeaveMsg((v) => !v); setLeaveSent(false); }}
-              className="flex-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-gray-600 border border-gray-200 rounded-xl py-2 hover:bg-gray-50 transition-colors"
+              className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-foreground/20 text-[12px] font-medium text-foreground transition-colors hover:border-foreground"
             >
-              <Mail className="w-3.5 h-3.5" />
+              <Mail className="size-3.5" />
               Leave a Message
             </button>
           </div>
@@ -806,33 +808,34 @@ function AIChatWidget() {
                 value={leaveForm.name}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="Your name *"
-                className="w-full text-xs bg-gray-100 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-[#25D366]/40"
+                className={`${chatField} rounded-full`}
               />
               <input
                 value={leaveForm.email}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="Email address *"
                 type="email"
-                className="w-full text-xs bg-gray-100 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-[#25D366]/40"
+                className={`${chatField} rounded-full`}
               />
               <input
                 value={leaveForm.phone}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, phone: e.target.value }))}
                 placeholder="Phone number (optional)"
                 type="tel"
-                className="w-full text-xs bg-gray-100 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-[#25D366]/40"
+                className={`${chatField} rounded-full`}
               />
               <textarea
                 value={leaveForm.message}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, message: e.target.value }))}
                 placeholder="Brief message… *"
                 rows={2}
-                className="w-full text-xs bg-gray-100 rounded-lg px-3 py-2 outline-none resize-none focus:ring-2 focus:ring-[#25D366]/40"
+                className={`${chatField} resize-none rounded-[14px]`}
               />
               <button
+                type="button"
                 onClick={submitLeaveMsg}
                 disabled={!leaveForm.name || !leaveForm.email || !leaveForm.message}
-                className="w-full py-2 bg-[#25D366] text-white text-xs font-semibold rounded-lg hover:bg-[#1ebe5d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="h-9 w-full rounded-full bg-primary text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Send Message
               </button>
@@ -840,29 +843,31 @@ function AIChatWidget() {
           )}
 
           {showLeaveMsg && leaveSent && (
-            <p className="text-xs text-center text-green-600 font-medium py-1">Thanks! Dylan will call you back shortly. 😊</p>
+            <p className="py-1 text-center text-[13px] font-medium text-foreground">Thanks! Dylan will call you back shortly. 😊</p>
           )}
         </div>
       </div>
 
-      {/* ── Floating trigger button ── */}
+      {/* ── Floating trigger button (WhatsApp green: the launcher people recognise) ── */}
       <div className="fixed bottom-5 right-5 z-50 group">
         <button
+          type="button"
           data-testid="button-whatsapp-chat"
           onClick={() => setOpen((v) => !v)}
           className="relative flex size-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
           aria-label="Chat with us"
+          aria-expanded={open}
         >
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#25D366] opacity-30" />
           {open ? <X className="relative size-6" /> : <WAIcon className="relative size-7" />}
         </button>
-        {/* Red notification dot */}
+        {/* Notification dot */}
         {notifDot && !open && (
-          <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-red-500 rounded-full border-2 border-white animate-pulse pointer-events-none" />
+          <span className="pointer-events-none absolute -right-1 -top-1 size-3.5 animate-pulse rounded-full border-2 border-white bg-destructive" />
         )}
         {/* Tooltip */}
         {!open && (
-          <span className="absolute bottom-full right-0 mb-2 px-2.5 py-1 bg-gray-900 text-white text-xs rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-lg">
+          <span className="pointer-events-none absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-full bg-foreground px-3 py-1 text-[12px] text-background opacity-0 transition-opacity group-hover:opacity-100">
             Chat with us
           </span>
         )}
@@ -929,17 +934,387 @@ function useVisitorTracking(location: string) {
   }, [location]);
 }
 
-export function SiteShell({ children }: { children: React.ReactNode }) {
+// One header for every public page. The homepage and /other-businesses use their own
+// layout, which renders this through its `header` prop. It owns the mobile drawer.
+function SiteHeader() {
   const [location] = useLocation();
-  const [isOtherBusinesses] = useRoute("/other-businesses");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const t = FOOTER_I18N[localeFromPath(location)];
-
-  useVisitorTracking(location);
 
   useEffect(() => {
     setMobileOpen(false);
   }, [location]);
+
+  useEffect(() => {
+    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileOpen]);
+
+  return (
+    <>
+        <header
+          data-testid="header-site"
+          className="sticky top-0 z-50 border-b border-border bg-white/85 backdrop-blur-md"
+        >
+          <div className="nd-container flex h-16 items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-4">
+              <Link
+                data-testid="link-brand"
+                href="/"
+                className="-ml-1 flex shrink-0 items-center rounded-lg px-1 py-1 transition-opacity hover:opacity-80"
+              >
+                <BrandLogo data-testid="img-logo" />
+              </Link>
+            </div>
+
+            <nav data-testid="nav-site" aria-label="Main navigation" className="hidden items-center gap-0.5 lg:flex">
+              {DESKTOP_NAV.map((entry) => {
+                if (isNavGroup(entry)) {
+                  return <NavDropdown key={entry.id} group={entry} location={location} />;
+                }
+                const isActive = isCurrent(location, entry.href);
+                return (
+                  <NavHref
+                    key={entry.id}
+                    data-testid={`link-nav-${entry.id}`}
+                    href={entry.href}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`${NAV_LINK} ${tone(isActive)}`}
+                  >
+                    {entry.label}
+                  </NavHref>
+                );
+              })}
+            </nav>
+
+            <div className="flex flex-1 items-center justify-end gap-1.5">
+              {/* Phones pick a language in the drawer: the header has no room beside the logo. */}
+              <div className="hidden lg:block">
+                <LanguageSwitcher />
+              </div>
+              <Link
+                data-testid="button-top-cta"
+                href={LOGIN_LINK.href}
+                aria-current={isCurrent(location, LOGIN_LINK.href) ? "page" : undefined}
+                className="ml-1 inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground/20 px-4 text-[14px] font-medium whitespace-nowrap text-foreground transition-colors hover:border-foreground"
+              >
+                {LOGIN_LINK.label} <span aria-hidden="true">→</span>
+              </Link>
+              <button
+                type="button"
+                data-testid="button-mobile-menu"
+                className="-mr-2 inline-flex size-10 items-center justify-center text-foreground lg:hidden"
+                onClick={() => setMobileOpen(!mobileOpen)}
+                aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                aria-expanded={mobileOpen}
+                aria-controls="site-mobile-menu"
+              >
+                {mobileOpen ? <X className="size-6" strokeWidth={1.5} /> : <Menu className="size-6" strokeWidth={1.5} />}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {mobileOpen && (
+          <div
+            data-testid="mobile-menu-overlay"
+            className="fixed inset-0 z-[55] bg-foreground/30 lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          />
+        )}
+
+        {/* Full-height sheet. It sits above the chat launcher so the CTA at its foot is never covered. */}
+        <div
+          id="site-mobile-menu"
+          data-testid="mobile-menu"
+          inert={!mobileOpen}
+          className={`fixed inset-y-0 right-0 z-[60] flex w-full flex-col bg-white transition-[transform,visibility] duration-300 ease-in-out sm:max-w-[420px] sm:border-l sm:border-border lg:hidden ${
+            mobileOpen ? "visible translate-x-0" : "invisible translate-x-full"
+          }`}
+        >
+          <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-6">
+            <span className={MICRO_LABEL}>Menu</span>
+            <button
+              type="button"
+              data-testid="button-close-mobile-menu"
+              className="-mr-2 inline-flex size-10 items-center justify-center text-foreground"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close menu"
+            >
+              <X className="size-6" strokeWidth={1.5} />
+            </button>
+          </div>
+
+          <nav
+            aria-label="Menu"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-8"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a")) setMobileOpen(false);
+            }}
+          >
+            {MOBILE_NAV.map((entry) =>
+              isNavGroup(entry) ? (
+                <MobileNavGroup key={entry.id} group={entry} location={location} />
+              ) : (
+                <MobileNavLink key={entry.id} item={entry} location={location} />
+              ),
+            )}
+            <div>
+              <p className={`${MICRO_LABEL} pb-3 pt-8`}>Language</p>
+              <div className="flex flex-wrap gap-2">
+                {LOCALES.map((locale) => {
+                  const isActive = currentLocale(location).code === locale.code;
+                  return (
+                    <Link
+                      key={locale.code}
+                      data-testid={`link-mobile-lang-${locale.code}`}
+                      href={locale.href}
+                      lang={locale.code}
+                      translate="no"
+                      aria-current={isActive ? "page" : undefined}
+                      className={`rounded-full border px-3.5 py-1.5 text-[15px] transition-colors ${
+                        isActive ? "border-foreground text-foreground" : "border-border text-foreground/70 hover:text-foreground"
+                      }`}
+                    >
+                      {locale.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          </nav>
+
+          <div className="shrink-0 border-t border-border px-6 pb-6 pt-5">
+            <a
+              data-testid="button-mobile-cta"
+              data-booking="menu"
+              href={DISCOVERY_CALL_URL}
+              target="_blank"
+              rel="noopener"
+              onClick={() => trackEvent("discovery_call_click", { placement: "menu" })}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              Book a discovery call
+              <span aria-hidden="true">↗</span>
+            </a>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[14px] text-foreground/70">
+              <a
+                href={`mailto:${COMPANY.email}?subject=New%20Horizons%20Franchising%20Inquiry`}
+                className="inline-flex items-center gap-2 py-1 transition-colors hover:text-foreground"
+              >
+                <Mail className="size-4" strokeWidth={1.5} />
+                Email us
+              </a>
+              <a
+                href={`tel:${COMPANY.phoneTel}`}
+                className="inline-flex items-center gap-2 py-1 transition-colors hover:text-foreground"
+              >
+                <Phone className="size-4" strokeWidth={1.5} />
+                {COMPANY.phone}
+              </a>
+            </div>
+          </div>
+        </div>
+    </>
+  );
+}
+
+// Qualifies the homepage's New York hero photo and its approval figures.
+const HOME_FOOTER_NOTE =
+  "New York imagery expresses arrival in America and does not represent an available franchise territory. Past outcomes do not guarantee future visa approval, and timelines vary by country and consulate.";
+
+// One footer for every page; the homepage layout receives it through its `footer` prop.
+// The columns mirror the header (Franchise, then its Businesses and Services, then
+// About as Company, then the partner audiences and Log in), so each destination reads
+// the same in both.
+function SiteFooter({ note }: { note?: string }) {
+  const [location] = useLocation();
+  const t = FOOTER_I18N[localeFromPath(location)];
+  const activeLocale = currentLocale(location).code;
+  const [legalOpen, setLegalOpen] = useState(false);
+
+  return (
+    <footer data-testid="footer-site" className={`border-t border-border ${SURFACE}`}>
+      {/* The deep bottom padding keeps the last row clear of the chat button and the phone call bar. */}
+      <div className="nd-container pb-24 pt-16 md:pt-20">
+        <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <div>
+            <Link
+              data-testid="text-footer-brand"
+              href="/"
+              aria-label="New Dawn Franchising home"
+              className="inline-flex text-foreground transition-opacity hover:opacity-80"
+            >
+              <BrandLogo size="lg" />
+            </Link>
+            <p className="mt-4 text-[15px] leading-normal text-foreground/70">{TAGLINE}</p>
+            <ul className="mt-6 grid gap-2.5">
+              <li>
+                <a
+                  data-testid="link-footer-address"
+                  href={COMPANY.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex items-start gap-2 ${FOOTER_LINK}`}
+                >
+                  <MapPin className="mt-[3px] size-3.5 shrink-0" strokeWidth={1.5} />
+                  {COMPANY.addressFull}
+                </a>
+              </li>
+              <li>
+                <a data-testid="button-footer-phone" href={`tel:${COMPANY.phoneTel}`} className={`inline-flex items-center gap-2 ${FOOTER_LINK}`}>
+                  <Phone className="size-3.5 shrink-0" strokeWidth={1.5} />
+                  {COMPANY.phone}
+                </a>
+              </li>
+              <li>
+                <a data-testid="button-footer-email" href={`mailto:${COMPANY.email}`} className={`inline-flex items-center gap-2 [overflow-wrap:anywhere] ${FOOTER_LINK}`}>
+                  <Mail className="size-3.5 shrink-0" strokeWidth={1.5} />
+                  {COMPANY.email}
+                </a>
+              </li>
+            </ul>
+            <nav aria-label="Language" className="mt-6 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[13px] text-foreground/70">
+              <Globe className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              {LOCALES.map((locale) => {
+                const isActive = locale.code === activeLocale;
+                return (
+                  <Link
+                    key={locale.code}
+                    data-testid={`link-footer-lang-${locale.code}`}
+                    href={locale.href}
+                    lang={locale.code}
+                    hrefLang={locale.code}
+                    translate="no"
+                    aria-current={isActive ? "page" : undefined}
+                    className={isActive ? "text-foreground" : "transition-colors hover:text-foreground"}
+                  >
+                    {locale.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">
+            <FooterColumn heading={FRANCHISE_GROUP.label}>
+              {[...FRANCHISE_GROUP.items, REQUEST_FDD_LINK, QUIZ_LINK].map((item) => (
+                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{item.label}</FooterItem>
+              ))}
+            </FooterColumn>
+
+            <div className="grid content-start gap-10">
+              {FRANCHISE_GROUP.sections?.map((section) => (
+                <FooterColumn key={section.label} heading={section.label}>
+                  {section.items.map((item) => (
+                    <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{item.label}</FooterItem>
+                  ))}
+                </FooterColumn>
+              ))}
+            </div>
+
+            <FooterColumn heading="Company">
+              {ABOUT_GROUP.items.map((item) => (
+                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{item.label}</FooterItem>
+              ))}
+            </FooterColumn>
+
+            <FooterColumn heading="Partners">
+              {[ATTORNEYS_LINK, PARTNERS_LINK, LOGIN_LINK].map((item) => (
+                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{item.label}</FooterItem>
+              ))}
+            </FooterColumn>
+          </div>
+        </div>
+
+        <div className="mt-14 flex flex-col gap-5 border-t border-border pt-8 md:flex-row md:items-center md:justify-between md:gap-10">
+          <div className="max-w-md">
+            <p data-testid="text-newsletter-title" className="text-[15px] font-medium text-foreground">{t.stayUpdated}</p>
+            <p data-testid="text-newsletter-desc" className="mt-1 text-[13.5px] leading-normal text-foreground/70">
+              {t.newsletterDesc}
+            </p>
+          </div>
+          <div className="w-full md:max-w-[400px]">
+            <NewsletterSignup t={t} />
+          </div>
+        </div>
+
+        <div data-testid="footer-legal-disclaimer" className="mt-8 border-t border-border pt-8">
+          <p className={MICRO_LABEL}>{t.legalHeading}</p>
+          <p data-testid="text-disclaimer-lead" className="mt-3 text-[12.5px] font-medium leading-[1.6] text-foreground/70">
+            {t.disclaimerLead}
+          </p>
+          {/* Phones show the lead sentence and fold the rest behind a toggle; wider screens
+              always show it all. The text stays in the page either way. */}
+          <button
+            type="button"
+            data-testid="button-footer-disclaimer-toggle"
+            aria-expanded={legalOpen}
+            aria-controls="footer-legal-full"
+            onClick={() => setLegalOpen(!legalOpen)}
+            className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-foreground/70 underline underline-offset-2 transition-colors hover:text-foreground md:hidden"
+          >
+            {legalOpen ? t.hideFullDisclaimer : t.readFullDisclaimer}
+            <ChevronDown className={`size-3.5 transition-transform ${legalOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
+          <div
+            id="footer-legal-full"
+            className={`mt-2 gap-12 text-[12.5px] leading-[1.6] text-muted-foreground md:block lg:columns-2 [&>p]:mb-2 ${legalOpen ? "block" : "hidden"}`}
+          >
+            {t.disclaimerParagraphs.map((para, i) => (
+              <p key={i}>{para}</p>
+            ))}
+            {note && <p data-testid="text-footer-page-note">{note}</p>}
+            <p>
+              {t.seeFullPrefix}
+              <Link href="/terms" data-testid="link-disclaimer-terms" className="underline underline-offset-2 transition-colors hover:text-foreground">
+                {t.termsLabel}
+              </Link>
+              {t.seeFullSuffix}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-col gap-4 border-t border-border pt-6 text-[13px] leading-normal text-foreground/70 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+          <span>&copy; {new Date().getFullYear()} New Dawn Franchising LLC. {t.rightsReserved}</span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/privacy-policy" data-testid="link-footer-privacy" className="transition-colors hover:text-foreground">{t.privacy}</Link>
+            <Link href="/terms" data-testid="link-footer-terms" className="transition-colors hover:text-foreground">{t.terms}</Link>
+            <Link href="/legal" data-testid="link-footer-legal" className="transition-colors hover:text-foreground">{t.legal}</Link>
+            <a
+              data-testid="button-footer-facebook"
+              href={COMPANY.facebook}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="New Dawn Franchising on Facebook"
+              className="-mr-2 inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
+            >
+              <FacebookIcon className="size-4" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export function SiteShell({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  const [isOtherBusinesses] = useRoute("/other-businesses");
+  const footer = <SiteFooter note={location === "/" ? HOME_FOOTER_NOTE : undefined} />;
+
+  useVisitorTracking(location);
+
+  // The editorial public theme (styles/site-theme.css) is scoped to body.nd-site so
+  // portaled dialogs and menus pick it up too. Internal tools that render inside this
+  // shell (broker portal, CRM) keep the original navy/gold tokens. The login page is
+  // public-facing, so it uses the public theme like the header and footer around it.
+  const usesPublicTheme = !/^\/(brokers|crm)(\/|$)/.test(location);
+  useLayoutEffect(() => {
+    document.body.classList.toggle("nd-site", usesPublicTheme);
+    return () => document.body.classList.remove("nd-site");
+  }, [usesPublicTheme]);
 
   useEffect(() => {
     const target = location === "/" && window.location.hash
@@ -949,279 +1324,23 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
     else window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [location]);
 
-  useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [mobileOpen]);
-
   if (location === "/" || isOtherBusinesses) {
-    return <FranchiseLayout isHome={location === "/"}>{children}</FranchiseLayout>;
+    return (
+      <FranchiseLayout isHome={location === "/"} header={<SiteHeader />} footer={footer}>
+        {children}
+      </FranchiseLayout>
+    );
   }
 
   return (
     <div data-testid="site-shell" className="min-h-screen">
-      <header data-testid="header-site" className="sticky top-0 z-50 border-b bg-white">
-        <div className="nh-container flex h-20 items-center justify-between gap-4 md:h-20">
-          <Link
-            data-testid="link-brand"
-            href="/"
-            className="flex items-center gap-3 rounded-xl px-2 py-1 transition-colors hover:bg-black/[0.03]"
-          >
-            <img
-              data-testid="img-logo"
-              src={logo}
-              alt="New Dawn Franchising logo"
-              translate="no"
-              className="h-16 sm:h-16 md:h-16 lg:h-20 w-auto"
-            />
-          </Link>
-
-          <nav data-testid="nav-site" className="hidden items-center gap-0.5 lg:flex">
-            {DESKTOP_NAV.map((entry) => {
-              if (isNavGroup(entry)) {
-                return <NavDropdown key={entry.id} group={entry} location={location} />;
-              }
-              const isActive = location === entry.href;
-              return (
-                <Link
-                  key={entry.id}
-                  data-testid={`link-nav-${entry.id}`}
-                  href={entry.href}
-                  className={
-                    "rounded-lg px-2.5 py-1.5 text-sm whitespace-nowrap transition-colors hover:bg-black/[0.03] " +
-                    (isActive ? "text-foreground font-medium" : "text-foreground/70 hover:text-foreground")
-                  }
-                >
-                  {entry.label}
-                </Link>
-              );
-            })}
-            <PortalsDropdown location={location} />
-          </nav>
-
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <span data-testid="badge-spanish" className="hidden items-center gap-1 rounded-full border bg-white/60 px-2.5 py-1 text-[11px] font-medium text-foreground/60 lg:inline-flex">
-              <Globe2 className="size-3" />
-              <span>E-2 investor guidance</span>
-            </span>
-            <Button data-testid="button-top-cta" className="hidden gap-2 lg:inline-flex" asChild>
-              <Link href="/request-fdd">
-                Request FDD
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-            <button
-              data-testid="button-mobile-menu"
-              className="inline-flex items-center justify-center rounded-lg p-2 text-foreground/70 transition-colors hover:bg-black/[0.03] hover:text-foreground lg:hidden"
-              onClick={() => setMobileOpen(!mobileOpen)}
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            >
-              {mobileOpen ? <X className="size-8" /> : <Menu className="size-8" />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {mobileOpen && (
-        <div
-          data-testid="mobile-menu-overlay"
-          className="fixed inset-0 z-40 bg-black/30 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      <div
-        data-testid="mobile-menu"
-        className={`fixed top-0 right-0 z-50 h-full w-72 max-w-[85vw] transform bg-white shadow-xl transition-transform duration-300 ease-in-out lg:hidden ${
-          mobileOpen ? "translate-x-0" : "translate-x-full"
-        }`}
-      >
-        <div className="flex h-20 items-center justify-between border-b px-4">
-          <span className="text-sm font-semibold">Menu</span>
-          <button
-            data-testid="button-close-mobile-menu"
-            className="rounded-lg p-2 text-foreground/70 transition-colors hover:bg-black/[0.03] hover:text-foreground"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Close menu"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-
-        <nav className="flex flex-col p-4 overflow-y-auto max-h-[calc(100vh-80px-180px)]">
-          {MOBILE_NAV.map((entry) => {
-            if (isNavGroup(entry)) {
-              return <MobileNavGroup key={entry.id} group={entry} location={location} />;
-            }
-            const isActive = location === entry.href;
-            return (
-              <Link
-                key={entry.id}
-                data-testid={`link-mobile-nav-${entry.id}`}
-                href={entry.href}
-                className={
-                  "rounded-lg px-3 py-3 text-sm font-medium transition-colors hover:bg-black/[0.03] " +
-                  (isActive
-                    ? "bg-[hsl(var(--primary))]/5 text-[hsl(var(--primary))]"
-                    : "text-foreground/70 hover:text-foreground")
-                }
-              >
-                {entry.label}
-              </Link>
-            );
-          })}
-          <div className="mt-2 border-t pt-3">
-            <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wide text-foreground/40">Portals</p>
-            {PORTALS.map((portal) => (
-              <Link
-                key={portal.id}
-                data-testid={`link-mobile-nav-${portal.id}`}
-                href={portal.href}
-                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-foreground/70 transition-colors hover:bg-black/[0.03] hover:text-foreground"
-              >
-                <div className={`size-7 rounded-md ${portal.iconBg} flex items-center justify-center shrink-0`}>
-                  <portal.icon className={`size-3.5 ${portal.iconColor}`} />
-                </div>
-                <span>{portal.title}</span>
-              </Link>
-            ))}
-          </div>
-        </nav>
-
-        <div className="border-t p-4">
-          <div className="mb-3 flex items-center justify-center gap-1.5 text-xs text-foreground/50">
-            <Globe2 className="size-3" />
-            <span>E-2 investor guidance</span>
-          </div>
-          <Button data-testid="button-mobile-cta" className="w-full gap-2" asChild>
-            <Link href="/request-fdd">
-              Request FDD
-              <ArrowRight className="size-4" />
-            </Link>
-          </Button>
-          <div className="mt-3 flex flex-col gap-2">
-            <a
-              href={`mailto:${COMPANY.email}?subject=New%20Horizons%20Franchising%20Inquiry`}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground/70 transition-colors hover:bg-black/[0.03] hover:text-foreground"
-            >
-              <Mail className="size-4" />
-              Email us
-            </a>
-            <a
-              href={`tel:${COMPANY.phoneTel}`}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground/70 transition-colors hover:bg-black/[0.03] hover:text-foreground"
-            >
-              <Phone className="size-4" />
-              {COMPANY.phone}
-            </a>
-          </div>
-        </div>
-      </div>
+      <SiteHeader />
 
       <main data-testid="main-site">{children}</main>
 
       <AIChatWidget />
 
-      <footer data-testid="footer-site" className="py-10">
-        <div className="nh-container">
-          <div className="border-t pt-8">
-            <div className="flex flex-col gap-8 md:flex-row md:justify-between">
-              <div className="flex-1">
-                <div data-testid="text-footer-brand" className="text-sm font-semibold" translate="no">
-                  New Dawn Franchising
-                </div>
-                <a data-testid="link-footer-address" href={COMPANY.mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
-                  <MapPin className="size-3 shrink-0" />
-                  {COMPANY.addressFull}
-                </a>
-                <div data-testid="text-footer-group" className="mt-1 text-xs text-muted-foreground/70">
-                  {t.groupPrefix}<span translate="no">New Dawn Franchising Group of Companies&trade;</span>{t.groupSuffix}
-                </div>
-                <div data-testid="text-footer-spanish" className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/70">
-                  <Globe2 className="size-3" />
-                  <span lang={t.outreachLang}>{t.outreachLine}</span>
-                </div>
-                <a data-testid="link-footer-facebook" href={COMPANY.facebook} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
-                  <FacebookIcon className="size-4" />
-                  {t.followFacebook}
-                </a>
-              </div>
-
-              <div className="w-full max-w-sm">
-                <div data-testid="text-newsletter-title" className="text-sm font-semibold">{t.stayUpdated}</div>
-                <p data-testid="text-newsletter-desc" className="mt-1 text-xs text-muted-foreground">
-                  {t.newsletterDesc}
-                </p>
-                <div className="mt-3">
-                  <NewsletterSignup t={t} />
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-2 border-t pt-6">
-              <Button data-testid="button-footer-phone" variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  {COMPANY.phone}
-                </a>
-              </Button>
-              <Button data-testid="button-footer-email" variant="secondary" className="gap-2" asChild>
-                <a href={`mailto:${COMPANY.email}`}>
-                  <Mail className="size-4" />
-                  {COMPANY.email}
-                </a>
-              </Button>
-              <Button data-testid="button-footer-facebook" variant="secondary" className="gap-2" asChild>
-                <a href={COMPANY.facebook} target="_blank" rel="noopener noreferrer">
-                  <FacebookIcon className="size-4" />
-                  Facebook
-                </a>
-              </Button>
-              <Button data-testid="button-footer-contact" className="gap-2" asChild>
-                <Link href="/contact">{t.requestInfo}</Link>
-              </Button>
-            </div>
-            <div data-testid="footer-legal-disclaimer" className="mt-8 border-t pt-6">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">
-                {t.legalHeading}
-              </div>
-              <p data-testid="text-disclaimer-lead" className="mt-2 max-w-4xl text-[11px] font-medium leading-relaxed text-muted-foreground/75">
-                {t.disclaimerLead}
-              </p>
-              <div className="mt-2 max-w-4xl space-y-2">
-                {t.disclaimerParagraphs.map((para, i) => (
-                  <p key={i} className="text-[11px] leading-relaxed text-muted-foreground/55">
-                    {para}
-                  </p>
-                ))}
-                <p className="text-[11px] leading-relaxed text-muted-foreground/55">
-                  {t.seeFullPrefix}
-                  <Link href="/terms" data-testid="link-disclaimer-terms" className="underline underline-offset-2 transition-colors hover:text-muted-foreground">
-                    {t.termsLabel}
-                  </Link>
-                  {t.seeFullSuffix}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center gap-4 border-t pt-6 text-xs text-muted-foreground/60">
-              <span>&copy; {new Date().getFullYear()} New Dawn Franchising LLC. {t.rightsReserved}</span>
-              <Link href="/partners" data-testid="link-footer-partners" className="hover:text-muted-foreground transition-colors">Partners</Link>
-              <Link href="/privacy-policy" data-testid="link-footer-privacy" className="hover:text-muted-foreground transition-colors">{t.privacy}</Link>
-              <Link href="/terms" data-testid="link-footer-terms" className="hover:text-muted-foreground transition-colors">{t.terms}</Link>
-              <Link href="/legal" data-testid="link-footer-legal" className="hover:text-muted-foreground transition-colors">{t.legal}</Link>
-              <LanguageSwitcher className="ml-auto" />
-            </div>
-          </div>
-        </div>
-      </footer>
+      {footer}
     </div>
   );
 }

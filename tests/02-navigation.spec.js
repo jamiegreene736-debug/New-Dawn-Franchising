@@ -11,18 +11,39 @@ test.describe("Navigation", () => {
     await expect(page.getByTestId("page-home")).toBeVisible();
   });
 
-  test("desktop navigation goes directly to the business and E-2 sections", async ({ page }) => {
+  test("desktop navigation is the shared site header, with attorneys linking to the homepage section", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const nav = page.getByTestId("nav-site");
     await expect(nav).toBeVisible();
+    await expect(page.getByTestId("link-nav-franchise-group")).toBeVisible();
+    await expect(page.getByTestId("link-nav-about-group")).toBeVisible();
+    await expect(page.getByTestId("link-nav-partners")).toHaveAttribute("href", "/partners");
+    await expect(page.getByTestId("button-top-cta")).toHaveAttribute("href", "/login");
+    await expect(page.getByTestId("header-site").getByRole("link", { name: "Request FDD" })).toHaveCount(0);
 
-    for (const [label, fragment] of [["How it works", "opportunities"], ["E-2 pathway", "how"]]) {
-      const link = nav.getByRole("link", { name: label, exact: true });
-      await expect(link).toHaveAttribute("href", new RegExp(`#${fragment}$`));
-      await link.click();
-      await expect(page).toHaveURL(new RegExp(`#${fragment}$`));
-      await expect(page.locator(`#${fragment}`)).toBeInViewport();
-    }
+    await page.getByTestId("link-nav-franchise-group").click();
+    await expect(page.getByTestId("link-nav-property-management")).toBeVisible();
+    await expect(page.getByTestId("link-nav-marketing")).toBeVisible();
+    await page.getByTestId("link-nav-franchise-group").click();
+
+    await page.getByTestId("link-nav-about-group").click();
+    await expect(page.getByTestId("link-nav-contact")).toHaveAttribute("href", "/contact");
+    await page.getByTestId("link-nav-about-group").click();
+
+    const attorneys = nav.getByRole("link", { name: "For attorneys", exact: true });
+    await expect(attorneys).toHaveAttribute("href", "/#attorneys");
+    await attorneys.click();
+    await expect(page).toHaveURL(/#attorneys$/);
+    await expect(page.locator("#attorney-title")).toBeInViewport();
+  });
+
+  test("homepage and broker page share the same navbar", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const navText = () => page.getByTestId("header-site").innerText();
+    const home = await navText();
+    await page.goto("/partners", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("page-partners")).toBeVisible();
+    expect(await navText()).toBe(home);
   });
 
   test("top CTA button is visible on desktop", async ({ page }) => {
@@ -30,16 +51,17 @@ test.describe("Navigation", () => {
     await expect(page.getByTestId("button-top-cta")).toBeVisible();
   });
 
-  test("mobile navigation exposes the two section links without a menu", async ({ page }) => {
+  test("mobile navigation opens from the menu button and reaches a section", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    const nav = page.getByTestId("nav-site");
-    await expect(nav).toBeVisible();
-    await expect(nav.getByRole("link", { name: "How it works", exact: true })).toBeVisible();
-    const pathway = nav.getByRole("link", { name: "E-2 pathway", exact: true });
-    await expect(pathway).toBeVisible();
-    await pathway.click();
-    await expect(page).toHaveURL(/#how$/);
-    await expect(page.locator("#how")).toBeInViewport();
+    await expect(page.getByTestId("nav-site")).toBeHidden();
+    const menuButton = page.getByTestId("button-mobile-menu");
+    await menuButton.click();
+    const attorneys = page.getByTestId("link-mobile-nav-attorneys");
+    await expect(attorneys).toBeVisible();
+    await attorneys.click();
+    await expect(page).toHaveURL(/#attorneys$/);
+    await expect(page.locator("#attorney-title")).toBeInViewport();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
   });
 
   test("footer provides company information, team, partners, and portal links", async ({ page }) => {
@@ -48,8 +70,20 @@ test.describe("Navigation", () => {
     await expect(page.getByTestId("text-footer-brand")).toBeVisible();
     await expect(page.getByTestId("link-footer-address")).toBeVisible();
     await expect(footer.getByRole("link", { name: /Meet the team/ })).toHaveAttribute("href", /\/team$/);
-    await expect(footer.getByRole("link", { name: /Partners & referrals/ })).toHaveAttribute("href", /\/partners$/);
-    await expect(footer.getByRole("link", { name: /Portal login/ })).toHaveAttribute("href", /\/login$/);
+    await expect(footer.getByRole("link", { name: /For brokers/ })).toHaveAttribute("href", /\/partners$/);
+    await expect(footer.getByRole("link", { name: /Contact/ })).toHaveAttribute("href", /\/contact$/);
+    await expect(page.getByTestId("link-footer-nav-login")).toHaveAttribute("href", "/login");
+  });
+
+  test("homepage and broker page share the same footer", async ({ page }) => {
+    const hrefs = () =>
+      page.getByTestId("footer-site").locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+    const home = await hrefs();
+    await expect(page.getByTestId("text-footer-page-note")).toContainText("New York imagery");
+    await page.goto("/partners", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("page-partners")).toBeVisible();
+    expect(await hrefs()).toEqual(home);
+    await expect(page.getByTestId("text-footer-page-note")).toHaveCount(0);
   });
 
   test("other businesses opens a separate page and the brand returns home", async ({ page }) => {

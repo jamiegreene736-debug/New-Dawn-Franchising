@@ -47,18 +47,24 @@ for (const width of [375, 390, 768, 1280]) {
       "Property Management Franchise & E-2 Plans | New Dawn Franchising",
     );
     await expect(page.getByTestId("text-hero-title")).toContainText(
-      "Your next chapter.",
+      "Immigration through business ownership.",
     );
     await expect(page.getByTestId("button-hero-booking")).toBeInViewport();
     await expect(page.getByTestId("button-hero-booking")).toHaveAttribute(
       "href",
       BOOKING_URL,
     );
-    await expect(page.getByTestId("button-top-cta")).toHaveText(
-      "For Brokers →",
-    );
+    await expect(page.getByTestId("button-top-cta")).toHaveText("Log in →");
     await expect(page.getByTestId("button-top-cta")).toBeInViewport();
     await expect(page.getByTestId("button-top-cta")).toHaveAttribute(
+      "href",
+      "/login",
+    );
+    await expect(page.getByTestId("button-hero-brokers")).toHaveText(
+      "Refer clients →",
+    );
+    await expect(page.getByTestId("button-hero-brokers")).toBeInViewport();
+    await expect(page.getByTestId("button-hero-brokers")).toHaveAttribute(
       "href",
       "/partners",
     );
@@ -66,8 +72,8 @@ for (const width of [375, 390, 768, 1280]) {
     await expect(page.getByTestId("section-trust-strip")).toContainText(
       "70+ E-2 visa approvals",
     );
-    await expect(page.getByTestId("text-hero-subtitle")).toHaveText(
-      "You direct. We handle the day-to-day.",
+    await expect(page.getByTestId("text-hero-subtitle")).toContainText(
+      "you own the business and control its key decisions",
     );
     const benefits = page.getByTestId("buyer-benefits");
     await expect(benefits.locator("article")).toHaveCount(4);
@@ -91,7 +97,7 @@ for (const width of [375, 390, 768, 1280]) {
       ),
     ).toBe(true);
     await expect(page.locator("#attorneys")).toContainText(
-      "independent legal adviser",
+      "Whether it fits is your call",
     );
     await expect(page.locator("#attorneys")).toContainText(
       "does not offer referral compensation",
@@ -129,24 +135,13 @@ for (const width of [375, 390, 768, 1280]) {
       "New Dawn Franchising LLC is a franchisor, not a law firm.",
     );
     if (width < 768) {
-      const toggle = page.getByRole("button", { name: "Toggle navigation" });
-      await toggle.click();
-      await page
-        .getByTestId("nav-site")
-        .getByRole("link", { name: "For Attorneys" })
-        .click();
-      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      const menuButton = page.getByTestId("button-mobile-menu");
+      await menuButton.click();
+      await page.getByTestId("link-mobile-nav-attorneys").click();
+      await expect(menuButton).toHaveAttribute("aria-expanded", "false");
       await expect(page.locator("#attorney-title")).toBeInViewport();
-      await toggle.click();
-      await page
-        .getByTestId("nav-site")
-        .getByRole("link", { name: "For Attorneys" })
-        .focus();
-      await page.keyboard.press("Escape");
-      await expect(toggle).toBeFocused();
-      await expect(page.getByTestId("nav-site")).toBeHidden();
     }
-    await page.getByTestId("button-top-cta").click();
+    await page.getByTestId("button-hero-brokers").click();
     await expect(page).toHaveURL(/\/partners$/);
     await expect(page.getByTestId("page-partners")).toBeVisible();
     await expect(page).toHaveTitle("For Brokers | New Dawn Franchising");
@@ -205,6 +200,26 @@ test("mobile contact bar respects content, keyboard and reduced motion", async (
   await expect(bar).toHaveCount(0);
 });
 
+test("footer disclaimer folds on phones and stays open on wider screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const toggle = page.getByTestId("button-footer-disclaimer-toggle");
+  const full = page.locator("#footer-legal-full");
+  await expect(page.getByTestId("text-disclaimer-lead")).toBeVisible();
+  await expect(full).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(full).toBeVisible();
+  await expect(page.getByTestId("text-footer-page-note")).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await page.reload();
+  await expect(toggle).toBeHidden();
+  await expect(full).toBeVisible();
+});
+
 test("disclosures retain independent state and support keyboard closing", async ({
   page,
 }) => {
@@ -234,7 +249,7 @@ test("attorney and broker inquiries keep distinct messages and tracking", async 
   await page.goto("/");
   await interceptMail();
   const attorney = page.getByRole("link", {
-    name: "Discuss attorney collaboration",
+    name: "Email our team",
   });
   expect(
     new URL(await attorney.getAttribute("href")).searchParams.get("subject"),
@@ -264,7 +279,7 @@ test("existing secondary-business route retains its booking destination", async 
 }) => {
   await page.goto("/other-businesses");
   await expect(page.getByRole("heading", { name: /connected/ })).toBeVisible();
-  await expect(page.locator('[data-booking="header"]')).toHaveAttribute(
+  await expect(page.locator('[data-booking="telecom"]')).toHaveAttribute(
     "href",
     BOOKING_URL,
   );

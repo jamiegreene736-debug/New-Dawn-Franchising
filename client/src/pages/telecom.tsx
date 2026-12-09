@@ -1,14 +1,9 @@
 import {
-  ArrowRight,
   BadgeCheck,
   Briefcase,
-  Building2,
-  CheckCircle2,
   Cloud,
-  Cpu,
   FileText,
   GraduationCap,
-  Handshake,
   Headphones,
   Layers,
   LineChart,
@@ -23,10 +18,9 @@ import {
   ShieldCheck,
   TrendingUp,
   Users,
+  type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { BrochureDownload } from "@/components/brochure-download";
-import { Card } from "@/components/ui/card";
 import { Link } from "wouter";
 
 const COMPANY = {
@@ -96,7 +90,7 @@ const E2_FIT = [
   {
     icon: BadgeCheck,
     title: "Real and operating",
-    desc: "This is an active services business with paying customers and live contracts from day one of operation — not a passive or speculative holding.",
+    desc: "This is an active services business with paying customers and live contracts from day one of operation — not an idle or speculative holding.",
     id: "real-operating",
   },
   {
@@ -183,9 +177,126 @@ const SUPPORT = [
   },
 ];
 
+// ─── At a glance — stat strip (facts repeated from the contracts section) ────
+const STATS = [
+  { value: "Per seat", label: "Subscriptions are usually priced per user / seat, as monthly recurring revenue" },
+  { value: "Monthly or multi-year", label: "The terms on which businesses subscribe to your communications services" },
+  { value: "Two agreements", label: "End-customer service contracts, plus channel & reseller relationships" },
+];
+
+// Generic illustration for the "not building a network" tile — no real data.
+const FOCUS_PANEL: Array<[string, string]> = [
+  ["Carrier infrastructure", "Vendor relationships"],
+  ["Customer acquisition", "Your company"],
+  ["Onboarding and support", "Your company"],
+  ["Recurring accounts", "Your company"],
+];
+
+// ─── Presentation helpers (shared look for the three vertical pages) ─────────
+const TILE_TITLE = "text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]";
+const INLINE_LINK =
+  "underline decoration-[color:var(--nd-line)] underline-offset-4 transition-colors hover:text-[color:var(--nd-ink)] hover:decoration-[color:var(--nd-ink)]";
+
 function SectionEyebrow({ children }: { children: React.ReactNode }) {
+  return <span className="nd-eyebrow">{children}</span>;
+}
+
+// Centered (or left-aligned) section intro: eyebrow pill, two-tone serif title, lead.
+function SectionIntro({
+  eyebrow,
+  title,
+  soft,
+  titleTestId,
+  align = "center",
+  children,
+}: {
+  eyebrow: string;
+  title: React.ReactNode;
+  soft?: React.ReactNode;
+  titleTestId: string;
+  align?: "center" | "left";
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">{children}</div>
+    <div className={align === "center" ? "nd-center" : "flex flex-col items-start gap-4"}>
+      <SectionEyebrow>{eyebrow}</SectionEyebrow>
+      <h2 data-testid={titleTestId} className="nd-title">
+        {title}
+        {soft ? <span className="nd-soft">{soft}</span> : null}
+      </h2>
+      {children ? <p className="nd-lead">{children}</p> : null}
+    </div>
+  );
+}
+
+// Flat tile: small ink line icon, sans title, one short paragraph.
+function Tile({
+  testId,
+  icon: Icon,
+  title,
+  desc,
+  className = "",
+}: {
+  testId: string;
+  icon: LucideIcon;
+  title: string;
+  desc: string;
+  className?: string;
+}) {
+  return (
+    <div data-testid={testId} className={`nd-card p-6 md:p-7 ${className}`}>
+      <Icon className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.6} aria-hidden="true" />
+      <h3 className={`mt-5 ${TILE_TITLE}`}>{title}</h3>
+      <p className="nd-body mt-2">{desc}</p>
+    </div>
+  );
+}
+
+// Quiet qualifier under a hairline ("Why this matters for E-2", compliance notes).
+function Note({
+  testId,
+  label,
+  children,
+}: {
+  testId?: string;
+  label?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div data-testid={testId} className="mx-auto mt-10 max-w-[760px] border-t border-[color:var(--nd-line)] pt-6">
+      <p className="nd-body">
+        {label ? <span className="font-medium text-[color:var(--nd-ink)]">{label} </span> : null}
+        {children}
+      </p>
+    </div>
+  );
+}
+
+// Small white "product UI" panel. Purely illustrative: generic rows + status chips.
+function MockPanel({
+  title,
+  rows,
+  className = "",
+}: {
+  title: string;
+  rows: Array<[string, string]>;
+  className?: string;
+}) {
+  return (
+    <div className={`nd-panel w-full ${className}`} aria-hidden="true">
+      <div className="flex items-center justify-between gap-3 text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]">
+        <span>{title}</span>
+        <span>Illustrative</span>
+      </div>
+      <ul className="mt-2 divide-y divide-[color:var(--nd-line)]">
+        {rows.map(([label, chip]) => (
+          <li key={label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
+            <span className="min-w-0">{label}</span>
+            <span className="nd-chip">{chip}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -193,186 +304,163 @@ export default function TelecomPage() {
   return (
     <div data-testid="page-telecom" className="min-h-screen">
       {/* ── HERO ── */}
-      <section data-testid="section-telecom-hero" className="border-b">
-        <div className="nh-container py-10 md:py-14">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border bg-white/60 px-3 py-1 text-[13px] font-medium text-foreground/80 shadow-sm backdrop-blur">
-              <Cpu className="size-3.5 text-[hsl(var(--accent))]" />
-              One of three New Dawn verticals
-            </div>
-            <h1
-              data-testid="telecom-hero-title"
-              className="text-balance text-4xl font-semibold tracking-tight md:text-5xl"
-            >
-              Telecom — Own a Recurring-Revenue Business Communications Company in the U.S.
+      <section data-testid="section-telecom-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center max-w-[920px] gap-6">
+            <SectionEyebrow>Telecom</SectionEyebrow>
+            <h1 data-testid="telecom-hero-title" className="nd-display text-[length:clamp(38px,5.2vw,60px)]">
+              A recurring-revenue business communications company.
+              <span className="nd-soft">Yours to own and direct in the U.S.</span>
             </h1>
-            <p
-              data-testid="telecom-hero-subtitle"
-              className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg"
-            >
+            <p data-testid="telecom-hero-subtitle" className="nd-lead">
               Cloud-based voice, messaging, and connectivity services that businesses pay for every month —
               operated under your direction, built on enterprise-grade infrastructure, and structured to support a
               strong E-2 Treaty Investor petition.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button data-testid="button-telecom-hero-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  Speak with our team
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-telecom-hero-e2" variant="secondary" className="gap-2" asChild>
-                <Link href="/e2-fit">
-                  See how the E-2 pathway works
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
+            <div className="nd-actions mt-2 justify-center">
+              <Link href="/e2-fit" data-testid="button-telecom-hero-e2" className="nd-btn nd-btn-ghost">
+                See how the E-2 pathway works <span aria-hidden="true">→</span>
+              </Link>
+              <Link href="/contact" data-testid="button-telecom-hero-contact" className="nd-btn nd-btn-primary">
+                Speak with our team <span aria-hidden="true">→</span>
+              </Link>
             </div>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 1 — What this business actually is ── */}
-      <section data-testid="section-telecom-what" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>What this business is</SectionEyebrow>
-            <h2 data-testid="telecom-what-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Managed cloud communications for U.S. businesses
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              The New Dawn telecom franchise places you at the center of one of the most durable corners of the modern
-              economy: the communications services that businesses cannot operate without. As the owner-operator, your
-              company delivers managed cloud communications to small and mid-sized businesses across the United States.
-            </p>
-          </div>
+      <section data-testid="section-telecom-what" className="nd-section-alt">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="At a glance"
+            titleTestId="telecom-what-title"
+            title="Managed cloud communications"
+            soft="for U.S. businesses."
+          >
+            The New Dawn telecom franchise works in the communications services that businesses cannot operate
+            without. As the owner-operator, your company delivers managed cloud communications to small and mid-sized
+            businesses across the United States.
+          </SectionIntro>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2">
-            {SERVICES.map((s) => (
-              <Card key={s.id} data-testid={`card-telecom-service-${s.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <s.icon className="size-5 text-[hsl(var(--accent))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{s.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.desc}</div>
-              </Card>
+          <div className="nd-stats mt-14">
+            {STATS.map((s) => (
+              <div key={s.value}>
+                <div className="nd-stat-value">{s.value}</div>
+                <div className="nd-stat-label">{s.label}</div>
+              </div>
             ))}
           </div>
 
-          <div className="mx-auto mt-8 max-w-3xl rounded-2xl border bg-white/60 p-6 text-center shadow-sm">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              You are not building a phone network from scratch. The business operates on{" "}
-              {/* TODO(client): confirm the exact platform / wholesale / white-label relationship and only
-                  name a third party (e.g. a specific carrier/platform partner) once it is approved in writing.
-                  Until then keep the generic language below. — see brief Section 1. */}
-              enterprise-grade carrier infrastructure provided through New Dawn's vendor relationships — so your
-              company can focus on what creates value locally: acquiring business customers, onboarding and supporting
-              them, and growing a book of recurring accounts.
-            </p>
+          <div className="nd-bento nd-bento-2 mt-14">
+            {SERVICES.map((s) => (
+              <Tile key={s.id} testId={`card-telecom-service-${s.id}`} icon={s.icon} title={s.title} desc={s.desc} />
+            ))}
+
+            <div className="nd-card grid items-center gap-8 md:col-span-2 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)] md:gap-12">
+              <div>
+                <SectionEyebrow>Infrastructure</SectionEyebrow>
+                <h3 className="nd-subtitle mt-5">You are not building a phone network from scratch.</h3>
+                <p className="nd-body mt-3">
+                  The business operates on{" "}
+                  {/* TODO(client): confirm the exact platform / wholesale / white-label relationship and only
+                      name a third party (e.g. a specific carrier/platform partner) once it is approved in writing.
+                      Until then keep the generic language below. — see brief Section 1. */}
+                  enterprise-grade carrier infrastructure provided through New Dawn's vendor relationships — so your
+                  company can focus on what creates value locally: acquiring business customers, onboarding and
+                  supporting them, and growing a book of recurring accounts.
+                </p>
+              </div>
+              <MockPanel title="Who provides what" rows={FOCUS_PANEL} className="border border-[color:var(--nd-line)]" />
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 2 — The contracts / recurring revenue ── */}
-      <section data-testid="section-telecom-contracts" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>Where the revenue comes from</SectionEyebrow>
-            <h2 data-testid="telecom-contracts-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              A contract-based, recurring-revenue business
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              That single fact is what makes telecom attractive both as an investment and as the foundation of an E-2
-              petition. Your company holds two complementary types of agreements.
-            </p>
-          </div>
+      <section data-testid="section-telecom-contracts" className="nd-section">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="Revenue"
+            titleTestId="telecom-contracts-title"
+            title="A contract-based,"
+            soft="recurring-revenue business."
+          >
+            That single fact is what makes telecom attractive both as an investment and as the foundation of an E-2
+            petition. Your company holds two complementary types of agreements.
+          </SectionIntro>
 
-          <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2">
-            <Card data-testid="card-telecom-contract-end-customer" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="grid size-12 shrink-0 place-items-center rounded-xl border bg-[hsl(var(--primary))]/10">
-                <Repeat className="size-6 text-[hsl(var(--primary))]" />
-              </div>
-              <div className="mt-4 text-lg font-semibold">1. End-customer service contracts</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <div className="nd-bento nd-bento-2 mt-14">
+            <div data-testid="card-telecom-contract-end-customer" className="nd-card">
+              <span className="nd-step-tag">
+                <span>01</span>
+                End customers
+              </span>
+              <h3 className="nd-subtitle mt-5">End-customer service contracts</h3>
+              <p className="nd-body mt-3">
                 Businesses subscribe to your communications services on monthly or multi-year terms. Each account is a
                 recurring revenue stream:
               </p>
-              <ul className="mt-3 space-y-2 text-sm leading-relaxed text-muted-foreground">
-                <li className="flex gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" />
-                  <span><span className="font-medium text-foreground">Subscription component</span> — predictable monthly recurring revenue (MRR), usually priced per user / seat.</span>
+              <ul className="nd-check-list mt-4">
+                <li>
+                  <span className="font-medium text-[color:var(--nd-ink)]">Subscription component</span> — predictable
+                  monthly recurring revenue (MRR), usually priced per user / seat.
                 </li>
-                <li className="flex gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" />
-                  <span><span className="font-medium text-foreground">Usage component</span> — additional revenue from call volume, overage, and add-on services layered on top of the base subscription.</span>
+                <li>
+                  <span className="font-medium text-[color:var(--nd-ink)]">Usage component</span> — additional revenue
+                  from call volume, overage, and add-on services layered on top of the base subscription.
                 </li>
               </ul>
-            </Card>
+            </div>
 
-            <Card data-testid="card-telecom-contract-channel" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="grid size-12 shrink-0 place-items-center rounded-xl border bg-[hsl(var(--primary))]/10">
-                <Handshake className="size-6 text-[hsl(var(--primary))]" />
-              </div>
-              <div className="mt-4 text-lg font-semibold">2. Channel & reseller relationships</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            <div data-testid="card-telecom-contract-channel" className="nd-card">
+              <span className="nd-step-tag">
+                <span>02</span>
+                Channel
+              </span>
+              <h3 className="nd-subtitle mt-5">Channel &amp; reseller relationships</h3>
+              <p className="nd-body mt-3">
                 A portion of the business can be grown through Managed Service Providers (MSPs) and resellers who carry
                 the end-customer relationship while your company supplies the underlying service — an efficient way to
                 scale without proportionally scaling your own sales headcount.
               </p>
-            </Card>
+            </div>
           </div>
 
           {/* TODO(client, only if verified): representative pricing ranges, target ARPU, or typical
               contract length may be inserted here. If published, the numbers must be defensible.
               Until verified, the section stays qualitative — see brief Section 2. */}
 
-          <div className="mx-auto mt-10 max-w-3xl text-center">
-            <h3 className="text-lg font-semibold">Why this structure matters to an investor</h3>
-          </div>
-          <div className="mx-auto mt-6 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <h3 className="nd-subtitle mt-16 text-center">Why this structure matters to an investor</h3>
+          <div className="nd-bento nd-bento-2 mt-8">
             {REVENUE_REASONS.map((r) => (
-              <Card key={r.id} data-testid={`card-telecom-revenue-${r.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <r.icon className="size-5 text-[hsl(var(--accent))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{r.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{r.desc}</div>
-              </Card>
+              <Tile key={r.id} testId={`card-telecom-revenue-${r.id}`} icon={r.icon} title={r.title} desc={r.desc} />
             ))}
           </div>
         </div>
       </section>
 
       {/* ── SECTION 3 — Strong fit for E-2 ── */}
-      <section data-testid="section-telecom-e2-fit" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>A strong fit for E-2 Treaty Investors</SectionEyebrow>
-            <h2 data-testid="telecom-e2-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Built around what the E-2 visa actually requires
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              <Link href="/e-2-visa-process" className="underline underline-offset-2 hover:text-foreground">The E-2 visa process</Link>{" "}
-              requires more than money. It requires a business that is real and operating,
-              an investment that is substantial and at risk, an investor who will develop and direct the enterprise, and
-              a business that is not marginal — one with the capacity to generate more than a minimal living, typically
-              by creating jobs and economic impact. The telecom vertical maps to each of these.
-            </p>
-          </div>
+      <section data-testid="section-telecom-e2-fit" className="nd-section-alt">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="E-2 fit"
+            titleTestId="telecom-e2-title"
+            title="Built around what"
+            soft="the E-2 visa actually requires."
+          >
+            <Link href="/e-2-visa-process" className={INLINE_LINK}>
+              The E-2 visa process
+            </Link>{" "}
+            requires more than money. It requires a business that is real and operating, an investment that is
+            substantial and at risk, an investor who will develop and direct the enterprise, and a business that is not
+            marginal — one with the capacity to generate more than a minimal living, typically by creating jobs and
+            economic impact. The telecom vertical maps to each of these.
+          </SectionIntro>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2">
+          <div className="nd-bento nd-bento-2 mt-14">
             {E2_FIT.map((f) => (
-              <Card key={f.id} data-testid={`card-telecom-e2-${f.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="flex items-start gap-4">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                    <f.icon className="size-5 text-[hsl(var(--primary))]" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-base font-semibold">{f.title}</div>
-                    <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.desc}</div>
-                  </div>
-                </div>
-              </Card>
+              <Tile key={f.id} testId={`card-telecom-e2-${f.id}`} icon={f.icon} title={f.title} desc={f.desc} />
             ))}
           </div>
 
@@ -381,135 +469,121 @@ export default function TelecomPage() {
               and reference the package investment figure consistent with your FDD where appropriate. */}
 
           {/* Compliance callout — approval is never guaranteed (DOS / USCIS decide). */}
-          <div
-            data-testid="telecom-e2-compliance-note"
-            className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-[hsl(var(--accent))]/30 bg-[hsl(var(--accent))]/5 p-5"
-          >
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[hsl(var(--accent))]" />
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Purchasing a franchise does not guarantee E-2 approval. Eligibility and approval are determined solely by
-              U.S. consular officers and USCIS based on each individual petition. The telecom vertical is structured to
-              support — never to guarantee — a strong E-2 case.
-            </p>
-          </div>
+          <Note testId="telecom-e2-compliance-note">
+            Purchasing a franchise does not guarantee E-2 approval. Eligibility and approval are determined solely by
+            U.S. consular officers and USCIS based on each individual petition. The telecom vertical is structured to
+            support — never to guarantee — a strong E-2 case.
+          </Note>
         </div>
       </section>
 
       {/* ── SECTION 4 — How the business creates U.S. jobs ── */}
-      <section data-testid="section-telecom-jobs" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>U.S. job creation</SectionEyebrow>
-            <h2 data-testid="telecom-jobs-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              How the business creates American jobs
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+      <section data-testid="section-telecom-jobs" className="nd-section">
+        <div className="nd-container">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+            <SectionIntro
+              align="left"
+              eyebrow="U.S. jobs"
+              titleTestId="telecom-jobs-title"
+              title="How the business creates American jobs."
+              soft="Headcount grows with the customer base."
+            >
               E-2 petitions succeed in large part on the strength of their job-creation and economic-impact story. A
               managed communications business creates real, ongoing American roles as it grows its customer base.
-            </p>
+            </SectionIntro>
+
+            <div className="nd-bento content-start sm:grid-cols-2">
+              {JOBS.map((j) => (
+                <Tile key={j.id} testId={`card-telecom-job-${j.id}`} icon={j.icon} title={j.title} desc={j.desc} />
+              ))}
+            </div>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {JOBS.map((j) => (
-              <Card key={j.id} data-testid={`card-telecom-job-${j.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <j.icon className="size-5 text-[hsl(var(--accent))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{j.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{j.desc}</div>
-              </Card>
-            ))}
-          </div>
-
-          <div className="mx-auto mt-8 max-w-3xl rounded-2xl border bg-white/60 p-6 text-center shadow-sm">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Because the business is recurring and scalable, headcount grows with the customer base — giving your
-              petition a defensible, multi-year hiring trajectory rather than a one-time spike.
-            </p>
-            {/* TODO(client): insert your projected hiring plan / headcount-by-year figures from your business plan
-                and financial model. They must be realistic and supportable — do NOT publish invented job numbers,
-                as USCIS and the consular officer will compare them to your actual plan. — see brief Section 4. */}
-          </div>
+          <Note>
+            Because the business is recurring and scalable, headcount grows with the customer base — giving your
+            petition a defensible, multi-year hiring trajectory rather than a one-time spike.
+          </Note>
+          {/* TODO(client): insert your projected hiring plan / headcount-by-year figures from your business plan
+              and financial model. They must be realistic and supportable — do NOT publish invented job numbers,
+              as USCIS and the consular officer will compare them to your actual plan. — see brief Section 4. */}
         </div>
       </section>
 
       {/* ── SECTION 5 — How New Dawn supports you ── */}
-      <section data-testid="section-telecom-support" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>How New Dawn supports you</SectionEyebrow>
-            <h2 data-testid="telecom-support-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              You are not doing this alone
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              New Dawn provides the franchise framework that lets an investor — including one new to the U.S. market and
-              to telecom — operate with confidence.
-            </p>
-          </div>
+      <section data-testid="section-telecom-support" className="nd-section-alt">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="Support"
+            titleTestId="telecom-support-title"
+            title="You are not doing this alone."
+            soft="Even if you are new to the U.S. market and to telecom."
+          >
+            New Dawn provides the franchise framework that lets an investor — including one new to the U.S. market and
+            to telecom — operate with confidence.
+          </SectionIntro>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {SUPPORT.map((s) => (
-              <Card key={s.id} data-testid={`card-telecom-support-${s.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <s.icon className="size-5 text-[hsl(var(--primary))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{s.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.desc}</div>
-              </Card>
+          <div className="nd-bento mt-14 md:grid-cols-6">
+            {SUPPORT.map((s, i) => (
+              <Tile
+                key={s.id}
+                testId={`card-telecom-support-${s.id}`}
+                icon={s.icon}
+                title={s.title}
+                desc={s.desc}
+                className={i < 2 ? "md:col-span-3" : "md:col-span-2"}
+              />
             ))}
           </div>
         </div>
       </section>
 
       {/* ── SECTION 6 — Closing CTA ── */}
-      <section data-testid="section-telecom-cta" className="py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-2xl rounded-3xl border bg-white/60 p-8 text-center shadow-sm">
-            <Building2 className="mx-auto size-10 text-[hsl(var(--accent))]" />
-            <h2 data-testid="telecom-cta-title" className="mt-4 text-2xl font-semibold md:text-3xl">
-              Build a real U.S. business — and a real U.S. immigration foundation
+      <section data-testid="section-telecom-cta" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-5 py-12 text-center md:py-16">
+            <SectionEyebrow>Next step</SectionEyebrow>
+            <h2 data-testid="telecom-cta-title" className="nd-title max-w-[820px]">
+              Build a real U.S. business.
+              <span className="nd-soft">And a real U.S. immigration foundation.</span>
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-base">
+            <p className="nd-lead">
               The telecom vertical combines a durable, recurring-revenue business model with the job-creating,
               owner-directed profile that supports a strong E-2 Treaty Investor petition. Talk with our team about
               whether it's the right fit for you.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button data-testid="button-telecom-cta-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  Schedule a consultation
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-telecom-cta-call" variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  Call {COMPANY.phone}
-                </a>
-              </Button>
-              <BrochureDownload kind="investor" variant="outline" testId="button-telecom-cta-brochure" />
+            <div className="nd-actions mt-2 justify-center">
+              <Link href="/contact" data-testid="button-telecom-cta-contact" className="nd-btn nd-btn-primary">
+                Schedule a consultation <span aria-hidden="true">→</span>
+              </Link>
+              <BrochureDownload
+                kind="investor"
+                variant="outline"
+                className="min-h-[42px] px-5 text-[15px]"
+                testId="button-telecom-cta-brochure"
+              />
+              <a data-testid="button-telecom-cta-call" href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-ghost">
+                <Phone className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                Call {COMPANY.phone}
+              </a>
             </div>
           </div>
         </div>
       </section>
 
       {/* ── Page-level fine-print disclaimer (in addition to the site-wide footer disclaimer) ── */}
-      <section data-testid="section-telecom-disclaimer" className="border-t bg-white/50">
-        <div className="nh-container py-8">
-          <div className="mx-auto max-w-4xl">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">
-              Important disclaimer
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/65">
-              This page is for informational purposes only and is not legal or immigration advice. New Dawn Franchising
-              is not a law firm and does not provide legal or immigration services. Eligibility for and approval of an
-              E-2 Treaty Investor visa is determined solely by the U.S. Department of State and/or U.S. Citizenship and
-              Immigration Services based on each applicant's individual circumstances; no outcome is guaranteed.
-              Prospective franchisees should consult independent qualified immigration counsel. This is not a franchise
-              offering. A franchise offering is made only by Franchise Disclosure Document. Financial and operational
-              results vary; nothing herein is a guarantee of revenue, profit, employment levels, or business success.
-            </p>
-          </div>
+      <section data-testid="section-telecom-disclaimer" className="pb-14">
+        <div className="nd-container">
+          <hr className="nd-divider" />
+          <div className="nd-fine mt-6 font-medium uppercase tracking-[0.09em]">Important disclaimer</div>
+          <p className="nd-fine mt-2 max-w-[92ch]">
+            This page is for informational purposes only and is not legal or immigration advice. New Dawn Franchising
+            is not a law firm and does not provide legal or immigration services. Eligibility for and approval of an
+            E-2 Treaty Investor visa is determined solely by the U.S. Department of State and/or U.S. Citizenship and
+            Immigration Services based on each applicant's individual circumstances; no outcome is guaranteed.
+            Prospective franchisees should consult independent qualified immigration counsel. This is not a franchise
+            offering. A franchise offering is made only by Franchise Disclosure Document. Financial and operational
+            results vary; nothing herein is a guarantee of revenue, profit, employment levels, or business success.
+          </p>
         </div>
       </section>
     </div>

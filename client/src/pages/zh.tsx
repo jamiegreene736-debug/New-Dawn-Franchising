@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Building2, Cpu, ShieldCheck, Banknote, Handshake, MapPin, FileText, Phone, Mail } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowRight, Building2, Cpu, ShieldCheck, MapPin, Phone, Mail } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Simplified Chinese (zh) investor landing page.
@@ -32,19 +31,36 @@ const SEO = {
   canonical: `${SITE}/zh`,
 };
 
+// Type classes for this locale. The six locale pages (es, fr, zh, ja, ko, tr)
+// share one JSX template — only the strings and this block differ, so keep the
+// markup below in lockstep across all six. CJK tuning: headings a touch smaller,
+// regular weight, normal tracking and looser leading (the `!` utilities are
+// needed to beat the theme's unlayered h1/h2 rule); no uppercase or tracked
+// eyebrow; body leading >= 1.75; no manual line breaks in headings.
+const TYPE = {
+  page: "min-h-screen tracking-normal",
+  eyebrow: "nd-eyebrow text-[12px] normal-case tracking-normal",
+  display: "nd-display text-[clamp(32px,4.8vw,56px)] leading-[1.28]! font-normal! tracking-normal!",
+  title: "nd-title text-[clamp(25px,3vw,36px)] leading-[1.32]! font-normal! tracking-normal!",
+  itemTitle: "font-sans text-[17px] font-medium leading-[1.5] tracking-normal text-[color:var(--nd-ink)]",
+  lead: "nd-lead leading-[1.85] tracking-normal",
+  body: "nd-body leading-[1.8]",
+  fine: "nd-fine leading-[1.75]",
+};
+
 const VERTICALS = [
   {
-    icon: <Building2 className="size-5 text-primary" />,
+    icon: <Building2 className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "物业管理",
     desc: "通过租赁管理费获得经常性收入。我们的团队负责租户、维修与收款，您负责监督业务。",
   },
   {
-    icon: <Cpu className="size-5 text-primary" />,
+    icon: <Cpu className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "电信（VoIP）",
     desc: "面向企业的云电话服务，按月经常性计费。这是一个不断增长的领域，拥有长期商业客户。",
   },
   {
-    icon: <ShieldCheck className="size-5 text-primary" />,
+    icon: <ShieldCheck className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "保险",
     desc: "经营一家保险代理机构，获得经常性的续保佣金。建立一个年复一年产生收入的保单组合。",
   },
@@ -52,22 +68,18 @@ const VERTICALS = [
 
 const BENEFITS = [
   {
-    icon: <Banknote className="size-5 text-primary" />,
     title: "经常性收入模式",
     desc: "三种特许经营都以按月或续约收入为基础，而非一次性销售。",
   },
   {
-    icon: <Handshake className="size-5 text-primary" />,
     title: "我们的团队为您运营业务",
     desc: "您主导特许经营并掌控财务；我们的团队负责日常运营。",
   },
   {
-    icon: <MapPin className="size-5 text-primary" />,
     title: "受保护的经营区域",
     desc: "在划定的区域内经营，并获得我们的技术与经验支持。",
   },
   {
-    icon: <FileText className="size-5 text-primary" />,
     title: "FDD 可应要求提供",
     desc: "当您准备好查阅时，可提供《特许经营披露文件》（FDD）。",
   },
@@ -124,38 +136,41 @@ export default function ZhPage() {
   useZhSeo();
 
   return (
-    <div data-testid="page-zh" lang="zh" className="min-h-screen">
+    <div data-testid="page-zh" lang="zh" className={TYPE.page}>
       {/* Hero */}
-      <section data-testid="section-zh-hero" className="border-b">
-        <div className="nh-container py-16 md:py-24">
-          <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center rounded-full border bg-white/60 px-3 py-1 text-xs font-medium text-foreground/70">
+      <section data-testid="section-zh-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <span className={TYPE.eyebrow}>
               面向 E-2 签证投资者的特许经营
             </span>
-            <h1 className="mt-5 text-balance text-4xl font-semibold tracking-tight md:text-5xl">
+            <h1 className={TYPE.display}>
               通过 E-2 签证在美国拥有一家特许经营企业
             </h1>
-            <p className="mt-5 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg">
+            <p className={TYPE.lead}>
               <span translate="no">New Dawn Franchising</span> 是一家面向 E-2 签证投资者的多行业特许经营商。
               可从三种带来经常性收入的特许经营中选择——物业管理、电信（VoIP）或保险。您主导业务、掌控财务，
               我们的团队负责日常运营。
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button data-testid="button-zh-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  索取资料
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-zh-calendly" variant="secondary" className="gap-2" asChild>
-                <a href={CALENDLY} target="_blank" rel="noopener noreferrer">
-                  预约通话
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center">
+              <a
+                data-testid="button-zh-calendly"
+                href={CALENDLY}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="nd-btn nd-btn-ghost"
+              >
+                预约通话
+                <ArrowRight className="size-4" />
+              </a>
+              <Link href="/contact" data-testid="button-zh-contact" className="nd-btn nd-btn-primary">
+                索取资料
+                <ArrowRight className="size-4" />
+              </Link>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground/70">
+            <p className={TYPE.fine}>
               想用英文阅读？{" "}
-              <Link href="/" className="underline underline-offset-2 hover:text-foreground" translate="no">
+              <Link href="/" className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]" translate="no">
                 查看 English 网站
               </Link>
             </p>
@@ -164,102 +179,98 @@ export default function ZhPage() {
       </section>
 
       {/* Verticals */}
-      <section data-testid="section-zh-verticals" className="border-b">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-zh-verticals" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
+            <h2 className={TYPE.title}>
               三种特许经营，一种经常性收入模式。
             </h2>
-            <p className="mt-3 text-muted-foreground">选择最符合您投资目标的行业。</p>
+            <p className={TYPE.lead}>
+              选择最符合您投资目标的行业。
+            </p>
           </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-12">
             {VERTICALS.map((v) => (
-              <Card key={v.title} className="nh-surface border-card-border/80 p-6">
-                <div className="grid size-11 place-items-center rounded-xl border bg-white/70 shadow-sm">
-                  {v.icon}
+              <article key={v.title} className="nd-card flex flex-col">
+                {v.icon}
+                <h3 className={cn(TYPE.itemTitle, "mt-6")}>{v.title}</h3>
+                <p className={cn(TYPE.body, "mt-2")}>{v.desc}</p>
+                <div className="mt-auto pt-6">
+                  <Link href="/contact" className="nd-btn nd-btn-ghost justify-start whitespace-normal text-left leading-snug">
+                    索取资料
+                    <ArrowRight className="size-4 shrink-0" />
+                  </Link>
                 </div>
-                <div className="mt-4 text-lg font-semibold">{v.title}</div>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{v.desc}</p>
-              </Card>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
       {/* Benefits */}
-      <section data-testid="section-zh-benefits" className="border-b">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-zh-benefits" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <h2 className={TYPE.title}>
               为什么选择 <span translate="no">New Dawn Franchising</span>？
             </h2>
           </div>
-          <div className="mx-auto mt-10 grid max-w-4xl gap-6 md:grid-cols-2">
+          <ul className="nd-check-list mx-auto mt-12 max-w-4xl gap-x-14 gap-y-6 md:grid-cols-2">
             {BENEFITS.map((b) => (
-              <div key={b.title} className="flex items-start gap-4">
-                <div className="grid size-11 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm">
-                  {b.icon}
-                </div>
-                <div>
-                  <div className="text-base font-semibold">{b.title}</div>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{b.desc}</p>
-                </div>
-              </div>
+              <li key={b.title} className="border-b border-[color:var(--nd-line)] pb-6">
+                <h3 className={TYPE.itemTitle}>{b.title}</h3>
+                <p className={cn(TYPE.body, "mt-1.5")}>{b.desc}</p>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
       {/* CTA */}
-      <section data-testid="section-zh-cta">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl rounded-2xl border bg-white/60 p-8 text-center md:p-12">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-zh-cta" className="nd-section pt-0">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-4 text-center md:py-16">
+            <h2 className={TYPE.title}>
               聊聊您的 E-2 签证之路
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
+            <p className={TYPE.lead}>
               告诉我们您的目标，我们会向您说明特许经营模式的运作方式。我们服务来自世界各地的投资者。
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button data-testid="button-zh-cta-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  索取资料
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  {COMPANY.phone}
-                </a>
-              </Button>
-              <Button variant="secondary" className="gap-2" asChild>
-                <a href={`mailto:${COMPANY.email}`}>
-                  <Mail className="size-4" />
-                  给我们发邮件
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center gap-x-2.5">
+              <Link href="/contact" data-testid="button-zh-cta-contact" className="nd-btn nd-btn-primary">
+                索取资料
+                <ArrowRight className="size-4" />
+              </Link>
+              <a href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-outline">
+                <Phone className="size-4" />
+                {COMPANY.phone}
+              </a>
+              <a href={`mailto:${COMPANY.email}`} className="nd-btn nd-btn-outline">
+                <Mail className="size-4" />
+                给我们发邮件
+              </a>
             </div>
             <a
               href={COMPANY.mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-6 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="nd-fine mt-2 inline-flex items-center gap-1.5 hover:text-[color:var(--nd-ink)]"
             >
-              <MapPin className="size-3 shrink-0" />
+              <MapPin className="size-3.5 shrink-0" />
               {COMPANY.addressFull}
             </a>
-
-            <p className="mx-auto mt-8 max-w-2xl text-[11px] leading-relaxed text-muted-foreground/60">
-              本信息仅供一般参考和教育之用，并非出售特许经营的要约，也不构成法律、移民、税务或财务建议。
-              特许经营仅通过《特许经营披露文件》（FDD）提供和出售。E-2 签证的资格和批准完全由美国政府决定，
-              且从不保证。完整法律声明请参阅我们的{" "}
-              <Link href="/terms" className="underline underline-offset-2 hover:text-muted-foreground">
-                条款与条件
-              </Link>
-              。
-            </p>
           </div>
+
+          <hr className="nd-divider mt-12" />
+          <p className={cn(TYPE.fine, "mt-6 max-w-3xl")}>
+            本信息仅供一般参考和教育之用，并非出售特许经营的要约，也不构成法律、移民、税务或财务建议。
+            特许经营仅通过《特许经营披露文件》（FDD）提供和出售。E-2 签证的资格和批准完全由美国政府决定，
+            且从不保证。完整法律声明请参阅我们的{" "}
+            <Link href="/terms" className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]">
+              条款与条件
+            </Link>
+            。
+          </p>
         </div>
       </section>
     </div>

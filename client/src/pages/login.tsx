@@ -155,18 +155,27 @@ export default function LoginPage() {
           <div className="grid grid-cols-3 gap-1 rounded-full border border-[color:var(--nd-line)] bg-white p-1">
             {PORTALS.map((item) => {
               const Icon = item.icon;
+              // State comes from React, not peer-checked: in Tailwind 4 a hover colour
+              // outranks peer-checked, which turned the selected label black on black.
+              const selected = portalId === item.id;
               return (
                 <label key={item.id} className="block">
                   <input
                     type="radio"
                     name="portal"
                     value={item.id}
-                    checked={portalId === item.id}
+                    checked={selected}
                     onChange={() => choosePortal(item.id)}
                     data-testid={`radio-portal-${item.id}`}
                     className="peer sr-only"
                   />
-                  <span className="flex h-10 cursor-pointer select-none items-center justify-center gap-1.5 rounded-full text-[14px] font-medium text-[color:var(--nd-ink-70)] transition-colors hover:text-[color:var(--nd-ink)] peer-checked:bg-[color:var(--nd-ink)] peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color:var(--nd-ink)]">
+                  <span
+                    className={`flex h-10 select-none items-center justify-center gap-1.5 rounded-full text-[14px] font-medium transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[color:var(--nd-ink)] ${
+                      selected
+                        ? "bg-[color:var(--nd-ink)] text-white"
+                        : "cursor-pointer text-[color:var(--nd-ink-70)] hover:bg-foreground/[0.05] hover:text-[color:var(--nd-ink)]"
+                    }`}
+                  >
                     <Icon aria-hidden="true" className="hidden size-4 sm:block" />
                     {item.tab}
                   </span>

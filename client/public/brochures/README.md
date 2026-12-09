@@ -14,5 +14,6 @@ Drop the six designed PDFs here with **exactly** these names:
 | Broker / Partner — Spanish | `partner-brochure-es.pdf` |
 | Broker / Partner — Traditional Chinese | `partner-brochure-zh-TW.pdf` |
 
-The language code maps from the site locale: `/zh` → `zh-TW`, `/es` → `es`, everything
-else → `en`. Visitors can override with the EN · ES · 中文 selector in the download dialog.
+The language code maps from the site locale (`brochureLangForLocale` in
+`client/src/lib/brochures.ts`): Chinese pages → `zh-TW`, Spanish pages → `es`, every other
+language → `en`. Visitors can override with the EN · ES · 中文 selector in the download dialog.

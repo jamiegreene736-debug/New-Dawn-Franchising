@@ -14,6 +14,15 @@ import {
   renderJsonLd,
   absoluteUrl,
 } from "./structured-data";
+import { localizedPageMeta } from "./locale-meta";
+import {
+  LOCALES,
+  isLocalizedPath,
+  localeInfo,
+  localizePath,
+  splitLocale,
+  type LocaleCode,
+} from "../client/src/i18n/locales";
 
 /**
  * Server-side SEO shell injection.
@@ -24,9 +33,16 @@ import {
  * the title/meta/social tags, inject crawler-readable HTML, and emit a JSON-LD
  * `@graph` so answer engines can understand and cite the page.
  */
-export async function injectShell(html: string, pathname: string): Promise<string> {
-  const blogSlug = getBlogSlug(pathname);
-  const canonicalUrl = `${SITE_URL}${pathname === "/" ? "" : pathname}`;
+export async function injectShell(html: string, rawPathname: string): Promise<string> {
+  // "/es/process/" -> locale "es", English path "/process". Page shells, blog
+  // lookups and the JSON-LD all key off the English path.
+  const pathname = rawPathname.length > 1 ? rawPathname.replace(/\/+$/, "") : rawPathname;
+  const { locale, path } = splitLocale(pathname);
+  const blogSlug = getBlogSlug(path);
+  // English keeps the requested path as its canonical, as before. Translated
+  // pages drop the trailing slash, so /es/ and /es share one canonical.
+  const canonicalPath = locale === "en" ? rawPathname : pathname;
+  let canonicalUrl = `${SITE_URL}${canonicalPath === "/" ? "" : canonicalPath}`;
 
   let shell: PageShell;
   let post: BlogPost | undefined;
@@ -48,11 +64,22 @@ export async function injectShell(html: string, pathname: string): Promise<strin
       ogType = "article";
       if (post.coverImageUrl) ogImage = absoluteUrl(post.coverImageUrl);
     } else {
-      shell = getPageShell(pathname) ?? defaultShell;
+      shell = getPageShell(path) ?? defaultShell;
     }
   } else {
-    shell = getPageShell(pathname) ?? defaultShell;
+    shell = getPageShell(path) ?? metaOnlyShell(path) ?? defaultShell;
   }
+
+  if (locale !== "en") {
+    if (post) {
+      // Articles are only written in English: point search engines at the English URL.
+      canonicalUrl = `${SITE_URL}/blog/${post.slug}`;
+    } else {
+      shell = localizedShell(shell, path, locale);
+    }
+  }
+
+  html = html.replace(/<html lang="[^"]*"/, `<html lang="${localeInfo(locale).htmlLang}"`);
 
   // --- Title & meta description ---
   html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(shell.title)}</title>`);
@@ -96,14 +123,18 @@ export async function injectShell(html: string, pathname: string): Promise<strin
   html = html.replace(/\s*<meta\s+name="twitter:site"\s+content="[^"]*"\s*\/?>/, "");
 
   // --- Canonical, og:url/site_name, hreflang alternates, and JSON-LD before </head> ---
+  // A language prefix on a page that has no translation (e.g. /es/brokers) renders
+  // the translated "not found" page: keep it out of search results.
+  const untranslated = locale !== "en" && !post && !isLocalizedPath(path);
   const headInsert = [
+    ...(untranslated ? [`<meta name="robots" content="noindex" />`] : []),
     `<link rel="canonical" href="${canonicalUrl}" />`,
     `<meta property="og:url" content="${canonicalUrl}" />`,
     `<meta property="og:site_name" content="New Dawn Franchising" />`,
-    ...localeAlternates(pathname).map(
+    ...localeAlternates(path, Boolean(post)).map(
       (alt) => `<link rel="alternate" hreflang="${alt.hreflang}" href="${alt.href}" />`,
     ),
-    `<script type="application/ld+json">${renderJsonLd(buildGraph(pathname, shell, post, canonicalUrl))}</script>`,
+    `<script type="application/ld+json">${renderJsonLd(buildGraph(path, shell, post, canonicalUrl, locale))}</script>`,
   ].join("\n    ");
 
   html = html.replace("</head>", `    ${headInsert}\n  </head>`);
@@ -124,8 +155,10 @@ function buildGraph(
   shell: PageShell,
   post: BlogPost | undefined,
   canonicalUrl: string,
+  locale: LocaleCode,
 ): Record<string, unknown>[] {
   const graph: Record<string, unknown>[] = [organizationNode(), websiteNode()];
+  const homeUrl = `${SITE_URL}${localizePath("/", locale) === "/" ? "/" : localizePath("/", locale)}`;
 
   if (post) {
     graph.push(articleNode(post, canonicalUrl));
@@ -139,7 +172,7 @@ function buildGraph(
     return graph;
   }
 
-  if (pathname === "/") {
+  if (pathname === "/" && locale === "en") {
     graph.push(franchiseServiceNode());
   }
 
@@ -154,7 +187,7 @@ function buildGraph(
   if (pathname !== "/") {
     graph.push(
       breadcrumbNode([
-        { name: "Home", url: `${SITE_URL}/` },
+        { name: "Home", url: homeUrl },
         { name: crumbLabel(shell.title), url: canonicalUrl },
       ]),
     );
@@ -164,35 +197,57 @@ function buildGraph(
 }
 
 /**
- * Locale alternates for hreflang. The site serves English, Spanish (es), and is
- * structured to add Traditional Chinese (zh-TW). Each group pairs the equivalent
- * pages across locales; we only emit a tag for a locale whose page actually
- * exists (so we never point crawlers at a 404). To add a Spanish or zh-TW
- * equivalent for any page, add its path to the matching group below.
+ * A translated page's shell: its title and description in that language. The
+ * crawler-readable body is a short summary in the same language, because the
+ * long-form page shells are written in English and would contradict the
+ * page's language. FAQ structured data is English-only for the same reason.
  */
-type LocaleGroup = { en: string; es?: string; "zh-TW"?: string };
-
-const LOCALE_GROUPS: LocaleGroup[] = [
-  { en: "/", es: "/es" },
-  { en: "/property-management", es: "/es/property-management" },
-];
-
-function localeAlternates(pathname: string): { hreflang: string; href: string }[] {
-  const group = LOCALE_GROUPS.find(
-    (g) => g.en === pathname || g.es === pathname || g["zh-TW"] === pathname,
-  );
-  if (!group) return [];
-
-  const out: { hreflang: string; href: string }[] = [];
-  const push = (hreflang: string, path?: string) => {
-    if (path) out.push({ hreflang, href: `${SITE_URL}${path === "/" ? "" : path}` });
+function localizedShell(english: PageShell, path: string, locale: LocaleCode): PageShell {
+  const meta = isLocalizedPath(path) ? localizedPageMeta(path, locale) : null;
+  if (!meta) return english;
+  // A page may have a hand-written shell in that language (e.g. "/es/property-management").
+  const dedicated = getPageShell(localizePath(path, locale));
+  return {
+    title: meta.title,
+    description: meta.description,
+    html: dedicated?.html ?? `
+<main>
+  <h1>${escapeHtml(crumbLabel(meta.title))}</h1>
+  <p>${escapeHtml(meta.description)}</p>
+</main>`,
   };
-  push("en", group.en);
-  push("es", group.es);
-  push("zh-TW", group["zh-TW"]);
-  // x-default points at the canonical English page.
-  push("x-default", group.en);
-  return out;
+}
+
+/** A localized page with no hand-written English shell (e.g. /terms) still gets its own title. */
+function metaOnlyShell(path: string): PageShell | null {
+  const meta = isLocalizedPath(path) ? localizedPageMeta(path, "en") : null;
+  if (!meta) return null;
+  return {
+    title: meta.title,
+    description: meta.description,
+    html: `
+<main>
+  <h1>${escapeHtml(crumbLabel(meta.title))}</h1>
+  <p>${escapeHtml(meta.description)}</p>
+</main>`,
+  };
+}
+
+/**
+ * hreflang alternates: every localized page exists in all seven languages, so
+ * each one lists all of them plus x-default (English). Blog articles are only
+ * in English, so they get none.
+ */
+function localeAlternates(path: string, isBlogPost: boolean): { hreflang: string; href: string }[] {
+  if (isBlogPost || !isLocalizedPath(path)) return [];
+  const href = (code: LocaleCode) => {
+    const localized = localizePath(path, code);
+    return `${SITE_URL}${localized === "/" ? "" : localized}`;
+  };
+  return [
+    ...LOCALES.map((l) => ({ hreflang: l.hreflang, href: href(l.code) })),
+    { hreflang: "x-default", href: href("en") },
+  ];
 }
 
 /** "/blog/some-slug" -> "some-slug"; null for "/blog" or "/blog/". */

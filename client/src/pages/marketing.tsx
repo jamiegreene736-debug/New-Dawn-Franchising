@@ -14,6 +14,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "wouter";
+import { useCopy, usePageMeta } from "@/i18n";
+import { marketingCopy, type MarketingCopy } from "@/i18n/pages/marketing";
+import marketingMeta from "@/i18n/pages/marketing/meta";
 
 const COMPANY = {
   email: "franchising@newdawnfranchising.com",
@@ -23,164 +26,45 @@ const COMPANY = {
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=2601+N+Zaragoza+Rd+El+Paso+TX+79938",
 };
 
-const CHANNELS = [
-  {
-    icon: Search,
-    title: "Homeowner data scraping",
-    desc: "Source potential clients by scraping data for homeowners within your designated territory. Build targeted lead lists from your portal.",
-    id: "scraping",
-  },
-  {
-    icon: Mail,
-    title: "Automated email drip campaigns",
-    desc: "Launch cold email drip campaigns that nurture homeowner leads over time with automated follow-ups, all managed from your portal.",
-    id: "email-drip",
-  },
-  {
-    icon: MessageSquare,
-    title: "SMS & text outreach",
-    desc: "Reach homeowners directly via automated text campaigns. Personalized messaging at scale with full tracking and compliance built in.",
-    id: "sms",
-  },
-  {
-    icon: Share2,
-    title: "Social media AI content",
-    desc: "Our AI generates and posts engaging content on Facebook, X (Twitter), and YouTube — keeping your brand active and visible with minimal effort from you.",
-    id: "social",
-  },
-  {
-    icon: Printer,
-    title: "Physical mailers",
-    desc: "Coordinate physical direct-mail campaigns targeting homeowners in your territory. The portal manages design, printing, and distribution.",
-    id: "mailers",
-  },
-  {
-    icon: MousePointerClick,
-    title: "Pay-per-click advertising",
-    desc: "Run targeted PPC campaigns to reach both homeowners and real estate agents. Optimized bidding and targeting handled through the portal.",
-    id: "ppc",
-  },
+// Icons, ids and step numbers only: the text for each tile and step lives in the
+// copy, keyed by the same id.
+type PanelCopy = { title: string; rows: Array<{ label: string; chip: string }> };
+
+const CHANNELS: Array<{ icon: LucideIcon; id: keyof MarketingCopy["channels"] }> = [
+  { icon: Search, id: "scraping" },
+  { icon: Mail, id: "email-drip" },
+  { icon: MessageSquare, id: "sms" },
+  { icon: Share2, id: "social" },
+  { icon: Printer, id: "mailers" },
+  { icon: MousePointerClick, id: "ppc" },
 ];
 
-// `panel` rows are generic illustrations — no real data.
+// `panel` names one of the illustrative mock panels in the copy (generic rows, no real data).
 const FEATURES: Array<{
   icon: LucideIcon;
-  title: string;
-  desc: string;
-  id: string;
-  panel?: { title: string; rows: Array<[string, string]> };
+  id: keyof MarketingCopy["featureItems"];
+  panel?: keyof MarketingCopy["panels"];
 }> = [
-  {
-    icon: Bot,
-    title: "Intelligent campaign recommendations",
-    desc: "The portal actively suggests new campaigns to launch and recommends optimizations to improve your existing campaigns based on real performance data.",
-    id: "ai-recs",
-    panel: {
-      title: "Recommendations",
-      rows: [
-        ["Launch a new campaign", "Suggested"],
-        ["Optimize an existing campaign", "Suggested"],
-        ["Email drip campaign", "Running"],
-      ],
-    },
-  },
-  {
-    icon: BarChart3,
-    title: "Full analytics dashboard",
-    desc: "Track every lead, campaign, and conversion. See exactly what's working and where to invest more — all in one place.",
-    id: "analytics",
-    panel: {
-      title: "Dashboard",
-      rows: [
-        ["Leads", "Tracked"],
-        ["Campaigns", "Tracked"],
-        ["Conversions", "Tracked"],
-      ],
-    },
-  },
-  {
-    icon: Smartphone,
-    title: "Apple app for on-the-go",
-    desc: "Review leads, respond to inquiries, and manage campaigns on the go with our dedicated Apple app.",
-    id: "mobile-app",
-  },
-  {
-    icon: Users,
-    title: "Real estate agent referral program",
-    desc: "Agents earn a referral fee for every homeowner they send your way. Everything is tracked and managed inside your portal automatically.",
-    id: "agent-referral",
-  },
-  {
-    icon: Zap,
-    title: "AI + human touch",
-    desc: "We don't just automate — we blend AI efficiency with experienced marketing professionals who ensure quality and strategy at every step.",
-    id: "ai-human",
-  },
-  {
-    icon: Megaphone,
-    title: "24/7 strategy support",
-    desc: "Our team is available around the clock to advise on campaign strategies, troubleshoot issues, and help you plan your next move.",
-    id: "support-247",
-  },
+  { icon: Bot, id: "ai-recs", panel: "recommendations" },
+  { icon: BarChart3, id: "analytics", panel: "dashboard" },
+  { icon: Smartphone, id: "mobile-app" },
+  { icon: Users, id: "agent-referral" },
+  { icon: Zap, id: "ai-human" },
+  { icon: Megaphone, id: "support-247" },
 ];
 
-const STEPS = [
-  {
-    step: "01",
-    tag: "Log in",
-    title: "Log in to your marketing academy",
-    desc: "Access your dashboard through the website login or the Apple app.",
-    id: "step-login",
-  },
-  {
-    step: "02",
-    tag: "Choose",
-    title: "Choose your campaign",
-    desc: "Pick from email drips, SMS, social media, mailers, PPC, or agent referrals — or let the AI recommend the best mix for your territory.",
-    id: "step-choose",
-  },
-  {
-    step: "03",
-    tag: "Launch",
-    title: "Launch & automate",
-    desc: "Set your campaigns live. The AI handles scheduling, follow-ups, and content generation while you focus on your business.",
-    id: "step-launch",
-  },
-  {
-    step: "04",
-    tag: "Track",
-    title: "Track & optimize",
-    desc: "Monitor leads, conversions, and ROI in real time. The portal suggests tweaks to maximize your results.",
-    id: "step-track",
-  },
-  {
-    step: "05",
-    tag: "Close",
-    title: "Close new contracts",
-    desc: "Convert inbound leads into signed property management contracts with support from our team whenever you need it.",
-    id: "step-close",
-  },
+const STEPS: Array<{ step: string; id: keyof MarketingCopy["steps"] }> = [
+  { step: "01", id: "step-login" },
+  { step: "02", id: "step-choose" },
+  { step: "03", id: "step-launch" },
+  { step: "04", id: "step-track" },
+  { step: "05", id: "step-close" },
 ];
 
-const REAL_ESTATE_FEATURES = [
-  {
-    icon: Search,
-    title: "Find buyers & sellers",
-    desc: "Use the same lead generation tools to find people looking to buy or sell homes in El Paso and surrounding areas.",
-    id: "re-find",
-  },
-  {
-    icon: Mail,
-    title: "Real estate drip campaigns",
-    desc: "Launch automated email and text campaigns targeted at potential home buyers and sellers in your market.",
-    id: "re-drip",
-  },
-  {
-    icon: MousePointerClick,
-    title: "PPC for real estate",
-    desc: "Run pay-per-click campaigns targeting home buyers and sellers. The portal handles targeting and optimization.",
-    id: "re-ppc",
-  },
+const REAL_ESTATE_FEATURES: Array<{ icon: LucideIcon; id: keyof MarketingCopy["realEstateItems"] }> = [
+  { icon: Search, id: "re-find" },
+  { icon: Mail, id: "re-drip" },
+  { icon: MousePointerClick, id: "re-ppc" },
 ];
 
 // ─── Presentation helpers ────────────────────────────────────────────────────
@@ -219,15 +103,16 @@ function SectionIntro({
 }
 
 // Small white "product UI" panel. Purely illustrative: generic rows + status chips.
-function MockPanel({ title, rows }: { title: string; rows: Array<[string, string]> }) {
+function MockPanel({ title, rows }: PanelCopy) {
+  const t = useCopy(marketingCopy);
   return (
     <div className="nd-panel w-full" aria-hidden="true">
       <div className="flex items-center justify-between gap-3 text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]">
         <span>{title}</span>
-        <span>Illustrative</span>
+        <span>{t.illustrative}</span>
       </div>
       <ul className="mt-2 divide-y divide-[color:var(--nd-line)]">
-        {rows.map(([label, chip]) => (
+        {rows.map(({ label, chip }) => (
           <li key={label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
             <span className="min-w-0">{label}</span>
             <span className="nd-chip">{chip}</span>
@@ -251,7 +136,7 @@ function Tile({
   icon: LucideIcon;
   title: string;
   desc: string;
-  panel?: { title: string; rows: Array<[string, string]> };
+  panel?: PanelCopy;
   className?: string;
 }) {
   return (
@@ -269,34 +154,35 @@ function Tile({
 }
 
 export default function MarketingPage() {
+  const t = useCopy(marketingCopy);
+  usePageMeta(marketingMeta);
   return (
     <div data-testid="page-marketing" className="min-h-screen">
       {/* ── HERO ── */}
       <section data-testid="section-marketing-hero" className="nd-section">
         <div className="nd-container">
           <div className="nd-center max-w-[920px] gap-6">
-            <SectionEyebrow>Included with your franchise</SectionEyebrow>
+            <SectionEyebrow>{t.hero.eyebrow}</SectionEyebrow>
             <h1 data-testid="marketing-hero-title" className="nd-display">
-              Your marketing engine.
-              <span className="nd-soft">Built for New Dawn franchisees.</span>
+              {t.hero.title}
+              <span className="nd-soft">{t.hero.titleSoft}</span>
             </h1>
             <p data-testid="marketing-hero-subtitle" className="nd-lead">
-              A marketing department in one portal, powered by proprietary technology built exclusively for New Dawn
-              franchisees. Our systems automate campaigns, generate content, and optimize your outreach — with a human
-              touch — so you can grow your property management portfolio without becoming a marketing expert.
+              {t.hero.subtitle}
             </p>
             <div className="nd-actions mt-2 justify-center">
+              {/* In-page anchor: a plain <a>, since the router ignores a hash-only change. */}
               <a href="#how-it-works" className="nd-btn nd-btn-ghost">
-                See how it works <span aria-hidden="true">→</span>
+                {t.hero.howCta} <span aria-hidden="true">→</span>
               </a>
               <Link href="/login?portal=franchisee" data-testid="button-marketing-login" className="nd-btn nd-btn-primary">
-                Open the marketing academy <span aria-hidden="true">→</span>
+                {t.hero.loginCta} <span aria-hidden="true">→</span>
               </Link>
             </div>
             <p className="nd-fine">
-              Prefer the phone?{" "}
+              {t.hero.phonePrompt}{" "}
               <a data-testid="button-marketing-contact" href={`tel:${COMPANY.phoneTel}`} className={INLINE_LINK}>
-                Call {COMPANY.phone}
+                {t.hero.call(COMPANY.phone)}
               </a>
             </p>
           </div>
@@ -307,20 +193,23 @@ export default function MarketingPage() {
       <section data-testid="section-marketing-portal" className="nd-section-alt">
         <div className="nd-container">
           <SectionIntro
-            eyebrow="The portal"
+            eyebrow={t.portal.eyebrow}
             titleTestId="marketing-portal-title"
-            title="One portal."
-            soft="Every marketing channel."
+            title={t.portal.title}
+            soft={t.portal.titleSoft}
           >
-            Your proprietary franchise marketing academy is your command center for growing your business. Our
-            technology works across every channel — from email campaigns to social media content — and is built
-            exclusively for New Dawn franchisees. Access it through the login page or the Apple app — everything syncs
-            in real time.
+            {t.portal.lead}
           </SectionIntro>
 
           <div className="nd-bento nd-bento-3 mt-14">
             {CHANNELS.map((ch) => (
-              <Tile key={ch.id} testId={`card-channel-${ch.id}`} icon={ch.icon} title={ch.title} desc={ch.desc} />
+              <Tile
+                key={ch.id}
+                testId={`card-channel-${ch.id}`}
+                icon={ch.icon}
+                title={t.channels[ch.id].title}
+                desc={t.channels[ch.id].desc}
+              />
             ))}
           </div>
         </div>
@@ -330,12 +219,12 @@ export default function MarketingPage() {
       <section data-testid="section-marketing-features" className="nd-section">
         <div className="nd-container">
           <SectionIntro
-            eyebrow="Built for you"
+            eyebrow={t.features.eyebrow}
             titleTestId="marketing-features-title"
-            title="More than software."
-            soft="A full marketing team."
+            title={t.features.title}
+            soft={t.features.titleSoft}
           >
-            The portal doesn't just give you tools — it gives you intelligence, strategy, and support around the clock.
+            {t.features.lead}
           </SectionIntro>
 
           <div className="nd-bento mt-14 md:grid-cols-4">
@@ -344,9 +233,9 @@ export default function MarketingPage() {
                 key={f.id}
                 testId={`card-feature-${f.id}`}
                 icon={f.icon}
-                title={f.title}
-                desc={f.desc}
-                panel={f.panel}
+                title={t.featureItems[f.id].title}
+                desc={t.featureItems[f.id].desc}
+                panel={f.panel ? t.panels[f.panel] : undefined}
                 className={f.panel ? "md:col-span-2" : "md:col-span-2 lg:col-span-1"}
               />
             ))}
@@ -358,10 +247,10 @@ export default function MarketingPage() {
       <section id="how-it-works" data-testid="section-marketing-how" className="nd-section-alt scroll-mt-20">
         <div className="nd-container">
           <SectionIntro
-            eyebrow="How it works"
+            eyebrow={t.how.eyebrow}
             titleTestId="marketing-how-title"
-            title="From portal"
-            soft="to signed contract."
+            title={t.how.title}
+            soft={t.how.titleSoft}
           />
 
           <ol className="nd-steps mx-auto mt-14 max-w-[880px]">
@@ -369,11 +258,11 @@ export default function MarketingPage() {
               <li key={s.id} data-testid={s.id} className="nd-step">
                 <span className="nd-step-tag">
                   <span>{s.step}</span>
-                  {s.tag}
+                  {t.steps[s.id].tag}
                 </span>
                 <div>
-                  <h3 className={TILE_TITLE}>{s.title}</h3>
-                  <p className="nd-body mt-2">{s.desc}</p>
+                  <h3 className={TILE_TITLE}>{t.steps[s.id].title}</h3>
+                  <p className="nd-body mt-2">{t.steps[s.id].desc}</p>
                 </div>
               </li>
             ))}
@@ -385,24 +274,29 @@ export default function MarketingPage() {
       <section data-testid="section-marketing-real-estate" className="nd-section pb-[6px]">
         <div className="nd-container">
           <SectionIntro
-            eyebrow="Real estate sales"
+            eyebrow={t.realEstate.eyebrow}
             titleTestId="marketing-re-title"
-            title="Generate real estate leads too."
-            soft="The same academy, for buyers and sellers."
+            title={t.realEstate.title}
+            soft={t.realEstate.titleSoft}
           >
-            The same marketing academy works for finding buyers and sellers — not just property management clients. You
-            can earn additional income through our brokerage.
+            {t.realEstate.lead}
           </SectionIntro>
 
           <div className="nd-actions mt-6 justify-center">
             <Link href="/real-estate" data-testid="button-marketing-re-link" className="nd-btn nd-btn-ghost">
-              Learn about real estate sales <span aria-hidden="true">→</span>
+              {t.realEstate.cta} <span aria-hidden="true">→</span>
             </Link>
           </div>
 
           <div className="nd-bento nd-bento-3 mt-12">
             {REAL_ESTATE_FEATURES.map((f) => (
-              <Tile key={f.id} testId={`card-re-${f.id}`} icon={f.icon} title={f.title} desc={f.desc} />
+              <Tile
+                key={f.id}
+                testId={`card-re-${f.id}`}
+                icon={f.icon}
+                title={t.realEstateItems[f.id].title}
+                desc={t.realEstateItems[f.id].desc}
+              />
             ))}
           </div>
         </div>
@@ -412,21 +306,18 @@ export default function MarketingPage() {
       <section data-testid="section-marketing-cta" className="nd-section pt-0">
         <div className="nd-container">
           <div className="nd-card flex flex-col items-center gap-5 py-12 text-center md:py-16">
-            <SectionEyebrow>Next step</SectionEyebrow>
+            <SectionEyebrow>{t.cta.eyebrow}</SectionEyebrow>
             <h2 data-testid="marketing-cta-title" className="nd-title max-w-[820px]">
-              See it in action.
-              <span className="nd-soft">Log in, or ask us for a walkthrough.</span>
+              {t.cta.title}
+              <span className="nd-soft">{t.cta.titleSoft}</span>
             </h2>
-            <p className="nd-lead">
-              The marketing academy is included with every franchise. Log in to explore, or contact us for a
-              walkthrough.
-            </p>
+            <p className="nd-lead">{t.cta.lead}</p>
             <div className="nd-actions mt-2 justify-center">
               <Link href="/login?portal=franchisee" data-testid="button-marketing-cta-login" className="nd-btn nd-btn-primary">
-                Log in to the portal <span aria-hidden="true">→</span>
+                {t.cta.login} <span aria-hidden="true">→</span>
               </Link>
               <Link href="/contact" data-testid="button-marketing-cta-contact" className="nd-btn nd-btn-ghost">
-                Request a walkthrough <span aria-hidden="true">→</span>
+                {t.cta.walkthrough} <span aria-hidden="true">→</span>
               </Link>
             </div>
           </div>

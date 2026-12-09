@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "wouter";
 import { DiscoveryCallLink } from "./discovery-call-link";
 import { ReadMore } from "./read-more";
 import { trackEvent } from "@/lib/analytics";
+import { useCopy } from "@/i18n";
+import { homeCopy, type HomeCopy } from "@/i18n/pages/home";
 import { ATTORNEY_EMAIL_URL } from "@shared/partner-homepage";
 
-// Names, roles and headshots mirror client/src/pages/team.tsx.
-const TEAM = [
-  ["Chris von Pohlot", "Managing Director", "/chris-von-pohlot-headshot.jpg"],
-  ["Tom Meister", "Founding Member", "/tom-meister-headshot.jpg"],
-  ["Kamal Obbad", "Founding Member", "/kamal-obbad-headshot.jpg"],
-  ["Zachary Bohlender", "Founding Member", "/zachary-bohlender-headshot.jpg"],
-  ["Dylan Delaney", "Founding Member", "/dylan-headshot.png"],
-  ["Kevin Quinn", "Technological Infrastructure", "/kevin-quinn-headshot.jpg"],
-  ["Jeffrey Tung", "Founding Member", "/jeffrey-tung-headshot.jpg"],
-] as const;
+// Names, roles and headshots mirror client/src/pages/team.tsx. Roles are keys into the copy.
+const TEAM: readonly (readonly [string, keyof HomeCopy["team"]["roles"], string])[] = [
+  ["Chris von Pohlot", "managingDirector", "/chris-von-pohlot-headshot.jpg"],
+  ["Tom Meister", "foundingMember", "/tom-meister-headshot.jpg"],
+  ["Kamal Obbad", "foundingMember", "/kamal-obbad-headshot.jpg"],
+  ["Zachary Bohlender", "foundingMember", "/zachary-bohlender-headshot.jpg"],
+  ["Dylan Delaney", "foundingMember", "/dylan-headshot.png"],
+  ["Kevin Quinn", "technologicalInfrastructure", "/kevin-quinn-headshot.jpg"],
+  ["Jeffrey Tung", "foundingMember", "/jeffrey-tung-headshot.jpg"],
+];
 
 export function HeroSection() {
+  const t = useCopy(homeCopy).hero;
   return (
     <section
       className="pb-[clamp(40px,5vw,64px)] pt-[clamp(48px,8vw,104px)]"
@@ -29,13 +33,11 @@ export function HeroSection() {
             className="nd-display"
             data-testid="text-hero-title"
           >
-            Immigration through{" "}
-            <span className="nd-soft">business ownership.</span>
+            {t.titleLead}{" "}
+            <span className="nd-soft">{t.titleSoft}</span>
           </h1>
           <p className="nd-lead" data-testid="text-hero-subtitle">
-            We help simplify the E-2 visa journey through a U.S. property
-            management franchise. Our local team handles the day-to-day, while
-            you own the business and control its key decisions.
+            {t.subtitle}
           </p>
           {/* wrap-reverse: "Refer clients" sits left of the booking button, but when the row
               wraps on phones the booking button stays on top. */}
@@ -43,13 +45,13 @@ export function HeroSection() {
             className="nd-actions mt-3 flex-wrap-reverse justify-center"
             data-partner-hero
           >
-            <a
+            <Link
               className="nd-btn nd-btn-outline"
               href="/partners"
               data-testid="button-hero-brokers"
             >
-              Refer clients <span aria-hidden="true">→</span>
-            </a>
+              {t.referClients} <span aria-hidden="true">→</span>
+            </Link>
             <DiscoveryCallLink placement="hero" testId="button-hero-booking" />
           </div>
         </div>
@@ -59,7 +61,7 @@ export function HeroSection() {
             width="1536"
             height="1024"
             fetchPriority="high"
-            alt="Concept image of the Statue of Liberty, New York skyline, and an American flag at sunrise"
+            alt={t.imageAlt}
           />
         </figure>
       </div>
@@ -68,10 +70,11 @@ export function HeroSection() {
 }
 
 export function StatsSection() {
+  const t = useCopy(homeCopy).stats;
   return (
     <section
       className="home-stats py-[clamp(40px,5vw,64px)]"
-      aria-label="At a glance"
+      aria-label={t.ariaLabel}
     >
       <div className="nd-container">
         <div
@@ -79,18 +82,16 @@ export function StatsSection() {
           data-testid="section-trust-strip"
         >
           <div>
-            <div className="nd-stat-value">70+</div>{" "}
-            <div className="nd-stat-label">
-              E-2 visa approvals supported by our team
-            </div>
+            <div className="nd-stat-value">{t.approvalsValue}</div>{" "}
+            <div className="nd-stat-label">{t.approvalsLabel}</div>
           </div>
           <div>
-            <div className="nd-stat-value">4–8 months</div>{" "}
-            <div className="nd-stat-label">Typical timeline</div>
+            <div className="nd-stat-value">{t.timelineValue}</div>{" "}
+            <div className="nd-stat-label">{t.timelineLabel}</div>
           </div>
           <div>
-            <div className="nd-stat-value">98%</div>{" "}
-            <div className="nd-stat-label">of petitions approved</div>
+            <div className="nd-stat-value">{t.rateValue}</div>{" "}
+            <div className="nd-stat-label">{t.rateLabel}</div>
           </div>
         </div>
       </div>
@@ -99,6 +100,7 @@ export function StatsSection() {
 }
 
 export function BusinessSection() {
+  const t = useCopy(homeCopy).business;
   return (
     <section
       className="nd-section"
@@ -107,53 +109,23 @@ export function BusinessSection() {
     >
       <div className="nd-container">
         <div className="nd-center">
-          <div className="nd-eyebrow">THE FRANCHISE</div>
+          <div className="nd-eyebrow">{t.eyebrow}</div>
           <h2 id="business-title" className="nd-title">
-            You direct.{" "}
-            <span className="nd-soft">We handle the daily work.</span>
+            {t.titleLead}{" "}
+            <span className="nd-soft">{t.titleSoft}</span>
           </h2>
-          <p className="nd-lead">
-            A business built around recurring property management fees. Here
-            is what comes with it.
-          </p>
+          <p className="nd-lead">{t.lead}</p>
         </div>
         <div
           className="buyer-benefits nd-bento nd-bento-2 section-content"
           data-testid="buyer-benefits"
         >
-          <article className="nd-card">
-            <h3>Funds in escrow. Full refund if not approved.</h3>
-            <p>
-              All franchise investment funds are held in escrow pending E-2
-              approval. If approval is not granted, they are refunded in full
-              under the written escrow agreement.
-            </p>
-          </article>
-          <article className="nd-card">
-            <h3>Office space provided. Room to be flexible.</h3>
-            <p>
-              We provide office space and local operating support so you can
-              oversee your business remotely. Your attorney reviews your
-              location plans and E-2 responsibilities with you.
-            </p>
-          </article>
-          <article className="nd-card">
-            <h3>A real business creating U.S. jobs.</h3>
-            <p>
-              We help build your operating team, supporting U.S. job creation
-              through leasing, property coordination and back-office roles.
-              Staffing reflects your business plan and operating needs.
-            </p>
-          </article>
-          <article className="nd-card">
-            <h3>Training, visibility and ongoing support.</h3>
-            <p>
-              Online training and owner dashboards help you lead with
-              confidence. Business reports document your active oversight and
-              give your attorney records to review for applications and
-              renewals.
-            </p>
-          </article>
+          {t.cards.map((card, i) => (
+            <article className="nd-card" key={i}>
+              <h3>{card.title}</h3>
+              <p>{card.body}</p>
+            </article>
+          ))}
         </div>
       </div>
     </section>
@@ -288,6 +260,7 @@ export function StepsLine({
 }
 
 export function HowItWorksSection() {
+  const t = useCopy(homeCopy).how;
   const { flowRef, progressRef, line } = useStepsLine();
   return (
     <section
@@ -297,10 +270,10 @@ export function HowItWorksSection() {
     >
       <div className="nd-container">
         <div className="nd-center">
-          <div className="nd-eyebrow">HOW IT WORKS</div>
+          <div className="nd-eyebrow">{t.eyebrow}</div>
           <h2 id="how-title" className="nd-title">
-            Three steps.{" "}
-            <span className="nd-soft">One informed decision.</span>
+            {t.titleLead}{" "}
+            <span className="nd-soft">{t.titleSoft}</span>
           </h2>
         </div>
         <div className="how-flow section-content" ref={flowRef}>
@@ -308,14 +281,11 @@ export function HowItWorksSection() {
           <ol className="how-steps">
             <li>
               <span className="nd-step-tag" data-step-pill>
-                <span>01</span> Conversation
+                <span>01</span> {t.conversation.tag}
               </span>
               <div className="how-copy">
-                <h3>Explore the business.</h3>
-                <p>
-                  Discuss your goals, owner responsibilities and available
-                  territories with our team.
-                </p>
+                <h3>{t.conversation.title}</h3>
+                <p>{t.conversation.body}</p>
                 <div className="how-well">
                   <div className="how-well-card">
                     <div className="flex items-center gap-3">
@@ -329,40 +299,35 @@ export function HowItWorksSection() {
                       />
                       <div>
                         <p className="how-well-name">Dylan Delaney</p>
-                        <p className="how-well-note">Your contact at New Dawn</p>
+                        <p className="how-well-note">{t.conversation.contactNote}</p>
                       </div>
                     </div>
-                    <p className="how-well-title">
-                      Discovery call · 30 minutes
-                    </p>
-                    <p className="how-well-note">
-                      Choose a time that suits you.
-                    </p>
+                    <p className="how-well-title">{t.conversation.callTitle}</p>
+                    <p className="how-well-note">{t.conversation.callNote}</p>
                   </div>
                 </div>
               </div>
             </li>
             <li>
               <span className="nd-step-tag" data-step-pill>
-                <span>02</span> Review
+                <span>02</span> {t.review.tag}
               </span>
               <div className="how-copy">
-                <h3>Review the details.</h3>
-                <p>Read the current FDD and agreements with your advisers.</p>
+                <h3>{t.review.title}</h3>
+                <p>{t.review.body}</p>
                 <div className="how-well">
                   <div className="how-well-card">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="how-well-name">
-                        Franchise Disclosure Document
-                      </p>
-                      <span className="nd-chip">Current</span>
+                      <p className="how-well-name">{t.review.docName}</p>
+                      <span className="nd-chip">{t.review.chip}</span>
                     </div>
-                    <p className="how-well-label">What to understand</p>
+                    <p className="how-well-label">{t.review.checksLabel}</p>
                     <ul className="how-well-checks">
-                      <li>{CHECK} Full investment</li>
-                      <li>{CHECK} Services</li>
-                      <li>{CHECK} Your obligations</li>
-                      <li>{CHECK} Escrow terms</li>
+                      {t.review.checks.map((check) => (
+                        <li key={check}>
+                          {CHECK} {check}
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 </div>
@@ -370,24 +335,19 @@ export function HowItWorksSection() {
             </li>
             <li>
               <span className="nd-step-tag" data-step-pill>
-                <span>03</span> Next steps
+                <span>03</span> {t.nextSteps.tag}
               </span>
               <div className="how-copy">
-                <h3>Plan your next steps.</h3>
-                <p>
-                  Your independently retained attorney assesses your E-2
-                  eligibility and handles legal advice and applications.
-                </p>
+                <h3>{t.nextSteps.title}</h3>
+                <p>{t.nextSteps.body}</p>
                 <div className="how-well">
                   <div className="how-well-card">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="how-well-name">Your attorney</p>
-                      <span className="nd-chip">Independent</span>
+                      <p className="how-well-name">{t.nextSteps.attorney}</p>
+                      <span className="nd-chip">{t.nextSteps.chip}</span>
                     </div>
-                    <p className="how-well-title">The decision is yours.</p>
-                    <p className="how-well-note">
-                      New Dawn is a franchisor, not a law firm.
-                    </p>
+                    <p className="how-well-title">{t.nextSteps.decision}</p>
+                    <p className="how-well-note">{t.nextSteps.note}</p>
                   </div>
                 </div>
               </div>
@@ -400,6 +360,7 @@ export function HowItWorksSection() {
 }
 
 export function QuestionsSection() {
+  const t = useCopy(homeCopy).questions;
   return (
     <section
       className="nd-section"
@@ -408,157 +369,71 @@ export function QuestionsSection() {
     >
       <div className="nd-container grid gap-x-12 gap-y-10 min-[900px]:grid-cols-2">
         <div className="grid content-start justify-items-start gap-4">
-          <div className="nd-eyebrow">THE DETAILS</div>
+          <div className="nd-eyebrow">{t.eyebrow}</div>
           <h2 id="questions-title" className="nd-title">
-            FAQ
+            {t.title}
           </h2>
         </div>
         <div className="nd-faq">
-          <ReadMore
-            id="owner-details"
-            title="The owner’s role and our operating support"
-          >
+          <ReadMore id="owner-details" title={t.owner.title}>
             <div className="faq-body grid max-w-none gap-x-10 gap-y-5 md:grid-cols-2">
               <div>
-                <h3>You lead the business.</h3>
-                <p>
-                  The owner sets strategy, controls the business bank account,
-                  approves budgets and oversees the team. This is an actively
-                  directed business.
-                </p>
-                <p>
-                  Remote oversight gives you flexibility without giving up
-                  those responsibilities. Discuss the office arrangement,
-                  territory and your proposed location with our team and your
-                  attorney.
-                </p>
+                <h3>{t.owner.leadHeading}</h3>
+                {t.owner.leadParagraphs.map((paragraph, i) => (
+                  <p key={i}>{paragraph}</p>
+                ))}
               </div>
               <div>
-                <h3>Our team supports daily work.</h3>
-                <p>
-                  Local teams handle daily operations under your direction.
-                  Online training, owner dashboards and reporting help you
-                  monitor the business and document decisions. The current FDD
-                  and agreements define the services and responsibilities.
-                </p>
+                <h3>{t.owner.supportHeading}</h3>
+                <p>{t.owner.supportBody}</p>
               </div>
             </div>
           </ReadMore>
-          <ReadMore
-            id="how"
-            title="From first conversation to an informed decision"
-          >
+          <ReadMore id="how" title={t.process.title}>
             <div className="faq-body">
               <ol>
-                <li>
-                  <strong>Explore the business.</strong> Discuss your goals,
-                  owner responsibilities and available territories with our
-                  team.
-                </li>
-                <li>
-                  <strong>Review the details.</strong> Read the current FDD and
-                  agreements with your advisers. Understand the full
-                  investment, services and obligations.
-                </li>
-                <li>
-                  <strong>Plan your next steps.</strong> Your independently
-                  retained attorney assesses your E-2 eligibility and handles
-                  legal advice and applications.
-                </li>
+                {t.process.steps.map((step, i) => (
+                  <li key={i}>
+                    <strong>{step.lead}</strong> {step.body}
+                  </li>
+                ))}
               </ol>
             </div>
           </ReadMore>
-          <ReadMore
-            id="investment"
-            title="Escrow, the full refund and investment details"
-          >
+          <ReadMore id="investment" title={t.investment.title}>
             <div className="faq-body">
-              <p>
-                All franchise investment funds stay in escrow pending your E-2
-                visa approval. If approval is not granted, those funds are
-                refunded in full. Review the written escrow agreement with your
-                independent attorney before transferring funds, including who
-                holds them and how release or refund works.
-              </p>
-              <p>
-                Confirm the full investment, initial and ongoing fees, working
-                capital and operating responsibilities in the current Franchise
-                Disclosure Document and written agreements.
-              </p>
-              <p>
-                Ask our team for a written breakdown of your proposed package
-                and any separate professional fees. Review any financial
-                performance representation in Item 19; no earnings or return is
-                guaranteed.
-              </p>
-              <p>
-                The business earns recurring monthly management fees from
-                rental property owners, with leasing and renewal fees where
-                applicable. Actual revenue depends on management agreements and
-                business performance. The visa-contingent refund does not
-                protect against business losses after funds are released.
-              </p>
-              <a href="/request-fdd">Review the FDD request information</a>
+              {t.investment.paragraphs.map((paragraph, i) => (
+                <p key={i}>{paragraph}</p>
+              ))}
+              <Link href="/request-fdd">{t.investment.link}</Link>
             </div>
           </ReadMore>
-          <ReadMore id="referral-details" title="If a broker introduced you">
+          <ReadMore id="referral-details" title={t.referral.title}>
             <div className="faq-body">
-              <p>
-                New Dawn may compensate participating brokers when a referred
-                client completes a qualifying franchise purchase. Ask your
-                broker who pays them and how their compensation is calculated.
-              </p>
-              <p>
-                You decide whether the business fits your goals. Review the
-                recommendation, all fees and services, and your proposed
-                investment with your own advisers. Ask our team to explain your
-                written pricing and any referral-related charges before you
-                commit.
-              </p>
+              {t.referral.paragraphs.map((paragraph, i) => (
+                <p key={i}>{paragraph}</p>
+              ))}
             </div>
           </ReadMore>
-          <ReadMore id="team-details" title="Meet the people behind New Dawn">
+          <ReadMore id="team-details" title={t.team.title}>
             <div className="faq-body">
-              <p>
-                Our team brings experience in business operations, real estate,
-                finance and technology, with operating roots in El Paso, Texas.
-                Dylan Delaney is your contact for franchise conversations, the
-                FDD and next steps.
-              </p>
-              <p>
-                Our team has supported investors through more than 70 E-2 visa
-                approvals. That experience belongs to the team; it is not a
-                promise about any individual application. U.S. authorities make
-                all visa decisions.
-              </p>
-              <a href="/team">Meet the full team</a>
+              {t.team.paragraphs.map((paragraph, i) => (
+                <p key={i}>{paragraph}</p>
+              ))}
+              <Link href="/team">{t.team.link}</Link>
             </div>
           </ReadMore>
-          <ReadMore
-            id="eligibility-details"
-            title="E-2 eligibility and independent legal advice"
-          >
+          <ReadMore id="eligibility-details" title={t.eligibility.title}>
             <div className="faq-body">
-              <p>
-                E-2 requirements include treaty-country nationality, a
-                substantial investment in a real operating enterprise, and
-                developing and directing that business. The client’s
-                independently retained attorney assesses all applicable
-                criteria.
-              </p>
-              <p>
-                Franchise ownership does not guarantee visa eligibility or
-                approval. New Dawn provides franchise information and
-                operational support, not legal or immigration advice. Attorney
-                collaboration remains subject to the attorney’s professional
-                obligations and applicable jurisdiction’s rules.
-              </p>
+              {t.eligibility.paragraphs.map((paragraph, i) => (
+                <p key={i}>{paragraph}</p>
+              ))}
               <a
                 href="https://travel.state.gov/content/travel/en/us-visas/employment/treaty-trader-investor-visa-e.html"
                 target="_blank"
                 rel="noopener"
               >
-                About the E-2 visa ↗
+                {t.eligibility.link} ↗
               </a>
             </div>
           </ReadMore>
@@ -569,41 +444,37 @@ export function QuestionsSection() {
 }
 
 export function TeamSection() {
+  const t = useCopy(homeCopy).team;
   return (
     <section className="nd-section-alt" aria-labelledby="team-title">
       <div className="nd-container">
         <div className="nd-center">
-          <div className="nd-eyebrow">MEET THE TEAM</div>
+          <div className="nd-eyebrow">{t.eyebrow}</div>
           <h2 id="team-title" className="nd-title">
-            The people behind New Dawn.{" "}
-            <span className="nd-soft">
-              Operations, real estate, finance and technology.
-            </span>
+            {t.titleLead}{" "}
+            <span className="nd-soft">{t.titleSoft}</span>
           </h2>
-          <p className="nd-lead">
-            Dylan Delaney is your contact for franchise conversations, the FDD
-            and next steps.
-          </p>
+          <p className="nd-lead">{t.lead}</p>
         </div>
         <ul className="team-strip section-content">
           {TEAM.map(([name, role, photo]) => (
             <li key={name}>
-              <a className="block rounded-2xl" href="/team">
+              <Link className="block rounded-2xl" href="/team">
                 <img src={photo} alt="" loading="lazy" />
                 <span className="mt-3 block px-0.5 text-sm font-medium leading-snug text-[color:var(--nd-ink)]">
                   {name}
                 </span>{" "}
                 <span className="mt-0.5 block px-0.5 text-[12.5px] leading-snug text-[color:var(--nd-ink-50)]">
-                  {role}
+                  {t.roles[role]}
                 </span>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
         <div className="mt-7 flex justify-center">
-          <a className="nd-btn nd-btn-ghost" href="/team">
-            Meet the full team <span aria-hidden="true">→</span>
-          </a>
+          <Link className="nd-btn nd-btn-ghost" href="/team">
+            {t.cta} <span aria-hidden="true">→</span>
+          </Link>
         </div>
       </div>
     </section>
@@ -611,6 +482,7 @@ export function TeamSection() {
 }
 
 export function ProfessionalPathsSection() {
+  const t = useCopy(homeCopy).professionals;
   return (
     <section
       className="nd-section pb-[clamp(48px,6vw,80px)]"
@@ -618,15 +490,12 @@ export function ProfessionalPathsSection() {
     >
       <div className="nd-container">
         <div className="nd-center">
-          <div className="nd-eyebrow">ATTORNEYS &amp; BROKERS</div>
+          <div className="nd-eyebrow">{t.eyebrow}</div>
           <h2 id="professionals-title" className="nd-title">
-            Your client needs a business.{" "}
-            <span className="nd-soft">That’s the part we do.</span>
+            {t.titleLead}{" "}
+            <span className="nd-soft">{t.titleSoft}</span>
           </h2>
-          <p className="nd-lead">
-            We work with attorneys and brokers on different terms. In both, the
-            client decides.
-          </p>
+          <p className="nd-lead">{t.lead}</p>
         </div>
         <div className="nd-bento nd-bento-2 partner-paths section-content">
           <article
@@ -634,27 +503,15 @@ export function ProfessionalPathsSection() {
             id="attorneys"
             aria-labelledby="attorney-title"
           >
-            <div className="nd-eyebrow">FOR IMMIGRATION ATTORNEYS</div>
+            <div className="nd-eyebrow">{t.attorney.eyebrow}</div>
             <h3 id="attorney-title" className="nd-subtitle">
-              A business option for your E-2 clients.
+              {t.attorney.title}
             </h3>
-            <p className="nd-body">
-              Some E-2 clients have the funds and the treaty passport but no
-              business to invest in. We franchise a property management
-              business they can own and direct. Whether it fits is your call.
-            </p>
+            <p className="nd-body">{t.attorney.body}</p>
             <ul className="nd-check-list">
-              <li>
-                Investment held in escrow and refunded in full if the visa is
-                not approved
-              </li>
-              <li>
-                Operating, staffing and ownership records to review for
-                applications and renewals
-              </li>
-              <li>
-                Join your client’s calls and read the FDD before they sign
-              </li>
+              {t.attorney.checks.map((check) => (
+                <li key={check}>{check}</li>
+              ))}
             </ul>
             <a
               className="nd-btn nd-btn-primary mt-2"
@@ -666,48 +523,29 @@ export function ProfessionalPathsSection() {
                 })
               }
             >
-              Email our team <span aria-hidden="true">→</span>
+              {t.attorney.cta} <span aria-hidden="true">→</span>
             </a>
-            <p className="nd-fine">
-              This attorney pathway does not offer referral compensation. We
-              don’t pay attorneys and we don’t give legal advice.
-            </p>
+            <p className="nd-fine">{t.attorney.fine}</p>
           </article>
           <article
             className="nd-card partner-card"
             id="brokers"
             aria-labelledby="broker-title"
           >
-            <div className="nd-eyebrow">FOR BROKERS</div>
+            <div className="nd-eyebrow">{t.broker.eyebrow}</div>
             <h3 id="broker-title" className="nd-subtitle">
-              Refer clients who need an E-2 business.
+              {t.broker.title}
             </h3>
-            <p className="nd-body">
-              Introduce the client and we take it from there: the calls, the
-              FDD and their questions. We pay participating brokers a referral
-              fee under a written agreement you see before your first
-              introduction.
-            </p>
+            <p className="nd-body">{t.broker.body}</p>
             <ul className="nd-check-list">
-              <li>
-                Your client’s funds stay in escrow, with a full refund if the
-                visa is not approved
-              </li>
-              <li>
-                Your client directs the business and our local team handles
-                the day-to-day
-              </li>
-              <li>
-                You tell your client how you are paid before the introduction
-              </li>
+              {t.broker.checks.map((check) => (
+                <li key={check}>{check}</li>
+              ))}
             </ul>
-            <a className="nd-btn nd-btn-primary mt-2" href="/partners">
-              See how referrals work <span aria-hidden="true">→</span>
-            </a>
-            <p className="nd-fine">
-              Referral fees are paid only under the written agreement.
-              Eligibility and any licensing requirements apply.
-            </p>
+            <Link className="nd-btn nd-btn-primary mt-2" href="/partners">
+              {t.broker.cta} <span aria-hidden="true">→</span>
+            </Link>
+            <p className="nd-fine">{t.broker.fine}</p>
           </article>
         </div>
       </div>
@@ -716,6 +554,7 @@ export function ProfessionalPathsSection() {
 }
 
 export function DiscoverySection() {
+  const t = useCopy(homeCopy).discovery;
   return (
     <section
       className="nd-section pt-0"
@@ -726,25 +565,18 @@ export function DiscoverySection() {
       <div className="nd-container">
         <div className="nd-card grid items-center gap-8 p-[clamp(24px,4vw,56px)] min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] min-[900px]:gap-14">
           <div className="grid justify-items-start gap-[18px]">
-            <div className="nd-eyebrow">GET STARTED</div>
+            <div className="nd-eyebrow">{t.eyebrow}</div>
             <h2 id="contact-title" className="nd-title">
-              Let’s talk about{" "}
-              <span className="nd-soft">your next chapter.</span>
+              {t.titleLead}{" "}
+              <span className="nd-soft">{t.titleSoft}</span>
             </h2>
-            <p className="nd-body">
-              Get your questions answered. Discuss the business, operating
-              support and whether a New Dawn franchise fits your plans. Your
-              broker or attorney is welcome to join with your permission.
-            </p>
+            <p className="nd-body">{t.body}</p>
             <ul className="nd-check-list">
-              <li>The business and your responsibilities as owner</li>
-              <li>Escrow, the full refund terms and the FDD</li>
-              <li>Office space, staffing and ongoing support</li>
+              {t.checks.map((check) => (
+                <li key={check}>{check}</li>
+              ))}
             </ul>
-            <p className="nd-fine">
-              Please keep initial inquiries free of sensitive personal or
-              client information.
-            </p>
+            <p className="nd-fine">{t.fine}</p>
           </div>
           <div className="nd-panel call-card grid justify-items-start gap-4 rounded-[20px] p-[clamp(22px,2.6vw,32px)]">
             <div className="flex items-center gap-3">
@@ -761,26 +593,24 @@ export function DiscoverySection() {
                   Dylan Delaney
                 </strong>
                 <span className="block text-[13px] text-[color:var(--nd-ink-70)]">
-                  Director of Franchise Development
+                  {t.dylanRole}
                 </span>
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <span className="nd-chip">Discovery call</span>
-              <span className="nd-chip">30 minutes</span>
+              <span className="nd-chip">{t.callChip}</span>
+              <span className="nd-chip">{t.durationChip}</span>
             </div>
             <h3 className="nd-subtitle">
-              A conversation.{" "}
-              <span className="nd-soft">A clearer next step.</span>
+              {t.callTitleLead}{" "}
+              <span className="nd-soft">{t.callTitleSoft}</span>
             </h3>
-            <p className="nd-body">
-              Choose a time on Dylan’s calendar. Bring your questions.
-            </p>
+            <p className="nd-body">{t.callBody}</p>
             <DiscoveryCallLink
               placement="dylan"
               testId="button-dylan-calendly"
             />
-            <small className="nd-fine">Opens Calendly to select a time.</small>
+            <small className="nd-fine">{t.calendlyNote}</small>
           </div>
         </div>
       </div>

@@ -12,6 +12,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Link } from "wouter";
+import { useCopy, usePageMeta } from "@/i18n";
+import { aboutCopy } from "@/i18n/pages/about";
+import aboutMeta from "@/i18n/pages/about/meta";
 
 const COMPANY = {
   name: "New Dawn Franchising LLC",
@@ -22,14 +25,15 @@ const COMPANY = {
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=2601+N+Zaragoza+Rd+El+Paso+TX+79938",
 };
 
+// Role titles are copy (leadership.roles); names stay untranslated.
 const LEADERS = [
-  { name: "Chris Von Pohlot", title: "Managing Director", id: "cvp" },
-  { name: "Tom Meister", title: "Advisor · Founding Member", id: "tm" },
-  { name: "Kamal Obbad", title: "Advisor · Founding Member", id: "ko" },
-  { name: "Zachary Bohlender", title: "Advisor · Founding Member", id: "zb" },
-  { name: "Dylan Delaney", title: "Advisor · Founding Member", id: "dd" },
-  { name: "Kevin Hatch", title: "Advisor · Founding Member", id: "kh" },
-];
+  { name: "Chris Von Pohlot", role: "managingDirector", id: "cvp" },
+  { name: "Tom Meister", role: "advisorFoundingMember", id: "tm" },
+  { name: "Kamal Obbad", role: "advisorFoundingMember", id: "ko" },
+  { name: "Zachary Bohlender", role: "advisorFoundingMember", id: "zb" },
+  { name: "Dylan Delaney", role: "advisorFoundingMember", id: "dd" },
+  { name: "Kevin Hatch", role: "advisorFoundingMember", id: "kh" },
+] as const;
 
 const ICON = "size-[18px]";
 
@@ -56,51 +60,52 @@ function Tile({
 }
 
 export default function AboutPage() {
+  const t = useCopy(aboutCopy);
+  usePageMeta(aboutMeta);
   return (
     <div data-testid="page-about" className="min-h-screen">
       <section data-testid="section-about-hero" className="nd-section">
         <div className="nd-container">
           <div className="nd-center">
-            <span className="nd-eyebrow">About New Dawn</span>
+            <span className="nd-eyebrow">{t.hero.eyebrow}</span>
             <h1 data-testid="about-title" className="nd-display">
-              A franchise built for the E-2 investor.{" "}
-              <span className="nd-soft">Structured, compliant and professionally operated.</span>
+              {t.hero.title}{" "}
+              <span className="nd-soft">{t.hero.titleSoft}</span>
             </h1>
             <p data-testid="about-subtitle" className="nd-lead">
-              The first franchise designed specifically for the E-2 Visa investor. You own and direct the business and
-              can oversee it remotely, while our team handles the day-to-day work under your direction.
+              {t.hero.subtitle}
             </p>
             <div className="nd-actions mt-2 justify-center">
               <Link href="/team" data-testid="button-about-hero-team" className="nd-btn nd-btn-ghost">
-                Meet the team
+                {t.hero.meetTeam}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <Link href="/contact" data-testid="button-about-hero-contact" className="nd-btn nd-btn-primary">
-                Request information
+                {t.hero.requestInfo}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </div>
           </div>
 
-          <h2 className="sr-only">What we stand for</h2>
+          <h2 className="sr-only">{t.values.heading}</h2>
           <div className="nd-bento nd-bento-3 mt-14 md:mt-20">
             <Tile
               testId="card-about-1"
               icon={<Flag className={ICON} strokeWidth={1.5} />}
-              title="A new horizon in America"
-              desc="Our brand is about forward motion — building an American future with structure, professionalism, and confidence."
+              title={t.values.items[0].title}
+              desc={t.values.items[0].desc}
             />
             <Tile
               testId="card-about-2"
               icon={<ShieldCheck className={ICON} strokeWidth={1.5} />}
-              title="Trust-first operations"
-              desc="This is a high-accountability service business. We aim to make expectations and roles clear from day one."
+              title={t.values.items[1].title}
+              desc={t.values.items[1].desc}
             />
             <Tile
               testId="card-about-3"
               icon={<Building2 className={ICON} strokeWidth={1.5} />}
-              title="Texas focus"
-              desc="We concentrate on single-family long-term rentals in Texas and the operational systems required to manage them well."
+              title={t.values.items[2].title}
+              desc={t.values.items[2].desc}
             />
           </div>
         </div>
@@ -109,16 +114,19 @@ export default function AboutPage() {
       <section data-testid="section-about-group" className="nd-section-alt">
         <div className="nd-container">
           <div className="nd-center">
-            <span className="nd-eyebrow">Our organization</span>
+            <span className="nd-eyebrow">{t.group.eyebrow}</span>
             <h2 data-testid="about-group-title" className="nd-title">
-              The <span translate="no">New Dawn Franchising Group of Companies&trade;</span>{" "}
-              <span className="nd-soft">Real estate, financing, law and technology.</span>
+              {t.group.titleBefore}
+              <span translate="no">New Dawn Franchising Group of Companies&trade;</span>
+              {t.group.titleAfter}{" "}
+              <span className="nd-soft">{t.group.titleSoft}</span>
             </h2>
             <p className="nd-lead">
-              <span translate="no">New Dawn Franchising</span> is not a standalone venture. It is part of the{" "}
-              <span translate="no">New Dawn Franchising Group of Companies&trade;</span> — an established organization
-              with large, experienced teams across real estate, financing, and law, each with over a decade of proven
-              success. All supported by proprietary technology built in-house.
+              {t.group.leadBefore}
+              <span translate="no">New Dawn Franchising</span>
+              {t.group.leadMiddle}
+              <span translate="no">New Dawn Franchising Group of Companies&trade;</span>
+              {t.group.leadAfter}
             </p>
           </div>
 
@@ -126,32 +134,32 @@ export default function AboutPage() {
             <Tile
               testId="card-about-group-re"
               icon={<Building className={ICON} strokeWidth={1.5} />}
-              title="Star Spangled Banner Realty"
-              desc="An established brokerage with dozens of agents and over a decade of expertise across El Paso and beyond."
+              title={t.group.items[0].title}
+              desc={t.group.items[0].desc}
             />
             <Tile
               testId="card-about-group-fin"
               icon={<Banknote className={ICON} strokeWidth={1.5} />}
-              title="Financing — 10+ years"
-              desc="A large financing department helping investors and buyers navigate options, secure competitive terms, and close with confidence."
+              title={t.group.items[1].title}
+              desc={t.group.items[1].desc}
             />
             <Tile
               testId="card-about-group-law"
               icon={<Gavel className={ICON} strokeWidth={1.5} />}
-              title="Legal — 10+ years"
-              desc="Experienced legal professionals covering real estate law, franchise compliance, and business structuring."
+              title={t.group.items[2].title}
+              desc={t.group.items[2].desc}
             />
             <Tile
               testId="card-about-group-ai"
               icon={<Cpu className={ICON} strokeWidth={1.5} />}
-              title="Proprietary AI technology"
-              desc="AI agents power our marketing, operations, and franchise management — all built on proprietary software developed in-house."
+              title={t.group.items[3].title}
+              desc={t.group.items[3].desc}
             />
           </div>
 
           <div className="nd-actions mt-10 justify-center">
             <Link href="/team" data-testid="button-about-team" className="nd-btn nd-btn-primary">
-              Meet the team and divisions
+              {t.group.meetTeam}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
@@ -161,15 +169,13 @@ export default function AboutPage() {
       <section data-testid="section-about-leadership" className="nd-section">
         <div className="nd-container">
           <div className="nd-center">
-            <span className="nd-eyebrow">Leadership</span>
+            <span className="nd-eyebrow">{t.leadership.eyebrow}</span>
             <h2 data-testid="about-leadership-title" className="nd-title">
-              The people behind New Dawn.{" "}
-              <span className="nd-soft">You should know who you're working with.</span>
+              {t.leadership.title}{" "}
+              <span className="nd-soft">{t.leadership.titleSoft}</span>
             </h2>
             <p className="nd-lead">
-              You're considering wiring six figures and relocating your family. Our leadership and founding members
-              bring proven experience across franchising, real estate, financing, and law, and direct a real operating
-              organization headquartered in El Paso, Texas.
+              {t.leadership.lead}
             </p>
           </div>
 
@@ -188,7 +194,7 @@ export default function AboutPage() {
                     >
                       {p.name}
                     </span>
-                    <span className="mt-0.5 block text-[14px] text-[color:var(--nd-ink-70)]">{p.title}</span>
+                    <span className="mt-0.5 block text-[14px] text-[color:var(--nd-ink-70)]">{t.leadership.roles[p.role]}</span>
                   </span>
                   <ArrowRight
                     className="size-4 shrink-0 text-[color:var(--nd-ink-50)] transition-transform group-hover:translate-x-0.5 group-hover:text-[color:var(--nd-ink)]"
@@ -202,8 +208,8 @@ export default function AboutPage() {
           <div data-testid="about-hq" className="nd-card mx-auto mt-8 flex max-w-[880px] items-start gap-3 p-5 md:p-6">
             <MapPin className="mt-[3px] size-[18px] shrink-0 text-[color:var(--nd-ink)]" strokeWidth={1.5} aria-hidden="true" />
             <p className="nd-body">
-              <span className="font-medium text-[color:var(--nd-ink)]">Headquartered in El Paso, Texas.</span> Our
-              offices are at{" "}
+              <span className="font-medium text-[color:var(--nd-ink)]">{t.leadership.hqStrong}</span>
+              {t.leadership.hqBefore}
               <a
                 href={COMPANY.mapsUrl}
                 target="_blank"
@@ -212,13 +218,13 @@ export default function AboutPage() {
               >
                 {COMPANY.addressFull}
               </a>
-              . Qualified E-2 owners direct their franchise from here or from elsewhere in the United States.
+              {t.leadership.hqAfter}
             </p>
           </div>
 
           <div className="nd-actions mt-8 justify-center">
             <Link href="/team" data-testid="button-about-leadership-team" className="nd-btn nd-btn-ghost">
-              See the full team and divisions
+              {t.leadership.fullTeam}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>
@@ -228,14 +234,13 @@ export default function AboutPage() {
       <section data-testid="section-business-plans" className="nd-section-alt">
         <div className="nd-container">
           <div className="nd-center">
-            <span className="nd-eyebrow">Business plans</span>
+            <span className="nd-eyebrow">{t.businessPlans.eyebrow}</span>
             <h2 data-testid="bizplan-title" className="nd-title">
-              We help you get your business plan right.{" "}
-              <span className="nd-soft">With writers who know E-2 applications.</span>
+              {t.businessPlans.title}{" "}
+              <span className="nd-soft">{t.businessPlans.titleSoft}</span>
             </h2>
             <p className="nd-lead">
-              A strong business plan is essential for your E-2 visa application. We work closely with experienced
-              immigration business plan writers to make sure yours is thorough, professional, and USCIS-ready.
+              {t.businessPlans.lead}
             </p>
           </div>
 
@@ -243,20 +248,20 @@ export default function AboutPage() {
             <Tile
               testId="card-bizplan-joorney"
               icon={<Handshake className={ICON} strokeWidth={1.5} />}
-              title="Joorney Business Plans"
-              desc="We work closely with Joorney, one of the leading immigration business plan writing firms. They've helped thousands of E-2 investors with USCIS-ready plans across 180+ industries and 65+ countries."
+              title={t.businessPlans.items[0].title}
+              desc={t.businessPlans.items[0].desc}
             />
             <Tile
               testId="card-bizplan-network"
               icon={<BookOpen className={ICON} strokeWidth={1.5} />}
-              title="Trusted plan writers"
-              desc="In addition to Joorney, we partner with other experienced business plan writers who specialize in E-2 visa applications and franchise models. We'll connect you with the right fit for your situation."
+              title={t.businessPlans.items[1].title}
+              desc={t.businessPlans.items[1].desc}
             />
             <Tile
               testId="card-bizplan-support"
               icon={<ShieldCheck className={ICON} strokeWidth={1.5} />}
-              title="Guided through the process"
-              desc="You won't navigate this alone. Our team coordinates with your business plan writer, immigration attorney, and other professionals to ensure everything aligns for a strong application."
+              title={t.businessPlans.items[2].title}
+              desc={t.businessPlans.items[2].desc}
             />
           </div>
         </div>
@@ -266,31 +271,28 @@ export default function AboutPage() {
         <div className="nd-container">
           <div className="nd-bento nd-bento-2">
             <div data-testid="card-about-oversight" className="nd-card flex flex-col items-start gap-4">
-              <span className="nd-eyebrow">Owner control</span>
+              <span className="nd-eyebrow">{t.oversight.eyebrow}</span>
               <h2 className="nd-title">
-                You direct the business.{" "}
-                <span className="nd-soft">We handle the day-to-day under your direction.</span>
+                {t.oversight.title}{" "}
+                <span className="nd-soft">{t.oversight.titleSoft}</span>
               </h2>
               <p className="nd-body">
-                You direct the business and control its finances — ownership, the bank account, the payments, and the
-                key decisions stay with you, while New Dawn implements the day-to-day operations under your direction.
-                That substantive directing role is exactly what the E-2 visa is built around.
+                {t.oversight.body}
               </p>
             </div>
 
             <div data-testid="card-about-next" className="nd-card flex flex-col items-start gap-4">
-              <span className="nd-eyebrow">Next steps</span>
+              <span className="nd-eyebrow">{t.next.eyebrow}</span>
               <h2 className="nd-title">
-                Ask for the overview deck.{" "}
-                <span className="nd-soft">Then a quick call to see if it fits.</span>
+                {t.next.title}{" "}
+                <span className="nd-soft">{t.next.titleSoft}</span>
               </h2>
               <p className="nd-body">
-                If you'd like our overview deck and a quick call to see if the model fits your goals, reach out by
-                email or use our contact form.
+                {t.next.body}
               </p>
               <div className="nd-actions mt-auto pt-2">
                 <Link href="/contact" data-testid="button-about-contact" className="nd-btn nd-btn-primary">
-                  Request information
+                  {t.next.requestInfo}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
                 <a
@@ -298,7 +300,7 @@ export default function AboutPage() {
                   href={`mailto:${COMPANY.email}?subject=About%20New%20Dawn%20-%20Inquiry`}
                   className="nd-btn nd-btn-ghost"
                 >
-                  Email us
+                  {t.next.email}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
               </div>

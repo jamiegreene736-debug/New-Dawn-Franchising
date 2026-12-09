@@ -1,0 +1,127 @@
+import type { ShellCopy } from ".";
+
+const ko: ShellCopy = {
+  common: {
+    language: "언어",
+    bookDiscoveryCall: "상담 통화 예약하기",
+  },
+  brand: {
+    logoAlt: "New Dawn Franchising 로고",
+    homeLabel: "New Dawn Franchising 홈",
+    tagline: "새로운 시작, 나만의 사업.",
+  },
+  header: {
+    mainNavLabel: "주 메뉴",
+    openMenu: "메뉴 열기",
+    closeMenu: "메뉴 닫기",
+  },
+  menus: {
+    overview: "개요",
+    groups: {
+      franchise: "프랜차이즈",
+      about: "소개",
+      more: "더 보기",
+    },
+    sections: {
+      businesses: "사업 분야",
+      services: "서비스",
+    },
+    links: {
+      home: "홈",
+      "e2-visa-franchise": "E-2 비자 프랜차이즈",
+      e2: "왜 E-2인가요?",
+      "e2-process": "E-2 비자 절차",
+      process: "프랜차이즈 절차",
+      territories: "영업 지역",
+      "property-management": "부동산 관리",
+      insurance: "보험",
+      telecom: "통신(VoIP)",
+      "other-businesses": "기타 사업",
+      marketing: "마케팅",
+      "real-estate": "부동산",
+      "request-fdd": "FDD 요청",
+      about: "회사 소개",
+      team: "팀 소개",
+      "why-new-dawn": "저희의 차별점",
+      blog: "블로그",
+      contact: "문의하기",
+      attorneys: "변호사 안내",
+      partners: "브로커 안내",
+      quiz: "퀴즈",
+      legal: "법적 고지 및 면책조항",
+      login: "로그인",
+    },
+  },
+  mobileDrawer: {
+    title: "메뉴",
+    emailUs: "이메일 보내기",
+  },
+  footer: {
+    companyHeading: "회사",
+    partnersHeading: "파트너",
+    homeNote:
+      "뉴욕 이미지는 미국으로의 도착을 표현한 것이며, 가맹 가능한 프랜차이즈 지역을 나타내지 않습니다. 과거의 결과가 향후 비자 승인을 보장하지 않으며, 소요 기간은 국가 및 영사관에 따라 다릅니다.",
+    rightsReserved: "모든 권리 보유.",
+    privacy: "개인정보 처리방침",
+    terms: "이용약관",
+    legal: "법적 고지 및 면책조항",
+    facebookLabel: "Facebook의 New Dawn Franchising",
+  },
+  newsletter: {
+    title: "최신 소식 받기",
+    description: "최신 프랜차이즈 소식, E-2 비자 업데이트, 업계 인사이트를 이메일로 받아보세요.",
+    placeholder: "이메일 주소를 입력하세요",
+    subscribe: "구독",
+    success: "구독이 완료되었습니다! 최신 소식을 전해 드리겠습니다.",
+    invalidEmail: "유효한 이메일 주소를 입력해 주십시오",
+    error: "문제가 발생했습니다. 다시 시도해 주십시오.",
+  },
+  legal: {
+    heading: "법적 고지",
+    readFull: "법적 고지 전문 보기",
+    hideFull: "법적 고지 전문 접기",
+    lead: "본 웹사이트는 일반적인 정보 제공만을 목적으로 하며, 프랜차이즈 판매 제안이 아니며 법률·이민·세무·재무 자문도 아닙니다.",
+    paragraphs: [
+      "본 사이트의 정보는 일반적인 정보 제공 및 교육 목적으로만 제공되며, 프랜차이즈를 판매하기 위한 제안이나 구매 제안의 권유가 아닙니다. 프랜차이즈는 미국 연방거래위원회(FTC) 프랜차이즈 규칙(16 CFR Part 436) 및 적용 가능한 주 프랜차이즈 법률을 준수하는 프랜차이즈 공개 문서(FDD)를 통해서만 제공 및 판매됩니다. 일부 주는 프랜차이즈의 제공 및 판매를 규제하며 등록 또는 신고를 요구합니다. New Dawn Franchising은 당사가 등록되어 있거나 면제된 주에서만, 그리고 적용 가능한 판매 전 등록·신고·공개 요건을 충족하고 법률에 따라 FDD를 전달한 후에만 프랜차이즈를 제공하거나 판매합니다.",
+      "New Dawn Franchising LLC는 프랜차이즈 본사이며 법률 사무소가 아닙니다. 본 사이트의 어떠한 내용도 법률·이민·세무·재무 자문을 구성하지 않으며, 사이트 이용이나 당사와의 연락으로 변호사-의뢰인 관계 또는 기타 전문적 관계가 형성되지 않습니다. 당사는 이민 서비스를 제공하지 않으며 귀하의 법인을 설립하지 않습니다——이는 귀하 자신의 변호사가 수행합니다. E-2 조약 투자자 비자 정보는 일반적이고 교육적인 내용이며, 이민법과 조약 체결국은 시간이 지남에 따라 변경됩니다. E-2 비자의 자격과 승인은 오직 미국 정부(국무부 영사관, 신분 변경 또는 연장의 경우 USCIS)가 결정하며, 당사가 결정하지 않고, 비자는 결코 보장되지 않습니다.",
+      "투자 또는 이민 관련 결정을 내리기 전에 귀하 자신의 미국 면허 이민 변호사와 자격을 갖춘 세무 및 재무 고문을 선임하고 독립적인 실사를 수행해야 합니다. 정보는 '있는 그대로' 제공되며, 불완전하거나 오래되었을 수 있고, 당사는 그 정확성이나 완전성에 대해 어떠한 보증도 하지 않습니다. 모든 소득, 수익, 결과 또는 실적 수치는 예시일 뿐이며 미래 결과를 보장하지 않습니다. 개별 결과는 다를 수 있습니다.",
+    ],
+    seeFull: {
+      before: "전체 공개 사항은 당사의 ",
+      link: "이용약관",
+      after: "을 참조하십시오.",
+    },
+  },
+  chat: {
+    greeting: "안녕하세요! 👋 Dylan입니다. 오늘 무엇을 도와드릴까요?",
+    techError:
+      "죄송합니다. 잠시 기술적인 문제가 생긴 것 같습니다 😅 WhatsApp을 이용하시거나 아래에 메시지를 남겨 주십시오.",
+    bookCallWithDylan: "📅 Dylan과 통화 예약하기 →",
+    repliesInstantly: "보통 바로 답변합니다",
+    closeChat: "채팅 닫기",
+    typing: "Dylan이 입력 중…",
+    messagePlaceholder: "Dylan에게 메시지 보내기…",
+    messageLabel: "Dylan에게 메시지 보내기",
+    send: "보내기",
+    continueOnWhatsApp: "WhatsApp으로 계속하기",
+    leaveMessage: "메시지 남기기",
+    namePlaceholder: "성함 *",
+    emailPlaceholder: "이메일 주소 *",
+    phonePlaceholder: "전화번호(선택)",
+    briefMessagePlaceholder: "간단한 메시지… *",
+    sendMessage: "메시지 보내기",
+    thanks: "감사합니다! Dylan이 곧 다시 연락드리겠습니다. 😊",
+    chatWithUs: "채팅 상담",
+    whatsappAbout: (message: string) => `안녕하세요, Dylan! 방금 다음 내용에 대해 채팅했습니다: "${message}"`,
+    whatsappDefault: "안녕하세요! New Dawn 프랜차이즈 기회에 관심이 있습니다.",
+  },
+  layout: {
+    skipToContent: "본문으로 건너뛰기",
+    talkWithTeam: "저희 팀과 상담하기",
+  },
+  discoveryCall: {
+    chooseTimeWithDylan: "Dylan과 상담 시간 정하기",
+  },
+};
+
+export default ko;

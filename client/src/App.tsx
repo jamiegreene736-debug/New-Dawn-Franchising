@@ -5,25 +5,19 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SiteShell } from "@/components/site-shell";
+import { LocaleProvider, TRANSLATED_LOCALES } from "@/i18n";
 
 // Public marketing pages — eager (kept in the main bundle for fast first paint).
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import OtherBusinessesPage from "@/pages/other-businesses";
 import AboutPage from "@/pages/about";
-import EsPage from "@/pages/es";
-import FrPage from "@/pages/fr";
-import ZhPage from "@/pages/zh";
-import JaPage from "@/pages/ja";
-import KoPage from "@/pages/ko";
-import TrPage from "@/pages/tr";
 import E2FitPage from "@/pages/e2-fit";
 import E2VisaFranchisePage from "@/pages/e2-visa-franchise";
 import E2VisaProcessPage from "@/pages/e2-visa-process";
 import PartnerReviewPage from "@/pages/partner-review";
 import RequestFddPage from "@/pages/request-fdd";
 import LegalPage from "@/pages/legal";
-import EsPropertyManagementPage from "@/pages/es-property-management";
 import TerritoriesPage from "@/pages/territories";
 import ContactPage from "@/pages/contact";
 import QuizPage from "@/pages/quiz";
@@ -63,6 +57,42 @@ const MarketingPortalPage = lazy(() => import("@/pages/marketing-portal-page"));
 const VerifyCertificate = lazy(() => import("@/pages/verify-certificate"));
 const HeygenSettingsPage = lazy(() => import("@/pages/heygen-settings"));
 
+// Public pages that exist in every language. Keep in sync with LOCALIZED_PATHS in
+// client/src/i18n/locales.ts (the language switcher and the server SEO read that list).
+const localizedRoutes = [
+  <Route key="/" path="/" component={Home} />,
+  <Route key="/other-businesses" path="/other-businesses" component={OtherBusinessesPage} />,
+  <Route key="/about" path="/about" component={AboutPage} />,
+  <Route key="/e-2-visa-process" path="/e-2-visa-process" component={E2VisaProcessPage} />,
+  <Route key="/partner-review" path="/partner-review" component={PartnerReviewPage} />,
+  <Route key="/request-fdd" path="/request-fdd" component={RequestFddPage} />,
+  <Route key="/legal" path="/legal" component={LegalPage} />,
+  <Route key="/e2-fit" path="/e2-fit" component={E2FitPage} />,
+  <Route key="/e2-visa-franchise" path="/e2-visa-franchise" component={E2VisaFranchisePage} />,
+  <Route key="/territories" path="/territories" component={TerritoriesPage} />,
+  <Route key="/quiz" path="/quiz" component={QuizPage} />,
+  <Route key="/team" path="/team" component={TeamPage} />,
+  <Route key="/blog" path="/blog" component={BlogPage} />,
+  <Route key="/blog/:slug" path="/blog/:slug" component={BlogPostPage} />,
+  <Route key="/login" path="/login" component={LoginPage} />,
+  <Route key="/process" path="/process" component={ProcessPage} />,
+  <Route key="/marketing" path="/marketing" component={MarketingPage} />,
+  <Route key="/real-estate" path="/real-estate" component={RealEstatePage} />,
+  <Route key="/telecom" path="/telecom" component={TelecomPage} />,
+  <Route key="/property-management" path="/property-management" component={PropertyManagementPage} />,
+  <Route key="/insurance" path="/insurance" component={InsurancePage} />,
+  <Route key="/why-new-dawn" path="/why-new-dawn" component={WhyNewDawnPage} />,
+  <Route key="/partners" path="/partners" component={PartnersPage} />,
+  <Route key="/contact" path="/contact" component={ContactPage} />,
+  <Route key="/privacy-policy" path="/privacy-policy" component={PrivacyPolicyPage} />,
+  <Route key="/terms" path="/terms" component={TermsPage} />,
+];
+
+// Shown in the page area (header and footer stay) while a page or its translation loads.
+function PageFallback() {
+  return <div className="min-h-[70vh]" />;
+}
+
 function Router() {
   return (
     <Suspense fallback={<div className="min-h-screen" />}>
@@ -85,53 +115,42 @@ function Router() {
         <Route path="/marketing-portal/:rest*" component={MarketingPortalPage} />
         <Route path="/verify/:verificationId" component={VerifyCertificate} />
 
-        {/* All other pages wrapped in SiteShell */}
+        {/* Translated public site: /es, /fr, … Inside these nested routes every
+            wouter <Link href="/process"> resolves to /es/process automatically. */}
+        {TRANSLATED_LOCALES.map((code) => (
+          <Route key={code} path={`/${code}`} nest>
+            <LocaleProvider locale={code}>
+              <SiteShell>
+                <Suspense fallback={<PageFallback />}>
+                  <Switch>
+                    {localizedRoutes}
+                    <Route component={NotFound} />
+                  </Switch>
+                </Suspense>
+              </SiteShell>
+            </LocaleProvider>
+          </Route>
+        ))}
+
+        {/* English public site, plus the English-only pages that share its shell */}
         <Route>
-          <SiteShell>
-            <Switch>
-              <Route path="/" component={Home} />
-              <Route path="/other-businesses" component={OtherBusinessesPage} />
-              <Route path="/about" component={AboutPage} />
-              <Route path="/es" component={EsPage} />
-              <Route path="/es/property-management" component={EsPropertyManagementPage} />
-              <Route path="/fr" component={FrPage} />
-              <Route path="/zh" component={ZhPage} />
-              <Route path="/ja" component={JaPage} />
-              <Route path="/ko" component={KoPage} />
-              <Route path="/tr" component={TrPage} />
-              <Route path="/e-2-visa-process" component={E2VisaProcessPage} />
-              <Route path="/partner-review" component={PartnerReviewPage} />
-              <Route path="/request-fdd" component={RequestFddPage} />
-              <Route path="/legal" component={LegalPage} />
-              <Route path="/e2-fit" component={E2FitPage} />
-              <Route path="/e2-visa-franchise" component={E2VisaFranchisePage} />
-              <Route path="/territories" component={TerritoriesPage} />
-              <Route path="/quiz" component={QuizPage} />
-              <Route path="/team" component={TeamPage} />
-              <Route path="/blog" component={BlogPage} />
-              <Route path="/blog/:slug" component={BlogPostPage} />
-              <Route path="/brokers" component={BrokerPortalPage} />
-              <Route path="/login" component={LoginPage} />
-              <Route path="/process" component={ProcessPage} />
-              <Route path="/marketing" component={MarketingPage} />
-              <Route path="/real-estate" component={RealEstatePage} />
-              <Route path="/telecom" component={TelecomPage} />
-              <Route path="/property-management" component={PropertyManagementPage} />
-              <Route path="/insurance" component={InsurancePage} />
-              <Route path="/why-new-dawn" component={WhyNewDawnPage} />
-              <Route path="/partners" component={PartnersPage} />
-              <Route path="/crm/contacts/:id" component={CrmContactProfilePage} />
-              <Route path="/crm/contacts" component={CrmContactsPage} />
-              <Route path="/crm/pipeline" component={CrmPipelinePage} />
-              <Route path="/crm/segments" component={CrmSegmentsPage} />
-              <Route path="/crm/tasks" component={CrmTasksPage} />
-              <Route path="/crm/tests" component={CrmTestsPage} />
-              <Route path="/contact" component={ContactPage} />
-              <Route path="/privacy-policy" component={PrivacyPolicyPage} />
-              <Route path="/terms" component={TermsPage} />
-              <Route component={NotFound} />
-            </Switch>
-          </SiteShell>
+          <LocaleProvider locale="en">
+            <SiteShell>
+              <Suspense fallback={<PageFallback />}>
+                <Switch>
+                  {localizedRoutes}
+                  <Route path="/brokers" component={BrokerPortalPage} />
+                  <Route path="/crm/contacts/:id" component={CrmContactProfilePage} />
+                  <Route path="/crm/contacts" component={CrmContactsPage} />
+                  <Route path="/crm/pipeline" component={CrmPipelinePage} />
+                  <Route path="/crm/segments" component={CrmSegmentsPage} />
+                  <Route path="/crm/tasks" component={CrmTasksPage} />
+                  <Route path="/crm/tests" component={CrmTestsPage} />
+                  <Route component={NotFound} />
+                </Switch>
+              </Suspense>
+            </SiteShell>
+          </LocaleProvider>
         </Route>
       </Switch>
     </Suspense>

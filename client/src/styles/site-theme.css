@@ -140,6 +140,64 @@ body.nd-site {
     serif;
 }
 
+/* CJK sizing, for every page of the zh/ja/ko sites (<html lang> is set per locale).
+   Full-width glyphs read larger than Latin at the same size, need more leading,
+   and collide under the Latin type's negative tracking. */
+body.nd-site:is(:lang(zh), :lang(ja), :lang(ko)) {
+  letter-spacing: normal;
+}
+
+body.nd-site:lang(ko) {
+  word-break: keep-all;
+}
+
+.nd-site:is(:lang(zh), :lang(ja), :lang(ko)) .nd-display {
+  font-size: clamp(32px, 4.8vw, 56px);
+  font-weight: 400;
+  line-height: 1.28;
+  letter-spacing: normal;
+}
+
+.nd-site:is(:lang(zh), :lang(ja), :lang(ko)) .nd-title {
+  font-size: clamp(25px, 3vw, 36px);
+  font-weight: 400;
+  line-height: 1.32;
+  letter-spacing: normal;
+}
+
+.nd-site:is(:lang(zh), :lang(ja), :lang(ko)) .nd-eyebrow {
+  font-size: 12px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.nd-site:is(:lang(zh), :lang(ja), :lang(ko)) .nd-lead {
+  line-height: 1.85;
+  letter-spacing: normal;
+}
+
+.nd-site:is(:lang(zh), :lang(ja), :lang(ko)) .nd-body {
+  line-height: 1.8;
+}
+
+.nd-site:is(:lang(zh), :lang(ja), :lang(ko)) .nd-fine {
+  line-height: 1.75;
+}
+
+/* Japanese headings: break lines between phrases, not inside them (Chrome/Edge;
+   other browsers keep the default). */
+.nd-site:lang(ja) :is(h1, h2, h3, .nd-display, .nd-title) {
+  word-break: auto-phrase;
+}
+
+/* Turkish: sentence case for the small all-caps labels. Uppercasing under
+   lang="tr" dots every i, which turns loanwords such as "franchise" into
+   "FRANCHİSE". */
+.nd-site:lang(tr) :is(.nd-eyebrow, .nd-step-tag, .uppercase) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 /* Hairlines need a touch more contrast on the gray surfaces than on white. */
 .nd-site .nd-section-alt,
 .nd-site .nd-card,

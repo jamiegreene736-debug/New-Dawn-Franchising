@@ -644,7 +644,7 @@ const shells: Record<string, PageShell> = {
   },
 
   "/blog": {
-    title: `Blog | Property Management &amp; E-2 Visa Insights | ${SITE}`,
+    title: `Blog | Property Management & E-2 Visa Insights | ${SITE}`,
     description:
       "Insights on property management franchising, the E-2 Treaty Investor Visa, Texas real estate, and franchise investment for international investors.",
     html: `
@@ -678,7 +678,7 @@ const shells: Record<string, PageShell> = {
   },
 
   "/real-estate": {
-    title: `Real Estate Opportunities | ${SITE} &amp; Star Spangled Banner Realty`,
+    title: `Real Estate Opportunities | ${SITE} & Star Spangled Banner Realty`,
     description:
       "New Dawn franchisees can earn real estate referral commissions and become licensed agents through Star Spangled Banner Realty — a partner brokerage with over a decade of Texas real estate experience.",
     html: `

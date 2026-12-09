@@ -6,6 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
+import { useCopy, useLocale, usePageMeta } from "@/i18n";
+import { contactCopy, type CountryValue, type VisitorType } from "@/i18n/pages/contact";
+import contactMeta from "@/i18n/pages/contact/meta";
 
 const COMPANY = {
   email: "franchising@newdawnfranchising.com",
@@ -15,20 +18,27 @@ const COMPANY = {
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=2601+N+Zaragoza+Rd+El+Paso+TX+79938",
 };
 
-const VISITOR_TYPES = [
-  { value: "", label: "Select one…" },
-  { value: "investor", label: "I'm an investor exploring the E-2 visa" },
-  { value: "attorney", label: "I'm an immigration attorney" },
-  { value: "broker", label: "I'm a referring broker / advisor" },
-  { value: "other", label: "Other" },
-];
+// Option values sent to the server; the labels come from copy. "" is the disabled placeholder.
+const VISITOR_TYPES: ("" | VisitorType)[] = ["", "investor", "attorney", "broker", "other"];
 
-const COUNTRIES = [
-  "", "Mexico", "Canada", "Colombia", "Argentina", "Brazil", "Chile", "Peru", "Venezuela",
+// The CRM reads the visitor type from the lead's message, always in English.
+function visitorTypeForCrm(value: string): string {
+  return contactCopy.en.visitorTypes[value as VisitorType] ?? value;
+}
+
+// Country values as the server receives them (English); display names come from copy.
+// Keep in sync with request-fdd.tsx.
+const COUNTRIES: CountryValue[] = [
+  "Mexico", "Canada", "Colombia", "Argentina", "Brazil", "Chile", "Peru", "Venezuela",
   "Spain", "Germany", "France", "United Kingdom", "Italy", "Portugal", "Netherlands", "Belgium",
   "Turkey", "South Korea", "Japan", "China", "India", "Pakistan", "Australia", "New Zealand",
   "South Africa", "Nigeria", "Kenya", "UAE", "Saudi Arabia", "Israel", "Other",
 ];
+
+const NEXT_STEP_IDS = {
+  attorney: ["a1", "a2", "a3", "a4"],
+  investor: ["w1", "w2", "w3", "w4"],
+};
 
 type LeadFormState = {
   fullName: string;
@@ -61,6 +71,9 @@ const ROW_ICON = "mt-[3px] size-[17px] shrink-0 text-[color:var(--nd-ink)]";
 const ROW_LINK = "font-medium text-[color:var(--nd-ink)] underline-offset-4 hover:underline";
 
 export default function ContactPage() {
+  const t = useCopy(contactCopy);
+  usePageMeta(contactMeta);
+  const locale = useLocale();
   const { toast } = useToast();
   const [state, setState] = useState<LeadFormState>(DEFAULTS);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -85,8 +98,8 @@ export default function ContactPage() {
 
     if (!state.fullName.trim() || !state.email.trim()) {
       toast({
-        title: "Missing info",
-        description: "Please add your name and email.",
+        title: t.toasts.missingTitle,
+        description: t.toasts.missingDescription,
       });
       return;
     }
@@ -97,7 +110,7 @@ export default function ContactPage() {
       const payload = {
         ...rest,
         message: [
-          visitorType ? `Visitor type: ${VISITOR_TYPES.find((t) => t.value === visitorType)?.label ?? visitorType}` : "",
+          visitorType ? `Visitor type: ${visitorTypeForCrm(visitorType)}` : "",
           rest.message,
         ]
           .filter(Boolean)
@@ -112,18 +125,18 @@ export default function ContactPage() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.message || "Something went wrong");
+        throw new Error(data?.message || t.toasts.errorFallback);
       }
 
       setSubmitted(true);
       toast({
-        title: "Request received",
-        description: "We'll be in touch shortly with your overview deck.",
+        title: t.toasts.successTitle,
+        description: t.toasts.successDescription,
       });
     } catch (err: any) {
       toast({
-        title: "Couldn't submit",
-        description: err.message || "Please try again or email us directly.",
+        title: t.toasts.errorTitle,
+        description: err.message || t.toasts.errorDescription,
         variant: "destructive",
       });
     } finally {
@@ -134,18 +147,8 @@ export default function ContactPage() {
   const isAttorney = state.visitorType === "attorney";
 
   const nextSteps = isAttorney
-    ? [
-        { t: "We send you our attorney partnership overview", id: "a1" },
-        { t: "We confirm your client's country and timeline", id: "a2" },
-        { t: "We schedule a brief intro call", id: "a3" },
-        { t: "We provide the FDD and required materials", id: "a4" },
-      ]
-    : [
-        { t: "We send the overview deck + operating model", id: "w1" },
-        { t: "We confirm your timeline and territory interest", id: "w2" },
-        { t: "We schedule a short intro call", id: "w3" },
-        { t: "We share next steps and required materials", id: "w4" },
-      ];
+    ? NEXT_STEP_IDS.attorney.map((id, i) => ({ t: t.nextStepsAttorney[i], id }))
+    : NEXT_STEP_IDS.investor.map((id, i) => ({ t: t.nextStepsInvestor[i], id }));
 
   return (
     <div data-testid="page-contact" className="min-h-screen">
@@ -153,14 +156,17 @@ export default function ContactPage() {
         <div className="nd-container">
           <div className="grid gap-x-10 gap-y-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-x-16 md:grid-rows-[auto_1fr] md:gap-y-12">
             <div className="flex flex-col items-start gap-4 md:col-start-1 md:row-start-1 md:pt-4">
-              <span className="nd-eyebrow">Contact</span>
+              <span className="nd-eyebrow">{t.eyebrow}</span>
               <h1 data-testid="contact-title" className="nd-display text-[clamp(38px,4.6vw,56px)]">
-                Request information.{" "}
-                <span className="nd-soft">A few details is all we need to start.</span>
+                {t.title}{" "}
+                <span className="nd-soft">{t.titleSoft}</span>
               </h1>
               <p data-testid="contact-subtitle" className="nd-lead">
-                Share a few details and we will send you our overview deck and next steps.{" "}
-                <span lang="es" className="text-[color:var(--nd-ink-50)]">También hablamos español.</span>
+                {t.subtitle}{" "}
+                {/* The English page carries this line in Spanish; other locales translate it. */}
+                <span lang={locale === "en" ? "es" : undefined} className="text-[color:var(--nd-ink-50)]">
+                  {t.alsoSpanish}
+                </span>
               </p>
             </div>
 
@@ -171,16 +177,14 @@ export default function ContactPage() {
               {submitted ? (
                 <div data-testid="form-success" className="flex flex-col items-center gap-4 py-12 text-center">
                   <CheckCircle2 className="size-7 text-[color:var(--nd-ink)]" strokeWidth={1.5} aria-hidden="true" />
-                  <div className="nd-subtitle">Confirmed — we've received your request</div>
-                  <p className="nd-body max-w-sm">
-                    Thanks, {state.fullName.split(" ")[0]}. A member of our team will be in touch with you shortly.
-                  </p>
+                  <div className="nd-subtitle">{t.success.title}</div>
+                  <p className="nd-body max-w-sm">{t.success.body(state.fullName.split(" ")[0])}</p>
                 </div>
               ) : (
                 <form onSubmit={onSubmit} className="grid gap-5">
                   <div className="grid gap-2">
                     <Label data-testid="label-visitor-type" htmlFor="visitorType" className={LABEL}>
-                      I am a… *
+                      {t.form.visitorTypeLabel}
                     </Label>
                     <select
                       data-testid="select-visitor-type"
@@ -190,9 +194,9 @@ export default function ContactPage() {
                       required
                       className={SELECT}
                     >
-                      {VISITOR_TYPES.map((t) => (
-                        <option key={t.value} value={t.value} disabled={t.value === ""}>
-                          {t.label}
+                      {VISITOR_TYPES.map((value) => (
+                        <option key={value} value={value} disabled={value === ""}>
+                          {value === "" ? t.form.selectOne : t.visitorTypes[value]}
                         </option>
                       ))}
                     </select>
@@ -200,14 +204,14 @@ export default function ContactPage() {
 
                   <div className="grid gap-2">
                     <Label data-testid="label-fullname" htmlFor="fullName" className={LABEL}>
-                      Full name *
+                      {t.form.fullNameLabel}
                     </Label>
                     <Input
                       data-testid="input-fullname"
                       id="fullName"
                       value={state.fullName}
                       onChange={(e) => update("fullName", e.target.value)}
-                      placeholder="Your name"
+                      placeholder={t.form.fullNamePlaceholder}
                       required
                       className={FIELD}
                     />
@@ -216,7 +220,7 @@ export default function ContactPage() {
                   <div className="grid gap-5 sm:grid-cols-2 sm:gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-2 lg:gap-3">
                     <div className="grid gap-2">
                       <Label data-testid="label-email" htmlFor="email" className={LABEL}>
-                        Email *
+                        {t.form.emailLabel}
                       </Label>
                       <Input
                         data-testid="input-email"
@@ -231,7 +235,7 @@ export default function ContactPage() {
                     </div>
                     <div className="grid gap-2">
                       <Label data-testid="label-phone" htmlFor="phone" className={LABEL}>
-                        Phone (optional)
+                        {t.form.phoneLabel}
                       </Label>
                       <Input
                         data-testid="input-phone"
@@ -246,7 +250,7 @@ export default function ContactPage() {
 
                   <div className="grid gap-2">
                     <Label data-testid="label-country" htmlFor="country" className={LABEL}>
-                      Country of residence
+                      {t.form.countryLabel}
                     </Label>
                     <select
                       data-testid="select-country"
@@ -255,9 +259,9 @@ export default function ContactPage() {
                       onChange={(e) => update("country", e.target.value)}
                       className={SELECT}
                     >
-                      <option value="">Select country…</option>
-                      {COUNTRIES.filter(Boolean).map((c) => (
-                        <option key={c} value={c}>{c}</option>
+                      <option value="">{t.form.selectCountry}</option>
+                      {COUNTRIES.map((c) => (
+                        <option key={c} value={c}>{t.countryNames[c]}</option>
                       ))}
                     </select>
                   </div>
@@ -267,27 +271,27 @@ export default function ContactPage() {
                       <div className="grid gap-5 sm:grid-cols-2 sm:gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-2 lg:gap-3">
                         <div className="grid gap-2">
                           <Label data-testid="label-timeline" htmlFor="timeline" className={LABEL}>
-                            Investment timeline
+                            {t.form.timelineLabel}
                           </Label>
                           <Input
                             data-testid="input-timeline"
                             id="timeline"
                             value={state.timeline}
                             onChange={(e) => update("timeline", e.target.value)}
-                            placeholder="e.g., 3–6 months"
+                            placeholder={t.form.timelinePlaceholder}
                             className={FIELD}
                           />
                         </div>
                         <div className="grid gap-2">
                           <Label data-testid="label-capital" htmlFor="capitalRange" className={LABEL}>
-                            Investment range
+                            {t.form.capitalLabel}
                           </Label>
                           <Input
                             data-testid="input-capital"
                             id="capitalRange"
                             value={state.capitalRange}
                             onChange={(e) => update("capitalRange", e.target.value)}
-                            placeholder="e.g., $225k–$350k"
+                            placeholder={t.form.capitalPlaceholder}
                             className={FIELD}
                           />
                         </div>
@@ -297,18 +301,14 @@ export default function ContactPage() {
 
                   <div className="grid gap-2">
                     <Label data-testid="label-message" htmlFor="message" className={LABEL}>
-                      {isAttorney ? "How can we help your client?" : "Notes (optional)"}
+                      {isAttorney ? t.form.messageLabelAttorney : t.form.messageLabel}
                     </Label>
                     <Textarea
                       data-testid="textarea-message"
                       id="message"
                       value={state.message}
                       onChange={(e) => update("message", e.target.value)}
-                      placeholder={
-                        isAttorney
-                          ? "Tell us about your client's situation or your preferred way to collaborate…"
-                          : "What are you looking for in a franchise?"
-                      }
+                      placeholder={isAttorney ? t.form.messagePlaceholderAttorney : t.form.messagePlaceholder}
                       className="min-h-28 rounded-[10px] px-3.5 py-3 text-base shadow-none md:text-[15px]"
                     />
                   </div>
@@ -319,19 +319,19 @@ export default function ContactPage() {
                     className="mt-1 min-h-12 w-full gap-2 text-[15px]"
                     disabled={isSubmitting}
                   >
-                    {isSubmitting ? "Submitting…" : "Send request"}
+                    {isSubmitting ? t.form.submitting : t.form.submit}
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Button>
 
                   <div data-testid="text-form-note" className="nd-fine">
-                    By submitting, you're requesting information about the franchise. This is not legal or immigration advice.
+                    {t.form.note}
                   </div>
                 </form>
               )}
             </Card>
 
             <div data-testid="card-contact-what" className="md:col-start-1 md:row-start-2">
-              <h2 className="nd-subtitle">What happens next</h2>
+              <h2 className="nd-subtitle">{t.nextTitle}</h2>
               <ol className="mt-5 grid list-none gap-3.5 p-0">
                 {nextSteps.map((x, i) => (
                   <li key={x.id} data-testid={`row-next-${x.id}`} className="flex items-start gap-3.5">
@@ -347,20 +347,22 @@ export default function ContactPage() {
                 <div className={ROW}>
                   <Phone className={ROW_ICON} strokeWidth={1.5} aria-hidden="true" />
                   <div>
-                    <div className="font-medium text-[color:var(--nd-ink)]">Give us a call</div>
+                    <div className="font-medium text-[color:var(--nd-ink)]">{t.call.title}</div>
                     <div className="text-[color:var(--nd-ink-70)]">
-                      Call us at{" "}
+                      {t.call.before}
                       <a href={`tel:${COMPANY.phoneTel}`} className={ROW_LINK}>{COMPANY.phone}</a>
+                      {t.call.after}
                     </div>
                   </div>
                 </div>
                 <div className={ROW}>
                   <Mail className={ROW_ICON} strokeWidth={1.5} aria-hidden="true" />
                   <div className="min-w-0">
-                    <div className="font-medium text-[color:var(--nd-ink)]">Prefer email?</div>
+                    <div className="font-medium text-[color:var(--nd-ink)]">{t.email.title}</div>
                     <div className="break-words text-[color:var(--nd-ink-70)]">
-                      Send a note to{" "}
+                      {t.email.before}
                       <a href={`mailto:${COMPANY.email}`} className={ROW_LINK}>{COMPANY.email}</a>
+                      {t.email.after}
                     </div>
                   </div>
                 </div>
@@ -372,7 +374,7 @@ export default function ContactPage() {
                 >
                   <MapPin className={ROW_ICON} strokeWidth={1.5} aria-hidden="true" />
                   <div>
-                    <div className="font-medium text-[color:var(--nd-ink)]">Visit our office</div>
+                    <div className="font-medium text-[color:var(--nd-ink)]">{t.office.title}</div>
                     <div className="text-[color:var(--nd-ink-70)] underline-offset-4 group-hover:underline">
                       {COMPANY.addressFull}
                     </div>

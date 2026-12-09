@@ -1,0 +1,127 @@
+import type { ShellCopy } from ".";
+
+const ja: ShellCopy = {
+  common: {
+    language: "言語",
+    bookDiscoveryCall: "初回相談を予約する",
+  },
+  brand: {
+    logoAlt: "New Dawn Franchising のロゴ",
+    homeLabel: "New Dawn Franchising ホーム",
+    tagline: "新たな章へ。あなた自身のビジネスを。",
+  },
+  header: {
+    mainNavLabel: "メインナビゲーション",
+    openMenu: "メニューを開く",
+    closeMenu: "メニューを閉じる",
+  },
+  menus: {
+    overview: "概要",
+    groups: {
+      franchise: "フランチャイズ",
+      about: "会社情報",
+      more: "その他",
+    },
+    sections: {
+      businesses: "事業",
+      services: "サービス",
+    },
+    links: {
+      home: "ホーム",
+      "e2-visa-franchise": "E-2ビザ・フランチャイズ",
+      e2: "なぜE-2なのか",
+      "e2-process": "E-2ビザの手続き",
+      process: "フランチャイズの流れ",
+      territories: "テリトリー",
+      "property-management": "不動産管理",
+      insurance: "保険",
+      telecom: "テレコム（VoIP）",
+      "other-businesses": "その他の事業",
+      marketing: "マーケティング",
+      "real-estate": "不動産",
+      "request-fdd": "FDDを請求",
+      about: "当社について",
+      team: "チーム紹介",
+      "why-new-dawn": "当社の強み",
+      blog: "ブログ",
+      contact: "お問い合わせ",
+      attorneys: "弁護士の方へ",
+      partners: "ブローカーの方へ",
+      quiz: "診断クイズ",
+      legal: "法的事項・免責事項",
+      login: "ログイン",
+    },
+  },
+  mobileDrawer: {
+    title: "メニュー",
+    emailUs: "メールでお問い合わせ",
+  },
+  footer: {
+    companyHeading: "会社",
+    partnersHeading: "パートナー",
+    homeNote:
+      "ニューヨークの画像はアメリカへの到着を表現したものであり、提供可能なフランチャイズのテリトリーを示すものではありません。過去の実績は将来のビザ承認を保証するものではなく、所要期間は国や領事館によって異なります。",
+    rightsReserved: "無断複写・転載を禁じます。",
+    privacy: "プライバシーポリシー",
+    terms: "利用規約",
+    legal: "法的事項・免責事項",
+    facebookLabel: "New Dawn Franchising の Facebook",
+  },
+  newsletter: {
+    title: "最新情報を受け取る",
+    description: "最新のフランチャイズ情報、E-2ビザの最新動向、業界インサイトをメールでお届けします。",
+    placeholder: "メールアドレスを入力",
+    subscribe: "登録",
+    success: "登録が完了しました！最新情報をお届けします。",
+    invalidEmail: "有効なメールアドレスを入力してください",
+    error: "問題が発生しました。もう一度お試しください。",
+  },
+  legal: {
+    heading: "法的免責事項",
+    readFull: "免責事項の全文を読む",
+    hideFull: "免責事項の全文を閉じる",
+    lead: "本ウェブサイトは一般的な情報提供のみを目的としており、フランチャイズの販売の申し出ではなく、法律・移民・税務・財務に関する助言でもありません。",
+    paragraphs: [
+      "本サイトの情報は一般的な情報提供および教育目的でのみ提供されており、フランチャイズの販売の申し出、または購入の申し込みの勧誘ではありません。フランチャイズは、米国連邦取引委員会（FTC）のフランチャイズ規則（16 CFR 第436部）および適用される州のフランチャイズ法に準拠したフランチャイズ開示書類（FDD）を通じてのみ提供・販売されます。一部の州ではフランチャイズの提供および販売が規制されており、登録または届出が義務付けられています。New Dawn Franchising は、当社が登録済みまたは免除されている州においてのみ、かつ適用される販売前の登録・届出・開示要件を満たし、法律で定められたとおりに FDD を交付した後にのみ、フランチャイズを提供または販売します。",
+      "New Dawn Franchising LLC はフランチャイザーであり、法律事務所ではありません。本サイトのいかなる内容も法律・移民・税務・財務に関する助言を構成するものではなく、本サイトの利用または当社への連絡によって弁護士・依頼者関係やその他の専門的関係が生じることはありません。当社は移民サービスを提供せず、お客様の法人設立も行いません——それはお客様ご自身の弁護士が行います。E-2条約投資家ビザに関する情報は一般的かつ教育的なものです。移民法および条約締約国は時とともに変化します。E-2ビザの適格性と承認は米国政府（国務省の領事官、および在留資格の変更・延長については USCIS）のみが決定するものであり、当社が決定することは決してなく、ビザが保証されることもありません。",
+      "投資または移民に関する決定を行う前に、お客様ご自身の米国認可の移民弁護士、ならびに有資格の税務および財務アドバイザーに依頼し、独立したデューデリジェンスを実施してください。情報は「現状有姿」で提供され、不完全または古くなっている可能性があり、その正確性または完全性について当社は一切保証しません。収入、利益、成果、業績に関する数値はすべて例示にすぎず、将来の成果を保証するものではありません。個々の結果は異なります。",
+    ],
+    seeFull: {
+      before: "完全な開示事項については当社の",
+      link: "利用規約",
+      after: "をご覧ください。",
+    },
+  },
+  chat: {
+    greeting: "こんにちは！👋 Dylanです。本日はどのようなご用件でしょうか？",
+    techError:
+      "申し訳ありません、一時的に技術的な問題が発生しているようです 😅 WhatsAppをご利用いただくか、下からメッセージを残してください。",
+    bookCallWithDylan: "📅 Dylanとの通話を予約 →",
+    repliesInstantly: "通常すぐに返信します",
+    closeChat: "チャットを閉じる",
+    typing: "Dylanが入力中…",
+    messagePlaceholder: "Dylanにメッセージ…",
+    messageLabel: "Dylanにメッセージを送る",
+    send: "送信",
+    continueOnWhatsApp: "WhatsAppで続ける",
+    leaveMessage: "メッセージを残す",
+    namePlaceholder: "お名前 *",
+    emailPlaceholder: "メールアドレス *",
+    phonePlaceholder: "電話番号（任意）",
+    briefMessagePlaceholder: "簡単なメッセージ… *",
+    sendMessage: "メッセージを送信",
+    thanks: "ありがとうございます！Dylanより折り返しご連絡いたします。😊",
+    chatWithUs: "チャットで相談",
+    whatsappAbout: (message: string) => `Dylanさん、こんにちは！先ほど「${message}」についてチャットしていました。`,
+    whatsappDefault: "こんにちは！New Dawnのフランチャイズの機会に興味があります。",
+  },
+  layout: {
+    skipToContent: "本文へスキップ",
+    talkWithTeam: "チームに相談する",
+  },
+  discoveryCall: {
+    chooseTimeWithDylan: "Dylanとの日程を選ぶ",
+  },
+};
+
+export default ja;

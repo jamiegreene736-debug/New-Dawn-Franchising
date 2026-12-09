@@ -1,0 +1,37 @@
+import type { CountryNames } from "./en";
+
+const ko: CountryNames = {
+  Mexico: "멕시코",
+  Canada: "캐나다",
+  Colombia: "콜롬비아",
+  Argentina: "아르헨티나",
+  Brazil: "브라질",
+  Chile: "칠레",
+  Peru: "페루",
+  Venezuela: "베네수엘라",
+  Spain: "스페인",
+  Germany: "독일",
+  France: "프랑스",
+  "United Kingdom": "영국",
+  Italy: "이탈리아",
+  Portugal: "포르투갈",
+  Netherlands: "네덜란드",
+  Belgium: "벨기에",
+  Turkey: "튀르키예",
+  "South Korea": "대한민국",
+  Japan: "일본",
+  China: "중국",
+  India: "인도",
+  Pakistan: "파키스탄",
+  Australia: "호주",
+  "New Zealand": "뉴질랜드",
+  "South Africa": "남아프리카 공화국",
+  Nigeria: "나이지리아",
+  Kenya: "케냐",
+  UAE: "아랍에미리트",
+  "Saudi Arabia": "사우디아라비아",
+  Israel: "이스라엘",
+  Other: "기타",
+};
+
+export default ko;

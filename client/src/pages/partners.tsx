@@ -1,10 +1,6 @@
-import { useEffect } from "react";
+import { Link } from "wouter";
 import { ArrowRight } from "lucide-react";
-import {
-  BROKER_PAGE_TITLE,
-  BROKER_PAGE_DESCRIPTION,
-  BROKER_EMAIL_URL,
-} from "@shared/partner-homepage";
+import { BROKER_EMAIL_URL } from "@shared/partner-homepage";
 import { DiscoveryCallLink } from "@/components/franchise/discovery-call-link";
 import {
   CHECK,
@@ -12,84 +8,17 @@ import {
   useStepsLine,
 } from "@/components/franchise/home-sections";
 import { trackEvent } from "@/lib/analytics";
-
-function usePartnersSeo() {
-  useEffect(() => {
-    const prevTitle = document.title;
-    document.title = BROKER_PAGE_TITLE;
-
-    const setMeta = (
-      selector: string,
-      attr: "name" | "property",
-      key: string,
-      content: string,
-    ) => {
-      let el = document.head.querySelector<HTMLMetaElement>(selector);
-      const created = !el;
-      const previous = el?.getAttribute("content") ?? null;
-      if (!el) {
-        el = document.createElement("meta");
-        el.setAttribute(attr, key);
-        document.head.appendChild(el);
-      }
-      el.setAttribute("content", content);
-      return () => {
-        if (created) el?.remove();
-        else if (previous !== null) el?.setAttribute("content", previous);
-      };
-    };
-
-    const cleanups = [
-      setMeta(
-        'meta[name="description"]',
-        "name",
-        "description",
-        BROKER_PAGE_DESCRIPTION,
-      ),
-      setMeta(
-        'meta[property="og:title"]',
-        "property",
-        "og:title",
-        BROKER_PAGE_TITLE,
-      ),
-      setMeta(
-        'meta[property="og:description"]',
-        "property",
-        "og:description",
-        BROKER_PAGE_DESCRIPTION,
-      ),
-    ];
-
-    let canonical = document.head.querySelector<HTMLLinkElement>(
-      'link[rel="canonical"]',
-    );
-    const createdCanonical = !canonical;
-    const prevCanonical = canonical?.getAttribute("href") ?? null;
-    if (!canonical) {
-      canonical = document.createElement("link");
-      canonical.setAttribute("rel", "canonical");
-      document.head.appendChild(canonical);
-    }
-    canonical.setAttribute(
-      "href",
-      "https://www.newdawnfranchising.com/partners",
-    );
-
-    return () => {
-      document.title = prevTitle;
-      cleanups.forEach((fn) => fn());
-      if (createdCanonical) canonical?.remove();
-      else if (prevCanonical !== null)
-        canonical?.setAttribute("href", prevCanonical);
-    };
-  }, []);
-}
+import { useCopy, useLocalizePath, usePageMeta } from "@/i18n";
+import { partnersCopy } from "@/i18n/pages/partners";
+import partnersMeta from "@/i18n/pages/partners/meta";
 
 const INLINE_LINK =
   "text-[color:var(--nd-ink)] underline decoration-[color:var(--nd-ink-50)] underline-offset-4 hover:decoration-[color:var(--nd-ink)]";
 
 export default function PartnersPage() {
-  usePartnersSeo();
+  const t = useCopy(partnersCopy);
+  usePageMeta(partnersMeta);
+  const localizePath = useLocalizePath();
   const { flowRef, progressRef, line } = useStepsLine();
   return (
     <div data-testid="page-partners" className="franchise-site">
@@ -99,16 +28,13 @@ export default function PartnersPage() {
       >
         <div className="nd-container">
           <div className="nd-center max-w-[800px]">
-            <p className="nd-eyebrow">FOR BROKERS</p>
+            <p className="nd-eyebrow">{t.hero.eyebrow}</p>
             <h1 data-testid="partners-title" className="nd-display">
-              Refer clients who need{" "}
-              <span className="nd-soft">an E-2 business.</span>
+              {t.hero.titleLead}{" "}
+              <span className="nd-soft">{t.hero.titleSoft}</span>
             </h1>
             <p data-testid="partners-subtitle" className="nd-lead">
-              Some buyers need a visa as much as they need a business.
-              Introduce them to our property management franchise and we take
-              it from there. We pay participating brokers a referral fee under
-              a written agreement.
+              {t.hero.subtitle}
             </p>
             <div className="nd-actions mt-3 justify-center">
               <a
@@ -122,19 +48,20 @@ export default function PartnersPage() {
                   })
                 }
               >
-                Request referral terms
+                {t.hero.requestTerms}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </a>
               <a className="nd-btn nd-btn-ghost" href="#broker-conversation">
-                Talk to Dylan first
+                {t.hero.talkFirst}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </a>
             </div>
             <p className="nd-fine mt-1 text-[13.5px]">
-              Already a partner?{" "}
-              <a className={INLINE_LINK} href="/brokers">
-                Open the broker portal
-              </a>
+              {t.hero.alreadyPartner}{" "}
+              {/* The broker portal is English-only: "~" keeps it at /brokers inside /es. */}
+              <Link className={INLINE_LINK} href="~/brokers">
+                {t.hero.portalLink}
+              </Link>
             </p>
           </div>
         </div>
@@ -146,35 +73,19 @@ export default function PartnersPage() {
       >
         <div className="nd-container">
           <div className="nd-center">
-            <div className="nd-eyebrow">THE FRANCHISE</div>
+            <div className="nd-eyebrow">{t.offer.eyebrow}</div>
             <h2 id="broker-offer-title" className="nd-title">
-              What your client{" "}
-              <span className="nd-soft">is buying.</span>
+              {t.offer.titleLead}{" "}
+              <span className="nd-soft">{t.offer.titleSoft}</span>
             </h2>
           </div>
           <div className="buyer-benefits nd-bento nd-bento-3 section-content">
-            <article className="nd-card">
-              <h3>A property management business.</h3>
-              <p>
-                It is built around recurring monthly management fees. The FDD
-                sets out the full investment, fees and obligations.
-              </p>
-            </article>
-            <article className="nd-card">
-              <h3>They own it. A local team runs the day-to-day.</h3>
-              <p>
-                Your client owns the business and controls its key decisions.
-                Our team handles the day-to-day from an office we provide.
-              </p>
-            </article>
-            <article className="nd-card">
-              <h3>Funds in escrow. Full refund if not approved.</h3>
-              <p>
-                All franchise investment funds are held in escrow. If the E-2
-                visa is not approved, they are refunded in full under the
-                written escrow agreement.
-              </p>
-            </article>
+            {t.offer.cards.map((card, i) => (
+              <article className="nd-card" key={i}>
+                <h3>{card.title}</h3>
+                <p>{card.body}</p>
+              </article>
+            ))}
           </div>
         </div>
       </section>
@@ -182,25 +93,20 @@ export default function PartnersPage() {
       <section className="nd-section pt-0" aria-labelledby="broker-fit-title">
         <div className="nd-container grid gap-x-12 gap-y-8 min-[900px]:grid-cols-2">
           <div className="grid content-start justify-items-start gap-4">
-            <div className="nd-eyebrow">THE CLIENT</div>
+            <div className="nd-eyebrow">{t.fit.eyebrow}</div>
             <h2 id="broker-fit-title" className="nd-title">
-              Who to refer.
+              {t.fit.title}
             </h2>
           </div>
           <div>
             <ul className="broker-fit">
-              <li>{CHECK} A citizen of an E-2 treaty country</li>
-              <li>{CHECK} Has funds to invest and wants to own a U.S. business</li>
-              <li>{CHECK} Does not have a business lined up yet</li>
-              <li>
-                {CHECK} Wants to direct the business, with a team for the
-                day-to-day
-              </li>
+              {t.fit.items.map((item) => (
+                <li key={item}>
+                  {CHECK} {item}
+                </li>
+              ))}
             </ul>
-            <p className="nd-fine mt-5">
-              Whether a client is eligible for an E-2 visa is for their own
-              immigration attorney to assess, not you or us.
-            </p>
+            <p className="nd-fine mt-5">{t.fit.fine}</p>
           </div>
         </div>
       </section>
@@ -208,9 +114,10 @@ export default function PartnersPage() {
       <section className="nd-section-alt" aria-labelledby="broker-process-title">
         <div className="nd-container">
           <div className="nd-center">
-            <div className="nd-eyebrow">HOW A REFERRAL WORKS</div>
+            <div className="nd-eyebrow">{t.process.eyebrow}</div>
             <h2 id="broker-process-title" className="nd-title">
-              Three steps, <span className="nd-soft">in this order.</span>
+              {t.process.titleLead}{" "}
+              <span className="nd-soft">{t.process.titleSoft}</span>
             </h2>
           </div>
           <div className="how-flow section-content" ref={flowRef}>
@@ -218,26 +125,24 @@ export default function PartnersPage() {
             <ol className="how-steps">
               <li>
                 <span className="nd-step-tag" data-step-pill>
-                  <span>01</span> Terms
+                  <span>01</span> {t.process.terms.tag}
                 </span>
                 <div className="how-copy">
-                  <h3>Get the agreement first.</h3>
-                  <p>
-                    Email us and we send the written referral agreement before
-                    you introduce anyone.
-                  </p>
+                  <h3>{t.process.terms.title}</h3>
+                  <p>{t.process.terms.body}</p>
                   <div className="how-well">
                     <div className="how-well-card">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="how-well-name">Referral agreement</p>
-                        <span className="nd-chip">In writing</span>
+                        <p className="how-well-name">{t.process.terms.cardName}</p>
+                        <span className="nd-chip">{t.process.terms.chip}</span>
                       </div>
-                      <p className="how-well-label">What it sets out</p>
+                      <p className="how-well-label">{t.process.terms.checksLabel}</p>
                       <ul className="how-well-checks">
-                        <li>{CHECK} Who is eligible</li>
-                        <li>{CHECK} How the fee is calculated</li>
-                        <li>{CHECK} Payment conditions</li>
-                        <li>{CHECK} Timing</li>
+                        {t.process.terms.checks.map((check) => (
+                          <li key={check}>
+                            {CHECK} {check}
+                          </li>
+                        ))}
                       </ul>
                     </div>
                   </div>
@@ -245,41 +150,27 @@ export default function PartnersPage() {
               </li>
               <li>
                 <span className="nd-step-tag" data-step-pill>
-                  <span>02</span> Disclosure
+                  <span>02</span> {t.process.disclosure.tag}
                 </span>
                 <div className="how-copy">
-                  <h3>Tell your client you are paid.</h3>
-                  <p>
-                    Before you introduce a client, explain that New Dawn may
-                    pay you and how your compensation is calculated. Answer
-                    their questions about it accurately.
-                  </p>
+                  <h3>{t.process.disclosure.title}</h3>
+                  <p>{t.process.disclosure.body}</p>
                   <div className="how-well">
                     <div className="how-well-card">
-                      <p className="how-well-label">Something like</p>
-                      <p className="how-well-title">
-                        “If you buy this franchise, New Dawn may pay my firm a
-                        referral fee.”
-                      </p>
-                      <p className="how-well-note">
-                        Then say how it is calculated and what conditions
-                        apply.
-                      </p>
+                      <p className="how-well-label">{t.process.disclosure.exampleLabel}</p>
+                      <p className="how-well-title">{t.process.disclosure.example}</p>
+                      <p className="how-well-note">{t.process.disclosure.exampleNote}</p>
                     </div>
                   </div>
                 </div>
               </li>
               <li>
                 <span className="nd-step-tag" data-step-pill>
-                  <span>03</span> Introduction
+                  <span>03</span> {t.process.introduction.tag}
                 </span>
                 <div className="how-copy">
-                  <h3>Introduce them, with their permission.</h3>
-                  <p>
-                    Ask before you share their details. New Dawn handles the
-                    franchise conversation, and the client’s independently
-                    retained attorney handles legal advice.
-                  </p>
+                  <h3>{t.process.introduction.title}</h3>
+                  <p>{t.process.introduction.body}</p>
                   <div className="how-well">
                     <div className="how-well-card">
                       <div className="flex items-center gap-3">
@@ -294,15 +185,15 @@ export default function PartnersPage() {
                         <div>
                           <p className="how-well-name">Dylan Delaney</p>
                           <p className="how-well-note">
-                            Director of Franchise Development
+                            {t.process.introduction.dylanRole}
                           </p>
                         </div>
                       </div>
                       <p className="how-well-title">
-                        Discovery call · 30 minutes
+                        {t.process.introduction.callTitle}
                       </p>
                       <p className="how-well-note">
-                        You are welcome to join, if your client agrees.
+                        {t.process.introduction.callNote}
                       </p>
                     </div>
                   </div>
@@ -311,9 +202,7 @@ export default function PartnersPage() {
             </ol>
           </div>
           <p className="nd-fine mx-auto mt-[clamp(36px,5vw,64px)] max-w-[72ch] text-center">
-            The written agreement and applicable law govern eligibility,
-            commission basis, rate, payment conditions and timing. An
-            introduction alone does not earn a fee.
+            {t.process.fine}
           </p>
         </div>
       </section>
@@ -326,24 +215,18 @@ export default function PartnersPage() {
         <div className="nd-container">
           <div className="nd-card grid items-center gap-8 p-[clamp(24px,4vw,56px)] min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] min-[900px]:gap-14">
             <div className="grid justify-items-start gap-[18px]">
-              <div className="nd-eyebrow">GET STARTED</div>
+              <div className="nd-eyebrow">{t.call.eyebrow}</div>
               <h2 id="broker-call-title" className="nd-title">
-                Talk to Dylan{" "}
-                <span className="nd-soft">before you refer anyone.</span>
+                {t.call.titleLead}{" "}
+                <span className="nd-soft">{t.call.titleSoft}</span>
               </h2>
-              <p className="nd-body">
-                Thirty minutes to go through the franchise and the referral
-                agreement, and to ask whatever you need to.
-              </p>
+              <p className="nd-body">{t.call.body}</p>
               <ul className="nd-check-list">
-                <li>How the franchise works and which clients it suits</li>
-                <li>The referral agreement and how fees are calculated</li>
-                <li>Which territories are open</li>
+                {t.call.checks.map((check) => (
+                  <li key={check}>{check}</li>
+                ))}
               </ul>
-              <p className="nd-fine">
-                Please leave confidential client information out of your first
-                message.
-              </p>
+              <p className="nd-fine">{t.call.fine}</p>
             </div>
             <div className="nd-panel call-card grid justify-items-start gap-4 rounded-[20px] p-[clamp(22px,2.6vw,32px)]">
               <div className="flex items-center gap-3">
@@ -360,27 +243,27 @@ export default function PartnersPage() {
                     Dylan Delaney
                   </strong>
                   <span className="block text-[13px] text-[color:var(--nd-ink-70)]">
-                    Director of Franchise Development
+                    {t.call.dylanRole}
                   </span>
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <span className="nd-chip">Broker call</span>
-                <span className="nd-chip">30 minutes</span>
+                <span className="nd-chip">{t.call.callChip}</span>
+                <span className="nd-chip">{t.call.durationChip}</span>
               </div>
-              <p className="nd-body">
-                Choose a time on Dylan’s calendar. Bring your questions.
-              </p>
-              <DiscoveryCallLink placement="broker" label="Book a broker call" />
-              <small className="nd-fine">Opens Calendly to select a time.</small>
+              <p className="nd-body">{t.call.callBody}</p>
+              <DiscoveryCallLink placement="broker" label={t.call.bookLabel} />
+              <small className="nd-fine">{t.call.calendlyNote}</small>
             </div>
           </div>
           <p className="nd-fine mt-6 text-center text-[13.5px]">
-            Immigration attorney?{" "}
-            <a className={INLINE_LINK} href="/#attorneys">
-              Explore attorney collaboration
+            {t.attorneyNote.before}
+            {/* A plain anchor, as in the site header: the router ignores a hash, so a
+                <Link> would not scroll. localizePath("/") keeps the visitor's language. */}
+            <a className={INLINE_LINK} href={`${localizePath("/")}#attorneys`}>
+              {t.attorneyNote.link}
             </a>
-            . That pathway does not offer referral compensation.
+            {t.attorneyNote.after}
           </p>
         </div>
       </section>
@@ -388,15 +271,7 @@ export default function PartnersPage() {
       <section data-testid="section-partners-disclaimer">
         <div className="nd-container pb-16">
           <hr className="nd-divider" />
-          <p className="nd-fine mt-6 max-w-[96ch]">
-            New Dawn Franchising LLC is a franchisor, not a law firm. This page
-            describes a broker relationship and is not an offer to sell a
-            franchise. Franchise offers are made through the applicable
-            Franchise Disclosure Document and subject to applicable law. No visa
-            or financial outcome is guaranteed. Clients should review the full
-            investment, any referral-related charges and separate professional
-            fees in their written documents with their advisers.
-          </p>
+          <p className="nd-fine mt-6 max-w-[96ch]">{t.disclaimer}</p>
         </div>
       </section>
     </div>

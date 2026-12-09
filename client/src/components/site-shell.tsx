@@ -2,11 +2,13 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useRoute } from "wouter";
 import { Check, ChevronDown, Globe, Loader2, Mail, MapPin, Menu, Phone, Send, X } from "lucide-react";
-import { LanguageSwitcher, LOCALES, currentLocale } from "@/components/language-switcher";
+import { LanguageSwitcher, useLocaleSwitchHref } from "@/components/language-switcher";
 import { FranchiseLayout } from "@/components/franchise/franchise-layout";
 import { DISCOVERY_CALL_URL } from "@/components/franchise/discovery-call-link";
 import { trackEvent } from "@/lib/analytics";
 import { BrandLogo } from "@/components/brand-logo";
+import { LOCALES, localeInfo, useCopy, useLocale, useLocalizePath } from "@/i18n";
+import { shellCopy, type NavGroupKey, type NavLinkId, type NavSectionKey, type ShellCopy } from "@/i18n/shell";
 import mark from "@/assets/images/nhf-mark.png";
 
 const COMPANY = {
@@ -20,206 +22,8 @@ const COMPANY = {
   facebook: "https://www.facebook.com/profile.php?id=61588637044169",
 };
 
-// ─── Footer legal disclaimer ──────────────────────────────────────────────────
-// Surfaced on every page (consistent with the fuller Terms & Conditions §1–§2).
-// Covers: (1) franchise / FTC Franchise Rule "not an offer" + FDD + registration
-// states; (2) not a law firm / no legal, immigration, tax or financial advice +
-// E-2 visa never guaranteed (decided solely by DOS & USCIS); (3) consult your own
-// attorneys/advisors, no warranty, earnings are illustrative only.
-const LEGAL_DISCLAIMER = {
-  lead: "This website is for general information only — it is not an offer to sell a franchise, and it is not legal, immigration, tax, or financial advice.",
-  paragraphs: [
-    "The information on this site is provided for general informational and educational purposes only and is not an offer to sell, or a solicitation of an offer to buy, a franchise. A franchise is offered and sold only through a Franchise Disclosure Document (FDD) that complies with the FTC Franchise Rule (16 CFR Part 436) and applicable state franchise laws. Certain states regulate the offer and sale of franchises and require registration or filing; New Dawn Franchising will offer or sell a franchise only in states where we are registered or exempt, and only after we have met applicable pre-sale registration, filing, and disclosure requirements and delivered the FDD as required by law.",
-    "New Dawn Franchising LLC is a franchisor, not a law firm. Nothing on this site is legal, immigration, tax, or financial advice, and no attorney-client or other professional relationship is created by using the site or contacting us. We do not provide immigration services and do not form your legal entity — your own attorney does. E-2 treaty investor visa information is general and educational only; immigration laws and qualifying treaty countries change over time. E-2 eligibility and approval are determined solely by the U.S. government (Department of State consular officers, and USCIS for change or extension of status), never by us, and a visa is never guaranteed.",
-    "Before making any investment or visa-related decision, you should retain your own licensed U.S. immigration attorney and qualified tax and financial advisors, and conduct your own independent due diligence. Information is provided “as is,” may be incomplete or out of date, and we make no warranty as to its accuracy or completeness. Any income, earnings, results, or performance figures are illustrative only and are not guarantees of future results; individual outcomes vary.",
-  ],
-};
-
-// ─── Localized footer / newsletter copy ───────────────────────────────────────
-// The footer lives in the shared shell, so it must follow the active locale
-// (e.g. the /es page). Spanish is a first-pass draft — the legal disclaimer in
-// particular should get a native-speaker & legal review before being relied on.
-const FOOTER_I18N = {
-  en: {
-    stayUpdated: "Stay updated",
-    newsletterDesc:
-      "Get the latest franchise news, E-2 visa updates, and industry insights delivered to your inbox.",
-    newsletterPlaceholder: "Enter your email",
-    subscribe: "Subscribe",
-    newsletterSuccess: "You're signed up! We'll keep you updated with the latest news.",
-    legalHeading: "Legal Disclaimer",
-    readFullDisclaimer: "Read the full disclaimer",
-    hideFullDisclaimer: "Hide the full disclaimer",
-    disclaimerLead: LEGAL_DISCLAIMER.lead,
-    disclaimerParagraphs: LEGAL_DISCLAIMER.paragraphs as readonly string[],
-    seeFullPrefix: "See our full ",
-    seeFullSuffix: " for complete disclosures.",
-    termsLabel: "Terms & Conditions",
-    rightsReserved: "All rights reserved.",
-    privacy: "Privacy Policy",
-    terms: "Terms & Conditions",
-    legal: "Legal & Disclaimers",
-  },
-  es: {
-    stayUpdated: "Manténgase informado",
-    newsletterDesc:
-      "Reciba las últimas noticias sobre franquicias, novedades de la visa E-2 e información del sector directamente en su correo.",
-    newsletterPlaceholder: "Ingrese su correo electrónico",
-    subscribe: "Suscribirse",
-    newsletterSuccess: "¡Listo! Le mantendremos informado con las últimas noticias.",
-    legalHeading: "Aviso legal",
-    readFullDisclaimer: "Leer el aviso legal completo",
-    hideFullDisclaimer: "Ocultar el aviso legal completo",
-    disclaimerLead:
-      "Este sitio web es solo de carácter informativo general — no es una oferta para vender una franquicia ni constituye asesoría legal, migratoria, fiscal o financiera.",
-    disclaimerParagraphs: [
-      "La información de este sitio se proporciona únicamente con fines informativos y educativos de carácter general y no es una oferta para vender, ni una solicitud de oferta para comprar, una franquicia. Una franquicia se ofrece y se vende solo mediante un Documento de Divulgación de la Franquicia (FDD) que cumple con la Regla de Franquicias de la FTC (16 CFR Parte 436) y las leyes estatales de franquicias aplicables. Algunos estados regulan la oferta y venta de franquicias y exigen registro o presentación; New Dawn Franchising ofrecerá o venderá una franquicia solo en los estados donde estemos registrados o exentos, y únicamente después de cumplir los requisitos de registro, presentación y divulgación previos a la venta y de entregar el FDD según lo exige la ley.",
-      "New Dawn Franchising LLC es un franquiciante, no un bufete de abogados. Nada en este sitio constituye asesoría legal, migratoria, fiscal o financiera, y el uso del sitio o el contacto con nosotros no crea ninguna relación abogado-cliente ni profesional. No prestamos servicios migratorios ni constituimos su entidad legal — eso lo hace su propio abogado. La información sobre la visa de inversionista por tratado E-2 es general y educativa; las leyes migratorias y los países con tratado cambian con el tiempo. La elegibilidad y aprobación de la visa E-2 las determina únicamente el gobierno de EE. UU. (los oficiales consulares del Departamento de Estado y USCIS para cambio o extensión de estatus), nunca nosotros, y una visa nunca está garantizada.",
-      "Antes de tomar cualquier decisión de inversión o migratoria, debe contratar a su propio abogado de inmigración con licencia en EE. UU. y a asesores fiscales y financieros calificados, y realizar su propia diligencia debida independiente. La información se proporciona «tal cual», puede estar incompleta o desactualizada, y no ofrecemos ninguna garantía sobre su exactitud o integridad. Cualquier cifra de ingresos, ganancias, resultados o desempeño es solo ilustrativa y no constituye una garantía de resultados futuros; los resultados individuales varían.",
-    ] as readonly string[],
-    seeFullPrefix: "Consulte nuestros ",
-    seeFullSuffix: " completos para ver todas las divulgaciones.",
-    termsLabel: "Términos y Condiciones",
-    rightsReserved: "Todos los derechos reservados.",
-    privacy: "Política de Privacidad",
-    terms: "Términos y Condiciones",
-    legal: "Aviso Legal",
-  },
-  fr: {
-    stayUpdated: "Restez informé",
-    newsletterDesc:
-      "Recevez les dernières actualités sur les franchises, les nouveautés du visa E-2 et des analyses du secteur directement dans votre boîte mail.",
-    newsletterPlaceholder: "Saisissez votre adresse e-mail",
-    subscribe: "S'abonner",
-    newsletterSuccess: "Vous êtes inscrit ! Nous vous tiendrons informé des dernières actualités.",
-    legalHeading: "Mentions légales",
-    readFullDisclaimer: "Lire les mentions légales complètes",
-    hideFullDisclaimer: "Masquer les mentions légales complètes",
-    disclaimerLead:
-      "Ce site web est fourni à titre d'information générale uniquement — il ne s'agit pas d'une offre de vente d'une franchise, ni d'un conseil juridique, d'immigration, fiscal ou financier.",
-    disclaimerParagraphs: [
-      "Les informations de ce site sont fournies uniquement à des fins d'information et d'éducation générales et ne constituent pas une offre de vente, ni une sollicitation d'offre d'achat, d'une franchise. Une franchise est proposée et vendue uniquement au moyen d'un Document d'information sur la franchise (FDD) conforme à la règle de la FTC sur les franchises (16 CFR partie 436) et aux lois étatiques applicables. Certains États réglementent l'offre et la vente de franchises et exigent un enregistrement ou un dépôt ; New Dawn Franchising n'offrira ou ne vendra une franchise que dans les États où nous sommes enregistrés ou exemptés, et seulement après avoir satisfait aux exigences applicables d'enregistrement, de dépôt et d'information préalables à la vente et remis le FDD comme l'exige la loi.",
-      "New Dawn Franchising LLC est un franchiseur, et non un cabinet d'avocats. Rien sur ce site ne constitue un conseil juridique, d'immigration, fiscal ou financier, et aucune relation avocat-client ou professionnelle n'est créée par l'utilisation du site ou la prise de contact avec nous. Nous ne fournissons pas de services d'immigration et ne constituons pas votre entité juridique — c'est votre propre avocat qui le fait. Les informations sur le visa d'investisseur par traité E-2 sont générales et éducatives ; les lois sur l'immigration et les pays signataires de traités évoluent avec le temps. L'admissibilité et l'approbation du visa E-2 relèvent uniquement du gouvernement des États-Unis (les agents consulaires du Département d'État, et l'USCIS pour le changement ou la prolongation de statut), jamais de nous, et un visa n'est jamais garanti.",
-      "Avant de prendre toute décision d'investissement ou liée à l'immigration, vous devez faire appel à votre propre avocat spécialisé en immigration aux États-Unis ainsi qu'à des conseillers fiscaux et financiers qualifiés, et mener votre propre diligence raisonnable indépendante. Les informations sont fournies « en l'état », peuvent être incomplètes ou obsolètes, et nous n'offrons aucune garantie quant à leur exactitude ou leur exhaustivité. Tout chiffre de revenus, de gains, de résultats ou de performance est fourni à titre indicatif uniquement et ne constitue pas une garantie de résultats futurs ; les résultats individuels varient.",
-    ] as readonly string[],
-    seeFullPrefix: "Consultez nos ",
-    seeFullSuffix: " complètes pour l'ensemble des informations légales.",
-    termsLabel: "Conditions générales",
-    rightsReserved: "Tous droits réservés.",
-    privacy: "Politique de confidentialité",
-    terms: "Conditions générales",
-    legal: "Mentions légales",
-  },
-  zh: {
-    stayUpdated: "保持关注",
-    newsletterDesc:
-      "在您的邮箱中获取最新的特许经营新闻、E-2 签证动态和行业洞见。",
-    newsletterPlaceholder: "输入您的电子邮箱",
-    subscribe: "订阅",
-    newsletterSuccess: "订阅成功！我们会向您推送最新消息。",
-    legalHeading: "法律声明",
-    readFullDisclaimer: "阅读完整法律声明",
-    hideFullDisclaimer: "收起完整法律声明",
-    disclaimerLead:
-      "本网站仅供一般参考之用 —— 它并非出售特许经营的要约，也不构成法律、移民、税务或财务建议。",
-    disclaimerParagraphs: [
-      "本网站信息仅供一般参考和教育之用，并非出售特许经营的要约，也不构成购买特许经营要约的招揽。特许经营仅通过符合美国联邦贸易委员会（FTC）特许经营规则（16 CFR 第 436 部分）及适用各州特许经营法律的《特许经营披露文件》（FDD）提供和出售。某些州对特许经营的提供和销售进行监管，并要求注册或备案；New Dawn Franchising 仅在我们已注册或获豁免的州提供或出售特许经营，并且只有在满足适用的销售前注册、备案和披露要求并依法交付 FDD 之后。",
-      "New Dawn Franchising LLC 是特许经营商，而非律师事务所。本网站上的任何内容均不构成法律、移民、税务或财务建议，使用本网站或与我们联系不会建立任何律师-客户关系或其他专业关系。我们不提供移民服务，也不为您设立法律实体 —— 这由您自己的律师完成。E-2 条约投资者签证信息仅为一般性和教育性内容；移民法律和符合条约的国家会随时间变化。E-2 签证的资格和批准完全由美国政府决定（美国国务院领事官员，以及负责身份变更或延期的 USCIS），绝非由我们决定，且签证从不保证。",
-      "在做出任何投资或与移民相关的决定之前，您应聘请您自己持有美国执照的移民律师以及合格的税务和财务顾问，并自行进行独立的尽职调查。信息按其现状提供，可能不完整或已过时，我们不对其准确性或完整性作出任何保证。任何收入、收益、结果或业绩数字均仅为示例，并不保证未来结果；个人结果各不相同。",
-    ] as readonly string[],
-    seeFullPrefix: "完整披露请参阅我们的",
-    seeFullSuffix: "。",
-    termsLabel: "条款与条件",
-    rightsReserved: "保留所有权利。",
-    privacy: "隐私政策",
-    terms: "条款与条件",
-    legal: "法律与免责声明",
-  },
-  ja: {
-    stayUpdated: "最新情報を受け取る",
-    newsletterDesc:
-      "最新のフランチャイズ情報、E-2ビザの最新動向、業界インサイトをメールでお届けします。",
-    newsletterPlaceholder: "メールアドレスを入力",
-    subscribe: "登録",
-    newsletterSuccess: "登録が完了しました！最新情報をお届けします。",
-    legalHeading: "法的免責事項",
-    readFullDisclaimer: "免責事項の全文を読む",
-    hideFullDisclaimer: "免責事項の全文を閉じる",
-    disclaimerLead:
-      "本ウェブサイトは一般的な情報提供のみを目的としており、フランチャイズの販売の申し出ではなく、法律・移民・税務・財務に関する助言でもありません。",
-    disclaimerParagraphs: [
-      "本サイトの情報は一般的な情報提供および教育目的でのみ提供されており、フランチャイズの販売の申し出、または購入の申し込みの勧誘ではありません。フランチャイズは、米国連邦取引委員会（FTC）のフランチャイズ規則（16 CFR 第436部）および適用される州のフランチャイズ法に準拠したフランチャイズ開示書類（FDD）を通じてのみ提供・販売されます。一部の州ではフランチャイズの提供および販売が規制されており、登録または届出が義務付けられています。New Dawn Franchising は、当社が登録済みまたは免除されている州においてのみ、かつ適用される販売前の登録・届出・開示要件を満たし、法律で定められたとおりに FDD を交付した後にのみ、フランチャイズを提供または販売します。",
-      "New Dawn Franchising LLC はフランチャイザーであり、法律事務所ではありません。本サイトのいかなる内容も法律・移民・税務・財務に関する助言を構成するものではなく、本サイトの利用または当社への連絡によって弁護士・依頼者関係やその他の専門的関係が生じることはありません。当社は移民サービスを提供せず、お客様の法人設立も行いません——それはお客様ご自身の弁護士が行います。E-2条約投資家ビザに関する情報は一般的かつ教育的なものです。移民法および条約締約国は時とともに変化します。E-2ビザの適格性と承認は米国政府（国務省の領事官、および在留資格の変更・延長については USCIS）のみが決定するものであり、当社が決定することは決してなく、ビザが保証されることもありません。",
-      "投資または移民に関する決定を行う前に、お客様ご自身の米国認可の移民弁護士、ならびに有資格の税務および財務アドバイザーに依頼し、独立したデューデリジェンスを実施してください。情報は「現状有姿」で提供され、不完全または古くなっている可能性があり、その正確性または完全性について当社は一切保証しません。収入、利益、成果、業績に関する数値はすべて例示にすぎず、将来の成果を保証するものではありません。個々の結果は異なります。",
-    ] as readonly string[],
-    seeFullPrefix: "完全な開示事項については当社の",
-    seeFullSuffix: "をご覧ください。",
-    termsLabel: "利用規約",
-    rightsReserved: "無断複写・転載を禁じます。",
-    privacy: "プライバシーポリシー",
-    terms: "利用規約",
-    legal: "法的事項・免責事項",
-  },
-  ko: {
-    stayUpdated: "최신 소식 받기",
-    newsletterDesc:
-      "최신 프랜차이즈 소식, E-2 비자 업데이트, 업계 인사이트를 이메일로 받아보세요.",
-    newsletterPlaceholder: "이메일 주소를 입력하세요",
-    subscribe: "구독",
-    newsletterSuccess: "구독이 완료되었습니다! 최신 소식을 전해 드리겠습니다.",
-    legalHeading: "법적 고지",
-    readFullDisclaimer: "법적 고지 전문 보기",
-    hideFullDisclaimer: "법적 고지 전문 접기",
-    disclaimerLead:
-      "본 웹사이트는 일반적인 정보 제공만을 목적으로 하며, 프랜차이즈 판매 제안이 아니며 법률·이민·세무·재무 자문도 아닙니다.",
-    disclaimerParagraphs: [
-      "본 사이트의 정보는 일반적인 정보 제공 및 교육 목적으로만 제공되며, 프랜차이즈를 판매하기 위한 제안이나 구매 제안의 권유가 아닙니다. 프랜차이즈는 미국 연방거래위원회(FTC) 프랜차이즈 규칙(16 CFR Part 436) 및 적용 가능한 주 프랜차이즈 법률을 준수하는 프랜차이즈 공개 문서(FDD)를 통해서만 제공 및 판매됩니다. 일부 주는 프랜차이즈의 제공 및 판매를 규제하며 등록 또는 신고를 요구합니다. New Dawn Franchising은 당사가 등록되어 있거나 면제된 주에서만, 그리고 적용 가능한 판매 전 등록·신고·공개 요건을 충족하고 법률에 따라 FDD를 전달한 후에만 프랜차이즈를 제공하거나 판매합니다.",
-      "New Dawn Franchising LLC은 프랜차이즈 본사이며 법률 사무소가 아닙니다. 본 사이트의 어떠한 내용도 법률·이민·세무·재무 자문을 구성하지 않으며, 사이트 이용이나 당사와의 연락으로 변호사-의뢰인 관계 또는 기타 전문적 관계가 형성되지 않습니다. 당사는 이민 서비스를 제공하지 않으며 귀하의 법인을 설립하지 않습니다——이는 귀하 자신의 변호사가 수행합니다. E-2 조약 투자자 비자 정보는 일반적이고 교육적인 내용이며, 이민법과 조약 체결국은 시간이 지남에 따라 변경됩니다. E-2 비자의 자격과 승인은 오직 미국 정부(국무부 영사관, 신분 변경 또는 연장의 경우 USCIS)가 결정하며, 당사가 결정하지 않고, 비자는 결코 보장되지 않습니다.",
-      "투자 또는 이민 관련 결정을 내리기 전에 귀하 자신의 미국 면허 이민 변호사와 자격을 갖춘 세무 및 재무 고문을 선임하고 독립적인 실사를 수행해야 합니다. 정보는 '있는 그대로' 제공되며, 불완전하거나 오래되었을 수 있고, 당사는 그 정확성이나 완전성에 대해 어떠한 보증도 하지 않습니다. 모든 소득, 수익, 결과 또는 실적 수치는 예시일 뿐이며 미래 결과를 보장하지 않습니다. 개별 결과는 다를 수 있습니다.",
-    ] as readonly string[],
-    seeFullPrefix: "전체 공개 사항은 당사의 ",
-    seeFullSuffix: "을 참조하십시오.",
-    termsLabel: "이용약관",
-    rightsReserved: "모든 권리 보유.",
-    privacy: "개인정보 처리방침",
-    terms: "이용약관",
-    legal: "법적 고지 및 면책조항",
-  },
-  tr: {
-    stayUpdated: "Güncel kalın",
-    newsletterDesc:
-      "En son franchise haberlerini, E-2 vizesi güncellemelerini ve sektör analizlerini e-postanıza alın.",
-    newsletterPlaceholder: "E-posta adresinizi girin",
-    subscribe: "Abone ol",
-    newsletterSuccess: "Kaydınız alındı! Sizi en son haberlerle güncel tutacağız.",
-    legalHeading: "Yasal Uyarı",
-    readFullDisclaimer: "Yasal uyarının tamamını okuyun",
-    hideFullDisclaimer: "Yasal uyarının tamamını gizleyin",
-    disclaimerLead:
-      "Bu web sitesi yalnızca genel bilgilendirme amaçlıdır — bir franchise satış teklifi değildir ve hukuki, göçmenlik, vergi veya mali danışmanlık niteliği taşımaz.",
-    disclaimerParagraphs: [
-      "Bu sitedeki bilgiler yalnızca genel bilgilendirme ve eğitim amacıyla sağlanmaktadır ve bir franchise satışı teklifi ya da satın alma teklifi daveti değildir. Bir franchise yalnızca, FTC Franchise Kuralı'na (16 CFR Bölüm 436) ve geçerli eyalet franchise yasalarına uygun bir Franchise Açıklama Belgesi (FDD) aracılığıyla sunulur ve satılır. Bazı eyaletler franchise sunumunu ve satışını düzenler ve kayıt veya bildirim gerektirir; New Dawn Franchising, yalnızca kayıtlı veya muaf olduğumuz eyaletlerde ve yalnızca geçerli satış öncesi kayıt, bildirim ve açıklama gerekliliklerini karşıladıktan ve yasaların gerektirdiği şekilde FDD'yi teslim ettikten sonra bir franchise sunar veya satar.",
-      "New Dawn Franchising LLC bir franchise verendir, bir hukuk bürosu değildir. Bu sitedeki hiçbir şey hukuki, göçmenlik, vergi veya mali danışmanlık niteliği taşımaz ve sitenin kullanılması veya bizimle iletişime geçilmesi avukat-müvekkil ilişkisi ya da başka bir profesyonel ilişki oluşturmaz. Göçmenlik hizmetleri sunmuyoruz ve tüzel kişiliğinizi kurmuyoruz — bunu kendi avukatınız yapar. E-2 anlaşmalı yatırımcı vizesi bilgileri geneldir ve eğitim amaçlıdır; göçmenlik yasaları ve anlaşmalı ülkeler zamanla değişir. E-2 vizesi uygunluğu ve onayı yalnızca ABD hükümeti (Dışişleri Bakanlığı konsolosluk memurları ve statü değişikliği veya uzatması için USCIS) tarafından belirlenir, asla bizim tarafımızdan değil ve bir vize asla garanti edilmez.",
-      "Herhangi bir yatırım veya göçmenlikle ilgili karar vermeden önce, kendi ABD lisanslı göçmenlik avukatınıza ve nitelikli vergi ve mali danışmanlarınıza başvurmalı ve kendi bağımsız durum tespitinizi yapmalısınız. Bilgiler \"olduğu gibi\" sağlanır, eksik veya güncel olmayabilir ve doğruluğu veya eksiksizliği konusunda hiçbir garanti vermeyiz. Tüm gelir, kazanç, sonuç veya performans rakamları yalnızca örnektir ve gelecekteki sonuçların garantisi değildir; bireysel sonuçlar değişir.",
-    ] as readonly string[],
-    seeFullPrefix: "Tüm açıklamalar için ",
-    seeFullSuffix: " belgemize bakın.",
-    termsLabel: "Şartlar ve Koşullar",
-    rightsReserved: "Tüm hakları saklıdır.",
-    privacy: "Gizlilik Politikası",
-    terms: "Şartlar ve Koşullar",
-    legal: "Yasal Uyarılar",
-  },
-} as const;
-
-type FooterCopy = (typeof FOOTER_I18N)[keyof typeof FOOTER_I18N];
-
-function localeFromPath(path: string): keyof typeof FOOTER_I18N {
-  for (const code of ["es", "fr", "zh", "ja", "ko", "tr"] as const) {
-    if (path === `/${code}` || path.startsWith(`/${code}/`)) return code;
-  }
-  return "en";
-}
+// All shell text (nav labels, footer, the legal disclaimer, the chat widget) lives in
+// client/src/i18n/shell/, one file per locale, and follows the active locale.
 
 function FacebookIcon({ className }: { className?: string }) {
   return (
@@ -247,8 +51,6 @@ const MOBILE_ROW =
   "flex items-center border-b border-border py-3.5 text-[20px] leading-[1.25] tracking-[-0.012em] text-foreground transition-opacity hover:opacity-70";
 const FOOTER_LINK = "text-[14px] leading-snug text-foreground/70 transition-colors hover:text-foreground";
 
-const TAGLINE = "A new chapter. A business of your own.";
-
 function tone(active: boolean) {
   return active ? "font-medium text-foreground" : "text-foreground/70";
 }
@@ -259,73 +61,81 @@ function isCurrent(loc: string, href: string) {
 
 // Homepage section links ("/#attorneys") are plain anchors: the router ignores a change
 // of hash alone, so a router Link would not scroll when the visitor is already home.
+// Being plain anchors, they are not localized by the router, so the path before the hash
+// is localized here ("/#attorneys" -> "/es#attorneys").
 function NavHref({ href, ...props }: Omit<React.ComponentProps<"a">, "href"> & { href: string }) {
-  return href.includes("#") ? <a href={href} {...props} /> : <Link href={href} {...props} />;
+  const localize = useLocalizePath();
+  if (href.includes("#")) {
+    const [path, hash] = href.split("#");
+    return <a href={`${localize(path || "/")}#${hash}`} {...props} />;
+  }
+  return <Link href={href} {...props} />;
 }
 
-type NavItem = { href: string; label: string; id: string };
-type NavSection = { label: string; items: NavItem[] };
+// Labels come from shellCopy.menus, keyed by these ids (links) and keys (groups, sections).
+type NavItem = { href: string; id: NavLinkId };
+type NavSection = { key: NavSectionKey; items: NavItem[] };
 // `sections` are labelled blocks after the group's own links: a second column in the
 // desktop dropdown, further labelled lists in the drawer and their own footer column.
-type NavGroup = { label: string; id: string; items: NavItem[]; sections?: NavSection[] };
+type NavGroup = { key: NavGroupKey; id: string; items: NavItem[]; sections?: NavSection[] };
 type DesktopNavEntry = NavItem | NavGroup;
 
 // One source for the desktop nav, the mobile drawer and the footer columns, so a
 // destination added here shows up in all three. Ordered by the path a visitor takes
 // (the opportunity, then the E-2 context, then how to proceed).
-const OTHER_BUSINESSES_LINK: NavItem = { href: "/other-businesses", label: "Other businesses", id: "other-businesses" };
+const OTHER_BUSINESSES_LINK: NavItem = { href: "/other-businesses", id: "other-businesses" };
 
 // The franchise's business lines, then the services that support them.
 const BUSINESSES_SECTION: NavSection = {
-  label: "Businesses",
+  key: "businesses",
   items: [
-    { href: "/property-management", label: "Property management", id: "property-management" },
-    { href: "/insurance", label: "Insurance", id: "insurance" },
-    { href: "/telecom", label: "Telecom (VoIP)", id: "telecom" },
+    { href: "/property-management", id: "property-management" },
+    { href: "/insurance", id: "insurance" },
+    { href: "/telecom", id: "telecom" },
     OTHER_BUSINESSES_LINK,
   ],
 };
 
 const SERVICES_SECTION: NavSection = {
-  label: "Services",
+  key: "services",
   items: [
-    { href: "/marketing", label: "Marketing", id: "marketing" },
-    { href: "/real-estate", label: "Real estate", id: "real-estate" },
+    { href: "/marketing", id: "marketing" },
+    { href: "/real-estate", id: "real-estate" },
   ],
 };
 
 const FRANCHISE_GROUP: NavGroup = {
-  label: "Franchise", id: "franchise-group",
+  key: "franchise", id: "franchise-group",
   items: [
-    { href: "/e2-visa-franchise", label: "E-2 visa franchise", id: "e2-visa-franchise" },
-    { href: "/e2-fit", label: "Why E-2?", id: "e2" },
-    { href: "/e-2-visa-process", label: "E-2 visa process", id: "e2-process" },
-    { href: "/process", label: "Franchise process", id: "process" },
-    { href: "/territories", label: "Territories", id: "territories" },
+    { href: "/e2-visa-franchise", id: "e2-visa-franchise" },
+    { href: "/e2-fit", id: "e2" },
+    { href: "/e-2-visa-process", id: "e2-process" },
+    { href: "/process", id: "process" },
+    { href: "/territories", id: "territories" },
   ],
   sections: [BUSINESSES_SECTION, SERVICES_SECTION],
 };
 
 // Footer only: the header leads with the broker referral and the discovery call instead.
-const REQUEST_FDD_LINK: NavItem = { href: "/request-fdd", label: "Request FDD", id: "request-fdd" };
+const REQUEST_FDD_LINK: NavItem = { href: "/request-fdd", id: "request-fdd" };
 
 const ABOUT_GROUP: NavGroup = {
-  label: "About", id: "about-group",
+  key: "about", id: "about-group",
   items: [
-    { href: "/about", label: "About us", id: "about" },
-    { href: "/team", label: "Meet the team", id: "team" },
-    { href: "/why-new-dawn", label: "What makes us different", id: "why-new-dawn" },
-    { href: "/blog", label: "Blog", id: "blog" },
-    { href: "/contact", label: "Contact", id: "contact" },
+    { href: "/about", id: "about" },
+    { href: "/team", id: "team" },
+    { href: "/why-new-dawn", id: "why-new-dawn" },
+    { href: "/blog", id: "blog" },
+    { href: "/contact", id: "contact" },
   ],
 };
 
-const PARTNERS_LINK: NavItem = { href: "/partners", label: "For brokers", id: "partners" };
+const PARTNERS_LINK: NavItem = { href: "/partners", id: "partners" };
 // One sign-in page for staff, brokers and franchisees; it sends each to their portal.
-const LOGIN_LINK: NavItem = { href: "/login", label: "Log in", id: "login" };
+const LOGIN_LINK: NavItem = { href: "/login", id: "login" };
 // The attorney section lives on the homepage; see NavHref for why it is a plain anchor.
-const ATTORNEYS_LINK: NavItem = { href: "/#attorneys", label: "For attorneys", id: "attorneys" };
-const QUIZ_LINK: NavItem = { href: "/quiz", label: "Quiz", id: "quiz" };
+const ATTORNEYS_LINK: NavItem = { href: "/#attorneys", id: "attorneys" };
+const QUIZ_LINK: NavItem = { href: "/quiz", id: "quiz" };
 
 // The portals are reached through the "Log in" button at the right, so it does not repeat here.
 const DESKTOP_NAV: DesktopNavEntry[] = [
@@ -346,16 +156,16 @@ function groupItems(group: NavGroup): NavItem[] {
 // The drawer lists every destination: Home, the same two groups as the desktop
 // nav, then the remaining single pages (Quiz and Legal are drawer/footer only).
 const MOBILE_NAV: DesktopNavEntry[] = [
-  { href: "/", label: "Home", id: "home" },
+  { href: "/", id: "home" },
   FRANCHISE_GROUP,
   ABOUT_GROUP,
   {
-    label: "More", id: "more-group",
+    key: "more", id: "more-group",
     items: [
       ATTORNEYS_LINK,
       PARTNERS_LINK,
       QUIZ_LINK,
-      { href: "/legal", label: "Legal & disclaimers", id: "legal" },
+      { href: "/legal", id: "legal" },
       LOGIN_LINK,
     ],
   },
@@ -397,6 +207,7 @@ function useNavMenu(loc: string) {
 const SECTION_LABEL = `${MICRO_LABEL} px-3 pb-1 pt-2.5`;
 
 function NavDropdown({ group, location: loc }: { group: NavGroup; location: string }) {
+  const t = useCopy(shellCopy).menus;
   const menu = useNavMenu(loc);
   const isGroupActive = groupItems(group).some((item) => isCurrent(loc, item.href));
 
@@ -410,7 +221,7 @@ function NavDropdown({ group, location: loc }: { group: NavGroup; location: stri
         aria-current={isActive ? "page" : undefined}
         className={`${MENU_ROW} ${tone(isActive)}`}
       >
-        {item.label}
+        {t.links[item.id]}
       </Link>
     );
   };
@@ -425,7 +236,7 @@ function NavDropdown({ group, location: loc }: { group: NavGroup; location: stri
         className={`${NAV_LINK} ${tone(isGroupActive)}`}
         onClick={menu.toggle}
       >
-        {group.label}
+        {t.groups[group.key]}
         <ChevronDown className={`size-3.5 opacity-60 transition-transform ${menu.open ? "rotate-180" : ""}`} />
       </button>
       {menu.open && (
@@ -433,13 +244,13 @@ function NavDropdown({ group, location: loc }: { group: NavGroup; location: stri
           {group.sections ? (
             <div className={`${MENU_PANEL} grid w-[480px] grid-cols-2 gap-x-1.5`}>
               <div>
-                <p className={SECTION_LABEL}>Overview</p>
+                <p className={SECTION_LABEL}>{t.overview}</p>
                 {group.items.map(row)}
               </div>
               <div className="border-l border-border pl-1.5">
                 {group.sections.map((section, i) => (
-                  <div key={section.label} className={i > 0 ? "mt-2" : undefined}>
-                    <p className={SECTION_LABEL}>{section.label}</p>
+                  <div key={section.key} className={i > 0 ? "mt-2" : undefined}>
+                    <p className={SECTION_LABEL}>{t.sections[section.key]}</p>
                     {section.items.map(row)}
                   </div>
                 ))}
@@ -455,6 +266,7 @@ function NavDropdown({ group, location: loc }: { group: NavGroup; location: stri
 }
 
 function MobileNavLink({ item, location: loc }: { item: NavItem; location: string }) {
+  const t = useCopy(shellCopy).menus;
   const isActive = isCurrent(loc, item.href);
   return (
     <NavHref
@@ -463,24 +275,25 @@ function MobileNavLink({ item, location: loc }: { item: NavItem; location: strin
       aria-current={isActive ? "page" : undefined}
       className={`${MOBILE_ROW} ${isActive ? "font-medium" : ""}`}
     >
-      {item.label}
+      {t.links[item.id]}
     </NavHref>
   );
 }
 
 // Drawer groups are always expanded: a small label, then the group's links.
 function MobileNavGroup({ group, location: loc }: { group: NavGroup; location: string }) {
+  const t = useCopy(shellCopy).menus;
   return (
     <div>
       <p data-testid={`link-mobile-nav-${group.id}`} className={`${MICRO_LABEL} pb-1 pt-8`}>
-        {group.label}
+        {t.groups[group.key]}
       </p>
       {group.items.map((item) => (
         <MobileNavLink key={item.id} item={item} location={loc} />
       ))}
       {group.sections?.map((section) => (
-        <div key={section.label}>
-          <p className={`${MICRO_LABEL} pb-1 pt-8`}>{section.label}</p>
+        <div key={section.key}>
+          <p className={`${MICRO_LABEL} pb-1 pt-8`}>{t.sections[section.key]}</p>
           {section.items.map((item) => (
             <MobileNavLink key={item.id} item={item} location={loc} />
           ))}
@@ -509,7 +322,7 @@ function FooterItem({ href, testId, children }: { href: string; testId: string; 
   );
 }
 
-function NewsletterSignup({ t }: { t: FooterCopy }) {
+function NewsletterSignup({ t }: { t: ShellCopy["newsletter"] }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
@@ -524,14 +337,17 @@ function NewsletterSignup({ t }: { t: FooterCopy }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim() }),
       });
+      // The server's messages are English, so show the active locale's copy instead
+      // (the English copy repeats the server's wording).
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || "Something went wrong");
+        setErrorMsg(res.status === 400 ? t.invalidEmail : t.error);
+        setStatus("error");
+        return;
       }
       setStatus("success");
       setEmail("");
-    } catch (err: any) {
-      setErrorMsg(err.message || "Something went wrong");
+    } catch {
+      setErrorMsg(t.error);
       setStatus("error");
     }
   };
@@ -540,7 +356,7 @@ function NewsletterSignup({ t }: { t: FooterCopy }) {
     return (
       <div data-testid="newsletter-success" role="status" className="flex items-start gap-2 text-[14px] leading-snug text-foreground">
         <Check className="mt-0.5 size-4 shrink-0" />
-        {t.newsletterSuccess}
+        {t.success}
       </div>
     );
   }
@@ -553,8 +369,8 @@ function NewsletterSignup({ t }: { t: FooterCopy }) {
           type="email"
           required
           autoComplete="email"
-          aria-label={t.newsletterPlaceholder}
-          placeholder={t.newsletterPlaceholder}
+          aria-label={t.placeholder}
+          placeholder={t.placeholder}
           value={email}
           onChange={(e) => { setEmail(e.target.value); if (status === "error") setStatus("idle"); }}
           className="h-11 min-w-0 flex-1 rounded-full border border-border bg-white px-4 text-base text-foreground transition-colors placeholder:text-foreground/[0.46] focus:border-foreground/40 md:text-[14px]"
@@ -590,7 +406,7 @@ type ChatMessage = { role: "user" | "assistant"; content: string; ts: number };
 
 const CALENDLY_RE = /https?:\/\/calendly\.com\/[^\s)>\]"]+/g;
 
-function renderMsgContent(text: string) {
+function renderMsgContent(text: string, bookCallLabel: string) {
   const urls = text.match(CALENDLY_RE);
   if (!urls) return <span>{text}</span>;
   const url = urls[0];
@@ -604,7 +420,7 @@ function renderMsgContent(text: string) {
         rel="noopener noreferrer"
         className="mt-2 flex items-center justify-center gap-2 rounded-full bg-primary px-3 py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
       >
-        📅 Book a Call with Dylan →
+        {bookCallLabel}
       </a>
       {parts[1] && <span className="block mt-1">{parts[1]}</span>}
     </>
@@ -612,10 +428,12 @@ function renderMsgContent(text: string) {
 }
 
 function AIChatWidget() {
+  const t = useCopy(shellCopy).chat;
+  const { dateLocale } = localeInfo(useLocale());
   const [open, setOpen] = useState(false);
   const [notifDot, setNotifDot] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { role: "assistant", content: "Hey! 👋 Dylan here — what can I help you with today?", ts: Date.now() },
+    { role: "assistant", content: t.greeting, ts: Date.now() },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -661,7 +479,7 @@ function AIChatWidget() {
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: "Hey, seems like I'm having a quick tech moment 😅 Try WhatsApp or leave me a message below!", ts: Date.now() },
+        { role: "assistant", content: t.techError, ts: Date.now() },
       ]);
     } finally {
       setLoading(false);
@@ -688,9 +506,7 @@ function AIChatWidget() {
 
   const lastUserMsg = messages.filter((m) => m.role === "user").at(-1)?.content || "";
   const waUrl = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(
-    lastUserMsg
-      ? `Hi Dylan! I was just chatting about: "${lastUserMsg.slice(0, 120)}"`
-      : "Hi! I'm interested in the New Dawn Franchise opportunity."
+    lastUserMsg ? t.whatsappAbout(lastUserMsg.slice(0, 120)) : t.whatsappDefault
   )}`;
 
   const chatField =
@@ -714,9 +530,9 @@ function AIChatWidget() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-medium leading-tight">Dylan Delaney</p>
-            <p className="mt-0.5 text-[12px] leading-tight opacity-70">Typically replies instantly</p>
+            <p className="mt-0.5 text-[12px] leading-tight opacity-70">{t.repliesInstantly}</p>
           </div>
-          <button type="button" onClick={() => setOpen(false)} className="rounded-full p-1.5 opacity-70 transition-opacity hover:opacity-100" aria-label="Close chat">
+          <button type="button" onClick={() => setOpen(false)} className="rounded-full p-1.5 opacity-70 transition-opacity hover:opacity-100" aria-label={t.closeChat}>
             <X className="size-4" />
           </button>
         </div>
@@ -735,9 +551,9 @@ function AIChatWidget() {
                     : "rounded-bl-[6px] border border-border bg-white text-foreground"
                 }`}
               >
-                {m.role === "assistant" ? renderMsgContent(m.content) : <span>{m.content}</span>}
+                {m.role === "assistant" ? renderMsgContent(m.content, t.bookCallWithDylan) : <span>{m.content}</span>}
                 <div className="mt-0.5 text-right text-[10px] opacity-50">
-                  {new Date(m.ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                  {new Date(m.ts).toLocaleTimeString(dateLocale, { hour: "numeric", minute: "2-digit" })}
                 </div>
               </div>
             </div>
@@ -751,7 +567,7 @@ function AIChatWidget() {
                 <span className="size-1.5 animate-bounce rounded-full bg-foreground/40" style={{ animationDelay: "0ms" }} />
                 <span className="size-1.5 animate-bounce rounded-full bg-foreground/40" style={{ animationDelay: "150ms" }} />
                 <span className="size-1.5 animate-bounce rounded-full bg-foreground/40" style={{ animationDelay: "300ms" }} />
-                <span className="ml-1.5 text-[11px] text-foreground/50">Dylan is typing…</span>
+                <span className="ml-1.5 text-[11px] text-foreground/50">{t.typing}</span>
               </div>
             </div>
           )}
@@ -764,8 +580,8 @@ function AIChatWidget() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
-            placeholder="Message Dylan…"
-            aria-label="Message Dylan"
+            placeholder={t.messagePlaceholder}
+            aria-label={t.messageLabel}
             disabled={loading}
             className="h-10 min-w-0 flex-1 rounded-full border border-border bg-white px-4 text-[14px] text-foreground transition-colors placeholder:text-foreground/[0.46] focus:border-foreground/40"
           />
@@ -774,7 +590,7 @@ function AIChatWidget() {
             onClick={sendMessage}
             disabled={loading || !input.trim()}
             className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Send"
+            aria-label={t.send}
           >
             <Send className="size-4" />
           </button>
@@ -790,7 +606,7 @@ function AIChatWidget() {
               className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-foreground/20 text-[12px] font-medium text-foreground transition-colors hover:border-foreground"
             >
               <WAIcon className="size-3.5 text-[#25D366]" />
-              Continue on WhatsApp
+              {t.continueOnWhatsApp}
             </a>
             <button
               type="button"
@@ -798,7 +614,7 @@ function AIChatWidget() {
               className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-foreground/20 text-[12px] font-medium text-foreground transition-colors hover:border-foreground"
             >
               <Mail className="size-3.5" />
-              Leave a Message
+              {t.leaveMessage}
             </button>
           </div>
 
@@ -807,27 +623,27 @@ function AIChatWidget() {
               <input
                 value={leaveForm.name}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="Your name *"
+                placeholder={t.namePlaceholder}
                 className={`${chatField} rounded-full`}
               />
               <input
                 value={leaveForm.email}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, email: e.target.value }))}
-                placeholder="Email address *"
+                placeholder={t.emailPlaceholder}
                 type="email"
                 className={`${chatField} rounded-full`}
               />
               <input
                 value={leaveForm.phone}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, phone: e.target.value }))}
-                placeholder="Phone number (optional)"
+                placeholder={t.phonePlaceholder}
                 type="tel"
                 className={`${chatField} rounded-full`}
               />
               <textarea
                 value={leaveForm.message}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, message: e.target.value }))}
-                placeholder="Brief message… *"
+                placeholder={t.briefMessagePlaceholder}
                 rows={2}
                 className={`${chatField} resize-none rounded-[14px]`}
               />
@@ -837,13 +653,13 @@ function AIChatWidget() {
                 disabled={!leaveForm.name || !leaveForm.email || !leaveForm.message}
                 className="h-9 w-full rounded-full bg-primary text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Send Message
+                {t.sendMessage}
               </button>
             </div>
           )}
 
           {showLeaveMsg && leaveSent && (
-            <p className="py-1 text-center text-[13px] font-medium text-foreground">Thanks! Dylan will call you back shortly. 😊</p>
+            <p className="py-1 text-center text-[13px] font-medium text-foreground">{t.thanks}</p>
           )}
         </div>
       </div>
@@ -855,7 +671,7 @@ function AIChatWidget() {
           data-testid="button-whatsapp-chat"
           onClick={() => setOpen((v) => !v)}
           className="relative flex size-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
-          aria-label="Chat with us"
+          aria-label={t.chatWithUs}
           aria-expanded={open}
         >
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#25D366] opacity-30" />
@@ -868,7 +684,7 @@ function AIChatWidget() {
         {/* Tooltip */}
         {!open && (
           <span className="pointer-events-none absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-full bg-foreground px-3 py-1 text-[12px] text-background opacity-0 transition-opacity group-hover:opacity-100">
-            Chat with us
+            {t.chatWithUs}
           </span>
         )}
       </div>
@@ -893,6 +709,9 @@ function getOrCreateSessionId(): string {
 }
 
 function useVisitorTracking(location: string) {
+  // Inside /es, /fr… `location` is relative to the locale route, so the skip list still
+  // matches it, while the page view records the full path ("/es/process").
+  const path = useLocalizePath()(location);
   const pageStartRef = useRef<number>(Date.now());
   const lastPathRef = useRef<string>("");
   const sessionId = useRef<string>(getOrCreateSessionId());
@@ -916,8 +735,8 @@ function useVisitorTracking(location: string) {
   // Track page view on route change
   useEffect(() => {
     if (SKIP_TRACK.some((p) => location.startsWith(p))) return;
-    if (lastPathRef.current === location) return;
-    lastPathRef.current = location;
+    if (lastPathRef.current === path) return;
+    lastPathRef.current = path;
     pageStartRef.current = Date.now();
     try {
       fetch("/api/track/pageview", {
@@ -925,19 +744,22 @@ function useVisitorTracking(location: string) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sessionId: sessionId.current,
-          path: location,
+          path,
           title: document.title,
           referrer: document.referrer || "",
         }),
       }).catch(() => {});
     } catch {}
-  }, [location]);
+  }, [location, path]);
 }
 
 // One header for every public page. The homepage and /other-businesses use their own
 // layout, which renders this through its `header` prop. It owns the mobile drawer.
 function SiteHeader() {
   const [location] = useLocation();
+  const t = useCopy(shellCopy);
+  const activeLocale = useLocale();
+  const hrefFor = useLocaleSwitchHref();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -968,7 +790,7 @@ function SiteHeader() {
               </Link>
             </div>
 
-            <nav data-testid="nav-site" aria-label="Main navigation" className="hidden items-center gap-0.5 lg:flex">
+            <nav data-testid="nav-site" aria-label={t.header.mainNavLabel} className="hidden items-center gap-0.5 lg:flex">
               {DESKTOP_NAV.map((entry) => {
                 if (isNavGroup(entry)) {
                   return <NavDropdown key={entry.id} group={entry} location={location} />;
@@ -982,7 +804,7 @@ function SiteHeader() {
                     aria-current={isActive ? "page" : undefined}
                     className={`${NAV_LINK} ${tone(isActive)}`}
                   >
-                    {entry.label}
+                    {t.menus.links[entry.id]}
                   </NavHref>
                 );
               })}
@@ -999,14 +821,14 @@ function SiteHeader() {
                 aria-current={isCurrent(location, LOGIN_LINK.href) ? "page" : undefined}
                 className="ml-1 inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground/20 px-4 text-[14px] font-medium whitespace-nowrap text-foreground transition-colors hover:border-foreground"
               >
-                {LOGIN_LINK.label} <span aria-hidden="true">→</span>
+                {t.menus.links[LOGIN_LINK.id]} <span aria-hidden="true">→</span>
               </Link>
               <button
                 type="button"
                 data-testid="button-mobile-menu"
                 className="-mr-2 inline-flex size-10 items-center justify-center text-foreground lg:hidden"
                 onClick={() => setMobileOpen(!mobileOpen)}
-                aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                aria-label={mobileOpen ? t.header.closeMenu : t.header.openMenu}
                 aria-expanded={mobileOpen}
                 aria-controls="site-mobile-menu"
               >
@@ -1034,20 +856,20 @@ function SiteHeader() {
           }`}
         >
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-6">
-            <span className={MICRO_LABEL}>Menu</span>
+            <span className={MICRO_LABEL}>{t.mobileDrawer.title}</span>
             <button
               type="button"
               data-testid="button-close-mobile-menu"
               className="-mr-2 inline-flex size-10 items-center justify-center text-foreground"
               onClick={() => setMobileOpen(false)}
-              aria-label="Close menu"
+              aria-label={t.header.closeMenu}
             >
               <X className="size-6" strokeWidth={1.5} />
             </button>
           </div>
 
           <nav
-            aria-label="Menu"
+            aria-label={t.mobileDrawer.title}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-8"
             onClick={(e) => {
               if ((e.target as HTMLElement).closest("a")) setMobileOpen(false);
@@ -1061,16 +883,17 @@ function SiteHeader() {
               ),
             )}
             <div>
-              <p className={`${MICRO_LABEL} pb-3 pt-8`}>Language</p>
+              <p className={`${MICRO_LABEL} pb-3 pt-8`}>{t.common.language}</p>
               <div className="flex flex-wrap gap-2">
                 {LOCALES.map((locale) => {
-                  const isActive = currentLocale(location).code === locale.code;
+                  const isActive = locale.code === activeLocale;
                   return (
                     <Link
                       key={locale.code}
                       data-testid={`link-mobile-lang-${locale.code}`}
-                      href={locale.href}
-                      lang={locale.code}
+                      href={hrefFor(locale.code)}
+                      lang={locale.htmlLang}
+                      hrefLang={locale.hreflang}
                       translate="no"
                       aria-current={isActive ? "page" : undefined}
                       className={`rounded-full border px-3.5 py-1.5 text-[15px] transition-colors ${
@@ -1095,7 +918,7 @@ function SiteHeader() {
               onClick={() => trackEvent("discovery_call_click", { placement: "menu" })}
               className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-[16px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
             >
-              Book a discovery call
+              {t.common.bookDiscoveryCall}
               <span aria-hidden="true">↗</span>
             </a>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[14px] text-foreground/70">
@@ -1104,7 +927,7 @@ function SiteHeader() {
                 className="inline-flex items-center gap-2 py-1 transition-colors hover:text-foreground"
               >
                 <Mail className="size-4" strokeWidth={1.5} />
-                Email us
+                {t.mobileDrawer.emailUs}
               </a>
               <a
                 href={`tel:${COMPANY.phoneTel}`}
@@ -1120,18 +943,14 @@ function SiteHeader() {
   );
 }
 
-// Qualifies the homepage's New York hero photo and its approval figures.
-const HOME_FOOTER_NOTE =
-  "New York imagery expresses arrival in America and does not represent an available franchise territory. Past outcomes do not guarantee future visa approval, and timelines vary by country and consulate.";
-
 // One footer for every page; the homepage layout receives it through its `footer` prop.
 // The columns mirror the header (Franchise, then its Businesses and Services, then
 // About as Company, then the partner audiences and Log in), so each destination reads
 // the same in both.
 function SiteFooter({ note }: { note?: string }) {
-  const [location] = useLocation();
-  const t = FOOTER_I18N[localeFromPath(location)];
-  const activeLocale = currentLocale(location).code;
+  const t = useCopy(shellCopy);
+  const activeLocale = useLocale();
+  const hrefFor = useLocaleSwitchHref();
   const [legalOpen, setLegalOpen] = useState(false);
 
   return (
@@ -1143,12 +962,12 @@ function SiteFooter({ note }: { note?: string }) {
             <Link
               data-testid="text-footer-brand"
               href="/"
-              aria-label="New Dawn Franchising home"
+              aria-label={t.brand.homeLabel}
               className="inline-flex text-foreground transition-opacity hover:opacity-80"
             >
               <BrandLogo size="lg" />
             </Link>
-            <p className="mt-4 text-[15px] leading-normal text-foreground/70">{TAGLINE}</p>
+            <p className="mt-4 text-[15px] leading-normal text-foreground/70">{t.brand.tagline}</p>
             <ul className="mt-6 grid gap-2.5">
               <li>
                 <a
@@ -1175,7 +994,7 @@ function SiteFooter({ note }: { note?: string }) {
                 </a>
               </li>
             </ul>
-            <nav aria-label="Language" className="mt-6 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[13px] text-foreground/70">
+            <nav aria-label={t.common.language} className="mt-6 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[13px] text-foreground/70">
               <Globe className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               {LOCALES.map((locale) => {
                 const isActive = locale.code === activeLocale;
@@ -1183,9 +1002,9 @@ function SiteFooter({ note }: { note?: string }) {
                   <Link
                     key={locale.code}
                     data-testid={`link-footer-lang-${locale.code}`}
-                    href={locale.href}
-                    lang={locale.code}
-                    hrefLang={locale.code}
+                    href={hrefFor(locale.code)}
+                    lang={locale.htmlLang}
+                    hrefLang={locale.hreflang}
                     translate="no"
                     aria-current={isActive ? "page" : undefined}
                     className={isActive ? "text-foreground" : "transition-colors hover:text-foreground"}
@@ -1198,31 +1017,31 @@ function SiteFooter({ note }: { note?: string }) {
           </div>
 
           <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">
-            <FooterColumn heading={FRANCHISE_GROUP.label}>
+            <FooterColumn heading={t.menus.groups[FRANCHISE_GROUP.key]}>
               {[...FRANCHISE_GROUP.items, REQUEST_FDD_LINK, QUIZ_LINK].map((item) => (
-                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{item.label}</FooterItem>
+                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{t.menus.links[item.id]}</FooterItem>
               ))}
             </FooterColumn>
 
             <div className="grid content-start gap-10">
               {FRANCHISE_GROUP.sections?.map((section) => (
-                <FooterColumn key={section.label} heading={section.label}>
+                <FooterColumn key={section.key} heading={t.menus.sections[section.key]}>
                   {section.items.map((item) => (
-                    <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{item.label}</FooterItem>
+                    <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{t.menus.links[item.id]}</FooterItem>
                   ))}
                 </FooterColumn>
               ))}
             </div>
 
-            <FooterColumn heading="Company">
+            <FooterColumn heading={t.footer.companyHeading}>
               {ABOUT_GROUP.items.map((item) => (
-                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{item.label}</FooterItem>
+                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{t.menus.links[item.id]}</FooterItem>
               ))}
             </FooterColumn>
 
-            <FooterColumn heading="Partners">
+            <FooterColumn heading={t.footer.partnersHeading}>
               {[ATTORNEYS_LINK, PARTNERS_LINK, LOGIN_LINK].map((item) => (
-                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{item.label}</FooterItem>
+                <FooterItem key={item.id} href={item.href} testId={`link-footer-nav-${item.id}`}>{t.menus.links[item.id]}</FooterItem>
               ))}
             </FooterColumn>
           </div>
@@ -1230,20 +1049,20 @@ function SiteFooter({ note }: { note?: string }) {
 
         <div className="mt-14 flex flex-col gap-5 border-t border-border pt-8 md:flex-row md:items-center md:justify-between md:gap-10">
           <div className="max-w-md">
-            <p data-testid="text-newsletter-title" className="text-[15px] font-medium text-foreground">{t.stayUpdated}</p>
+            <p data-testid="text-newsletter-title" className="text-[15px] font-medium text-foreground">{t.newsletter.title}</p>
             <p data-testid="text-newsletter-desc" className="mt-1 text-[13.5px] leading-normal text-foreground/70">
-              {t.newsletterDesc}
+              {t.newsletter.description}
             </p>
           </div>
           <div className="w-full md:max-w-[400px]">
-            <NewsletterSignup t={t} />
+            <NewsletterSignup t={t.newsletter} />
           </div>
         </div>
 
         <div data-testid="footer-legal-disclaimer" className="mt-8 border-t border-border pt-8">
-          <p className={MICRO_LABEL}>{t.legalHeading}</p>
+          <p className={MICRO_LABEL}>{t.legal.heading}</p>
           <p data-testid="text-disclaimer-lead" className="mt-3 text-[12.5px] font-medium leading-[1.6] text-foreground/70">
-            {t.disclaimerLead}
+            {t.legal.lead}
           </p>
           {/* Phones show the lead sentence and fold the rest behind a toggle; wider screens
               always show it all. The text stays in the page either way. */}
@@ -1255,39 +1074,39 @@ function SiteFooter({ note }: { note?: string }) {
             onClick={() => setLegalOpen(!legalOpen)}
             className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-foreground/70 underline underline-offset-2 transition-colors hover:text-foreground md:hidden"
           >
-            {legalOpen ? t.hideFullDisclaimer : t.readFullDisclaimer}
+            {legalOpen ? t.legal.hideFull : t.legal.readFull}
             <ChevronDown className={`size-3.5 transition-transform ${legalOpen ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
           <div
             id="footer-legal-full"
             className={`mt-2 gap-12 text-[12.5px] leading-[1.6] text-muted-foreground md:block lg:columns-2 [&>p]:mb-2 ${legalOpen ? "block" : "hidden"}`}
           >
-            {t.disclaimerParagraphs.map((para, i) => (
+            {t.legal.paragraphs.map((para, i) => (
               <p key={i}>{para}</p>
             ))}
             {note && <p data-testid="text-footer-page-note">{note}</p>}
             <p>
-              {t.seeFullPrefix}
+              {t.legal.seeFull.before}
               <Link href="/terms" data-testid="link-disclaimer-terms" className="underline underline-offset-2 transition-colors hover:text-foreground">
-                {t.termsLabel}
+                {t.legal.seeFull.link}
               </Link>
-              {t.seeFullSuffix}
+              {t.legal.seeFull.after}
             </p>
           </div>
         </div>
 
         <div className="mt-8 flex flex-col gap-4 border-t border-border pt-6 text-[13px] leading-normal text-foreground/70 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-          <span>&copy; {new Date().getFullYear()} New Dawn Franchising LLC. {t.rightsReserved}</span>
+          <span>&copy; {new Date().getFullYear()} New Dawn Franchising LLC. {t.footer.rightsReserved}</span>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Link href="/privacy-policy" data-testid="link-footer-privacy" className="transition-colors hover:text-foreground">{t.privacy}</Link>
-            <Link href="/terms" data-testid="link-footer-terms" className="transition-colors hover:text-foreground">{t.terms}</Link>
-            <Link href="/legal" data-testid="link-footer-legal" className="transition-colors hover:text-foreground">{t.legal}</Link>
+            <Link href="/privacy-policy" data-testid="link-footer-privacy" className="transition-colors hover:text-foreground">{t.footer.privacy}</Link>
+            <Link href="/terms" data-testid="link-footer-terms" className="transition-colors hover:text-foreground">{t.footer.terms}</Link>
+            <Link href="/legal" data-testid="link-footer-legal" className="transition-colors hover:text-foreground">{t.footer.legal}</Link>
             <a
               data-testid="button-footer-facebook"
               href={COMPANY.facebook}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="New Dawn Franchising on Facebook"
+              aria-label={t.footer.facebookLabel}
               className="-mr-2 inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
             >
               <FacebookIcon className="size-4" />
@@ -1302,7 +1121,8 @@ function SiteFooter({ note }: { note?: string }) {
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [isOtherBusinesses] = useRoute("/other-businesses");
-  const footer = <SiteFooter note={location === "/" ? HOME_FOOTER_NOTE : undefined} />;
+  const t = useCopy(shellCopy);
+  const footer = <SiteFooter note={location === "/" ? t.footer.homeNote : undefined} />;
 
   useVisitorTracking(location);
 
@@ -1317,11 +1137,28 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   }, [usesPublicTheme]);
 
   useEffect(() => {
-    const target = location === "/" && window.location.hash
-      ? document.getElementById(window.location.hash.slice(1))
-      : null;
-    if (target) target.scrollIntoView({ behavior: "instant" });
-    else window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const id = location === "/" && window.location.hash ? window.location.hash.slice(1) : "";
+    const target = id ? document.getElementById(id) : null;
+    if (target || !id) {
+      if (target) target.scrollIntoView({ behavior: "instant" });
+      else window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      return;
+    }
+    // On a translated home page the sections render only once the translation
+    // chunk has loaded, so wait (briefly) for the target to appear.
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const observer = new MutationObserver(() => {
+      const found = document.getElementById(id);
+      if (!found) return;
+      observer.disconnect();
+      found.scrollIntoView({ behavior: "instant" });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timeout = window.setTimeout(() => observer.disconnect(), 5000);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timeout);
+    };
   }, [location]);
 
   if (location === "/" || isOtherBusinesses) {

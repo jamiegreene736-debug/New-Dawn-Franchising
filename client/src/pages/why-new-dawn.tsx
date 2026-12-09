@@ -19,6 +19,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Link } from "wouter";
+import { useCopy, useLocalizePath, usePageMeta } from "@/i18n";
+import { whyNewDawnCopy, type WhyNewDawnCopy } from "@/i18n/pages/why-new-dawn";
+import whyNewDawnMeta from "@/i18n/pages/why-new-dawn/meta";
 
 const COMPANY = {
   email: "franchising@newdawnfranchising.com",
@@ -29,169 +32,26 @@ const COMPANY = {
     "https://www.google.com/maps/search/?api=1&query=2601+N+Zaragoza+Rd+El+Paso+TX+79938",
 };
 
-// ─── SEO / metadata (mirrors homepage style; no per-page meta framework exists,
-// so we set it imperatively and clean up on unmount). ─────────────────────────
-const SEO = {
-  title:
-    "What Makes New Dawn Different | E-2-Compliant Franchise Platform — Live Anywhere, Human-Run Operations | El Paso, TX",
-  description:
-    "New Dawn was engineered around E-2 visa requirements — own and direct a real U.S. business, live anywhere in the country, with day-to-day operations run by human teams and AI powering growth and oversight.",
-  canonical: "https://www.newdawnfranchising.com/why-new-dawn",
-  image: "https://www.newdawnfranchising.com/opengraph.jpg",
-};
+const SITE_URL = "https://www.newdawnfranchising.com";
+
+// All page text lives in client/src/i18n/pages/why-new-dawn/. The lists below hold only the
+// non-text data (ids, anchors, icons) and fix the order; copy is looked up by id or index.
 
 // ─── Three-pillar summary band ────────────────────────────────────────────────
 const PILLARS = [
-  {
-    title: "Engineered for E-2 compliance",
-    desc: "Built from the E-2 requirements up — own and direct, non-marginal, substantial and at-risk, renewal-ready.",
-    href: "#e2-compliance",
-    id: "compliance",
-  },
-  {
-    title: "Oversee it remotely",
-    desc: "New Dawn provides office space and implements the day-to-day operations under your direction, so you can oversee the business remotely.",
-    href: "#live-anywhere",
-    id: "anywhere",
-  },
-  {
-    title: "Human operations, AI-powered growth",
-    desc: "Day-to-day operations are 100% human. AI powers growth, analysis, documentation, and your oversight tools.",
-    href: "#human-ai",
-    id: "human-ai",
-  },
-];
-
-// ─── Section 1 — Traditional E-2 business vs. New Dawn ────────────────────────
-const COMPARISON = [
-  {
-    traditional: "Tied to one location — your life happens where the business is",
-    newdawn: "Office space is provided; you can oversee the business remotely",
-  },
-  {
-    traditional: "You work the counter / the shift yourself",
-    newdawn: "You direct; New Dawn implements the day-to-day under your direction",
-  },
-  {
-    traditional: "Thin margins; can look “marginal” to officers",
-    newdawn: "Recurring revenue plus real U.S. jobs — a non-marginal profile",
-  },
-  {
-    traditional: "Renewal record reconstructed under pressure years later",
-    newdawn: "Auditable management trail built from day one",
-  },
-];
+  { href: "#e2-compliance", id: "compliance" },
+  { href: "#live-anywhere", id: "anywhere" },
+  { href: "#human-ai", id: "human-ai" },
+] as const;
 
 // ─── Section 2 — Engineered for E-2 compliance ────────────────────────────────
-const E2_PRINCIPLES = [
-  {
-    title: "You own and direct — genuinely",
-    desc: "You hold ownership control, manage the bank account, make the payments, and hold executive decision-making. You set direction, approve key decisions, supervise the team, and review performance through your owner dashboard — real direction, not a passive stake dressed up to look active. New Dawn implements the day-to-day operations under your direction.",
-    id: "own-direct",
-  },
-  {
-    title: "A real, non-marginal enterprise",
-    desc: "Every vertical is a real operating business that generates recurring revenue — telecom residuals, property management fees, or insurance renewal commissions — and employs trained U.S. workers. Recurring revenue plus real jobs is the profile that speaks to non-marginality.",
-    id: "non-marginal",
-  },
-  {
-    title: "A substantial, at-risk investment",
-    desc: "The franchise investment — starting at $225,000 — is structured to meet the E-2 substantiality requirement, with capital deployed into a real, operating enterprise rather than parked passively.",
-    id: "substantial",
-  },
-  {
-    title: "Renewal-ready by design",
-    desc: "An E-2 visa must be renewed, and at renewal you must show the business is still real, active, and directed by you. Our model produces an auditable trail of your active management — documented decisions, reporting, and oversight — so the record is built from day one, not reconstructed under pressure.",
-    id: "renewal-ready",
-  },
-];
+const E2_PRINCIPLES = ["own-direct", "non-marginal", "substantial", "renewal-ready"] as const;
 
 // ─── Section 3 — Remote oversight (section id stays #live-anywhere) ────────────
-const ANYWHERE = [
-  {
-    title: "Real executive oversight, remotely",
-    desc: "Maintain ownership control and supervision remotely, supported by owner dashboards and reporting.",
-    id: "oversight",
-  },
-  {
-    title: "Office space is provided",
-    desc: "New Dawn provides office space for the business. Your attorney reviews your location plans and E-2 responsibilities with you.",
-    id: "choose",
-  },
-  {
-    title: "Keep directing as it grows",
-    desc: "Scale the business without being tied to a single storefront or shift schedule.",
-    id: "grow",
-  },
-];
+const ANYWHERE = ["oversight", "choose", "grow"] as const;
 
-// ─── Section 4 — Humans do / AI does ──────────────────────────────────────────
-const HUMANS_DO = [
-  "Serve customers, place tenants, service policies, and sign telecom subscribers",
-  "Answer the phone and solve problems in real time",
-  "Build the relationships that drive retention and compound recurring revenue",
-  "Fill real U.S. jobs — central to a non-marginal, active enterprise",
-];
-
-const AI_DOES = [
-  "Growth — marketing, lead generation, and sales support that run around the clock",
-  "Analysis — surfacing trends, performance, and opportunities across the business",
-  "Documentation & reporting — capturing the auditable management trail for renewals",
-  "Owner oversight — real-time, executive-level dashboards you can use remotely",
-];
-
-// ─── Section 7 — FAQ ──────────────────────────────────────────────────────────
-const FAQS = [
-  {
-    q: "How is this different from just buying a business and hiring an attorney?",
-    a: "We started from the E-2 requirements and built the business model around them — ownership and direction, recurring revenue, real U.S. jobs, and a documented management trail for renewals. The result is a business designed to be owned and directed by an E-2 investor, not a generic business retrofitted to fit.",
-  },
-  {
-    q: "Does using local teams make my investment “passive”? Would that hurt my E-2?",
-    a: "No — and this is the key distinction. You genuinely own and direct the business: ownership control, bank-account authority, key decisions, and supervision are yours. Local teams execute; you direct. The owner dashboards and reporting are built to document exactly that active direction. Your immigration attorney advises on your specific petition.",
-  },
-  {
-    q: "Is AI running my business?",
-    a: "No. Day-to-day operations are handled entirely by trained human team members. AI is used for growth (marketing, lead generation), analysis, documentation, reporting, and your oversight dashboards — never to run daily operations.",
-  },
-  {
-    q: "Can I oversee the business remotely?",
-    a: "New Dawn is headquartered in El Paso, Texas, and office space is provided. Qualified E-2 owners can maintain executive oversight of the franchise remotely. Your attorney reviews your location plans and E-2 responsibilities with you.",
-  },
-  {
-    q: "What happens at renewal?",
-    a: "Because your active management is documented as you go, the record you need at renewal — showing the business is real, active, and directed by you — is being built from day one. New Dawn does not guarantee any visa outcome; renewal decisions rest with the U.S. government.",
-  },
-];
-
-// ─── Illustrative mock panels (generic labels only — no real data) ────────────
-const OWNER_ROWS = [
-  { label: "Bank account", status: "Owner" },
-  { label: "Payments", status: "Owner" },
-  { label: "Key decisions", status: "Owner" },
-  { label: "Day-to-day operations", status: "New Dawn team" },
-];
-
-const TRAIL_ROWS = [
-  { label: "Decision documented", status: "Logged" },
-  { label: "Performance report reviewed", status: "Logged" },
-  { label: "Oversight review", status: "Logged" },
-];
-
-const DASHBOARD_ROWS = [
-  { label: "Performance report", status: "Ready to review" },
-  { label: "Payment approval", status: "Awaiting you" },
-  { label: "Hiring decision", status: "Awaiting you" },
-];
-
-const DISCIPLINES = [
-  { icon: ShieldCheck, label: "E-2 visa processing" },
-  { icon: LineChart, label: "Private equity & finance" },
-  { icon: Handshake, label: "Franchise operations" },
-  { icon: Bot, label: "Technology & product" },
-  { icon: FileText, label: "Corporate law" },
-  { icon: Building2, label: "Real estate" },
-];
+// ─── Section 5 — Disciplines (labels: t.team.disciplines, same order) ─────────
+const DISCIPLINE_ICONS = [ShieldCheck, LineChart, Handshake, Bot, FileText, Building2];
 
 // Shared type styles for this page (the theme owns colors, fonts and tiles).
 const TILE_TITLE = "text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]";
@@ -223,36 +83,11 @@ function MockPanel({ title, rows }: { title: string; rows: { label: string; stat
   );
 }
 
-// Set/replace a <meta> tag by name or property; returns a cleanup that restores
-// the previous value (or removes the tag if we created it).
-function setMetaTag(selector: string, attr: "name" | "property", key: string, content: string) {
-  let el = document.head.querySelector<HTMLMetaElement>(selector);
-  const created = !el;
-  const previous = el?.getAttribute("content") ?? null;
-  if (!el) {
-    el = document.createElement("meta");
-    el.setAttribute(attr, key);
-    document.head.appendChild(el);
-  }
-  el.setAttribute("content", content);
-  return () => {
-    if (created) el?.remove();
-    else if (previous !== null) el?.setAttribute("content", previous);
-  };
-}
-
-function useWhyNewDawnSeo() {
+// Canonical link and FAQPage structured data (JSON-LD) for the active locale. The title,
+// description and social tags come from usePageMeta.
+function useWhyNewDawnStructuredData(faqs: WhyNewDawnCopy["faq"]["items"]) {
+  const canonicalHref = SITE_URL + useLocalizePath()("/why-new-dawn");
   useEffect(() => {
-    const prevTitle = document.title;
-    document.title = SEO.title;
-
-    const cleanups: Array<() => void> = [];
-    cleanups.push(setMetaTag('meta[name="description"]', "name", "description", SEO.description));
-    cleanups.push(setMetaTag('meta[property="og:title"]', "property", "og:title", SEO.title));
-    cleanups.push(setMetaTag('meta[property="og:description"]', "property", "og:description", SEO.description));
-    cleanups.push(setMetaTag('meta[name="twitter:title"]', "name", "twitter:title", SEO.title));
-    cleanups.push(setMetaTag('meta[name="twitter:description"]', "name", "twitter:description", SEO.description));
-
     // Canonical link
     let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     const createdCanonical = !canonical;
@@ -262,7 +97,7 @@ function useWhyNewDawnSeo() {
       canonical.setAttribute("rel", "canonical");
       document.head.appendChild(canonical);
     }
-    canonical.setAttribute("href", SEO.canonical);
+    canonical.setAttribute("href", canonicalHref);
 
     // FAQPage structured data (JSON-LD)
     const ld = document.createElement("script");
@@ -270,7 +105,7 @@ function useWhyNewDawnSeo() {
     ld.text = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "FAQPage",
-      mainEntity: FAQS.map((f) => ({
+      mainEntity: faqs.map((f) => ({
         "@type": "Question",
         name: f.q,
         acceptedAnswer: { "@type": "Answer", text: f.a },
@@ -279,17 +114,17 @@ function useWhyNewDawnSeo() {
     document.head.appendChild(ld);
 
     return () => {
-      document.title = prevTitle;
-      cleanups.forEach((fn) => fn());
       if (createdCanonical) canonical?.remove();
       else if (prevCanonical !== null) canonical?.setAttribute("href", prevCanonical);
       ld.remove();
     };
-  }, []);
+  }, [canonicalHref, faqs]);
 }
 
 export default function WhyNewDawnPage() {
-  useWhyNewDawnSeo();
+  const t = useCopy(whyNewDawnCopy);
+  usePageMeta(whyNewDawnMeta);
+  useWhyNewDawnStructuredData(t.faq.items);
 
   return (
     <div data-testid="page-why-new-dawn" className="min-h-screen">
@@ -297,21 +132,19 @@ export default function WhyNewDawnPage() {
       <section data-testid="section-wnd-hero" className="nd-section">
         <div className="nd-container">
           <div className="nd-center">
-            <SectionEyebrow>Why New Dawn</SectionEyebrow>
+            <SectionEyebrow>{t.hero.eyebrow}</SectionEyebrow>
             <h1 data-testid="wnd-hero-title" className="nd-display">
-              Built for the E-2 visa, <span className="nd-soft">from the ground up.</span>
+              {t.hero.title} <span className="nd-soft">{t.hero.titleSoft}</span>
             </h1>
             <p data-testid="wnd-hero-subtitle" className="nd-lead">
-              Most E-2 investors are handed a business and left to figure out the visa. We did it the other way
-              around. New Dawn was built around what the E-2 visa requires, so you can own and direct a real U.S.
-              business, oversee it remotely, and build a clean record of active ownership from day one.
+              {t.hero.subtitle}
             </p>
             <div className="nd-actions mt-3 justify-center">
               <Link href="/contact" data-testid="button-wnd-hero-call" className="nd-btn nd-btn-ghost">
-                Schedule an intro call <Arrow />
+                {t.hero.callCta} <Arrow />
               </Link>
               <Link href="/request-fdd" data-testid="button-wnd-hero-fdd" className="nd-btn nd-btn-primary">
-                Request the FDD <Arrow />
+                {t.requestFdd} <Arrow />
               </Link>
             </div>
           </div>
@@ -325,10 +158,10 @@ export default function WhyNewDawnPage() {
                 data-testid={`card-wnd-pillar-${p.id}`}
                 className="nd-card group flex flex-col transition-colors hover:bg-[color:var(--nd-line)]"
               >
-                <span className={TILE_TITLE}>{p.title}</span>
-                <span className="nd-body mt-2 block">{p.desc}</span>
+                <span className={TILE_TITLE}>{t.pillars[p.id].title}</span>
+                <span className="nd-body mt-2 block">{t.pillars[p.id].desc}</span>
                 <span className="mt-auto block pt-6 text-[14px] font-medium text-[color:var(--nd-ink-70)] transition-colors group-hover:text-[color:var(--nd-ink)]">
-                  Read more <Arrow />
+                  {t.readMore} <Arrow />
                 </span>
               </a>
             ))}
@@ -340,31 +173,21 @@ export default function WhyNewDawnPage() {
       <section data-testid="section-wnd-problem" className="nd-section-alt">
         <div className="nd-container">
           <div className="nd-center">
-            <SectionEyebrow>The problem</SectionEyebrow>
+            <SectionEyebrow>{t.problem.eyebrow}</SectionEyebrow>
             <h2 data-testid="wnd-problem-title" className="nd-title">
-              The E-2 trade-off <span className="nd-soft">most investors are forced to make.</span>
+              {t.problem.title} <span className="nd-soft">{t.problem.titleSoft}</span>
             </h2>
-            <p className="nd-lead">
-              For an E-2 investor, the business isn&rsquo;t just an investment — it&rsquo;s the foundation of your
-              family&rsquo;s life in the United States. Yet most options force a hard trade-off.
-            </p>
+            <p className="nd-lead">{t.problem.lead}</p>
           </div>
 
           <div className="nd-bento nd-bento-2 mt-12">
             <div data-testid="card-wnd-problem-traditional" className="nd-card">
-              <h3 className={TILE_TITLE}>Buy a traditional small business</h3>
-              <p className="nd-body mt-2">
-                A restaurant, a convenience store, a car wash — and you&rsquo;re often tied to one location, working long
-                hours in a role you didn&rsquo;t choose, with thin margins and a business that can look &ldquo;marginal&rdquo;
-                to immigration officers.
-              </p>
+              <h3 className={TILE_TITLE}>{t.problem.traditionalTitle}</h3>
+              <p className="nd-body mt-2">{t.problem.traditionalBody}</p>
             </div>
             <div data-testid="card-wnd-problem-passive" className="nd-card">
-              <h3 className={TILE_TITLE}>Buy a passive investment</h3>
-              <p className="nd-body mt-2">
-                And you risk failing the most basic E-2 test of all: the visa requires you to develop and direct a real,
-                active enterprise. Passive money doesn&rsquo;t qualify.
-              </p>
+              <h3 className={TILE_TITLE}>{t.problem.passiveTitle}</h3>
+              <p className="nd-body mt-2">{t.problem.passiveBody}</p>
             </div>
           </div>
 
@@ -373,14 +196,14 @@ export default function WhyNewDawnPage() {
             <div className="grid grid-cols-2">
               <div className={MICRO_LABEL + " flex items-center gap-2 px-5 py-4 md:px-8"}>
                 <X className="size-3.5 shrink-0" aria-hidden="true" />
-                Traditional E-2 business
+                {t.problem.traditionalColumn}
               </div>
               <div className={MICRO_LABEL + " flex items-center gap-2 border-l border-[color:var(--nd-line)] px-5 py-4 md:px-8"}>
                 <Check className="size-3.5 shrink-0 text-[color:var(--nd-ink)]" aria-hidden="true" />
-                New Dawn
+                {t.problem.newDawnColumn}
               </div>
             </div>
-            {COMPARISON.map((row, i) => (
+            {t.problem.comparison.map((row, i) => (
               <div
                 key={i}
                 data-testid={`wnd-comparison-row-${i}`}
@@ -388,18 +211,13 @@ export default function WhyNewDawnPage() {
               >
                 <div className="px-5 py-4 text-[color:var(--nd-ink-70)] md:px-8">{row.traditional}</div>
                 <div className="border-l border-[color:var(--nd-line)] px-5 py-4 font-medium text-[color:var(--nd-ink)] md:px-8">
-                  {row.newdawn}
+                  {row.newDawn}
                 </div>
               </div>
             ))}
           </div>
 
-          <p className="nd-body mx-auto mt-10 max-w-3xl text-center">
-            The result is a market full of compromises — and a renewal process that catches many owners off guard years
-            later, when they&rsquo;re asked to prove the business is real, active, and genuinely theirs to run. New Dawn was
-            built to remove that trade-off. We started from the E-2 requirements and designed the business model around
-            them — not the reverse.
-          </p>
+          <p className="nd-body mx-auto mt-10 max-w-3xl text-center">{t.problem.closing}</p>
         </div>
       </section>
 
@@ -407,35 +225,35 @@ export default function WhyNewDawnPage() {
       <section id="e2-compliance" data-testid="section-wnd-compliance" className="nd-section scroll-mt-24">
         <div className="nd-container">
           <div className="nd-center">
-            <SectionEyebrow>E-2 compliance</SectionEyebrow>
+            <SectionEyebrow>{t.compliance.eyebrow}</SectionEyebrow>
             <h2 data-testid="wnd-compliance-title" className="nd-title">
-              Compliance as the blueprint, <span className="nd-soft">not an afterthought.</span>
+              {t.compliance.title} <span className="nd-soft">{t.compliance.titleSoft}</span>
             </h2>
-            <p className="nd-lead">
-              The E-2 visa rests on a few core principles. We built the platform so each one is addressed by design.
-              New Dawn does not provide legal or immigration advice; this describes how the model is structured. Your
-              immigration attorney determines what your specific petition requires.
-            </p>
+            <p className="nd-lead">{t.compliance.lead}</p>
           </div>
 
           <div className="nd-bento mt-12 md:grid-cols-2">
-            {E2_PRINCIPLES.map((p) => {
-              const rows = p.id === "own-direct" ? OWNER_ROWS : p.id === "renewal-ready" ? TRAIL_ROWS : null;
+            {E2_PRINCIPLES.map((id) => {
+              const p = t.compliance.principles[id];
+              const panel =
+                id === "own-direct"
+                  ? { title: t.compliance.ownerPanelTitle, rows: t.compliance.ownerRows }
+                  : id === "renewal-ready"
+                    ? { title: t.compliance.trailPanelTitle, rows: t.compliance.trailRows }
+                    : null;
               return (
                 <div
-                  key={p.id}
-                  data-testid={`card-wnd-e2-${p.id}`}
+                  key={id}
+                  data-testid={`card-wnd-e2-${id}`}
                   className={
-                    "nd-card " + (rows ? "grid items-center gap-8 md:col-span-2 md:grid-cols-2 md:gap-12" : "")
+                    "nd-card " + (panel ? "grid items-center gap-8 md:col-span-2 md:grid-cols-2 md:gap-12" : "")
                   }
                 >
                   <div>
                     <h3 className={TILE_TITLE}>{p.title}</h3>
                     <p className="nd-body mt-2">{p.desc}</p>
                   </div>
-                  {rows && (
-                    <MockPanel title={p.id === "own-direct" ? "Who does what" : "Management trail"} rows={rows} />
-                  )}
+                  {panel && <MockPanel title={panel.title} rows={panel.rows} />}
                 </div>
               );
             })}
@@ -444,8 +262,8 @@ export default function WhyNewDawnPage() {
           {/* "Short version" pull-quote */}
           <div data-testid="wnd-compliance-pullquote" className="nd-card-white mt-[6px]">
             <p className="nd-body">
-              <span className="font-medium text-[color:var(--nd-ink)]">The short version:</span> Own and direct, non-marginal,
-              substantial and at-risk, renewal-ready. We didn&rsquo;t bolt compliance on at the end — it&rsquo;s the blueprint.
+              <span className="font-medium text-[color:var(--nd-ink)]">{t.compliance.shortVersionLabel}</span>
+              {t.compliance.shortVersionBody}
             </p>
           </div>
         </div>
@@ -455,25 +273,21 @@ export default function WhyNewDawnPage() {
       <section id="live-anywhere" data-testid="section-wnd-anywhere" className="nd-section-alt scroll-mt-24">
         <div className="nd-container">
           <div className="nd-center">
-            <SectionEyebrow>Remote oversight</SectionEyebrow>
+            <SectionEyebrow>{t.anywhere.eyebrow}</SectionEyebrow>
             <h2 data-testid="wnd-anywhere-title" className="nd-title">
-              Direct the business. <span className="nd-soft">Oversee it remotely.</span>
+              {t.anywhere.title} <span className="nd-soft">{t.anywhere.titleSoft}</span>
             </h2>
-            <p className="nd-lead">
-              New Dawn implements the on-the-ground, day-to-day operations under your direction, and you direct the
-              business through executive oversight. We&rsquo;re headquartered in El Paso, Texas, and office space is
-              provided. Qualified E-2 owners can oversee the business remotely while maintaining ownership control and
-              executive supervision. Your attorney reviews your location plans and E-2 responsibilities with you.
-            </p>
+            <p className="nd-lead">{t.anywhere.lead}</p>
           </div>
 
           <div className="nd-bento mt-12 md:grid-cols-2">
-            {ANYWHERE.map((a) => {
-              const isOversight = a.id === "oversight";
+            {ANYWHERE.map((id) => {
+              const a = t.anywhere.items[id];
+              const isOversight = id === "oversight";
               return (
                 <div
-                  key={a.id}
-                  data-testid={`card-wnd-anywhere-${a.id}`}
+                  key={id}
+                  data-testid={`card-wnd-anywhere-${id}`}
                   className={
                     "nd-card " + (isOversight ? "grid items-center gap-8 md:col-span-2 md:grid-cols-2 md:gap-12" : "")
                   }
@@ -482,16 +296,18 @@ export default function WhyNewDawnPage() {
                     <h3 className={TILE_TITLE}>{a.title}</h3>
                     <p className="nd-body mt-2">{a.desc}</p>
                   </div>
-                  {isOversight && <MockPanel title="Owner dashboard" rows={DASHBOARD_ROWS} />}
+                  {isOversight && <MockPanel title={t.anywhere.dashboardTitle} rows={t.anywhere.dashboardRows} />}
                 </div>
               );
             })}
           </div>
 
           <p className="nd-body mx-auto mt-10 max-w-3xl text-center">
-            This is the difference between{" "}
-            <span className="font-medium text-[color:var(--nd-ink)]">buying a job in a fixed location</span> and{" "}
-            <span className="font-medium text-[color:var(--nd-ink)]">directing a business you can oversee remotely.</span>
+            {t.anywhere.difference.before}
+            <span className="font-medium text-[color:var(--nd-ink)]">{t.anywhere.difference.a}</span>
+            {t.anywhere.difference.middle}
+            <span className="font-medium text-[color:var(--nd-ink)]">{t.anywhere.difference.b}</span>
+            {t.anywhere.difference.after}
           </p>
         </div>
       </section>
@@ -500,34 +316,30 @@ export default function WhyNewDawnPage() {
       <section id="human-ai" data-testid="section-wnd-human-ai" className="nd-section scroll-mt-24">
         <div className="nd-container">
           <div className="nd-center">
-            <SectionEyebrow>People and AI</SectionEyebrow>
+            <SectionEyebrow>{t.humanAi.eyebrow}</SectionEyebrow>
             <h2 data-testid="wnd-human-ai-title" className="nd-title">
-              People do the daily work. <span className="nd-soft">AI helps you grow and direct it.</span>
+              {t.humanAi.title} <span className="nd-soft">{t.humanAi.titleSoft}</span>
             </h2>
-            <p className="nd-lead">
-              We&rsquo;re clear about where AI belongs in our model and where it doesn&rsquo;t. Day-to-day operations are
-              100% human. AI powers the layer around operations that helps you grow and show you&rsquo;re directing the
-              business.
-            </p>
+            <p className="nd-lead">{t.humanAi.lead}</p>
           </div>
 
           {/* Two-column "Humans do / AI does" */}
           <div className="nd-bento nd-bento-2 mt-12">
             <div data-testid="card-wnd-humans-do" className="nd-card">
-              <h3 className="nd-subtitle">Humans do</h3>
-              <p className={MICRO_LABEL + " mt-3"}>Day-to-day operations — 100% human</p>
+              <h3 className="nd-subtitle">{t.humanAi.humansTitle}</h3>
+              <p className={MICRO_LABEL + " mt-3"}>{t.humanAi.humansLabel}</p>
               <ul className="nd-check-list mt-5">
-                {HUMANS_DO.map((item, i) => (
+                {t.humanAi.humansItems.map((item, i) => (
                   <li key={i}>{item}</li>
                 ))}
               </ul>
             </div>
 
             <div data-testid="card-wnd-ai-does" className="nd-card">
-              <h3 className="nd-subtitle">AI does</h3>
-              <p className={MICRO_LABEL + " mt-3"}>Growth, oversight &amp; documentation — never daily operations</p>
+              <h3 className="nd-subtitle">{t.humanAi.aiTitle}</h3>
+              <p className={MICRO_LABEL + " mt-3"}>{t.humanAi.aiLabel}</p>
               <ul className="nd-check-list mt-5">
-                {AI_DOES.map((item, i) => (
+                {t.humanAi.aiItems.map((item, i) => (
                   <li key={i}>{item}</li>
                 ))}
               </ul>
@@ -536,10 +348,8 @@ export default function WhyNewDawnPage() {
 
           <div className="nd-card-white mt-[6px]">
             <p className="nd-body">
-              <span className="font-medium text-[color:var(--nd-ink)]">Why the combination matters:</span> Human operations give
-              you the credibility, service quality, and real jobs that make the business genuine. AI gives you the
-              scale, insight, and documentation that make it easy to grow and to demonstrate your active direction.
-              Most models pick one or the other — we deliberately separated them so each does what it&rsquo;s best at.
+              <span className="font-medium text-[color:var(--nd-ink)]">{t.humanAi.whyLabel}</span>
+              {t.humanAi.whyBody}
             </p>
           </div>
         </div>
@@ -549,35 +359,29 @@ export default function WhyNewDawnPage() {
       <section data-testid="section-wnd-team" className="nd-section-alt">
         <div className="nd-container">
           <div className="nd-center">
-            <SectionEyebrow>The team</SectionEyebrow>
+            <SectionEyebrow>{t.team.eyebrow}</SectionEyebrow>
             <h2 data-testid="wnd-team-title" className="nd-title">
-              Not a listing service. <span className="nd-soft">A team that stays.</span>
+              {t.team.title} <span className="nd-soft">{t.team.titleSoft}</span>
             </h2>
-            <p className="nd-lead">
-              New Dawn isn&rsquo;t a listing service that hands you a business and disappears. Our team and partners bring
-              decades of combined experience across E-2 visa processing, private equity, franchise operations,
-              technology product development, corporate law, finance, and real estate. That experience is grounded in
-              risk management, fiduciary responsibility, and long-term operational excellence, and it&rsquo;s why serious
-              advisors are comfortable introducing New Dawn to their clients.
-            </p>
+            <p className="nd-lead">{t.team.lead}</p>
             {/* TODO(client): name key team members / credentials here if you want to
                 surface them, consistent with the team/leadership page. (Placeholder #1) */}
             <div className="nd-actions justify-center">
               <Link href="/team" data-testid="button-wnd-team" className="nd-btn nd-btn-ghost">
-                Meet the team <Arrow />
+                {t.team.cta} <Arrow />
               </Link>
             </div>
           </div>
 
           <div className="nd-bento mt-12 sm:grid-cols-2 lg:grid-cols-3">
-            {DISCIPLINES.map((d, i) => (
+            {DISCIPLINE_ICONS.map((Icon, i) => (
               <div
                 key={i}
                 data-testid={`card-wnd-discipline-${i}`}
                 className="nd-card flex items-center gap-3 px-6 py-5"
               >
-                <d.icon className="size-4 shrink-0 text-[color:var(--nd-ink)]" strokeWidth={1.5} aria-hidden="true" />
-                <span className="text-[15px] font-medium text-[color:var(--nd-ink)]">{d.label}</span>
+                <Icon className="size-4 shrink-0 text-[color:var(--nd-ink)]" strokeWidth={1.5} aria-hidden="true" />
+                <span className="text-[15px] font-medium text-[color:var(--nd-ink)]">{t.team.disciplines[i]}</span>
               </div>
             ))}
           </div>
@@ -592,17 +396,12 @@ export default function WhyNewDawnPage() {
             className="nd-card grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12"
           >
             <div>
-              <div className="nd-eyebrow">Owner control</div>
+              <div className="nd-eyebrow">{t.backing.eyebrow}</div>
               <h2 className="nd-title mt-4">
-                You stay in control. <span className="nd-soft">Backed by the Group of Companies.</span>
+                {t.backing.title} <span className="nd-soft">{t.backing.titleSoft}</span>
               </h2>
             </div>
-            <p className="nd-body md:pt-1">
-              You hold ownership control, bank-account authority, and final say over major decisions, hiring, and
-              strategy from day one. Behind that control stands the New Dawn Franchising Group of Companies&trade; —
-              in-house E-2 immigration, finance, legal, real estate, and operations teams who support the business
-              you direct, so you are never left to figure it out alone.
-            </p>
+            <p className="nd-body md:pt-1">{t.backing.body}</p>
           </div>
         </div>
       </section>
@@ -611,15 +410,15 @@ export default function WhyNewDawnPage() {
       <section data-testid="section-wnd-faq" className="nd-section-alt">
         <div className="nd-container">
           <div className="nd-center">
-            <SectionEyebrow>FAQ</SectionEyebrow>
+            <SectionEyebrow>{t.faq.eyebrow}</SectionEyebrow>
             <h2 data-testid="wnd-faq-title" className="nd-title">
-              The New Dawn difference, <span className="nd-soft">answered.</span>
+              {t.faq.title} <span className="nd-soft">{t.faq.titleSoft}</span>
             </h2>
           </div>
 
           <div className="mx-auto mt-12 max-w-3xl">
             <Accordion type="single" collapsible className="w-full border-t border-[color:var(--nd-line)]">
-              {FAQS.map((f, i) => (
+              {t.faq.items.map((f, i) => (
                 <AccordionItem
                   key={i}
                   value={`faq-${i}`}
@@ -650,19 +449,17 @@ export default function WhyNewDawnPage() {
         <div className="nd-container">
           <div className="nd-card flex flex-col items-center gap-4 text-center md:py-16">
             <h2 data-testid="wnd-cta-title" className="nd-title">
-              A platform built around <span className="nd-soft">your E-2 goals.</span>
+              {t.cta.title} <span className="nd-soft">{t.cta.titleSoft}</span>
             </h2>
-            <p className="nd-lead">
-              Request the FDD and schedule an intro call to see how the New Dawn model fits your family&rsquo;s plans.
-            </p>
+            <p className="nd-lead">{t.cta.lead}</p>
             <div className="nd-actions mt-3 justify-center">
               <a data-testid="button-wnd-cta-call" href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-outline">
                 <Phone className="size-4" aria-hidden="true" />
-                Call {COMPANY.phone}
+                {t.cta.call(COMPANY.phone)}
               </a>
               <BrochureDownload kind="investor" variant="outline" testId="button-wnd-cta-brochure" />
               <Link href="/request-fdd" data-testid="button-wnd-cta-fdd" className="nd-btn nd-btn-primary">
-                Request the FDD <Arrow />
+                {t.requestFdd} <Arrow />
               </Link>
             </div>
 
@@ -697,15 +494,8 @@ export default function WhyNewDawnPage() {
       <section data-testid="section-wnd-disclaimer" className="border-t border-[color:var(--nd-line)]">
         <div className="nd-container py-10">
           <div className="max-w-4xl">
-            <div className={MICRO_LABEL}>Important disclaimer</div>
-            <p className="nd-fine mt-2">
-              This page is for informational purposes only and is not an offer to sell or the solicitation of an offer
-              to buy a franchise. Franchises are offered solely through a Franchise Disclosure Document in compliance
-              with the FTC Franchise Rule and applicable state law, and only in states where New Dawn Franchising is
-              registered, exempt, or otherwise authorized. New Dawn Franchising does not provide legal or immigration
-              advice and does not guarantee any E-2 visa approval or any financial result. Prospective investors should
-              consult independent legal, immigration, and financial advisors.
-            </p>
+            <div className={MICRO_LABEL}>{t.disclaimer.label}</div>
+            <p className="nd-fine mt-2">{t.disclaimer.body}</p>
           </div>
         </div>
       </section>

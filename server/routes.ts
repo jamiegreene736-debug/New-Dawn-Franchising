@@ -1,4 +1,5 @@
 import { saveEvent as saveInboxEvent } from "./lead-inbox-store";
+import { LOCALES, localizePath, type LocaleCode } from "../client/src/i18n/locales";
 import { registerLeadInbox, recordIncomingText } from "./lead-inbox-routes";
 import { registerCampaignPlacementRoutes } from "./campaign-placement-routes";
 import { registerCampaignTemplateRoutes } from "./campaign-template-routes";
@@ -917,15 +918,20 @@ export async function registerRoutes(
     { path: "/about", priority: "0.8", changefreq: "monthly" },
     { path: "/team", priority: "0.7", changefreq: "monthly" },
     { path: "/e2-visa-franchise", priority: "0.9", changefreq: "monthly" },
+    { path: "/e-2-visa-process", priority: "0.9", changefreq: "monthly" },
     { path: "/e2-fit", priority: "0.8", changefreq: "monthly" },
+    { path: "/why-new-dawn", priority: "0.8", changefreq: "monthly" },
     { path: "/process", priority: "0.8", changefreq: "monthly" },
     { path: "/territories", priority: "0.8", changefreq: "monthly" },
     { path: "/marketing", priority: "0.7", changefreq: "monthly" },
-    { path: "/real-estate", priority: "0.7", changefreq: "monthly" },
+    { path: "/property-management", priority: "0.9", changefreq: "monthly" },
+    { path: "/insurance", priority: "0.8", changefreq: "monthly" },
     { path: "/telecom", priority: "0.8", changefreq: "monthly" },
+    { path: "/real-estate", priority: "0.7", changefreq: "monthly" },
     { path: "/blog", priority: "0.7", changefreq: "daily" },
     { path: "/quiz", priority: "0.6", changefreq: "monthly" },
     { path: "/contact", priority: "0.8", changefreq: "monthly" },
+    { path: "/request-fdd", priority: "0.7", changefreq: "monthly" },
     { path: "/partners", priority: "0.6", changefreq: "monthly" },
   ];
 
@@ -933,15 +939,28 @@ export async function registerRoutes(
     const today = new Date().toISOString().split("T")[0];
     try {
       let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
-      xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
+      xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n`;
 
+      // Each page in every language, each entry listing all its translations
+      // (Google's sitemap form of hreflang).
+      const localeUrl = (path: string, code: LocaleCode) => {
+        const localized = localizePath(path, code);
+        return `${SITE_URL}${localized === "/" ? "" : localized}`;
+      };
       for (const page of STATIC_PAGES) {
-        xml += `  <url>\n`;
-        xml += `    <loc>${SITE_URL}${page.path}</loc>\n`;
-        xml += `    <lastmod>${today}</lastmod>\n`;
-        xml += `    <changefreq>${page.changefreq}</changefreq>\n`;
-        xml += `    <priority>${page.priority}</priority>\n`;
-        xml += `  </url>\n`;
+        const alternates = [
+          ...LOCALES.map((l) => `    <xhtml:link rel="alternate" hreflang="${l.hreflang}" href="${localeUrl(page.path, l.code)}" />\n`),
+          `    <xhtml:link rel="alternate" hreflang="x-default" href="${localeUrl(page.path, "en")}" />\n`,
+        ].join("");
+        for (const { code } of LOCALES) {
+          xml += `  <url>\n`;
+          xml += `    <loc>${localeUrl(page.path, code)}</loc>\n`;
+          xml += alternates;
+          xml += `    <lastmod>${today}</lastmod>\n`;
+          xml += `    <changefreq>${page.changefreq}</changefreq>\n`;
+          xml += `    <priority>${page.priority}</priority>\n`;
+          xml += `  </url>\n`;
+        }
       }
 
       // Blog posts are isolated: a database or data hiccup must never take down

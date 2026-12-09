@@ -2,14 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useRoute, Link } from "wouter";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { BlogPost } from "@shared/schema";
+import { useCopy, useFormatDate } from "@/i18n";
+import { blogPostCopy } from "@/i18n/pages/blog-post";
 
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
+// The article comes from the database in English, so its title, excerpt and body carry
+// lang="en"; only the page chrome around it is translated. No usePageMeta here: the
+// server titles each article from the post itself.
 
 // Article typography. h1/h2 pick up the light serif from the site theme.
 const MD = {
@@ -143,15 +141,18 @@ function renderInlineMarkdown(text: string): React.ReactNode {
 const COLUMN = "mx-auto w-full max-w-[68ch]";
 
 function BackLink() {
+  const t = useCopy(blogPostCopy);
   return (
     <Link href="/blog" data-testid="link-back-to-blog" className="nd-btn nd-btn-ghost text-[14px]">
       <ArrowLeft className="size-3.5" aria-hidden="true" />
-      Back to all articles
+      {t.backToAll}
     </Link>
   );
 }
 
 export default function BlogPostPage() {
+  const t = useCopy(blogPostCopy);
+  const formatDate = useFormatDate();
   const [, params] = useRoute("/blog/:slug");
   const slug = params?.slug;
 
@@ -183,16 +184,16 @@ export default function BlogPostPage() {
       <div data-testid="page-blog-post" className="min-h-screen">
         <div className="nd-container nd-section">
           <div className="nd-center">
-            <span className="nd-eyebrow">Article</span>
+            <span className="nd-eyebrow">{t.notFound.eyebrow}</span>
             <h1 className="nd-display text-[clamp(34px,4.6vw,52px)]">
-              We can't find that article.{" "}
-              <span className="nd-soft">It may have moved.</span>
+              {t.notFound.title}{" "}
+              <span className="nd-soft">{t.notFound.titleSoft}</span>
             </h1>
-            <p className="nd-lead">This article may have been moved or no longer exists.</p>
+            <p className="nd-lead">{t.notFound.body}</p>
             <div className="nd-actions mt-2 justify-center">
               <Link href="/blog" data-testid="button-back-to-blog" className="nd-btn nd-btn-primary">
                 <ArrowLeft className="size-4" aria-hidden="true" />
-                Back to all articles
+                {t.backToAll}
               </Link>
             </div>
           </div>
@@ -212,11 +213,17 @@ export default function BlogPostPage() {
               {formatDate(post.publishedAt as unknown as string)}
             </time>
 
-            <h1 data-testid="text-post-title" className="mt-4 text-[clamp(34px,4.6vw,52px)]">
+            <h1 lang="en" data-testid="text-post-title" className="mt-4 text-[clamp(34px,4.6vw,52px)]">
               {post.title}
             </h1>
 
-            <p className="nd-lead mt-6 max-w-none text-[19px] leading-[1.55]">{post.excerpt}</p>
+            <p lang="en" className="nd-lead mt-6 max-w-none text-[19px] leading-[1.55]">{post.excerpt}</p>
+
+            {t.englishNote ? (
+              <p data-testid="text-post-english-note" className="mt-6 text-[13px] text-[color:var(--nd-ink-50)]">
+                {t.englishNote}
+              </p>
+            ) : null}
 
             <hr className="nd-divider mt-10" />
           </header>
@@ -225,7 +232,7 @@ export default function BlogPostPage() {
 
       <section className="pb-[clamp(64px,9vw,128px)] pt-4">
         <div className="nd-container">
-          <article data-testid="text-post-content" className={COLUMN + " prose-custom"}>
+          <article lang="en" data-testid="text-post-content" className={COLUMN + " prose-custom"}>
             <MarkdownContent content={post.content} />
           </article>
         </div>
@@ -235,22 +242,21 @@ export default function BlogPostPage() {
         <div className="nd-container">
           <div className="nd-card">
             <div className="nd-center py-4 md:py-8">
-              <span className="nd-eyebrow">Next step</span>
+              <span className="nd-eyebrow">{t.cta.eyebrow}</span>
               <h2 className="nd-title">
-                Want to look closer?{" "}
-                <span className="nd-soft">Ask us how the franchise works.</span>
+                {t.cta.title}{" "}
+                <span className="nd-soft">{t.cta.titleSoft}</span>
               </h2>
               <p className="nd-lead">
-                Tell us about your plans and we will walk you through the property management franchise. We'll tell you
-                plainly if it isn't a fit.
+                {t.cta.body}
               </p>
               <div className="nd-actions mt-2 justify-center">
                 <Link href="/blog" data-testid="button-post-more-articles" className="nd-btn nd-btn-ghost">
-                  More articles
+                  {t.cta.moreArticles}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
                 <Link href="/contact" data-testid="button-post-contact" className="nd-btn nd-btn-primary">
-                  Request information
+                  {t.cta.requestInfo}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </div>

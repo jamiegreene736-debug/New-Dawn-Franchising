@@ -1,22 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
-import {
-  ArrowRight,
-  Banknote,
-  Building2,
-  ClipboardList,
-  Gauge,
-  HelpCircle,
-  Home,
-  Mail,
-  MapPin,
-  Phone,
-  Repeat,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowRight, ClipboardList, Mail, MapPin, Phone, Repeat, ShieldCheck } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   Accordion,
   AccordionContent,
@@ -73,25 +58,21 @@ const GLANCE = [
 
 const WHY = [
   {
-    icon: Banknote,
     title: "Control de las cuentas bancarias",
     desc: "Usted controla las cuentas bancarias de la franquicia y aprueba los gastos importantes — el control financiero sustantivo que exige la visa E-2.",
     id: "control",
   },
   {
-    icon: Building2,
     title: "Decisiones clave bajo su dirección",
     desc: "Usted fija la estrategia, aprueba las decisiones importantes y supervisa el desempeño a través de su panel de dueño. Es un rol directivo real, no pasivo.",
     id: "decisiones",
   },
   {
-    icon: Users,
     title: "Crea empleos en EE. UU.",
     desc: "El negocio emplea personal en Estados Unidos a medida que crece la cartera — lo que ayuda a demostrar que la empresa no es marginal.",
     id: "empleos",
   },
   {
-    icon: Gauge,
     title: "Usted supervisa; nuestros equipos ejecutan",
     desc: "Equipos locales aprobados manejan la operación diaria mientras usted mantiene la propiedad, la supervisión y el control ejecutivo del negocio.",
     id: "supervisa",
@@ -160,9 +141,18 @@ function useEsPmSeo() {
   }, []);
 }
 
+// Sans, medium-weight title used inside tiles and list rows (h3 is serif by default).
+const ITEM_TITLE =
+  "font-sans text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]";
+
+// Hairline that stays visible on the gray surfaces (the theme's --nd-line is tuned for white).
+const LINE_ON_GRAY = "border-[color:var(--nd-ink)]/10";
+
 function SectionEyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">{children}</div>
+    <span className="nd-eyebrow">
+      <span>{children}</span>
+    </span>
   );
 }
 
@@ -172,45 +162,45 @@ export default function EsPropertyManagementPage() {
   return (
     <div data-testid="page-es-property-management" lang="es" className="min-h-screen">
       {/* ── HERO ── */}
-      <section data-testid="section-es-pm-hero" className="border-b">
-        <div className="nh-container py-10 md:py-14">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border bg-white/60 px-3 py-1 text-[13px] font-medium text-foreground/80 shadow-sm backdrop-blur">
-              <Home className="size-3.5 text-[hsl(var(--accent))]" />
+      <section data-testid="section-es-pm-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center max-w-[860px]">
+            <SectionEyebrow>
               Uno de los tres sectores de <span translate="no">New Dawn</span>
-            </div>
-            <h1
-              data-testid="es-pm-hero-title"
-              className="text-balance text-4xl font-semibold tracking-tight md:text-5xl"
-            >
-              Administración de Propiedades: ingresos recurrentes que usted dirige, operaciones que nosotros manejamos
+            </SectionEyebrow>
+            <h1 data-testid="es-pm-hero-title" className="nd-display text-[clamp(34px,4.6vw,54px)]">
+              Administración de Propiedades:{" "}
+              <span className="nd-soft">
+                ingresos recurrentes que usted dirige, operaciones que nosotros manejamos
+              </span>
             </h1>
-            <p
-              data-testid="es-pm-hero-subtitle"
-              className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg"
-            >
+            <p data-testid="es-pm-hero-subtitle" className="nd-lead">
               Un negocio real y en operación de administración de propiedades en EE. UU., construido en torno a
               contratos de alquiler de largo plazo — estructurado para que usted sea dueño y dirija la empresa mientras
               los equipos locales de <span translate="no">New Dawn</span> se encargan de la ejecución diaria, tal como lo
               requiere la visa E-2.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button data-testid="button-es-pm-hero-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  Solicitar información
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-es-pm-hero-call" variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  {COMPANY.phone}
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center">
+              <a
+                data-testid="button-es-pm-hero-call"
+                href={`tel:${COMPANY.phoneTel}`}
+                className="nd-btn nd-btn-ghost"
+              >
+                <Phone className="size-4" />
+                {COMPANY.phone}
+              </a>
+              <Link href="/contact" data-testid="button-es-pm-hero-contact" className="nd-btn nd-btn-primary">
+                Solicitar información
+                <ArrowRight className="size-4" />
+              </Link>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground/70">
+            <p className="nd-fine">
               ¿Prefiere leer en inglés?{" "}
-              <Link href="/property-management" className="underline underline-offset-2 hover:text-foreground" translate="no">
+              <Link
+                href="/property-management"
+                className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]"
+                translate="no"
+              >
                 View in English
               </Link>
             </p>
@@ -219,14 +209,15 @@ export default function EsPropertyManagementPage() {
       </section>
 
       {/* ── SECCIÓN 1 — El negocio a simple vista ── */}
-      <section data-testid="section-es-pm-glance" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-es-pm-glance" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>El negocio a simple vista</SectionEyebrow>
-            <h2 data-testid="es-pm-glance-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Administración de alquileres de largo plazo, basada en ingresos recurrentes
+            <h2 data-testid="es-pm-glance-title" className="nd-title">
+              Administración de alquileres de largo plazo,{" "}
+              <span className="nd-soft">basada en ingresos recurrentes</span>
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               La franquicia de Administración de Propiedades de <span translate="no">New Dawn</span> administra
               propiedades residenciales en alquiler en nombre de los propietarios, bajo acuerdos de administración
               continuos — gestionando contratos, cobro de rentas, relación con inquilinos, coordinación de
@@ -235,75 +226,74 @@ export default function EsPropertyManagementPage() {
             </p>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-12">
             {GLANCE.map((g) => (
-              <Card key={g.id} data-testid={`card-es-pm-glance-${g.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <g.icon className="size-5 text-[hsl(var(--accent))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{g.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{g.desc}</div>
-              </Card>
+              <article key={g.id} data-testid={`card-es-pm-glance-${g.id}`} className="nd-card">
+                <g.icon className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />
+                <h3 className={cn(ITEM_TITLE, "mt-6")}>{g.title}</h3>
+                <p className="nd-body mt-2">{g.desc}</p>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
       {/* ── SECCIÓN 2 — Usted dirige; nuestros equipos operan ── */}
-      <section data-testid="section-es-pm-direct" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>Usted dirige; nuestros equipos operan</SectionEyebrow>
-            <h2 data-testid="es-pm-direct-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Usted dirige el negocio; nuestros equipos manejan las operaciones
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              Usted es el dueño y director. Mantiene la propiedad de la empresa, el control de las cuentas bancarias y
-              las decisiones clave, supervisa el desempeño y aprueba los gastos importantes. Los equipos locales
-              aprobados ejecutan el trabajo diario — pero usted conserva el control ejecutivo del negocio. Es un rol
-              directivo real y sustantivo, no pasivo.
-            </p>
-          </div>
+      <section data-testid="section-es-pm-direct" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-bento nd-bento-2">
+            <div className="nd-card flex flex-col items-start gap-4">
+              <SectionEyebrow>Usted dirige; nuestros equipos operan</SectionEyebrow>
+              <h2 data-testid="es-pm-direct-title" className="nd-title">
+                Usted dirige el negocio;{" "}
+                <span className="nd-soft">nuestros equipos manejan las operaciones</span>
+              </h2>
+              <p className="nd-lead">
+                Usted es el dueño y director. Mantiene la propiedad de la empresa, el control de las cuentas bancarias y
+                las decisiones clave, supervisa el desempeño y aprueba los gastos importantes. Los equipos locales
+                aprobados ejecutan el trabajo diario — pero usted conserva el control ejecutivo del negocio. Es un rol
+                directivo real y sustantivo, no pasivo.
+              </p>
+            </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2">
-            {WHY.map((w) => (
-              <Card key={w.id} data-testid={`card-es-pm-why-${w.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="flex items-start gap-4">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                    <w.icon className="size-5 text-[hsl(var(--primary))]" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-base font-semibold">{w.title}</div>
-                    <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{w.desc}</div>
-                  </div>
-                </div>
-              </Card>
-            ))}
+            <div className="nd-card flex items-center">
+              <div className="nd-panel w-full p-6 md:p-8">
+                <ul className="nd-check-list gap-5">
+                  {WHY.map((w) => (
+                    <li
+                      key={w.id}
+                      data-testid={`card-es-pm-why-${w.id}`}
+                      className="border-b border-[color:var(--nd-line)] pb-5 last:border-b-0 last:pb-0"
+                    >
+                      <h3 className={ITEM_TITLE}>{w.title}</h3>
+                      <p className="nd-body mt-1.5">{w.desc}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── SECCIÓN 3 — Por qué encaja con la visa E-2 ── */}
-      <section data-testid="section-es-pm-e2" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-es-pm-e2" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Un buen ajuste para la visa E-2</SectionEyebrow>
-            <h2 data-testid="es-pm-e2-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
+            <h2 data-testid="es-pm-e2-title" className="nd-title">
               Por qué la administración de propiedades encaja con la visa E-2
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               El sector se alinea con lo que la visa E-2 realmente requiere: un negocio real, en operación, dirigido por
               su dueño, que sea sustancial y no marginal. Los ingresos recurrentes por contratos y los empleos en EE.
               UU. respaldan el caso, y producen un registro auditable de actividad continua para las renovaciones.
             </p>
           </div>
 
-          <div
-            data-testid="es-pm-e2-note"
-            className="mx-auto mt-10 flex max-w-3xl items-start gap-3 rounded-2xl border border-[hsl(var(--accent))]/30 bg-[hsl(var(--accent))]/5 p-5"
-          >
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[hsl(var(--accent))]" />
-            <p className="text-sm leading-relaxed text-muted-foreground">
+          <div data-testid="es-pm-e2-note" className="nd-card-white mx-auto mt-12 flex max-w-3xl items-start gap-4">
+            <ShieldCheck className="mt-0.5 size-[18px] shrink-0 text-[color:var(--nd-ink)]" strokeWidth={1.5} />
+            <p className="nd-body">
               Adquirir una franquicia no garantiza la aprobación de la visa E-2. La elegibilidad y la aprobación las
               determinan únicamente los oficiales consulares de EE. UU. y USCIS, con base en cada petición individual.
               El sector está estructurado para respaldar — nunca para garantizar — un caso E-2 sólido.
@@ -313,54 +303,69 @@ export default function EsPropertyManagementPage() {
       </section>
 
       {/* ── SECCIÓN 4 — Inversión ── */}
-      <section data-testid="section-es-pm-investment" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-es-pm-investment" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Inversión</SectionEyebrow>
-            <h2 data-testid="es-pm-investment-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Una inversión sustancial y en riesgo — estructurada para la E-2
+            <h2 data-testid="es-pm-investment-title" className="nd-title">
+              Una inversión sustancial y en riesgo{" "}
+              <span className="nd-soft">— estructurada para la E-2</span>
             </h2>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
-            <Card data-testid="card-es-pm-investment-amount" className="nh-surface nh-noise border-card-border/80 p-6 text-center">
-              <Banknote className="mx-auto size-6 text-[hsl(var(--accent))]" />
-              <div className="mt-3 text-3xl font-semibold text-[hsl(var(--primary))]">$225,000</div>
-              <div className="mt-1 text-sm text-muted-foreground">Inversión en la franquicia desde</div>
-            </Card>
-            <Card data-testid="card-es-pm-investment-includes" className="nh-surface nh-noise border-card-border/80 p-6 md:col-span-2">
-              <div className="text-base font-semibold">Qué cubre</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <dl className="nd-card-white mx-auto mt-12 max-w-4xl py-2 md:py-3">
+            <div
+              data-testid="card-es-pm-investment-amount"
+              className="grid gap-2 border-b border-[color:var(--nd-line)] py-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-baseline md:gap-10"
+            >
+              <dt className="text-[15px] font-medium text-[color:var(--nd-ink)]">Inversión en la franquicia desde</dt>
+              <dd className="nd-stat-value">$225,000</dd>
+            </div>
+            <div
+              data-testid="card-es-pm-investment-includes"
+              className="grid gap-2 py-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-10"
+            >
+              <dt className="text-[15px] font-medium text-[color:var(--nd-ink)]">Qué cubre</dt>
+              <dd className="nd-body">
                 Su licencia de franquicia, la capacitación, el acceso a la plataforma tecnológica y la configuración
                 operativa. Hay opciones de financiamiento disponibles a través de socios de crédito afiliados. Los
                 detalles completos se entregan en el Documento de Divulgación de la Franquicia (FDD).
-              </p>
-            </Card>
-          </div>
+              </dd>
+            </div>
+          </dl>
         </div>
       </section>
 
       {/* ── SECCIÓN 5 — FAQ ── */}
-      <section data-testid="section-es-pm-faq" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
+      <section data-testid="section-es-pm-faq" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
             <SectionEyebrow>Preguntas frecuentes</SectionEyebrow>
-            <h2 data-testid="es-pm-faq-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Administración de Propiedades, respondida
+            <h2 data-testid="es-pm-faq-title" className="nd-title">
+              Administración de Propiedades,{" "}
+              <span className="nd-soft">respondida</span>
             </h2>
           </div>
 
-          <div className="mx-auto mt-10 max-w-3xl">
-            <Accordion type="single" collapsible className="w-full">
+          <div className="mx-auto mt-12 max-w-3xl">
+            <Accordion type="single" collapsible className={cn("w-full border-t", LINE_ON_GRAY)}>
               {FAQS.map((f, i) => (
-                <AccordionItem key={i} value={`faq-${i}`} data-testid={`es-pm-faq-item-${i}`}>
-                  <AccordionTrigger className="text-left text-base font-semibold">
-                    <span className="flex items-start gap-2">
-                      <HelpCircle className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" />
-                      {f.q}
+                <AccordionItem
+                  key={i}
+                  value={`faq-${i}`}
+                  data-testid={`es-pm-faq-item-${i}`}
+                  className={LINE_ON_GRAY}
+                >
+                  <AccordionTrigger className="group gap-6 py-[22px] text-left font-sans text-[17px] font-medium tracking-[-0.012em] text-[color:var(--nd-ink)] hover:no-underline [&>svg]:hidden">
+                    <span>{f.q}</span>
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-[22px] font-light leading-none text-[color:var(--nd-ink-50)] transition-transform duration-200 group-data-[state=open]:rotate-45"
+                    >
+                      +
                     </span>
                   </AccordionTrigger>
-                  <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                  <AccordionContent className="max-w-[68ch] pb-6 text-[15px] leading-[1.65] text-[color:var(--nd-ink-70)]">
                     {f.a}
                   </AccordionContent>
                 </AccordionItem>
@@ -371,39 +376,39 @@ export default function EsPropertyManagementPage() {
       </section>
 
       {/* ── SECCIÓN 6 — CTA ── */}
-      <section data-testid="section-es-pm-cta" className="py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-2xl rounded-3xl border bg-white/60 p-8 text-center shadow-sm">
-            <Building2 className="mx-auto size-10 text-[hsl(var(--accent))]" />
-            <h2 data-testid="es-pm-cta-title" className="mt-4 text-2xl font-semibold md:text-3xl">
+      <section data-testid="section-es-pm-cta" className="nd-section pb-12 md:pb-16">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-4 text-center md:pt-16">
+            <h2 data-testid="es-pm-cta-title" className="nd-title max-w-3xl">
               Dirija un negocio de administración de propiedades de ingresos recurrentes en EE. UU.
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-base">
+            <p className="nd-lead">
               Solicite información y agende una llamada para ver si el sector de Administración de Propiedades encaja con
               sus objetivos de la visa E-2. Atendemos a inversionistas de todo el mundo y hablamos español.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button data-testid="button-es-pm-cta-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  Solicitar información
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-es-pm-cta-email" variant="secondary" className="gap-2" asChild>
-                <a href={`mailto:${COMPANY.email}`}>
-                  <Mail className="size-4" />
-                  Escríbanos
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center gap-x-2.5">
+              <Link href="/contact" data-testid="button-es-pm-cta-contact" className="nd-btn nd-btn-primary">
+                Solicitar información
+                <ArrowRight className="size-4" />
+              </Link>
+              <a data-testid="button-es-pm-cta-email" href={`mailto:${COMPANY.email}`} className="nd-btn nd-btn-outline">
+                <Mail className="size-4" />
+                Escríbanos
+              </a>
             </div>
 
-            <div className="mt-8 flex flex-col items-center gap-2 border-t pt-6 text-sm text-muted-foreground">
+            <div
+              className={cn(
+                "mt-8 flex w-full flex-col items-center justify-center gap-x-8 gap-y-2 border-t pt-6 text-[13.5px] text-[color:var(--nd-ink-70)] sm:flex-row",
+                LINE_ON_GRAY,
+              )}
+            >
               <a
                 data-testid="link-es-pm-address"
                 href={COMPANY.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[color:var(--nd-ink)]"
               >
                 <MapPin className="size-4 shrink-0" />
                 {COMPANY.addressFull}
@@ -411,7 +416,7 @@ export default function EsPropertyManagementPage() {
               <a
                 data-testid="link-es-pm-phone"
                 href={`tel:${COMPANY.phoneTel}`}
-                className="flex items-center gap-1.5 transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[color:var(--nd-ink)]"
               >
                 <Phone className="size-4 shrink-0" />
                 {COMPANY.phone}
@@ -422,24 +427,23 @@ export default function EsPropertyManagementPage() {
       </section>
 
       {/* ── Aviso legal de letra pequeña ── */}
-      <section data-testid="section-es-pm-disclaimer" className="border-t bg-white/50">
-        <div className="nh-container py-8">
-          <div className="mx-auto max-w-4xl">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">
-              Aviso importante
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/65">
-              Esta página es solo de carácter informativo y educativo; no es una oferta para vender ni la solicitud de
-              una oferta para comprar una franquicia, ni constituye asesoría legal o migratoria. Las franquicias se
-              ofrecen únicamente mediante un Documento de Divulgación de la Franquicia (FDD) conforme a la Regla de
-              Franquicias de la FTC y la ley estatal aplicable, y solo en estados donde{" "}
-              <span translate="no">New Dawn Franchising</span> esté registrada, exenta o autorizada.{" "}
-              <span translate="no">New Dawn Franchising</span> no brinda asesoría legal ni migratoria y no garantiza la
-              aprobación de ninguna visa E-2 ni resultado financiero alguno. La elegibilidad y aprobación de la visa E-2
-              las determinan únicamente los oficiales consulares del Departamento de Estado de EE. UU. y USCIS. Los
-              inversionistas deben consultar a sus propios asesores legales, migratorios y financieros independientes.
-            </p>
+      <section data-testid="section-es-pm-disclaimer" className="pb-16 md:pb-24">
+        <div className="nd-container">
+          <hr className="nd-divider" />
+          <div className="mt-6 text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]">
+            Aviso importante
           </div>
+          <p className="nd-fine mt-2 max-w-4xl">
+            Esta página es solo de carácter informativo y educativo; no es una oferta para vender ni la solicitud de
+            una oferta para comprar una franquicia, ni constituye asesoría legal o migratoria. Las franquicias se
+            ofrecen únicamente mediante un Documento de Divulgación de la Franquicia (FDD) conforme a la Regla de
+            Franquicias de la FTC y la ley estatal aplicable, y solo en estados donde{" "}
+            <span translate="no">New Dawn Franchising</span> esté registrada, exenta o autorizada.{" "}
+            <span translate="no">New Dawn Franchising</span> no brinda asesoría legal ni migratoria y no garantiza la
+            aprobación de ninguna visa E-2 ni resultado financiero alguno. La elegibilidad y aprobación de la visa E-2
+            las determinan únicamente los oficiales consulares del Departamento de Estado de EE. UU. y USCIS. Los
+            inversionistas deben consultar a sus propios asesores legales, migratorios y financieros independientes.
+          </p>
         </div>
       </section>
     </div>

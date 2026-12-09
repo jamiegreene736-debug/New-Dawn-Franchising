@@ -84,7 +84,7 @@ async function api<T>(url: string, data?: unknown): Promise<T> {
     body: data ? JSON.stringify(data) : undefined,
   });
   if (r.status === 401) {
-    window.location.assign("/login");
+    window.location.assign("/login?portal=staff");
     throw new Error("Sign in to view the inbox.");
   }
   const json = await r.json();

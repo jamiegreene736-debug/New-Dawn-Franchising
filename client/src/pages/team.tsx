@@ -1,5 +1,4 @@
 import { ArrowRight, Phone } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 
 const COMPANY = {
@@ -120,177 +119,205 @@ const ADVISORS: TeamMember[] = [
   },
 ];
 
-function MemberCard({ member, featured = false }: { member: TeamMember; featured?: boolean }) {
+const NAME = "font-medium tracking-[-0.012em] text-[color:var(--nd-ink)]";
+const META_LINK =
+  "inline-flex items-center gap-1.5 text-[13px] font-medium text-[color:var(--nd-ink-70)] underline-offset-4 transition-colors hover:text-[color:var(--nd-ink)] hover:underline";
+
+function Portrait({ member, onTile = false }: { member: TeamMember; onTile?: boolean }) {
   return (
     <div
-      data-testid={`card-team-${member.id}`}
       className={
-        "group flex flex-col overflow-hidden rounded-2xl border border-black/[0.07] bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl " +
-        (featured ? "md:col-span-2 md:flex-row" : "")
+        "relative aspect-[4/5] w-full overflow-hidden rounded-2xl " +
+        (onTile ? "bg-white" : "bg-[color:var(--nd-tile)]")
       }
     >
+      {member.photo ? (
+        <img
+          src={member.photo}
+          alt={member.name}
+          loading="lazy"
+          className="h-full w-full object-cover object-top grayscale"
+          onError={(e) => {
+            const target = e.currentTarget;
+            target.style.display = "none";
+            const sibling = target.nextElementSibling as HTMLElement;
+            if (sibling) sibling.style.display = "flex";
+          }}
+        />
+      ) : null}
       <div
-        className={
-          "relative overflow-hidden bg-[hsl(var(--primary))] " +
-          (featured ? "md:w-[260px] md:shrink-0 aspect-[4/3] md:aspect-auto" : "aspect-[4/3]")
-        }
+        aria-hidden="true"
+        className="absolute inset-0 flex items-center justify-center text-[color:var(--nd-ink-50)]"
+        style={{ display: member.photo ? "none" : "flex" }}
       >
-        {member.photo ? (
-          <img
-            src={member.photo}
-            alt={member.name}
-            className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
-            onError={(e) => {
-              const target = e.currentTarget;
-              target.style.display = "none";
-              const sibling = target.nextElementSibling as HTMLElement;
-              if (sibling) sibling.style.display = "flex";
-            }}
-          />
-        ) : null}
-        <div
-          className="absolute inset-0 flex items-center justify-center text-[hsl(var(--accent))] opacity-40"
-          style={{ display: member.photo ? "none" : "flex" }}
-        >
-          <span className="font-serif text-6xl font-semibold">{member.initials}</span>
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col">
-        <div className="flex-1 p-7">
-          <span className="inline-block rounded-sm border border-[hsl(var(--accent))] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.15em] text-[hsl(var(--accent))]">
-            {member.badge}
-          </span>
-          <div className="mt-3 font-serif text-2xl font-medium leading-tight text-[hsl(var(--primary))]">
-            {member.name}
-          </div>
-          <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-            {member.org}
-          </div>
-          <p className="mt-4 text-sm leading-relaxed text-foreground/70">{member.bio}</p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            {member.tags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full border border-black/10 bg-[hsl(var(--primary))]/5 px-3 py-1 text-[11px] text-foreground/70"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-4 border-t border-black/[0.05] px-7 py-4">
-          {member.website && (
-            <a
-              href={member.website.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-medium tracking-wide text-muted-foreground transition-colors hover:text-[hsl(var(--accent))]"
-            >
-              {member.website.label}
-            </a>
-          )}
-          {member.linkedin && (
-            <a
-              href={member.linkedin}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground transition-colors hover:text-[hsl(var(--accent))]"
-            >
-              <LinkedInIcon className="size-3.5" />
-              LinkedIn
-            </a>
-          )}
-        </div>
+        <span className="font-serif text-6xl font-light">{member.initials}</span>
       </div>
     </div>
+  );
+}
+
+function MemberLinks({ member }: { member: TeamMember }) {
+  if (!member.website && !member.linkedin) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      {member.website && (
+        <a href={member.website.url} target="_blank" rel="noopener noreferrer" className={META_LINK}>
+          {member.website.label}
+        </a>
+      )}
+      {member.linkedin && (
+        <a href={member.linkedin} target="_blank" rel="noopener noreferrer" className={META_LINK}>
+          <LinkedInIcon className="size-3.5" />
+          LinkedIn
+        </a>
+      )}
+    </div>
+  );
+}
+
+function MemberTags({ member, onTile = false }: { member: TeamMember; onTile?: boolean }) {
+  return (
+    <ul className="flex list-none flex-wrap gap-1.5 p-0">
+      {member.tags.map((tag) => (
+        <li key={tag} className={"nd-chip" + (onTile ? " bg-white" : "")}>
+          {tag}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MemberCard({ member, featured = false }: { member: TeamMember; featured?: boolean }) {
+  if (featured) {
+    return (
+      <article
+        data-testid={`card-team-${member.id}`}
+        className="nd-card grid items-start gap-8 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-12"
+      >
+        <div className="mx-auto w-full max-w-[300px] md:max-w-none">
+          <Portrait member={member} onTile />
+        </div>
+        <div className="flex min-w-0 flex-col gap-5">
+          <div>
+            <h3 className={"text-[24px] leading-tight " + NAME}>{member.name}</h3>
+            <p className="mt-2 text-[15px] text-[color:var(--nd-ink-70)]">{member.badge}</p>
+            <p className="text-[15px] text-[color:var(--nd-ink-50)]">{member.org}</p>
+          </div>
+          <p className="nd-body text-[16px] leading-[1.65]">{member.bio}</p>
+          <MemberTags member={member} onTile />
+          <MemberLinks member={member} />
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article data-testid={`card-team-${member.id}`} className="flex min-w-0 flex-col">
+      <Portrait member={member} onTile />
+      <h3 className={"mt-4 text-[17px] leading-snug " + NAME}>{member.name}</h3>
+      <p className="mt-1 text-[14px] text-[color:var(--nd-ink-70)]">{member.badge}</p>
+      <p className="text-[14px] text-[color:var(--nd-ink-50)]">{member.org}</p>
+
+      <details className="group mt-4 border-y border-[color:var(--nd-line)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-[14px] font-medium text-[color:var(--nd-ink)] [&::-webkit-details-marker]:hidden">
+          Read bio
+          <span
+            aria-hidden="true"
+            className="text-[20px] font-light leading-none text-[color:var(--nd-ink-50)] transition-transform group-open:rotate-45"
+          >
+            +
+          </span>
+        </summary>
+        <div className="grid gap-4 pb-5">
+          <p className="nd-body text-[14.5px] leading-[1.65]">{member.bio}</p>
+          <MemberTags member={member} onTile />
+        </div>
+      </details>
+
+      <div className="mt-3">
+        <MemberLinks member={member} />
+      </div>
+    </article>
   );
 }
 
 export default function TeamPage() {
   return (
     <div data-testid="page-team" className="min-h-screen">
-      <section
-        data-testid="section-team-hero"
-        className="relative overflow-hidden bg-[hsl(var(--primary))] px-6 py-10 text-center md:py-14"
-      >
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse 60% 50% at 30% 60%, rgba(201,168,76,0.12) 0%, transparent 70%), radial-gradient(ellipse 50% 40% at 75% 30%, rgba(201,168,76,0.08) 0%, transparent 70%)",
-          }}
-        />
-        <div className="relative mx-auto max-w-3xl">
-          <div className="text-xs font-semibold uppercase tracking-[0.22em] text-[hsl(var(--accent))]">
-            New Dawn Franchising™
+      <section data-testid="section-team-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <span className="nd-eyebrow">Meet the team</span>
+            <h1 className="nd-display">
+              The people behind New Dawn.{" "}
+              <span className="nd-soft">Know who you're working with.</span>
+            </h1>
+            <p className="nd-lead">
+              A multi-vertical franchise platform built for E-2 Treaty Investor Visa applicants, with operating models
+              across Property Management, Telecom, and Insurance.
+            </p>
           </div>
-          <h1 className="mt-3 font-serif text-4xl font-medium leading-[1.1] text-white md:text-5xl">
-            The People Behind{" "}
-            <em className="italic text-[hsl(var(--accent))]">New Dawn</em>
-          </h1>
-          <p className="mt-3 text-sm font-light leading-relaxed text-white/60 md:text-base">
-            A multi-vertical franchise platform built for E-2 Treaty Investor Visa applicants, with operating models across Property Management, Telecom, and Insurance.
-          </p>
-          <div className="mx-auto mt-5 h-0.5 w-10 bg-[hsl(var(--accent))] opacity-70" />
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-6 py-20">
-        <div className="mb-8 mx-auto max-w-3xl rounded-2xl border bg-white/60 p-6 shadow-sm">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Our leadership team brings deep expertise in recurring-revenue operations, U.S. franchise law, technology infrastructure, capital markets, and E-2 visa business compliance. New Dawn was built for investors who need a real operating enterprise with clear executive oversight and professional day-to-day execution.
-          </p>
+      <section data-testid="section-team-leadership" className="nd-section pt-0">
+        <div className="nd-container">
+          <div className="mb-10 grid items-end gap-5 md:mb-14 md:grid-cols-2 md:gap-16">
+            <div className="flex flex-col items-start gap-4">
+              <span className="nd-eyebrow">Leadership</span>
+              <h2 className="nd-title">Leadership and founding partners</h2>
+            </div>
+            <p className="nd-body text-[16px]">
+              Our leadership team brings deep expertise in recurring-revenue operations, U.S. franchise law, technology
+              infrastructure, capital markets, and E-2 visa business compliance. New Dawn was built for investors who
+              need a real operating enterprise with clear executive oversight and professional day-to-day execution.
+            </p>
+          </div>
+          <div className="grid gap-6">
+            {LEADERSHIP.map((m) => (
+              <MemberCard key={m.id} member={m} featured={m.featured} />
+            ))}
+          </div>
         </div>
-        <div className="mb-12 flex items-center gap-4">
-          <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-[hsl(var(--accent))]">
-            Leadership &amp; Founding Partners
-          </span>
-          <div className="h-px flex-1 bg-[hsl(var(--accent))]/20" />
-        </div>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-          {LEADERSHIP.map((m) => (
-            <MemberCard key={m.id} member={m} featured={m.featured} />
-          ))}
-        </div>
-      </div>
+      </section>
 
-      <div className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="mb-12 flex items-center gap-4">
-          <span className="text-[11px] font-medium uppercase tracking-[0.2em] text-[hsl(var(--accent))]">
-            Strategic Investors &amp; Advisors
-          </span>
-          <div className="h-px flex-1 bg-[hsl(var(--accent))]/20" />
+      <section data-testid="section-team-advisors" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="mb-10 flex flex-col items-start gap-4 md:mb-14">
+            <span className="nd-eyebrow">Advisors</span>
+            <h2 className="nd-title">Strategic investors and advisors</h2>
+          </div>
+          <div className="grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+            {ADVISORS.map((m) => (
+              <MemberCard key={m.id} member={m} />
+            ))}
+          </div>
         </div>
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {ADVISORS.map((m) => (
-            <MemberCard key={m.id} member={m} />
-          ))}
-        </div>
-      </div>
+      </section>
 
-      <section data-testid="section-team-cta" className="border-t py-8 md:py-20">
-        <div className="mx-auto max-w-2xl px-6 rounded-3xl text-center">
-          <h2 data-testid="team-cta-title" className="text-2xl font-semibold md:text-3xl">
-            Ready to talk?
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-base">
-            Our team is here to answer your questions and help you explore whether New Dawn is the right fit.
-          </p>
-          <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-            <Button data-testid="button-team-contact" className="gap-2" asChild>
-              <Link href="/contact">
-                Request info
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-            <Button data-testid="button-team-phone" variant="secondary" className="gap-2" asChild>
-              <a href={`tel:${COMPANY.phoneTel}`}>
-                <Phone className="size-4" />
-                Call {COMPANY.phone}
-              </a>
-            </Button>
+      <section data-testid="section-team-cta" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-card">
+            <div className="nd-center py-4 md:py-8">
+              <span className="nd-eyebrow">Next step</span>
+              <h2 data-testid="team-cta-title" className="nd-title">
+                Talk to the team.{" "}
+                <span className="nd-soft">We'll tell you plainly if it isn't a fit.</span>
+              </h2>
+              <p className="nd-lead">
+                Our team is here to answer your questions and help you explore whether New Dawn is the right fit.
+              </p>
+              <div className="nd-actions mt-2 justify-center">
+                <a data-testid="button-team-phone" href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-ghost">
+                  <Phone className="size-4" aria-hidden="true" />
+                  Call {COMPANY.phone}
+                </a>
+                <Link href="/contact" data-testid="button-team-contact" className="nd-btn nd-btn-primary">
+                  Request information
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>

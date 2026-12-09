@@ -1,0 +1,670 @@
+/*
+ * New Dawn public-site theme
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Editorial, monochrome, generous whitespace: light serif headlines, quiet sans
+ * body copy, pill buttons, flat soft-gray cards and thin dividers.
+ *
+ * SCOPE: everything here is scoped to `.nd-site`, which SiteShell puts on <body>
+ * for public marketing routes only. The CRM, portals and login never get the
+ * class, so they keep the navy/gold tokens from index.css.
+ *
+ * HOW IT WORKS
+ * 1. Tokens — the shadcn/Tailwind HSL variables are re-pointed inside the scope,
+ *    so `bg-primary`, `text-muted-foreground`, `hsl(var(--accent))` etc. turn
+ *    monochrome without touching each page.
+ * 2. Global rules (unlayered, so they beat Tailwind utilities on purpose):
+ *    h1/h2 are always the light serif; shadcn buttons are pills; shadcn cards and
+ *    `.nh-surface` are flat gray tiles with no border, shadow or noise.
+ * 3. Helper classes (`.nd-*`, in @layer components so Tailwind utilities on the
+ *    same element still win). Use these to build sections:
+ *
+ *    Layout     .nd-container          1072px content column
+ *               .nd-section            vertical rhythm for a page section
+ *               .nd-section-alt        same, on the warm-gray surface (cards go white)
+ *               .nd-center             centered intro block (eyebrow + title + lead)
+ *    Type       .nd-eyebrow            small uppercase pill label above a title
+ *               .nd-display            hero headline (h1)
+ *               .nd-title              section headline (h2)
+ *               .nd-subtitle           card / sub-section headline, sans medium (h3)
+ *               .nd-soft               second, muted line of a two-tone headline
+ *                                      (<span class="nd-soft">…</span>, display:block)
+ *               .nd-lead               intro paragraph under a headline
+ *               .nd-body               standard paragraph
+ *               .nd-fine               small print / disclaimers
+ *    Actions    .nd-btn                base pill; add one of:
+ *               .nd-btn-primary        solid ink pill
+ *               .nd-btn-outline        hairline pill
+ *               .nd-btn-ghost          text link with arrow, no chrome
+ *               .nd-actions            row that holds buttons
+ *    Surfaces   .nd-card               flat gray rounded tile
+ *               .nd-card-white         white tile with a hairline (use on gray)
+ *               .nd-panel              small white "product UI" card with soft shadow,
+ *                                      for illustrative mock panels inside a tile
+ *               .nd-bento              tight grid of tiles (6px gap); add
+ *                                      .nd-bento-2 / .nd-bento-3 for columns
+ *               .nd-chip               tiny status pill inside panels
+ *    Data       .nd-stats              rounded row of white stat cells split by hairlines
+ *               .nd-stat-value         big serif figure (keep it to the number)
+ *               .nd-stat-label         its caption
+ *    Steps      .nd-steps / .nd-step   numbered process; .nd-step-tag is the
+ *                                      "01 · CONVERSATION" pill
+ *    FAQ        .nd-faq                wrapper for <details> rows with a +/− mark
+ *    Misc       .nd-divider            hairline
+ *               .nd-check-list         list with small check marks
+ *
+ * Colors are available as CSS variables: --nd-ink, --nd-ink-70, --nd-ink-50,
+ * --nd-surface (warm page gray), --nd-tile (card gray), --nd-line (hairline),
+ * --nd-highlight (the one warm accent — use rarely, e.g. a status dot).
+ */
+
+.nd-site {
+  --nd-ink: #131211;
+  --nd-ink-70: rgba(19, 18, 17, 0.7);
+  --nd-ink-50: rgba(19, 18, 17, 0.46);
+  --nd-surface: #f6f5f3;
+  --nd-tile: #f1f0ee;
+  --nd-line: #e6e4e0;
+  --nd-highlight: #b98a3e;
+  --nd-radius-tile: 20px;
+  --nd-shadow-panel: 0 1px 2px rgba(19, 18, 17, 0.04), 0 12px 32px -12px rgba(19, 18, 17, 0.16);
+
+  /* shadcn / Tailwind token bridge (HSL triplets) */
+  --background: 0 0% 100%;
+  --foreground: 30 6% 7%;
+  --card: 40 8% 94%;
+  --card-foreground: 30 6% 7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 30 6% 7%;
+  --border: 40 9% 89%;
+  --card-border: 40 9% 89%;
+  --primary: 30 6% 7%;
+  --primary-foreground: 0 0% 99%;
+  --primary-border: 30 6% 7%;
+  --secondary: 40 10% 96%;
+  --secondary-foreground: 30 6% 7%;
+  --muted: 40 10% 96%;
+  --muted-foreground: 30 3% 38%;
+  --accent: 30 4% 28%;
+  --accent-foreground: 0 0% 100%;
+  --accent-border: 30 4% 28%;
+  --input: 40 7% 84%;
+  --ring: 30 6% 7%;
+  --radius: 0.875rem;
+  --button-outline: rgba(19, 18, 17, 0.16);
+
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, "Noto Sans", "PingFang SC", "Hiragino Sans",
+    "Apple SD Gothic Neo", sans-serif;
+  --font-serif: "Newsreader Variable", "Newsreader", ui-serif, Georgia, "Times New Roman",
+    "Songti SC", "Hiragino Mincho ProN", serif;
+}
+
+body.nd-site {
+  background: #fff;
+  color: var(--nd-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11" 1, "ss03" 1;
+  letter-spacing: -0.011em;
+  text-rendering: optimizeLegibility;
+}
+
+/* ── Global rules (unlayered on purpose: they override Tailwind utilities) ── */
+
+.nd-site h1,
+.nd-site h2 {
+  font-family: var(--font-serif);
+  font-weight: 340;
+  color: var(--nd-ink);
+}
+
+/* CJK: the light Latin serif has no matching cut, so use each language's own
+   Mincho/Song/Myeongjo face at regular weight with untightened tracking. */
+.nd-site :lang(zh) :is(h1, h2),
+.nd-site :lang(ja) :is(h1, h2),
+.nd-site :lang(ko) :is(h1, h2) {
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.nd-site :lang(zh) {
+  --font-serif: "Newsreader Variable", "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong",
+    serif;
+}
+
+.nd-site :lang(ja) {
+  --font-serif: "Newsreader Variable", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+}
+
+.nd-site :lang(ko) {
+  --font-serif: "Newsreader Variable", "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", "Batang",
+    serif;
+}
+
+/* Hairlines need a touch more contrast on the gray surfaces than on white. */
+.nd-site .nd-section-alt,
+.nd-site .nd-card,
+.nd-site [data-slot="card"],
+.nd-site .nh-surface {
+  --nd-line: #dbd8d2;
+}
+
+.nd-site .nd-card-white,
+.nd-site .nd-panel,
+.nd-site .nd-step,
+.nd-site .nd-section-alt [data-slot="card"],
+.nd-site .nd-section-alt .nh-surface,
+.nd-site .nd-section-alt .nd-card {
+  --nd-line: #e6e4e0;
+}
+
+.nd-site ::selection {
+  background: var(--nd-ink);
+  color: #fff;
+}
+
+.nd-site a,
+.nd-site button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nd-site :focus-visible {
+  outline: 2px solid var(--nd-ink);
+  outline-offset: 3px;
+}
+
+/* shadcn Button → pill */
+.nd-site [data-slot="button"] {
+  border-radius: 9999px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.nd-site [data-slot="button"]:hover {
+  opacity: 0.86;
+}
+
+/* shadcn Card and the legacy surface utility → flat gray tile */
+.nd-site [data-slot="card"],
+.nd-site .nh-surface {
+  background: var(--nd-tile);
+  border-color: transparent;
+  border-radius: var(--nd-radius-tile);
+  box-shadow: none;
+}
+
+.nd-site .nh-noise::after {
+  display: none;
+}
+
+.nd-site .nh-hero-bg,
+.nd-site .nh-fine-grid {
+  background: none;
+}
+
+.nd-site .nh-container {
+  max-width: 1120px;
+}
+
+/* Tiles sitting on the gray surface flip to white so they stay visible. */
+.nd-site .nd-section-alt [data-slot="card"],
+.nd-site .nd-section-alt .nh-surface,
+.nd-site .nd-section-alt .nd-card {
+  background: #fff;
+}
+
+/* Form fields read as white wells on gray tiles. */
+.nd-site [data-slot="card"] input:not([type="checkbox"]):not([type="radio"]),
+.nd-site [data-slot="card"] textarea,
+.nd-site [data-slot="card"] select,
+.nd-site [data-slot="card"] [role="combobox"] {
+  background: #fff;
+}
+
+/* ── Helper classes ───────────────────────────────────────────────────────── */
+
+@layer base {
+  /* Heading rhythm: overridable by .nd-display / .nd-title and by utilities. */
+  .nd-site h1,
+  .nd-site h2 {
+    letter-spacing: -0.022em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  /* Small titles (h3 and below) are sans medium; serif is for h1/h2 only. */
+  :where(.nd-site) h3,
+  :where(.nd-site) h4 {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    letter-spacing: -0.012em;
+  }
+
+  .nd-container {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+    padding-inline: 24px;
+  }
+
+  .nd-section {
+    padding-block: clamp(64px, 9vw, 128px);
+  }
+
+  .nd-section-alt {
+    padding-block: clamp(64px, 9vw, 128px);
+    background: var(--nd-surface);
+  }
+
+  .nd-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+    max-width: 980px;
+    margin-inline: auto;
+  }
+
+  .nd-center > .nd-lead,
+  .nd-center > p {
+    max-width: 60ch;
+  }
+
+  .nd-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    padding: 5px 12px;
+    border: 1px solid var(--nd-line);
+    border-radius: 9999px;
+    background: #fff;
+    color: var(--nd-ink-70);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .nd-display {
+    font-size: clamp(40px, 5.6vw, 68px);
+    line-height: 1.02;
+    letter-spacing: -0.026em;
+  }
+
+  .nd-title {
+    font-size: clamp(28px, 3.4vw, 40px);
+    line-height: 1.1;
+  }
+
+  /* Sans on purpose: serif is reserved for h1/h2 headlines, as on the reference. */
+  .nd-subtitle {
+    font-family: var(--font-sans);
+    font-size: clamp(18px, 1.5vw, 20px);
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.014em;
+    color: var(--nd-ink);
+  }
+
+  .nd-soft {
+    display: block;
+    color: var(--nd-ink-50);
+  }
+
+  .nd-lead {
+    max-width: 62ch;
+    color: var(--nd-ink-70);
+    font-size: 17px;
+    line-height: 1.6;
+    letter-spacing: -0.011em;
+  }
+
+  .nd-body {
+    color: var(--nd-ink-70);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .nd-fine {
+    color: var(--nd-ink-50);
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .nd-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+  }
+
+  .nd-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease,
+      transform 0.18s ease;
+  }
+
+  .nd-btn-primary {
+    background: var(--nd-ink);
+    color: #fff;
+  }
+
+  .nd-btn-primary:hover {
+    background: #2b2926;
+  }
+
+  .nd-btn-outline {
+    border-color: rgba(19, 18, 17, 0.18);
+    background: transparent;
+    color: var(--nd-ink);
+  }
+
+  .nd-btn-outline:hover {
+    border-color: var(--nd-ink);
+  }
+
+  .nd-btn-ghost {
+    min-height: 0;
+    padding: 6px 0;
+    color: var(--nd-ink-70);
+    line-height: 1.3;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .nd-btn-ghost:hover {
+    color: var(--nd-ink);
+  }
+
+  .nd-card {
+    border-radius: var(--nd-radius-tile);
+    background: var(--nd-tile);
+    padding: clamp(24px, 3vw, 40px);
+  }
+
+  .nd-card-white {
+    border: 1px solid var(--nd-line);
+    border-radius: var(--nd-radius-tile);
+    background: #fff;
+    padding: clamp(24px, 3vw, 40px);
+  }
+
+  .nd-panel {
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: var(--nd-shadow-panel);
+    padding: 16px 18px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--nd-ink);
+  }
+
+  .nd-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    background: var(--nd-tile);
+    color: var(--nd-ink-70);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .nd-bento {
+    display: grid;
+    gap: 6px;
+  }
+
+  @media (min-width: 768px) {
+    .nd-bento-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .nd-bento-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* Reference-style stat cells: white cells split by hairlines, big serif figure
+     on top, short sans label under it. */
+  .nd-stats {
+    display: grid;
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid rgba(19, 18, 17, 0.1);
+    border-radius: var(--nd-radius-tile);
+    background: rgba(19, 18, 17, 0.1);
+  }
+
+  .nd-section-alt .nd-stats {
+    border-color: transparent;
+  }
+
+  .nd-stats > * {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 26px 18px;
+    background: #fff;
+    text-align: center;
+  }
+
+  @media (min-width: 640px) {
+    .nd-stats {
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+
+    .nd-stats > * {
+      padding: 32px 20px;
+    }
+  }
+
+  .nd-stat-value {
+    font-family: var(--font-serif);
+    font-size: clamp(30px, 3.2vw, 42px);
+    font-weight: 340;
+    letter-spacing: -0.022em;
+    line-height: 1.1;
+    color: var(--nd-ink);
+  }
+
+  .nd-stat-label {
+    max-width: 36ch;
+    margin-top: 6px;
+    color: rgba(19, 18, 17, 0.58);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .nd-steps {
+    display: grid;
+    gap: 6px;
+  }
+
+  .nd-step {
+    display: grid;
+    gap: 14px;
+    border-radius: var(--nd-radius-tile);
+    background: #fff;
+    padding: clamp(22px, 2.6vw, 32px);
+  }
+
+  @media (min-width: 768px) {
+    .nd-step {
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+  }
+
+  .nd-step-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    padding: 5px 12px;
+    border: 1px solid rgba(19, 18, 17, 0.22);
+    border-radius: 9999px;
+    color: var(--nd-ink);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nd-step-tag > :first-child {
+    color: var(--nd-ink-50);
+  }
+
+  .nd-faq {
+    border-top: 1px solid var(--nd-line);
+  }
+
+  .nd-faq details {
+    border-bottom: 1px solid var(--nd-line);
+  }
+
+  .nd-faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 22px 0;
+    cursor: pointer;
+    list-style: none;
+    font-family: var(--font-sans);
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -0.012em;
+    color: var(--nd-ink);
+  }
+
+  .nd-faq summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .nd-faq summary::after {
+    content: "+";
+    flex: none;
+    color: var(--nd-ink-50);
+    font-size: 22px;
+    font-weight: 300;
+    line-height: 1;
+    transition: transform 0.2s ease;
+  }
+
+  .nd-faq details[open] > summary::after {
+    transform: rotate(45deg);
+  }
+
+  .nd-faq details > :not(summary) {
+    max-width: 68ch;
+    padding-bottom: 24px;
+    color: var(--nd-ink-70);
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .nd-divider {
+    height: 1px;
+    border: 0;
+    background: var(--nd-line);
+  }
+
+  .nd-check-list {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    list-style: none;
+    color: var(--nd-ink-70);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .nd-check-list > li {
+    position: relative;
+    padding-left: 26px;
+  }
+
+  .nd-check-list > li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 0.42em;
+    width: 11px;
+    height: 6px;
+    border-left: 1.5px solid var(--nd-ink);
+    border-bottom: 1.5px solid var(--nd-ink);
+    transform: rotate(-45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nd-site *,
+  .nd-site *::before,
+  .nd-site *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+/* ── Brand lockup (components/brand-logo.tsx) ───────────────────────────────
+   Not scoped to .nd-site: the shared shell also renders it on the broker portal
+   and admin login. */
+/* 36px tall to line up with the header's nav links and buttons, leaving ~14px above
+   and below in the 64px header. The box is the artwork's own 477×203 area inside the
+   502×240 PNG; the negative margins (percentages of the box width) crop its blank border. */
+.nd-logo {
+  display: inline-block;
+  flex: none;
+  height: 36px;
+  aspect-ratio: 477 / 203;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.nd-logo img {
+  display: block;
+  width: 105.241%;
+  max-width: none;
+  height: auto;
+  margin: -1.677% 0 0 -3.564%;
+  /* The PNG has an opaque ~#fcfcfb background: lift it to pure white so no box shows
+     on the white header, and multiply so it also vanishes on the tinted footer. */
+  filter: brightness(1.016);
+  mix-blend-mode: multiply;
+}
+
+.nd-logo-lg {
+  height: 44px;
+}

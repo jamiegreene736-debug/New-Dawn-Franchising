@@ -3111,7 +3111,7 @@ export default function SeoPage() {
 
   useEffect(() => {
     if (!authLoading && (!me || !isAdmin)) {
-      navigate("/login");
+      navigate("/login?portal=staff");
     }
   }, [me, authLoading, navigate, isAdmin]);
 

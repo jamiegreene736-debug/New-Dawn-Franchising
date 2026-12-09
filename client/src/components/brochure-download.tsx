@@ -42,6 +42,10 @@ const COUNTRIES = [
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Dialog styling: hairline pill fields and quiet labels on a flat white panel.
+const FIELD = "h-11 rounded-full border-border bg-white px-4 shadow-none";
+const FIELD_LABEL = "text-[13px] font-medium text-foreground/70";
+
 type ButtonVariant = "default" | "outline" | "secondary" | "ghost" | "link";
 type ButtonSize = "default" | "sm" | "lg";
 
@@ -163,28 +167,31 @@ export function BrochureDownload({
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-w-md" data-testid={`dialog-brochure-${kind}`}>
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md gap-5 overflow-y-auto rounded-[20px] border-border bg-white p-7 shadow-none sm:rounded-[20px]"
+        data-testid={`dialog-brochure-${kind}`}
+      >
+        <DialogHeader className="space-y-2.5 pr-6 text-left">
+          <DialogTitle className="font-serif text-[26px] font-light leading-[1.12] tracking-[-0.02em]">{copy.title}</DialogTitle>
+          <DialogDescription className="text-[14.5px] leading-[1.55] text-foreground/70">{copy.description}</DialogDescription>
         </DialogHeader>
 
         {submitted ? (
-          <div data-testid={`brochure-success-${kind}`} className="flex flex-col items-center gap-4 py-2 text-center">
-            <div className="grid size-12 place-items-center rounded-full border bg-[hsl(var(--accent))]/10">
-              <CheckCircle2 className="size-6 text-[hsl(var(--accent))]" />
+          <div data-testid={`brochure-success-${kind}`} className="flex flex-col gap-4">
+            <div className="flex items-center gap-2 text-[16px] font-medium text-foreground">
+              <CheckCircle2 className="size-[18px] shrink-0" strokeWidth={1.5} />
+              Your brochure is ready
             </div>
-            <div className="text-base font-semibold">Your brochure is ready</div>
-            <Button data-testid={`button-brochure-open-${kind}`} className="w-full gap-2" asChild>
+            <Button data-testid={`button-brochure-open-${kind}`} className="h-11 w-full gap-2 rounded-full" asChild>
               <a href={pdfUrl} target="_blank" rel="noopener noreferrer" onClick={onDownloadClick}>
                 <FileDown className="size-4" />
                 Open the {langLabel} brochure
               </a>
             </Button>
             {kind === "investor" && (
-              <div className="w-full rounded-lg border bg-white/60 p-3 text-sm text-muted-foreground">
+              <div className="w-full rounded-[14px] bg-muted p-4 text-[13.5px] leading-[1.55] text-foreground/70">
                 The brochure is an overview. The full offer and financials live in the FDD (Item 19).
-                <Button data-testid="button-brochure-next-fdd" variant="link" className="mt-1 h-auto gap-1 p-0" asChild>
+                <Button data-testid="button-brochure-next-fdd" variant="link" className="mt-1.5 flex h-auto min-h-0 w-fit gap-1 p-0 font-medium text-foreground" asChild>
                   <a href="/request-fdd">
                     Request the FDD
                     <ArrowRight className="size-3.5" />
@@ -196,10 +203,11 @@ export function BrochureDownload({
         ) : (
           <form onSubmit={onSubmit} className="grid gap-4" noValidate>
             <div className="grid gap-1.5">
-              <Label htmlFor={`brochure-name-${kind}`}>Name (optional)</Label>
+              <Label htmlFor={`brochure-name-${kind}`} className={FIELD_LABEL}>Name (optional)</Label>
               <Input
                 data-testid={`input-brochure-name-${kind}`}
                 id={`brochure-name-${kind}`}
+                className={FIELD}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
@@ -208,10 +216,11 @@ export function BrochureDownload({
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor={`brochure-email-${kind}`}>Email *</Label>
+              <Label htmlFor={`brochure-email-${kind}`} className={FIELD_LABEL}>Email *</Label>
               <Input
                 data-testid={`input-brochure-email-${kind}`}
                 id={`brochure-email-${kind}`}
+                className={FIELD}
                 type="email"
                 value={email}
                 onChange={(e) => {
@@ -226,7 +235,7 @@ export function BrochureDownload({
                 autoComplete="email"
               />
               {emailError && (
-                <p id={`brochure-email-err-${kind}`} className="text-[0.8rem] font-medium text-destructive">
+                <p id={`brochure-email-err-${kind}`} className="px-4 text-[12.5px] font-medium text-destructive">
                   {emailError}
                 </p>
               )}
@@ -234,13 +243,13 @@ export function BrochureDownload({
 
             {kind === "investor" ? (
               <div className="grid gap-1.5">
-                <Label htmlFor={`brochure-country-${kind}`}>Country (optional)</Label>
+                <Label htmlFor={`brochure-country-${kind}`} className={FIELD_LABEL}>Country (optional)</Label>
                 <select
                   data-testid={`select-brochure-country-${kind}`}
                   id={`brochure-country-${kind}`}
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="flex h-11 w-full rounded-full border border-border bg-white px-4 text-base text-foreground md:text-sm"
                 >
                   <option value="">Select country…</option>
                   {COUNTRIES.map((c) => (
@@ -250,10 +259,11 @@ export function BrochureDownload({
               </div>
             ) : (
               <div className="grid gap-1.5">
-                <Label htmlFor={`brochure-company-${kind}`}>Company / brokerage (optional)</Label>
+                <Label htmlFor={`brochure-company-${kind}`} className={FIELD_LABEL}>Company / brokerage (optional)</Label>
                 <Input
                   data-testid={`input-brochure-company-${kind}`}
                   id={`brochure-company-${kind}`}
+                  className={FIELD}
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
                   placeholder="Your firm"
@@ -263,8 +273,8 @@ export function BrochureDownload({
             )}
 
             <div className="grid gap-1.5">
-              <span className="text-sm font-medium">Language</span>
-              <div role="radiogroup" aria-label="Brochure language" className="inline-flex rounded-md border p-0.5">
+              <span className={FIELD_LABEL}>Language</span>
+              <div role="radiogroup" aria-label="Brochure language" className="inline-flex rounded-full border border-border bg-white p-0.5">
                 {BROCHURE_LANGS.map((l) => {
                   const active = l.value === lang;
                   return (
@@ -276,10 +286,10 @@ export function BrochureDownload({
                       data-testid={`button-brochure-lang-${kind}-${l.value}`}
                       onClick={() => setLang(l.value)}
                       className={
-                        "flex-1 rounded px-3 py-1.5 text-sm font-medium transition-colors " +
+                        "flex-1 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors " +
                         (active
-                          ? "bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]"
-                          : "text-foreground/70 hover:bg-black/[0.04]")
+                          ? "bg-primary text-primary-foreground"
+                          : "text-foreground/70 hover:bg-foreground/[0.05] hover:text-foreground")
                       }
                     >
                       <span translate="no">{l.short}</span>
@@ -289,7 +299,7 @@ export function BrochureDownload({
               </div>
             </div>
 
-            <Button data-testid={`button-brochure-submit-${kind}`} type="submit" className="w-full gap-2" disabled={submitting}>
+            <Button data-testid={`button-brochure-submit-${kind}`} type="submit" className="mt-1 h-11 w-full gap-2 rounded-full" disabled={submitting}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
               {submitting ? "Preparing…" : "Get the brochure"}
             </Button>
@@ -300,7 +310,7 @@ export function BrochureDownload({
               target="_blank"
               rel="noopener noreferrer"
               onClick={viewInBrowser}
-              className="inline-flex items-center justify-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex items-center justify-center gap-1.5 text-center text-[12.5px] leading-snug text-muted-foreground transition-colors hover:text-foreground"
             >
               <ExternalLink className="size-3.5" />
               Prefer not to share your details? View the brochure in your browser

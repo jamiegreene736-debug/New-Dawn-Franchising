@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Building2, Cpu, ShieldCheck, Banknote, Handshake, MapPin, FileText, Phone, Mail } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowRight, Building2, Cpu, ShieldCheck, MapPin, Phone, Mail } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Spanish (es) investor landing page — pilot locale.
@@ -31,19 +30,34 @@ const SEO = {
   canonical: `${SITE}/es`,
 };
 
+// Type classes for this locale. The six locale pages (es, fr, zh, ja, ko, tr)
+// share one JSX template — only the strings and this block differ, so keep the
+// markup below in lockstep across all six. Latin-script pages use the theme
+// helpers as they are; zh/ja/ko tune size, weight, tracking and leading here.
+const TYPE = {
+  page: "min-h-screen",
+  eyebrow: "nd-eyebrow",
+  display: "nd-display",
+  title: "nd-title",
+  itemTitle: "font-sans text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]",
+  lead: "nd-lead",
+  body: "nd-body",
+  fine: "nd-fine",
+};
+
 const VERTICALS = [
   {
-    icon: <Building2 className="size-5 text-primary" />,
+    icon: <Building2 className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "Administración de Propiedades",
     desc: "Ingresos recurrentes por honorarios de administración de alquileres. Nuestro equipo gestiona inquilinos, mantenimiento y cobros mientras usted supervisa el negocio.",
   },
   {
-    icon: <Cpu className="size-5 text-primary" />,
+    icon: <Cpu className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "Telecomunicaciones (VoIP)",
     desc: "Servicios de telefonía empresarial en la nube con facturación mensual recurrente. Una categoría en crecimiento con clientes comerciales de largo plazo.",
   },
   {
-    icon: <ShieldCheck className="size-5 text-primary" />,
+    icon: <ShieldCheck className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "Seguros",
     desc: "Una agencia de seguros con comisiones recurrentes por renovación. Construya una cartera de pólizas que genera ingresos año tras año.",
   },
@@ -51,22 +65,18 @@ const VERTICALS = [
 
 const BENEFITS = [
   {
-    icon: <Banknote className="size-5 text-primary" />,
     title: "Modelo de ingresos recurrentes",
     desc: "Las tres franquicias se basan en ingresos mensuales o por renovación, no en ventas únicas.",
   },
   {
-    icon: <Handshake className="size-5 text-primary" />,
     title: "Nuestros equipos operan el negocio",
     desc: "Usted dirige la franquicia y controla sus finanzas; nuestros equipos se encargan de las operaciones diarias.",
   },
   {
-    icon: <MapPin className="size-5 text-primary" />,
     title: "Territorios protegidos",
     desc: "Opere en un territorio definido con el respaldo de nuestra tecnología y experiencia.",
   },
   {
-    icon: <FileText className="size-5 text-primary" />,
     title: "FDD disponible a solicitud",
     desc: "El Documento de Divulgación de la Franquicia (FDD) está disponible cuando usted esté listo para revisarlo.",
   },
@@ -124,39 +134,42 @@ export default function EsPage() {
   useEsSeo();
 
   return (
-    <div data-testid="page-es" lang="es" className="min-h-screen">
+    <div data-testid="page-es" lang="es" className={TYPE.page}>
       {/* Hero */}
-      <section data-testid="section-es-hero" className="border-b">
-        <div className="nh-container py-16 md:py-24">
-          <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center rounded-full border bg-white/60 px-3 py-1 text-xs font-medium text-foreground/70">
+      <section data-testid="section-es-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <span className={TYPE.eyebrow}>
               Franquicias para inversionistas de la visa E-2
             </span>
-            <h1 className="mt-5 text-balance text-4xl font-semibold tracking-tight md:text-5xl">
+            <h1 className={TYPE.display}>
               Sea dueño de una franquicia en EE. UU. con la visa E-2
             </h1>
-            <p className="mt-5 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg">
+            <p className={TYPE.lead}>
               <span translate="no">New Dawn Franchising</span> es un franquiciante multisectorial para
               inversionistas de la visa E-2. Elija entre tres franquicias de ingresos recurrentes
               —Administración de Propiedades, Telecomunicaciones (VoIP) o Seguros—. Usted dirige el
               negocio y controla sus finanzas; nuestros equipos manejan las operaciones diarias.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button data-testid="button-es-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  Solicitar información
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-es-calendly" variant="secondary" className="gap-2" asChild>
-                <a href={CALENDLY} target="_blank" rel="noopener noreferrer">
-                  Agendar una llamada
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center">
+              <a
+                data-testid="button-es-calendly"
+                href={CALENDLY}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="nd-btn nd-btn-ghost"
+              >
+                Agendar una llamada
+                <ArrowRight className="size-4" />
+              </a>
+              <Link href="/contact" data-testid="button-es-contact" className="nd-btn nd-btn-primary">
+                Solicitar información
+                <ArrowRight className="size-4" />
+              </Link>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground/70">
+            <p className={TYPE.fine}>
               ¿Prefiere leer en inglés?{" "}
-              <Link href="/" className="underline underline-offset-2 hover:text-foreground" translate="no">
+              <Link href="/" className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]" translate="no">
                 Ver el sitio en English
               </Link>
             </p>
@@ -165,108 +178,103 @@ export default function EsPage() {
       </section>
 
       {/* Verticals */}
-      <section data-testid="section-es-verticals" className="border-b">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
-              Tres franquicias. Un modelo de ingresos recurrentes.
+      <section data-testid="section-es-verticals" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
+            <h2 className={TYPE.title}>
+              Tres franquicias.{" "}
+              <span className="nd-soft">Un modelo de ingresos recurrentes.</span>
             </h2>
-            <p className="mt-3 text-muted-foreground">
+            <p className={TYPE.lead}>
               Elija el sector que mejor se adapte a sus objetivos como inversionista.
             </p>
           </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-12">
             {VERTICALS.map((v) => (
-              <Card key={v.title} className="nh-surface border-card-border/80 p-6">
-                <div className="grid size-11 place-items-center rounded-xl border bg-white/70 shadow-sm">
-                  {v.icon}
+              <article key={v.title} className="nd-card flex flex-col">
+                {v.icon}
+                <h3 className={cn(TYPE.itemTitle, "mt-6")}>{v.title}</h3>
+                <p className={cn(TYPE.body, "mt-2")}>{v.desc}</p>
+                <div className="mt-auto pt-6">
+                  <Link href="/contact" className="nd-btn nd-btn-ghost justify-start whitespace-normal text-left leading-snug">
+                    Solicitar información
+                    <ArrowRight className="size-4 shrink-0" />
+                  </Link>
                 </div>
-                <div className="mt-4 text-lg font-semibold">{v.title}</div>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{v.desc}</p>
-              </Card>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
       {/* Benefits */}
-      <section data-testid="section-es-benefits" className="border-b">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-es-benefits" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <h2 className={TYPE.title}>
               ¿Por qué <span translate="no">New Dawn Franchising</span>?
             </h2>
           </div>
-          <div className="mx-auto mt-10 grid max-w-4xl gap-6 md:grid-cols-2">
+          <ul className="nd-check-list mx-auto mt-12 max-w-4xl gap-x-14 gap-y-6 md:grid-cols-2">
             {BENEFITS.map((b) => (
-              <div key={b.title} className="flex items-start gap-4">
-                <div className="grid size-11 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm">
-                  {b.icon}
-                </div>
-                <div>
-                  <div className="text-base font-semibold">{b.title}</div>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{b.desc}</p>
-                </div>
-              </div>
+              <li key={b.title} className="border-b border-[color:var(--nd-line)] pb-6">
+                <h3 className={TYPE.itemTitle}>{b.title}</h3>
+                <p className={cn(TYPE.body, "mt-1.5")}>{b.desc}</p>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
       {/* CTA */}
-      <section data-testid="section-es-cta">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl rounded-2xl border bg-white/60 p-8 text-center md:p-12">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-es-cta" className="nd-section pt-0">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-4 text-center md:py-16">
+            <h2 className={TYPE.title}>
               Hablemos sobre su camino con la visa E-2
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
+            <p className={TYPE.lead}>
               Cuéntenos sobre sus objetivos y le explicaremos cómo funciona el modelo de franquicia.
               Atendemos a inversionistas de todo el mundo y hablamos español.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button data-testid="button-es-cta-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  Solicitar información
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  {COMPANY.phone}
-                </a>
-              </Button>
-              <Button variant="secondary" className="gap-2" asChild>
-                <a href={`mailto:${COMPANY.email}`}>
-                  <Mail className="size-4" />
-                  Escríbanos
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center gap-x-2.5">
+              <Link href="/contact" data-testid="button-es-cta-contact" className="nd-btn nd-btn-primary">
+                Solicitar información
+                <ArrowRight className="size-4" />
+              </Link>
+              <a href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-outline">
+                <Phone className="size-4" />
+                {COMPANY.phone}
+              </a>
+              <a href={`mailto:${COMPANY.email}`} className="nd-btn nd-btn-outline">
+                <Mail className="size-4" />
+                Escríbanos
+              </a>
             </div>
             <a
               href={COMPANY.mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-6 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="nd-fine mt-2 inline-flex items-center gap-1.5 hover:text-[color:var(--nd-ink)]"
             >
-              <MapPin className="size-3 shrink-0" />
+              <MapPin className="size-3.5 shrink-0" />
               {COMPANY.addressFull}
             </a>
-
-            <p className="mx-auto mt-8 max-w-2xl text-[11px] leading-relaxed text-muted-foreground/60">
-              Esta información es solo de carácter general y educativo; no es una oferta para vender
-              una franquicia ni constituye asesoría legal, migratoria, fiscal o financiera. Una
-              franquicia se ofrece y se vende únicamente mediante un Documento de Divulgación de la
-              Franquicia (FDD). La elegibilidad y aprobación de la visa E-2 las determina únicamente
-              el gobierno de EE. UU. y nunca están garantizadas. Consulte el aviso legal completo en
-              nuestros{" "}
-              <Link href="/terms" className="underline underline-offset-2 hover:text-muted-foreground">
-                Términos y Condiciones
-              </Link>
-              .
-            </p>
           </div>
+
+          <hr className="nd-divider mt-12" />
+          <p className={cn(TYPE.fine, "mt-6 max-w-3xl")}>
+            Esta información es solo de carácter general y educativo; no es una oferta para vender
+            una franquicia ni constituye asesoría legal, migratoria, fiscal o financiera. Una
+            franquicia se ofrece y se vende únicamente mediante un Documento de Divulgación de la
+            Franquicia (FDD). La elegibilidad y aprobación de la visa E-2 las determina únicamente
+            el gobierno de EE. UU. y nunca están garantizadas. Consulte el aviso legal completo en
+            nuestros{" "}
+            <Link href="/terms" className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]">
+              Términos y Condiciones
+            </Link>
+            .
+          </p>
         </div>
       </section>
     </div>

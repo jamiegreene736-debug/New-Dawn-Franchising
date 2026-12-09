@@ -9,7 +9,7 @@
 // performance information lives in Item 19 of the FDD. Keep all copy framed as
 // "Request the FDD" / "review our Item 19".
 import { useEffect, useState } from "react";
-import { CheckCircle2, FileText, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, MapPin, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrochureDownload } from "@/components/brochure-download";
 import { Card } from "@/components/ui/card";
@@ -113,6 +113,16 @@ function useRequestFddSeo() {
   }, []);
 }
 
+const LABEL = "text-[13px] font-medium text-[color:var(--nd-ink)]";
+const FIELD = "h-11 rounded-[10px] px-3.5 text-base shadow-none md:text-[15px]";
+const SELECT =
+  "flex h-11 w-full rounded-[10px] border border-input bg-background px-3.5 text-base text-[color:var(--nd-ink)] md:text-[15px]";
+const ROW = "flex items-start gap-3 border-t border-[color:var(--nd-line)] py-4 text-[15px] leading-[1.5]";
+const ROW_ICON = "mt-[3px] size-[17px] shrink-0 text-[color:var(--nd-ink)]";
+const ROW_LINK = "font-medium text-[color:var(--nd-ink)] underline-offset-4 hover:underline";
+const INLINE_LINK =
+  "text-[color:var(--nd-ink)] underline decoration-[color:var(--nd-ink-50)] underline-offset-4 hover:decoration-[color:var(--nd-ink)]";
+
 export default function RequestFddPage() {
   useRequestFddSeo();
   const { toast } = useToast();
@@ -192,92 +202,44 @@ export default function RequestFddPage() {
 
   return (
     <div data-testid="page-request-fdd" className="min-h-screen">
-      <p className="text-center px-6 py-4 border-b">Reviewing options for a client? <a className="underline" href="/partner-review">Start with the professional review guide</a>.</p>
-      <section data-testid="section-fdd-hero" id="request-fdd" className="border-b">
-        <div className="nh-container py-10 md:py-14">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border bg-white/60 px-3 py-1 text-[13px] font-medium text-foreground/80 shadow-sm backdrop-blur">
-              <FileText className="size-3.5 text-[hsl(var(--accent))]" />
-              Franchise Disclosure Document
-            </div>
-            <h1 data-testid="fdd-title" className="text-balance text-4xl font-semibold tracking-tight md:text-5xl">
-              Request the Franchise Disclosure Document
-            </h1>
-            <p
-              data-testid="fdd-subtitle"
-              className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg"
-            >
-              Review the full FDD, including our Item 19 Financial Performance Representation.
-            </p>
-          </div>
-
-          <div className="mx-auto mt-10 grid max-w-5xl gap-6 md:grid-cols-[.9fr_1.1fr]">
-            {/* Left column — what the FDD is + what happens next */}
-            <Card data-testid="card-fdd-intro" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="grid size-11 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                <FileText className="size-5 text-[hsl(var(--primary))]" />
-              </div>
-              <div className="mt-4 text-lg font-semibold">What is the FDD?</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                The Franchise Disclosure Document (FDD) is the formal disclosure a franchisor provides under the FTC
-                Franchise Rule. It covers the investment, fees, obligations, the relationship between you and New Dawn
-                Franchising, and our Item 19 Financial Performance Representation — the detailed information you need to
-                evaluate the opportunity with your own advisors.
+      <p className="border-b border-[color:var(--nd-line)] px-6 py-3 text-center text-[13.5px] leading-[1.5] text-[color:var(--nd-ink-70)]">
+        Reviewing options for a client?{" "}
+        <a className={INLINE_LINK} href="/partner-review">Start with the professional review guide</a>.
+      </p>
+      <section data-testid="section-fdd-hero" id="request-fdd" className="nd-section">
+        <div className="nd-container">
+          <div className="grid gap-x-10 gap-y-10 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-x-16 md:grid-rows-[auto_1fr] md:gap-y-12">
+            <div className="flex flex-col items-start gap-4 md:col-start-1 md:row-start-1 md:pt-4">
+              <span className="nd-eyebrow">Franchise Disclosure Document</span>
+              <h1 data-testid="fdd-title" className="nd-display text-[clamp(36px,4.4vw,54px)]">
+                Request the Franchise Disclosure Document.{" "}
+                <span className="nd-soft">Read it with your own advisors.</span>
+              </h1>
+              <p data-testid="fdd-subtitle" className="nd-lead">
+                Review the full FDD, including our Item 19 Financial Performance Representation.
               </p>
-
-              <div className="mt-6 text-sm font-semibold">What happens next</div>
-              <div className="mt-4 grid gap-3">
-                {NEXT_STEPS.map((x) => (
-                  <div
-                    key={x.id}
-                    data-testid={`row-fdd-next-${x.id}`}
-                    className="flex items-start gap-3 rounded-2xl border bg-white/60 px-4 py-3"
-                  >
-                    <CheckCircle2 className="mt-0.5 size-4 text-[hsl(var(--accent))]" />
-                    <div className="text-sm text-muted-foreground">{x.t}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-6 grid gap-3">
-                <div className="rounded-2xl border bg-white/60 p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <Phone className="size-4 text-[hsl(var(--primary))]" />
-                    Prefer to call?
-                  </div>
-                  <div className="mt-2 text-sm text-muted-foreground">
-                    Reach us at <a href={`tel:${COMPANY.phoneTel}`} className="font-semibold text-foreground hover:underline">{COMPANY.phone}</a>
-                  </div>
-                </div>
-                <a href={COMPANY.mapsUrl} target="_blank" rel="noopener noreferrer" className="block rounded-2xl border bg-white/60 p-4 transition-colors hover:bg-white/80">
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <MapPin className="size-4 text-[hsl(var(--primary))]" />
-                    Our office
-                  </div>
-                  <div className="mt-2 text-sm text-muted-foreground">{COMPANY.addressFull}</div>
-                </a>
-              </div>
-            </Card>
+            </div>
 
             {/* Right column — the form */}
-            <Card data-testid="card-fdd-form" className="nh-surface nh-noise border-card-border/80 p-6">
+            <Card
+              data-testid="card-fdd-form"
+              className="self-start border-0 p-6 shadow-none md:col-start-2 md:row-span-2 md:row-start-1 md:p-8"
+            >
               {submitted ? (
                 <div data-testid="form-success" className="flex flex-col items-center gap-4 py-12 text-center">
-                  <div className="grid size-14 place-items-center rounded-full border bg-[hsl(var(--accent))]/10">
-                    <CheckCircle2 className="size-7 text-[hsl(var(--accent))]" />
-                  </div>
-                  <div className="max-w-sm text-xl font-semibold">
+                  <CheckCircle2 className="size-7 text-[color:var(--nd-ink)]" strokeWidth={1.5} aria-hidden="true" />
+                  <div className="nd-subtitle max-w-sm">
                     Thank you — we'll send your FDD and follow up shortly.
                   </div>
-                  <p className="max-w-sm text-sm text-muted-foreground">
+                  <p className="nd-body max-w-sm">
                     While you wait, download our investor brochure for a quick overview of the opportunity.
                   </p>
                   <BrochureDownload kind="investor" variant="outline" label="Download the investor brochure" testId="button-fdd-success-brochure" />
                 </div>
               ) : (
-                <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+                <form onSubmit={onSubmit} className="grid gap-5" noValidate>
                   <div className="grid gap-2">
-                    <Label data-testid="label-fullname" htmlFor="fullName">
+                    <Label data-testid="label-fullname" htmlFor="fullName" className={LABEL}>
                       Full name *
                     </Label>
                     <Input
@@ -290,15 +252,16 @@ export default function RequestFddPage() {
                       aria-required="true"
                       aria-invalid={!!errors.fullName}
                       aria-describedby={errors.fullName ? "err-fullName" : undefined}
+                      className={FIELD}
                     />
                     {errors.fullName && (
                       <p id="err-fullName" className="text-[0.8rem] font-medium text-destructive">{errors.fullName}</p>
                     )}
                   </div>
 
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="grid gap-2">
-                      <Label data-testid="label-email" htmlFor="email">
+                  <div className="grid gap-5 sm:grid-cols-2 sm:gap-3 md:grid-cols-1 md:gap-5 lg:grid-cols-2 lg:gap-3">
+                    <div className="grid content-start gap-2">
+                      <Label data-testid="label-email" htmlFor="email" className={LABEL}>
                         Email *
                       </Label>
                       <Input
@@ -312,13 +275,14 @@ export default function RequestFddPage() {
                         aria-required="true"
                         aria-invalid={!!errors.email}
                         aria-describedby={errors.email ? "err-email" : undefined}
+                        className={FIELD}
                       />
                       {errors.email && (
                         <p id="err-email" className="text-[0.8rem] font-medium text-destructive">{errors.email}</p>
                       )}
                     </div>
-                    <div className="grid gap-2">
-                      <Label data-testid="label-phone" htmlFor="phone">
+                    <div className="grid content-start gap-2">
+                      <Label data-testid="label-phone" htmlFor="phone" className={LABEL}>
                         Phone (optional)
                       </Label>
                       <Input
@@ -328,12 +292,13 @@ export default function RequestFddPage() {
                         value={state.phone}
                         onChange={(e) => update("phone", e.target.value)}
                         placeholder="+1 (___) ___-____"
+                        className={FIELD}
                       />
                     </div>
                   </div>
 
                   <div className="grid gap-2">
-                    <Label data-testid="label-country" htmlFor="country">
+                    <Label data-testid="label-country" htmlFor="country" className={LABEL}>
                       Country of citizenship *
                     </Label>
                     <select
@@ -345,7 +310,7 @@ export default function RequestFddPage() {
                       aria-required="true"
                       aria-invalid={!!errors.country}
                       aria-describedby={errors.country ? "err-country" : undefined}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className={SELECT}
                     >
                       <option value="">Select country…</option>
                       {COUNTRIES.filter(Boolean).map((c) => (
@@ -371,31 +336,81 @@ export default function RequestFddPage() {
                     />
                   </div>
 
-                  <div className="flex flex-col gap-2">
-                    <Button data-testid="button-submit-fdd" type="submit" className="gap-2" disabled={isSubmitting}>
-                      <Mail className="size-4" />
+                  <div className="flex flex-col gap-3">
+                    <Button
+                      data-testid="button-submit-fdd"
+                      type="submit"
+                      className="mt-1 min-h-12 w-full gap-2 text-[15px]"
+                      disabled={isSubmitting}
+                    >
                       {isSubmitting ? "Submitting…" : "Request the FDD"}
+                      <ArrowRight className="size-4" aria-hidden="true" />
                     </Button>
-                    <div data-testid="text-form-note" className="text-xs text-muted-foreground">
+                    <div data-testid="text-form-note" className="nd-fine">
                       Submitting this form requests franchise information; it is not legal or immigration advice.
                     </div>
                   </div>
                 </form>
               )}
             </Card>
+
+            {/* Left column — what the FDD is + what happens next */}
+            <div data-testid="card-fdd-intro" className="md:col-start-1 md:row-start-2">
+              <h2 className="nd-subtitle">What is the FDD?</h2>
+              <p className="nd-body mt-3">
+                The Franchise Disclosure Document (FDD) is the formal disclosure a franchisor provides under the FTC
+                Franchise Rule. It covers the investment, fees, obligations, the relationship between you and New Dawn
+                Franchising, and our Item 19 Financial Performance Representation — the detailed information you need to
+                evaluate the opportunity with your own advisors.
+              </p>
+
+              <h2 className="nd-subtitle mt-10">What happens next</h2>
+              <ol className="mt-5 grid list-none gap-3.5 p-0">
+                {NEXT_STEPS.map((x, i) => (
+                  <li key={x.id} data-testid={`row-fdd-next-${x.id}`} className="flex items-start gap-3.5">
+                    <span className="nd-step-tag shrink-0" aria-hidden="true">
+                      <span>{String(i + 1).padStart(2, "0")}</span>
+                    </span>
+                    <span className="nd-body pt-[3px]">{x.t}</span>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="mt-9 border-b border-[color:var(--nd-line)]">
+                <div className={ROW}>
+                  <Phone className={ROW_ICON} strokeWidth={1.5} aria-hidden="true" />
+                  <div>
+                    <div className="font-medium text-[color:var(--nd-ink)]">Prefer to call?</div>
+                    <div className="text-[color:var(--nd-ink-70)]">
+                      Reach us at{" "}
+                      <a href={`tel:${COMPANY.phoneTel}`} className={ROW_LINK}>{COMPANY.phone}</a>
+                    </div>
+                  </div>
+                </div>
+                <a href={COMPANY.mapsUrl} target="_blank" rel="noopener noreferrer" className={ROW + " group"}>
+                  <MapPin className={ROW_ICON} strokeWidth={1.5} aria-hidden="true" />
+                  <div>
+                    <div className="font-medium text-[color:var(--nd-ink)]">Our office</div>
+                    <div className="text-[color:var(--nd-ink-70)] underline-offset-4 group-hover:underline">
+                      {COMPANY.addressFull}
+                    </div>
+                  </div>
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── Page-level fine-print disclaimer ── */}
-      <section data-testid="section-fdd-disclaimer" className="border-t bg-white/50">
-        <div className="nh-container py-8">
-          <div className="mx-auto max-w-4xl">
-            <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">
-              <ShieldCheck className="size-3" />
+      <section data-testid="section-fdd-disclaimer">
+        <div className="nd-container pb-16">
+          <hr className="nd-divider" />
+          <div className="mt-6 max-w-[96ch]">
+            <div className="text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]">
               Important disclaimer
             </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/65">
+            <p className="nd-fine mt-2">
               This page is for informational purposes only and is not an offer to sell or the solicitation of an offer
               to buy a franchise. Franchises are offered solely through a Franchise Disclosure Document in compliance
               with the FTC Franchise Rule and applicable state law, and only in states where New Dawn Franchising is

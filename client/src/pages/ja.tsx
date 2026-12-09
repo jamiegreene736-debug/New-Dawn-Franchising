@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Building2, Cpu, ShieldCheck, Banknote, Handshake, MapPin, FileText, Phone, Mail } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowRight, Building2, Cpu, ShieldCheck, MapPin, Phone, Mail } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Japanese (ja) investor landing page.
@@ -31,19 +30,36 @@ const SEO = {
   canonical: `${SITE}/ja`,
 };
 
+// Type classes for this locale. The six locale pages (es, fr, zh, ja, ko, tr)
+// share one JSX template — only the strings and this block differ, so keep the
+// markup below in lockstep across all six. CJK tuning: headings a touch smaller,
+// regular weight, normal tracking and looser leading (the `!` utilities are
+// needed to beat the theme's unlayered h1/h2 rule); no uppercase or tracked
+// eyebrow; body leading >= 1.75; no manual line breaks in headings.
+const TYPE = {
+  page: "min-h-screen tracking-normal",
+  eyebrow: "nd-eyebrow text-[12px] normal-case tracking-normal",
+  display: "nd-display text-[clamp(32px,4.8vw,56px)] leading-[1.28]! font-normal! tracking-normal!",
+  title: "nd-title text-[clamp(25px,3vw,36px)] leading-[1.32]! font-normal! tracking-normal!",
+  itemTitle: "font-sans text-[17px] font-medium leading-[1.5] tracking-normal text-[color:var(--nd-ink)]",
+  lead: "nd-lead leading-[1.85] tracking-normal",
+  body: "nd-body leading-[1.8]",
+  fine: "nd-fine leading-[1.75]",
+};
+
 const VERTICALS = [
   {
-    icon: <Building2 className="size-5 text-primary" />,
+    icon: <Building2 className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "不動産管理",
     desc: "賃貸管理手数料による継続的な収益。当社のチームが入居者対応、メンテナンス、集金を行い、あなたは事業を監督します。",
   },
   {
-    icon: <Cpu className="size-5 text-primary" />,
+    icon: <Cpu className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "テレコム（VoIP）",
     desc: "企業向けのクラウド電話サービス。毎月の継続課金。長期的な法人顧客を抱える成長分野です。",
   },
   {
-    icon: <ShieldCheck className="size-5 text-primary" />,
+    icon: <ShieldCheck className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "保険",
     desc: "継続的な更新手数料が得られる保険代理店。年々収益を生む保険ポートフォリオを構築します。",
   },
@@ -51,22 +67,18 @@ const VERTICALS = [
 
 const BENEFITS = [
   {
-    icon: <Banknote className="size-5 text-primary" />,
     title: "継続収益モデル",
     desc: "3つのフランチャイズはいずれも、単発の販売ではなく月額または更新による収益に基づいています。",
   },
   {
-    icon: <Handshake className="size-5 text-primary" />,
     title: "当社のチームが事業を運営",
     desc: "あなたがフランチャイズを統括し財務を管理し、当社のチームが日常業務を担当します。",
   },
   {
-    icon: <MapPin className="size-5 text-primary" />,
     title: "保護されたテリトリー",
     desc: "当社の技術と経験に支えられ、定められたテリトリーで事業を運営します。",
   },
   {
-    icon: <FileText className="size-5 text-primary" />,
     title: "FDDはご要望に応じて提供",
     desc: "フランチャイズ開示書類（FDD）は、ご確認の準備が整い次第ご提供します。",
   },
@@ -123,38 +135,41 @@ export default function JaPage() {
   useJaSeo();
 
   return (
-    <div data-testid="page-ja" lang="ja" className="min-h-screen">
+    <div data-testid="page-ja" lang="ja" className={TYPE.page}>
       {/* Hero */}
-      <section data-testid="section-ja-hero" className="border-b">
-        <div className="nh-container py-16 md:py-24">
-          <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center rounded-full border bg-white/60 px-3 py-1 text-xs font-medium text-foreground/70">
+      <section data-testid="section-ja-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <span className={TYPE.eyebrow}>
               E-2ビザ投資家向けフランチャイズ
             </span>
-            <h1 className="mt-5 text-balance text-4xl font-semibold tracking-tight md:text-5xl">
+            <h1 className={TYPE.display}>
               E-2ビザで米国のフランチャイズを所有する
             </h1>
-            <p className="mt-5 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg">
+            <p className={TYPE.lead}>
               <span translate="no">New Dawn Franchising</span> は、E-2ビザ投資家向けのマルチ業種フランチャイザーです。
               継続収益型の3つのフランチャイズ（不動産管理、テレコム（VoIP）、保険）からお選びいただけます。
               あなたが事業を統括し財務を管理し、当社のチームが日常業務を担当します。
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button data-testid="button-ja-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  資料を請求する
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-ja-calendly" variant="secondary" className="gap-2" asChild>
-                <a href={CALENDLY} target="_blank" rel="noopener noreferrer">
-                  通話を予約する
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center">
+              <a
+                data-testid="button-ja-calendly"
+                href={CALENDLY}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="nd-btn nd-btn-ghost"
+              >
+                通話を予約する
+                <ArrowRight className="size-4" />
+              </a>
+              <Link href="/contact" data-testid="button-ja-contact" className="nd-btn nd-btn-primary">
+                資料を請求する
+                <ArrowRight className="size-4" />
+              </Link>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground/70">
+            <p className={TYPE.fine}>
               英語で読みますか？{" "}
-              <Link href="/" className="underline underline-offset-2 hover:text-foreground" translate="no">
+              <Link href="/" className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]" translate="no">
                 English サイトを見る
               </Link>
             </p>
@@ -163,102 +178,98 @@ export default function JaPage() {
       </section>
 
       {/* Verticals */}
-      <section data-testid="section-ja-verticals" className="border-b">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-ja-verticals" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
+            <h2 className={TYPE.title}>
               3つのフランチャイズ。1つの継続収益モデル。
             </h2>
-            <p className="mt-3 text-muted-foreground">投資目標に最も合った分野をお選びください。</p>
+            <p className={TYPE.lead}>
+              投資目標に最も合った分野をお選びください。
+            </p>
           </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-12">
             {VERTICALS.map((v) => (
-              <Card key={v.title} className="nh-surface border-card-border/80 p-6">
-                <div className="grid size-11 place-items-center rounded-xl border bg-white/70 shadow-sm">
-                  {v.icon}
+              <article key={v.title} className="nd-card flex flex-col">
+                {v.icon}
+                <h3 className={cn(TYPE.itemTitle, "mt-6")}>{v.title}</h3>
+                <p className={cn(TYPE.body, "mt-2")}>{v.desc}</p>
+                <div className="mt-auto pt-6">
+                  <Link href="/contact" className="nd-btn nd-btn-ghost justify-start whitespace-normal text-left leading-snug">
+                    資料を請求する
+                    <ArrowRight className="size-4 shrink-0" />
+                  </Link>
                 </div>
-                <div className="mt-4 text-lg font-semibold">{v.title}</div>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{v.desc}</p>
-              </Card>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
       {/* Benefits */}
-      <section data-testid="section-ja-benefits" className="border-b">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-ja-benefits" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <h2 className={TYPE.title}>
               なぜ <span translate="no">New Dawn Franchising</span> なのか？
             </h2>
           </div>
-          <div className="mx-auto mt-10 grid max-w-4xl gap-6 md:grid-cols-2">
+          <ul className="nd-check-list mx-auto mt-12 max-w-4xl gap-x-14 gap-y-6 md:grid-cols-2">
             {BENEFITS.map((b) => (
-              <div key={b.title} className="flex items-start gap-4">
-                <div className="grid size-11 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm">
-                  {b.icon}
-                </div>
-                <div>
-                  <div className="text-base font-semibold">{b.title}</div>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{b.desc}</p>
-                </div>
-              </div>
+              <li key={b.title} className="border-b border-[color:var(--nd-line)] pb-6">
+                <h3 className={TYPE.itemTitle}>{b.title}</h3>
+                <p className={cn(TYPE.body, "mt-1.5")}>{b.desc}</p>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
       {/* CTA */}
-      <section data-testid="section-ja-cta">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl rounded-2xl border bg-white/60 p-8 text-center md:p-12">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-ja-cta" className="nd-section pt-0">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-4 text-center md:py-16">
+            <h2 className={TYPE.title}>
               あなたのE-2ビザへの道についてお話ししましょう
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
+            <p className={TYPE.lead}>
               あなたの目標をお聞かせください。フランチャイズモデルの仕組みをご説明します。当社は世界中の投資家をサポートしています。
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button data-testid="button-ja-cta-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  資料を請求する
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  {COMPANY.phone}
-                </a>
-              </Button>
-              <Button variant="secondary" className="gap-2" asChild>
-                <a href={`mailto:${COMPANY.email}`}>
-                  <Mail className="size-4" />
-                  メールでお問い合わせ
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center gap-x-2.5">
+              <Link href="/contact" data-testid="button-ja-cta-contact" className="nd-btn nd-btn-primary">
+                資料を請求する
+                <ArrowRight className="size-4" />
+              </Link>
+              <a href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-outline">
+                <Phone className="size-4" />
+                {COMPANY.phone}
+              </a>
+              <a href={`mailto:${COMPANY.email}`} className="nd-btn nd-btn-outline">
+                <Mail className="size-4" />
+                メールでお問い合わせ
+              </a>
             </div>
             <a
               href={COMPANY.mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-6 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="nd-fine mt-2 inline-flex items-center gap-1.5 hover:text-[color:var(--nd-ink)]"
             >
-              <MapPin className="size-3 shrink-0" />
+              <MapPin className="size-3.5 shrink-0" />
               {COMPANY.addressFull}
             </a>
-
-            <p className="mx-auto mt-8 max-w-2xl text-[11px] leading-relaxed text-muted-foreground/60">
-              本情報は一般的かつ教育的な目的のみのものであり、フランチャイズの販売の申し出ではなく、法律・移民・税務・財務に関する助言でもありません。
-              フランチャイズはフランチャイズ開示書類（FDD）を通じてのみ提供・販売されます。E-2ビザの適格性と承認は米国政府のみが決定し、保証されることは決してありません。
-              完全な法的免責事項は当社の{" "}
-              <Link href="/terms" className="underline underline-offset-2 hover:text-muted-foreground">
-                利用規約
-              </Link>
-              をご覧ください。
-            </p>
           </div>
+
+          <hr className="nd-divider mt-12" />
+          <p className={cn(TYPE.fine, "mt-6 max-w-3xl")}>
+            本情報は一般的かつ教育的な目的のみのものであり、フランチャイズの販売の申し出ではなく、法律・移民・税務・財務に関する助言でもありません。
+            フランチャイズはフランチャイズ開示書類（FDD）を通じてのみ提供・販売されます。E-2ビザの適格性と承認は米国政府のみが決定し、保証されることは決してありません。
+            完全な法的免責事項は当社の{" "}
+            <Link href="/terms" className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]">
+              利用規約
+            </Link>
+            をご覧ください。
+          </p>
         </div>
       </section>
     </div>

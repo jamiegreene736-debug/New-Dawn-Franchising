@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Building2, Cpu, ShieldCheck, Banknote, Handshake, MapPin, FileText, Phone, Mail } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowRight, Building2, Cpu, ShieldCheck, MapPin, Phone, Mail } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Turkish (tr) investor landing page.
@@ -31,19 +30,36 @@ const SEO = {
   canonical: `${SITE}/tr`,
 };
 
+// Type classes for this locale. The six locale pages (es, fr, zh, ja, ko, tr)
+// share one JSX template — only the strings and this block differ, so keep the
+// markup below in lockstep across all six. Latin-script pages use the theme
+// helpers as they are; zh/ja/ko tune size, weight, tracking and leading here.
+const TYPE = {
+  page: "min-h-screen",
+  // Sentence case: under lang="tr" CSS uppercasing dots every i, which would
+  // turn the loanword "franchise" into "FRANCHİSE".
+  eyebrow: "nd-eyebrow text-[12px] normal-case tracking-normal",
+  display: "nd-display",
+  title: "nd-title",
+  itemTitle: "font-sans text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]",
+  lead: "nd-lead",
+  body: "nd-body",
+  fine: "nd-fine",
+};
+
 const VERTICALS = [
   {
-    icon: <Building2 className="size-5 text-primary" />,
+    icon: <Building2 className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "Mülk Yönetimi",
     desc: "Kira yönetim ücretlerinden yinelenen gelir. Ekibimiz kiracıları, bakımı ve tahsilatı yönetirken siz işi denetlersiniz.",
   },
   {
-    icon: <Cpu className="size-5 text-primary" />,
+    icon: <Cpu className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "Telekom (VoIP)",
     desc: "İşletmeler için bulut tabanlı telefon hizmetleri; aylık yinelenen faturalandırma. Uzun vadeli ticari müşterilere sahip, büyüyen bir kategori.",
   },
   {
-    icon: <ShieldCheck className="size-5 text-primary" />,
+    icon: <ShieldCheck className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.5} />,
     title: "Sigorta",
     desc: "Yinelenen yenileme komisyonları olan bir sigorta acentesi. Yıldan yıla gelir getiren bir poliçe portföyü oluşturun.",
   },
@@ -51,22 +67,18 @@ const VERTICALS = [
 
 const BENEFITS = [
   {
-    icon: <Banknote className="size-5 text-primary" />,
     title: "Yinelenen gelir modeli",
     desc: "Üç franchise de tek seferlik satışlara değil, aylık veya yenileme gelirlerine dayanır.",
   },
   {
-    icon: <Handshake className="size-5 text-primary" />,
     title: "İşi ekiplerimiz yürütür",
     desc: "Franchise'ı siz yönetir ve finansınızı kontrol edersiniz; günlük operasyonlarla ekiplerimiz ilgilenir.",
   },
   {
-    icon: <MapPin className="size-5 text-primary" />,
     title: "Korumalı bölgeler",
     desc: "Teknolojimiz ve deneyimimizle desteklenen, tanımlı bir bölgede faaliyet gösterin.",
   },
   {
-    icon: <FileText className="size-5 text-primary" />,
     title: "FDD talep üzerine sunulur",
     desc: "Franchise Açıklama Belgesi (FDD), incelemeye hazır olduğunuzda sunulur.",
   },
@@ -123,39 +135,42 @@ export default function TrPage() {
   useTrSeo();
 
   return (
-    <div data-testid="page-tr" lang="tr" className="min-h-screen">
+    <div data-testid="page-tr" lang="tr" className={TYPE.page}>
       {/* Hero */}
-      <section data-testid="section-tr-hero" className="border-b">
-        <div className="nh-container py-16 md:py-24">
-          <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center rounded-full border bg-white/60 px-3 py-1 text-xs font-medium text-foreground/70">
+      <section data-testid="section-tr-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <span className={TYPE.eyebrow}>
               E-2 vizesi yatırımcıları için franchise
             </span>
-            <h1 className="mt-5 text-balance text-4xl font-semibold tracking-tight md:text-5xl">
+            <h1 className={TYPE.display}>
               E-2 vizesiyle ABD'de bir franchise sahibi olun
             </h1>
-            <p className="mt-5 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg">
+            <p className={TYPE.lead}>
               <span translate="no">New Dawn Franchising</span>, E-2 vizesi yatırımcıları için çok sektörlü
               bir franchise verendir. Yinelenen gelir sağlayan üç franchise arasından seçim yapın:
               Mülk Yönetimi, Telekom (VoIP) veya Sigorta. İşi siz yönetir ve finansınızı kontrol
               edersiniz; günlük operasyonları ekiplerimiz yürütür.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button data-testid="button-tr-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  Bilgi isteyin
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-tr-calendly" variant="secondary" className="gap-2" asChild>
-                <a href={CALENDLY} target="_blank" rel="noopener noreferrer">
-                  Görüşme planlayın
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center">
+              <a
+                data-testid="button-tr-calendly"
+                href={CALENDLY}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="nd-btn nd-btn-ghost"
+              >
+                Görüşme planlayın
+                <ArrowRight className="size-4" />
+              </a>
+              <Link href="/contact" data-testid="button-tr-contact" className="nd-btn nd-btn-primary">
+                Bilgi isteyin
+                <ArrowRight className="size-4" />
+              </Link>
             </div>
-            <p className="mt-4 text-xs text-muted-foreground/70">
+            <p className={TYPE.fine}>
               İngilizce okumayı mı tercih edersiniz?{" "}
-              <Link href="/" className="underline underline-offset-2 hover:text-foreground" translate="no">
+              <Link href="/" className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]" translate="no">
                 Siteyi English görüntüleyin
               </Link>
             </p>
@@ -164,105 +179,102 @@ export default function TrPage() {
       </section>
 
       {/* Verticals */}
-      <section data-testid="section-tr-verticals" className="border-b">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
-              Üç franchise. Tek bir yinelenen gelir modeli.
+      <section data-testid="section-tr-verticals" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
+            <h2 className={TYPE.title}>
+              Üç franchise.{" "}
+              <span className="nd-soft">Tek bir yinelenen gelir modeli.</span>
             </h2>
-            <p className="mt-3 text-muted-foreground">Yatırım hedeflerinize en uygun sektörü seçin.</p>
+            <p className={TYPE.lead}>
+              Yatırım hedeflerinize en uygun sektörü seçin.
+            </p>
           </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-12">
             {VERTICALS.map((v) => (
-              <Card key={v.title} className="nh-surface border-card-border/80 p-6">
-                <div className="grid size-11 place-items-center rounded-xl border bg-white/70 shadow-sm">
-                  {v.icon}
+              <article key={v.title} className="nd-card flex flex-col">
+                {v.icon}
+                <h3 className={cn(TYPE.itemTitle, "mt-6")}>{v.title}</h3>
+                <p className={cn(TYPE.body, "mt-2")}>{v.desc}</p>
+                <div className="mt-auto pt-6">
+                  <Link href="/contact" className="nd-btn nd-btn-ghost justify-start whitespace-normal text-left leading-snug">
+                    Bilgi isteyin
+                    <ArrowRight className="size-4 shrink-0" />
+                  </Link>
                 </div>
-                <div className="mt-4 text-lg font-semibold">{v.title}</div>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{v.desc}</p>
-              </Card>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
       {/* Benefits */}
-      <section data-testid="section-tr-benefits" className="border-b">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-tr-benefits" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <h2 className={TYPE.title}>
               Neden <span translate="no">New Dawn Franchising</span>?
             </h2>
           </div>
-          <div className="mx-auto mt-10 grid max-w-4xl gap-6 md:grid-cols-2">
+          <ul className="nd-check-list mx-auto mt-12 max-w-4xl gap-x-14 gap-y-6 md:grid-cols-2">
             {BENEFITS.map((b) => (
-              <div key={b.title} className="flex items-start gap-4">
-                <div className="grid size-11 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm">
-                  {b.icon}
-                </div>
-                <div>
-                  <div className="text-base font-semibold">{b.title}</div>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{b.desc}</p>
-                </div>
-              </div>
+              <li key={b.title} className="border-b border-[color:var(--nd-line)] pb-6">
+                <h3 className={TYPE.itemTitle}>{b.title}</h3>
+                <p className={cn(TYPE.body, "mt-1.5")}>{b.desc}</p>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
       {/* CTA */}
-      <section data-testid="section-tr-cta">
-        <div className="nh-container py-16">
-          <div className="mx-auto max-w-3xl rounded-2xl border bg-white/60 p-8 text-center md:p-12">
-            <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
+      <section data-testid="section-tr-cta" className="nd-section pt-0">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-4 text-center md:py-16">
+            <h2 className={TYPE.title}>
               E-2 vizesi yolculuğunuzu konuşalım
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
+            <p className={TYPE.lead}>
               Hedeflerinizi bizimle paylaşın, franchise modelinin nasıl işlediğini anlatalım. Dünyanın
               her yerinden yatırımcılara hizmet veriyoruz.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Button data-testid="button-tr-cta-contact" className="gap-2" asChild>
-                <Link href="/contact">
-                  Bilgi isteyin
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  {COMPANY.phone}
-                </a>
-              </Button>
-              <Button variant="secondary" className="gap-2" asChild>
-                <a href={`mailto:${COMPANY.email}`}>
-                  <Mail className="size-4" />
-                  Bize yazın
-                </a>
-              </Button>
+            <div className="nd-actions mt-4 justify-center gap-x-2.5">
+              <Link href="/contact" data-testid="button-tr-cta-contact" className="nd-btn nd-btn-primary">
+                Bilgi isteyin
+                <ArrowRight className="size-4" />
+              </Link>
+              <a href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-outline">
+                <Phone className="size-4" />
+                {COMPANY.phone}
+              </a>
+              <a href={`mailto:${COMPANY.email}`} className="nd-btn nd-btn-outline">
+                <Mail className="size-4" />
+                Bize yazın
+              </a>
             </div>
             <a
               href={COMPANY.mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-6 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="nd-fine mt-2 inline-flex items-center gap-1.5 hover:text-[color:var(--nd-ink)]"
             >
-              <MapPin className="size-3 shrink-0" />
+              <MapPin className="size-3.5 shrink-0" />
               {COMPANY.addressFull}
             </a>
-
-            <p className="mx-auto mt-8 max-w-2xl text-[11px] leading-relaxed text-muted-foreground/60">
-              Bu bilgiler yalnızca genel ve eğitim amaçlıdır; bir franchise satış teklifi değildir ve
-              hukuki, göçmenlik, vergi veya mali danışmanlık niteliği taşımaz. Bir franchise yalnızca
-              bir Franchise Açıklama Belgesi (FDD) aracılığıyla sunulur ve satılır. E-2 vizesi
-              uygunluğu ve onayı yalnızca ABD hükümeti tarafından belirlenir ve asla garanti edilmez.
-              Tüm yasal açıklamalar için{" "}
-              <Link href="/terms" className="underline underline-offset-2 hover:text-muted-foreground">
-                Şartlar ve Koşullarımıza
-              </Link>{" "}
-              bakın.
-            </p>
           </div>
+
+          <hr className="nd-divider mt-12" />
+          <p className={cn(TYPE.fine, "mt-6 max-w-3xl")}>
+            Bu bilgiler yalnızca genel ve eğitim amaçlıdır; bir franchise satış teklifi değildir ve
+            hukuki, göçmenlik, vergi veya mali danışmanlık niteliği taşımaz. Bir franchise yalnızca
+            bir Franchise Açıklama Belgesi (FDD) aracılığıyla sunulur ve satılır. E-2 vizesi
+            uygunluğu ve onayı yalnızca ABD hükümeti tarafından belirlenir ve asla garanti edilmez.
+            Tüm yasal açıklamalar için{" "}
+            <Link href="/terms" className="underline underline-offset-2 hover:text-[color:var(--nd-ink)]">
+              Şartlar ve Koşullarımıza
+            </Link>{" "}
+            bakın.
+          </p>
         </div>
       </section>
     </div>

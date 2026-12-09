@@ -1,30 +1,23 @@
 import { useEffect } from "react";
 import {
-  ArrowRight,
   BadgeCheck,
   Briefcase,
-  Building2,
-  CheckCircle2,
   ClipboardList,
   FileText,
   Gauge,
   Handshake,
-  HelpCircle,
-  Layers,
   LineChart,
   MapPin,
   Phone,
   Repeat,
   Settings,
-  Shield,
   ShieldCheck,
   TrendingUp,
   Users,
   UserCheck,
+  type LucideIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { BrochureDownload } from "@/components/brochure-download";
-import { Card } from "@/components/ui/card";
 import {
   Accordion,
   AccordionContent,
@@ -221,22 +214,66 @@ const WHY = [
 ];
 
 // ─── Section 6 — How it works ─────────────────────────────────────────────────
-const STEPS = [
+const STEPS: Array<{
+  tag: string;
+  title: string;
+  desc: string;
+  panel: { title: string; rows: Array<[string, string]> };
+}> = [
   {
+    tag: "Invest",
     title: "Invest in your insurance franchise",
     desc: "Acquire your New Dawn Insurance franchise starting at $225,000. The structured investment is designed to meet E-2 visa capital requirements and gives you a real, operating business.",
+    panel: {
+      title: "What it covers",
+      rows: [
+        ["Franchise license", "Covered"],
+        ["Training", "Covered"],
+        ["Technology platform access", "Covered"],
+        ["Operational setup", "Covered"],
+      ],
+    },
   },
   {
+    tag: "Apply",
     title: "Apply for your E-2 visa",
     desc: "Our partner immigration attorneys guide you through the application. You own and direct a legitimate U.S. insurance agency — the foundation of your petition.",
+    panel: {
+      title: "E-2 application",
+      rows: [
+        ["Your role", "Owner and director"],
+        ["Application guidance", "Partner attorneys"],
+        ["Decision", "Consular officers and USCIS"],
+      ],
+    },
   },
   {
+    tag: "Launch",
     title: "Local teams launch operations",
     desc: "Approved, licensed operating teams handle quoting, sales, and policy servicing while you oversee performance through your owner dashboard.",
+    panel: {
+      title: "Day-to-day",
+      rows: [
+        ["Quoting", "Licensed team"],
+        ["Sales", "Licensed team"],
+        ["Policy servicing", "Licensed team"],
+        ["Performance oversight", "You"],
+      ],
+    },
   },
   {
+    tag: "Grow",
     title: "Grow your book of business",
     desc: "As your policies in force and renewal commission income grow, you scale the team, build equity, and maintain executive control.",
+    panel: {
+      title: "Owner dashboard",
+      rows: [
+        ["Policies in force", "Real-time"],
+        ["New business", "Real-time"],
+        ["Renewals", "Real-time"],
+        ["Commission revenue", "Real-time"],
+      ],
+    },
   },
 ];
 
@@ -247,6 +284,40 @@ const FIT = [
   "Want a recurring-revenue business with sticky, high-retention income",
   "Are comfortable directing a sales-and-service operation with a licensed team",
   "Value a regulated, established business category with durable demand",
+];
+
+// ─── At a glance — stat strip (facts repeated from the sections below) ───────
+const STATS = [
+  { value: "From $225,000", label: "Franchise investment" },
+  {
+    value: "Every renewal",
+    label: "Each policy earns commission again at each renewal, for as long as the client stays insured",
+  },
+  { value: "Licensed team", label: "The regulated activities are performed by licensed producers" },
+];
+
+// ─── You direct / we handle — the split shown above the operations tiles ─────
+const YOU_DIRECT = [
+  "Set direction and strategy",
+  "Approve key decisions and major expenditures",
+  "Manage the bank account and make the payments",
+  "Direct hiring",
+  "Supervise performance through your owner dashboard",
+];
+
+const WE_HANDLE = [
+  "Quoting and sales",
+  "Account management and customer service",
+  "Policy processing",
+  "Carrier relationships, licensing compliance, and reporting",
+];
+
+// Generic illustration for the "book of business" tile — no real data.
+const BOOK_PANEL: Array<[string, string]> = [
+  ["Policy 1", "In force"],
+  ["Policy 2", "Renewed"],
+  ["Policy 3", "In force"],
+  ["Policy 4", "New business"],
 ];
 
 // ─── Section 9 — FAQ ──────────────────────────────────────────────────────────
@@ -275,8 +346,8 @@ const FAQS = [
     a: "It's a real, operating business that you own and direct, generates recurring revenue, and employs U.S. workers — characteristics that support a credible E-2 petition and produce an auditable record for renewals. New Dawn does not provide legal or immigration advice or guarantee any visa outcome.",
   },
   {
-    q: "Can I live anywhere in the U.S.?",
-    a: "Yes. New Dawn is headquartered in El Paso, Texas, but qualified E-2 owners can live elsewhere in the United States while maintaining executive oversight.",
+    q: "Do I have to live in El Paso?",
+    a: "No. New Dawn is headquartered in El Paso, Texas, but qualified E-2 owners can live elsewhere in the United States while maintaining executive oversight.",
   },
   {
     q: "How much do I invest?",
@@ -284,9 +355,104 @@ const FAQS = [
   },
 ];
 
+// ─── Presentation helpers (shared look for the three vertical pages) ─────────
+const TILE_TITLE = "text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]";
+const ROW_LABEL = "text-[15px] font-medium leading-snug text-[color:var(--nd-ink)]";
+const INLINE_LINK =
+  "underline decoration-[color:var(--nd-line)] underline-offset-4 transition-colors hover:text-[color:var(--nd-ink)] hover:decoration-[color:var(--nd-ink)]";
+
 function SectionEyebrow({ children }: { children: React.ReactNode }) {
+  return <span className="nd-eyebrow">{children}</span>;
+}
+
+// Centered (or left-aligned) section intro: eyebrow pill, two-tone serif title, lead.
+function SectionIntro({
+  eyebrow,
+  title,
+  soft,
+  titleTestId,
+  align = "center",
+  children,
+}: {
+  eyebrow: string;
+  title: React.ReactNode;
+  soft?: React.ReactNode;
+  titleTestId: string;
+  align?: "center" | "left";
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">{children}</div>
+    <div className={align === "center" ? "nd-center" : "flex flex-col items-start gap-4"}>
+      <SectionEyebrow>{eyebrow}</SectionEyebrow>
+      <h2 data-testid={titleTestId} className="nd-title">
+        {title}
+        {soft ? <span className="nd-soft">{soft}</span> : null}
+      </h2>
+      {children ? <p className="nd-lead">{children}</p> : null}
+    </div>
+  );
+}
+
+// Flat tile: small ink line icon, sans title, one short paragraph.
+function Tile({
+  testId,
+  icon: Icon,
+  title,
+  desc,
+  className = "",
+}: {
+  testId: string;
+  icon: LucideIcon;
+  title: string;
+  desc: string;
+  className?: string;
+}) {
+  return (
+    <div data-testid={testId} className={`nd-card p-6 md:p-7 ${className}`}>
+      <Icon className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.6} aria-hidden="true" />
+      <h3 className={`mt-5 ${TILE_TITLE}`}>{title}</h3>
+      <p className="nd-body mt-2">{desc}</p>
+    </div>
+  );
+}
+
+// Quiet qualifier under a hairline ("Why this matters for E-2", compliance notes).
+function Note({
+  testId,
+  label,
+  children,
+}: {
+  testId?: string;
+  label?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div data-testid={testId} className="mx-auto mt-10 max-w-[760px] border-t border-[color:var(--nd-line)] pt-6">
+      <p className="nd-body">
+        {label ? <span className="font-medium text-[color:var(--nd-ink)]">{label} </span> : null}
+        {children}
+      </p>
+    </div>
+  );
+}
+
+// Small white "product UI" panel. Purely illustrative: generic rows + status chips.
+function MockPanel({ title, rows }: { title: string; rows: Array<[string, string]> }) {
+  return (
+    <div className="nd-panel w-full" aria-hidden="true">
+      <div className="flex items-center justify-between gap-3 text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]">
+        <span>{title}</span>
+        <span>Illustrative</span>
+      </div>
+      <ul className="mt-2 divide-y divide-[color:var(--nd-line)]">
+        {rows.map(([label, chip]) => (
+          <li key={label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
+            <span className="min-w-0">{label}</span>
+            <span className="nd-chip">{chip}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -361,419 +527,420 @@ export default function InsurancePage() {
   return (
     <div data-testid="page-insurance" className="min-h-screen">
       {/* ── HERO ── */}
-      <section data-testid="section-insurance-hero" className="border-b">
-        <div className="nh-container py-10 md:py-14">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border bg-white/60 px-3 py-1 text-[13px] font-medium text-foreground/80 shadow-sm backdrop-blur">
-              <Shield className="size-3.5 text-[hsl(var(--accent))]" />
-              One of three New Dawn verticals
-            </div>
-            <h1
-              data-testid="insurance-hero-title"
-              className="text-balance text-4xl font-semibold tracking-tight md:text-5xl"
-            >
-              Insurance: Recurring Revenue You Direct, Operations We Run
+      <section data-testid="section-insurance-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center max-w-[920px] gap-6">
+            <SectionEyebrow>Insurance</SectionEyebrow>
+            <h1 data-testid="insurance-hero-title" className="nd-display text-[length:clamp(38px,5.2vw,60px)]">
+              A recurring-revenue insurance agency.
+              <span className="nd-soft">You direct it. Our licensed team implements it.</span>
             </h1>
-            <p
-              data-testid="insurance-hero-subtitle"
-              className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg"
-            >
-              A real, operating U.S. insurance agency built around a renewing book of business — structured so you own
-              and direct the enterprise, managing the bank account, making the payments, and making the key decisions,
-              while New Dawn's licensed team implements the day-to-day operations under your direction, exactly as the
-              E-2 visa requires.
+            <p data-testid="insurance-hero-subtitle" className="nd-lead">
+              A real, operating U.S. insurance agency built around a renewing book of business. It is structured so
+              you own and direct the enterprise, managing the bank account, making the payments, and making the key
+              decisions, while New Dawn's licensed team implements the day-to-day operations under your direction,
+              exactly as the E-2 visa requires.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button data-testid="button-insurance-hero-fdd" className="gap-2" asChild>
-                <Link href="/request-fdd">
-                  Request the FDD
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-insurance-hero-call" variant="secondary" className="gap-2" asChild>
-                <Link href="/contact">
-                  Schedule an Intro Call
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
+            <div className="nd-actions mt-2 justify-center">
+              <a href="#how-it-works" className="nd-btn nd-btn-ghost">
+                See how it works <span aria-hidden="true">→</span>
+              </a>
+              <Link href="/request-fdd" data-testid="button-insurance-hero-fdd" className="nd-btn nd-btn-primary">
+                Request the FDD <span aria-hidden="true">→</span>
+              </Link>
             </div>
+            <p className="nd-fine">
+              Prefer to talk first?{" "}
+              <Link href="/contact" data-testid="button-insurance-hero-call" className={INLINE_LINK}>
+                Schedule an intro call
+              </Link>
+            </p>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 1 — The business at a glance ── */}
-      <section data-testid="section-insurance-glance" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>The business at a glance</SectionEyebrow>
-            <h2 data-testid="insurance-glance-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              An insurance agency, built on recurring commission revenue
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              The New Dawn Insurance franchise operates as an insurance agency — selling and servicing policies on
-              behalf of established carriers and earning commission revenue on the policies it places and keeps in
-              force. It is a genuine operating enterprise with documented systems, licensed staffing, supervisory
-              control, and renewal-ready reporting.
-            </p>
+      <section data-testid="section-insurance-glance" className="nd-section-alt">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="At a glance"
+            titleTestId="insurance-glance-title"
+            title="An insurance agency."
+            soft="Built on recurring commission revenue."
+          >
+            The New Dawn Insurance franchise operates as an insurance agency — selling and servicing policies on
+            behalf of established carriers and earning commission revenue on the policies it places and keeps in
+            force. It is a genuine operating enterprise with documented systems, licensed staffing, supervisory
+            control, and renewal-ready reporting.
+          </SectionIntro>
+
+          <div className="nd-stats mt-14">
+            {STATS.map((s) => (
+              <div key={s.value}>
+                <div className="nd-stat-value">{s.value}</div>
+                <div className="nd-stat-label">{s.label}</div>
+              </div>
+            ))}
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-14">
             {GLANCE.map((g) => (
-              <Card key={g.id} data-testid={`card-insurance-glance-${g.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <g.icon className="size-5 text-[hsl(var(--accent))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{g.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{g.desc}</div>
-              </Card>
+              <Tile key={g.id} testId={`card-insurance-glance-${g.id}`} icon={g.icon} title={g.title} desc={g.desc} />
             ))}
           </div>
         </div>
       </section>
 
       {/* ── SECTION 2 — The contracts: where the revenue comes from ── */}
-      <section data-testid="section-insurance-contracts" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>Where the revenue comes from</SectionEyebrow>
-            <h2 data-testid="insurance-contracts-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Two layers of contracts working together
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              The Insurance vertical earns money through carrier appointments upstream and client policies downstream —
-              the combination that turns each sale into compounding, renewable income.
-            </p>
-          </div>
+      <section data-testid="section-insurance-contracts" className="nd-section">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="Revenue"
+            titleTestId="insurance-contracts-title"
+            title="Two layers of contracts,"
+            soft="working together."
+          >
+            The Insurance vertical earns money through carrier appointments upstream and client policies downstream —
+            the combination that turns each sale into compounding, renewable income.
+          </SectionIntro>
 
           {/* Upstream / downstream */}
-          <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2">
-            <Card data-testid="card-insurance-upstream" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="grid size-12 shrink-0 place-items-center rounded-xl border bg-[hsl(var(--primary))]/10">
-                <Handshake className="size-6 text-[hsl(var(--primary))]" />
-              </div>
-              <div className="mt-4 text-lg font-semibold">1. Carrier appointments (upstream)</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <div className="nd-bento nd-bento-2 mt-14">
+            <div data-testid="card-insurance-upstream" className="nd-card">
+              <span className="nd-step-tag">
+                <span>01</span>
+                Upstream
+              </span>
+              <h3 className="nd-subtitle mt-5">Carrier appointments</h3>
+              <p className="nd-body mt-3">
                 New Dawn maintains the agency relationships and carrier appointments that allow the franchise to
                 represent and sell insurance products. Your franchise sells under these established appointments — so
                 you start with credible products and competitive options rather than building carrier relationships
                 from scratch.
               </p>
-            </Card>
+            </div>
 
-            <Card data-testid="card-insurance-downstream" className="nh-surface nh-noise border-card-border/80 p-6">
-              <div className="grid size-12 shrink-0 place-items-center rounded-xl border bg-[hsl(var(--primary))]/10">
-                <Repeat className="size-6 text-[hsl(var(--primary))]" />
-              </div>
-              <div className="mt-4 text-lg font-semibold">2. Client policies (downstream)</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            <div data-testid="card-insurance-downstream" className="nd-card">
+              <span className="nd-step-tag">
+                <span>02</span>
+                Downstream
+              </span>
+              <h3 className="nd-subtitle mt-5">Client policies</h3>
+              <p className="nd-body mt-3">
                 Each policy your agency writes generates commission revenue — at issue and again at every renewal — for
                 as long as the client stays insured.
               </p>
-            </Card>
+            </div>
           </div>
 
           {/* Commission components */}
-          <div className="mx-auto mt-6 grid max-w-5xl gap-4 sm:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-[6px]">
             {COMMISSIONS.map((c) => (
-              <Card key={c.id} data-testid={`card-insurance-commission-${c.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <c.icon className="size-5 text-[hsl(var(--accent))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{c.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{c.desc}</div>
-              </Card>
+              <Tile
+                key={c.id}
+                testId={`card-insurance-commission-${c.id}`}
+                icon={c.icon}
+                title={c.title}
+                desc={c.desc}
+              />
             ))}
           </div>
 
           {/* The growth metric: the book of business */}
-          <div className="mx-auto mt-10 max-w-4xl">
-            <Card data-testid="card-insurance-book" className="nh-surface nh-noise border-card-border/80 p-6 md:p-8">
-              <div className="flex items-start gap-4">
-                <div className="grid size-12 shrink-0 place-items-center rounded-xl border bg-[hsl(var(--primary))]/10">
-                  <Layers className="size-6 text-[hsl(var(--primary))]" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-lg font-semibold">The growth metric: the book of business</div>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    In insurance, the asset that builds value is the &ldquo;book of business&rdquo; — the policies in
-                    force and the clients behind them. Because renewal commissions recur and high retention compounds,
-                    the agency builds a base of predictable annual income that grows as the book grows, rather than
-                    restarting from zero each year. Retention rate is the key driver of value.
-                  </p>
-                </div>
-              </div>
-            </Card>
+          <div
+            data-testid="card-insurance-book"
+            className="nd-card mt-[6px] grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)] md:gap-12"
+          >
+            <div>
+              <SectionEyebrow>The growth metric</SectionEyebrow>
+              <h3 className="nd-subtitle mt-5">The book of business</h3>
+              <p className="nd-body mt-3">
+                In insurance, the asset that builds value is the &ldquo;book of business&rdquo; — the policies in
+                force and the clients behind them. Because renewal commissions recur and high retention compounds,
+                the agency builds a base of predictable annual income that grows as the book grows, rather than
+                restarting from zero each year. Retention rate is the key driver of value.
+              </p>
+            </div>
+            <MockPanel title="Book of business" rows={BOOK_PANEL} />
           </div>
 
           {/* Why this matters for E-2 */}
-          <div
-            data-testid="insurance-contracts-e2-note"
-            className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-[hsl(var(--accent))]/30 bg-[hsl(var(--accent))]/5 p-5"
-          >
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[hsl(var(--accent))]" />
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              <span className="font-medium text-foreground">Why this matters for E-2:</span> Recurring commission
-              revenue across a renewing book of business demonstrates that the enterprise is real, active, and capable
-              of generating more than a marginal living — and it produces a clean, auditable record of ongoing business
-              activity that supports visa renewals.
-            </p>
-          </div>
+          <Note testId="insurance-contracts-e2-note" label="Why this matters for E-2:">
+            Recurring commission revenue across a renewing book of business demonstrates that the enterprise is real,
+            active, and capable of generating more than a marginal living — and it produces a clean, auditable record
+            of ongoing business activity that supports visa renewals.
+          </Note>
         </div>
       </section>
 
       {/* ── SECTION 3 — You direct it, we implement it ── */}
-      <section data-testid="section-insurance-operations" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>You direct it, we implement it</SectionEyebrow>
-            <h2 data-testid="insurance-operations-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              You direct the business; New Dawn's licensed team implements the day-to-day operations
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              You are the owner and director. New Dawn implements the day-to-day operations under your direction so you
-              maintain executive control without being buried in daily minutiae. You set direction, review performance,
-              approve key decisions, manage the bank account, and make the payments while the licensed team implements
-              the regulated, day-to-day work. This is the &ldquo;own and direct&rdquo; structure the E-2 visa is built
-              around. New Dawn does not own, control, or direct your business.
-            </p>
-          </div>
-
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2">
-            {OPERATIONS.map((o) => (
-              <Card key={o.id} data-testid={`card-insurance-operation-${o.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <o.icon className="size-5 text-[hsl(var(--primary))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{o.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{o.desc}</div>
-              </Card>
-            ))}
-          </div>
-
-          {/* ★ Producer licensing — vertical-specific compliance note. */}
-          {/* TODO(client): confirm exactly how the franchise handles state insurance
-              producer / agency licensing (e.g. licensed producers on staff, operated
-              under NDF's agency license, and/or the path for the owner to obtain
-              licensing) and finalize this copy so it is accurate and compliant.
-              (See brief placeholder #6 — this is the insurance parallel to the
-              real-estate broker requirement on the Property Management page.) */}
-          <div
-            data-testid="insurance-licensing-note"
-            className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border bg-white/60 p-5 shadow-sm"
+      <section data-testid="section-insurance-operations" className="nd-section-alt">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="Who does what"
+            titleTestId="insurance-operations-title"
+            title="You direct the business."
+            soft="New Dawn's licensed team implements the day-to-day operations."
           >
-            <BadgeCheck className="mt-0.5 size-5 shrink-0 text-[hsl(var(--primary))]" />
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              <span className="font-medium text-foreground">Licensing handled for you.</span> Insurance sales are
-              state-regulated and performed by licensed producers. New Dawn structures each agency so the regulated
-              activities are carried out under appropriate producer and agency licensing — so you can focus on
-              directing the business.
-            </p>
+            You are the owner and director. New Dawn implements the day-to-day operations under your direction so you
+            maintain executive control without being buried in daily minutiae. You set direction, review performance,
+            approve key decisions, manage the bank account, and make the payments while the licensed team implements
+            the regulated, day-to-day work. This is the &ldquo;own and direct&rdquo; structure the E-2 visa is built
+            around. New Dawn does not own, control, or direct your business.
+          </SectionIntro>
+
+          {/* Split tile: owner's role / New Dawn's role */}
+          <div className="nd-bento nd-bento-2 mt-14">
+            <div className="nd-card">
+              <SectionEyebrow>Owner</SectionEyebrow>
+              <h3 className="nd-subtitle mt-5">You direct</h3>
+              <ul className="nd-check-list mt-5">
+                {YOU_DIRECT.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="nd-card">
+              <SectionEyebrow>New Dawn</SectionEyebrow>
+              <h3 className="nd-subtitle mt-5">Our licensed team handles, under your direction</h3>
+              <ul className="nd-check-list mt-5">
+                {WE_HANDLE.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="nd-bento nd-bento-2 mt-[6px]">
+            {OPERATIONS.map((o) => (
+              <Tile
+                key={o.id}
+                testId={`card-insurance-operation-${o.id}`}
+                icon={o.icon}
+                title={o.title}
+                desc={o.desc}
+              />
+            ))}
+
+            {/* ★ Producer licensing — vertical-specific compliance note. */}
+            {/* TODO(client): confirm exactly how the franchise handles state insurance
+                producer / agency licensing (e.g. licensed producers on staff, operated
+                under NDF's agency license, and/or the path for the owner to obtain
+                licensing) and finalize this copy so it is accurate and compliant.
+                (See brief placeholder #6 — this is the insurance parallel to the
+                real-estate broker requirement on the Property Management page.) */}
+            <div data-testid="insurance-licensing-note" className="nd-card p-6 md:col-span-2 md:p-7">
+              <BadgeCheck className="size-[18px] text-[color:var(--nd-ink)]" strokeWidth={1.6} aria-hidden="true" />
+              <h3 className={`mt-5 ${TILE_TITLE}`}>Licensing handled for you.</h3>
+              <p className="nd-body mt-2 max-w-[80ch]">
+                Insurance sales are state-regulated and performed by licensed producers. New Dawn structures each
+                agency so the regulated activities are carried out under appropriate producer and agency licensing —
+                so you can focus on directing the business.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 4 — How it creates jobs ── */}
-      <section data-testid="section-insurance-jobs" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>U.S. job creation</SectionEyebrow>
-            <h2 data-testid="insurance-jobs-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              How the business creates American jobs
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              A New Dawn Insurance franchise is staffed to operate as a real, regulated business, which means it employs
-              people in the United States. As the book of business grows, the team grows with it. A typical operation
-              supports roles such as:
-            </p>
+      <section data-testid="section-insurance-jobs" className="nd-section">
+        <div className="nd-container">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+            <SectionIntro
+              align="left"
+              eyebrow="U.S. jobs"
+              titleTestId="insurance-jobs-title"
+              title="How the business creates American jobs."
+              soft="As the book of business grows, the team grows with it."
+            >
+              A New Dawn Insurance franchise is staffed to operate as a real, regulated business, which means it
+              employs people in the United States. As the book of business grows, the team grows with it. A typical
+              operation supports roles such as:
+            </SectionIntro>
+
+            <div className="nd-bento content-start sm:grid-cols-2">
+              {JOBS.map((j) => (
+                <Tile key={j.id} testId={`card-insurance-job-${j.id}`} icon={j.icon} title={j.title} desc={j.desc} />
+              ))}
+            </div>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {JOBS.map((j) => (
-              <Card key={j.id} data-testid={`card-insurance-job-${j.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                  <j.icon className="size-5 text-[hsl(var(--accent))]" />
-                </div>
-                <div className="mt-4 text-base font-semibold">{j.title}</div>
-                <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{j.desc}</div>
-              </Card>
-            ))}
-          </div>
-
-          <div
-            data-testid="insurance-jobs-e2-note"
-            className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-[hsl(var(--accent))]/30 bg-[hsl(var(--accent))]/5 p-5"
-          >
-            <Users className="mt-0.5 size-5 shrink-0 text-[hsl(var(--accent))]" />
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              <span className="font-medium text-foreground">Why this matters for E-2:</span> One of the central E-2
-              requirements is that the business not be &ldquo;marginal&rdquo; — it must do more than provide a minimal
-              living for the investor's family. An insurance agency that employs U.S. workers (including licensed
-              producers) and generates recurring commission revenue directly addresses this, contributing to the local
-              economy and demonstrating the enterprise's real economic impact.
-            </p>
-          </div>
+          <Note testId="insurance-jobs-e2-note" label="Why this matters for E-2:">
+            One of the central E-2 requirements is that the business not be &ldquo;marginal&rdquo; — it must do more
+            than provide a minimal living for the investor's family. An insurance agency that employs U.S. workers
+            (including licensed producers) and generates recurring commission revenue directly addresses this,
+            contributing to the local economy and demonstrating the enterprise's real economic impact.
+          </Note>
         </div>
       </section>
 
       {/* ── SECTION 5 — Why insurance works for E-2 investors ── */}
-      <section data-testid="section-insurance-why" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>A strong fit for E-2 Treaty Investors</SectionEyebrow>
-            <h2 data-testid="insurance-why-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Why insurance works for E-2 investors
-            </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              The vertical maps to what{" "}
-              <Link href="/e-2-visa-process" className="underline underline-offset-2 hover:text-foreground">the E-2 visa process</Link>{" "}
-              actually requires — a real, operating, owner-directed business that is substantial and not marginal. Backed
-              by in-house E-2 immigration, finance, and legal professionals, and part of the New Dawn Franchising Group of
-              Companies&trade;.
-            </p>
-          </div>
+      <section data-testid="section-insurance-why" className="nd-section-alt">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="E-2 fit"
+            titleTestId="insurance-why-title"
+            title="Why insurance works for E-2 investors."
+            soft="A real, operating, owner-directed business."
+          >
+            The vertical maps to what{" "}
+            <Link href="/e-2-visa-process" className={INLINE_LINK}>
+              the E-2 visa process
+            </Link>{" "}
+            actually requires — a real, operating, owner-directed business that is substantial and not marginal. Backed
+            by in-house E-2 immigration, finance, and legal professionals, and part of the New Dawn Franchising Group of
+            Companies&trade;.
+          </SectionIntro>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-14">
             {WHY.map((w) => (
-              <Card key={w.id} data-testid={`card-insurance-why-${w.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="flex items-start gap-4">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-xl border bg-white/70 shadow-sm backdrop-blur">
-                    <w.icon className="size-5 text-[hsl(var(--primary))]" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-base font-semibold">{w.title}</div>
-                    <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{w.desc}</div>
-                  </div>
-                </div>
-              </Card>
+              <Tile key={w.id} testId={`card-insurance-why-${w.id}`} icon={w.icon} title={w.title} desc={w.desc} />
             ))}
           </div>
 
           {/* Compliance callout — approval is never guaranteed (DOS / USCIS decide). */}
-          <div
-            data-testid="insurance-why-compliance-note"
-            className="mx-auto mt-8 flex max-w-3xl items-start gap-3 rounded-2xl border border-[hsl(var(--accent))]/30 bg-[hsl(var(--accent))]/5 p-5"
-          >
-            <ShieldCheck className="mt-0.5 size-5 shrink-0 text-[hsl(var(--accent))]" />
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Purchasing a franchise does not guarantee E-2 approval. Eligibility and approval are determined solely by
-              U.S. consular officers and USCIS based on each individual petition. The Insurance vertical is structured
-              to support — never to guarantee — a strong E-2 case.
-            </p>
-          </div>
+          <Note testId="insurance-why-compliance-note">
+            Purchasing a franchise does not guarantee E-2 approval. Eligibility and approval are determined solely by
+            U.S. consular officers and USCIS based on each individual petition. The Insurance vertical is structured
+            to support — never to guarantee — a strong E-2 case.
+          </Note>
         </div>
       </section>
 
       {/* ── SECTION 6 — How it works ── */}
-      <section data-testid="section-insurance-how" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>How it works</SectionEyebrow>
-            <h2 data-testid="insurance-how-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              From investment to a growing book of business
-            </h2>
-          </div>
+      <section id="how-it-works" data-testid="section-insurance-how" className="nd-section scroll-mt-20">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="How it works"
+            titleTestId="insurance-how-title"
+            title="From investment"
+            soft="to a growing book of business."
+          />
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2">
+          <ol className="nd-steps mt-14">
             {STEPS.map((s, i) => (
-              <Card key={i} data-testid={`card-insurance-step-${i + 1}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="flex items-start gap-4">
-                  <div className="grid size-10 shrink-0 place-items-center rounded-xl border bg-[hsl(var(--primary))]/10 text-base font-semibold text-[hsl(var(--primary))]">
-                    {i + 1}
+              <li
+                key={s.tag}
+                data-testid={`card-insurance-step-${i + 1}`}
+                className="nd-step bg-[color:var(--nd-tile)]"
+              >
+                <span className="nd-step-tag">
+                  <span>{String(i + 1).padStart(2, "0")}</span>
+                  {s.tag}
+                </span>
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10">
+                  <div>
+                    <h3 className={TILE_TITLE}>{s.title}</h3>
+                    <p className="nd-body mt-2">{s.desc}</p>
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-base font-semibold">{s.title}</div>
-                    <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.desc}</div>
-                  </div>
+                  <MockPanel title={s.panel.title} rows={s.panel.rows} />
                 </div>
-              </Card>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
       {/* ── SECTION 7 — Investment ── */}
-      <section data-testid="section-insurance-investment" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>Investment</SectionEyebrow>
-            <h2 data-testid="insurance-investment-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              A substantial, at-risk investment — structured for E-2
-            </h2>
-          </div>
+      <section data-testid="section-insurance-investment" className="nd-section-alt">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="Investment"
+            titleTestId="insurance-investment-title"
+            title="A substantial, at-risk investment."
+            soft="Structured for E-2."
+          />
 
-          <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
-            <Card data-testid="card-insurance-investment-amount" className="nh-surface nh-noise border-card-border/80 p-6 text-center">
-              <Briefcase className="mx-auto size-6 text-[hsl(var(--accent))]" />
-              <div className="mt-3 text-3xl font-semibold text-[hsl(var(--primary))]">$225,000</div>
-              <div className="mt-1 text-sm text-muted-foreground">Franchise investment from</div>
-            </Card>
-            <Card data-testid="card-insurance-investment-includes" className="nh-surface nh-noise border-card-border/80 p-6 md:col-span-2">
-              <div className="text-base font-semibold">What it covers</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Your franchise license, training, technology platform access, and operational setup. Financing options
-                are available through affiliated lending partners.
-              </p>
-            </Card>
-          </div>
-
-          <div className="mx-auto mt-8 max-w-3xl rounded-2xl border bg-white/60 p-6 text-center shadow-sm">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              The E-2 visa requires a substantial, at-risk investment in a U.S. business. The Insurance vertical is
-              structured specifically to meet this requirement. Full details are provided in the Franchise Disclosure
-              Document (FDD).
-            </p>
+          <div className="nd-card-white mx-auto mt-14 max-w-[880px] py-2">
+            <dl className="divide-y divide-[color:var(--nd-line)]">
+              <div
+                data-testid="card-insurance-investment-amount"
+                className="grid items-baseline gap-2 py-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8"
+              >
+                <dt className={ROW_LABEL}>Franchise investment from</dt>
+                <dd className="nd-stat-value">$225,000</dd>
+              </div>
+              <div
+                data-testid="card-insurance-investment-includes"
+                className="grid gap-2 py-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8"
+              >
+                <dt className={ROW_LABEL}>What it covers</dt>
+                <dd className="nd-body">
+                  Your franchise license, training, technology platform access, and operational setup. Financing options
+                  are available through affiliated lending partners.
+                </dd>
+              </div>
+              <div className="grid gap-2 py-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8">
+                <dt className={ROW_LABEL}>E-2 requirement</dt>
+                <dd className="nd-body">
+                  The E-2 visa requires a substantial, at-risk investment in a U.S. business. The Insurance vertical is
+                  structured specifically to meet this requirement. Full details are provided in the Franchise Disclosure
+                  Document (FDD).
+                </dd>
+              </div>
+            </dl>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 8 — Is insurance the right vertical for you? ── */}
-      <section data-testid="section-insurance-fit" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>Is this the right vertical for you?</SectionEyebrow>
-            <h2 data-testid="insurance-fit-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Insurance tends to fit investors who&hellip;
-            </h2>
-          </div>
+      <section data-testid="section-insurance-fit" className="nd-section">
+        <div className="nd-container">
+          <SectionIntro
+            eyebrow="Fit"
+            titleTestId="insurance-fit-title"
+            title="Is this the right vertical for you?"
+            soft="We compare all three during discovery."
+          />
 
-          <div className="mx-auto mt-8 max-w-3xl">
-            <ul className="space-y-3">
-              {FIT.map((item, i) => (
-                <li key={i} data-testid={`insurance-fit-item-${i}`} className="flex items-start gap-3 rounded-xl border bg-white/60 p-4 shadow-sm">
-                  <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-[hsl(var(--accent))]" />
-                  <span className="text-sm leading-relaxed text-muted-foreground">{item}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-6 text-center text-sm leading-relaxed text-muted-foreground">
-              During discovery, we compare Insurance against Property Management and Telecom based on your goals, market
-              fit, investment preferences, and E-2 strategy, and walk you through the strongest fit.
-            </p>
+          <div className="nd-bento nd-bento-2 mt-14">
+            <div className="nd-card">
+              <SectionEyebrow>A likely fit</SectionEyebrow>
+              <h3 className="nd-subtitle mt-5">Insurance tends to fit investors who&hellip;</h3>
+              <ul className="nd-check-list mt-5">
+                {FIT.map((item, i) => (
+                  <li key={i} data-testid={`insurance-fit-item-${i}`}>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="nd-card">
+              <SectionEyebrow>One of three New Dawn verticals</SectionEyebrow>
+              <h3 className="nd-subtitle mt-5">Not sure yet?</h3>
+              <p className="nd-body mt-5">
+                During discovery, we compare Insurance against Property Management and Telecom based on your goals,
+                market fit, investment preferences, and E-2 strategy, and walk you through the strongest fit.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── SECTION 9 — FAQ ── */}
-      <section data-testid="section-insurance-faq" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <SectionEyebrow>Frequently asked questions</SectionEyebrow>
-            <h2 data-testid="insurance-faq-title" className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Insurance, answered
-            </h2>
-          </div>
+      <section data-testid="section-insurance-faq" className="nd-section-alt">
+        <div className="nd-container">
+          <SectionIntro eyebrow="FAQ" titleTestId="insurance-faq-title" title="Insurance," soft="answered." />
 
-          <div className="mx-auto mt-10 max-w-3xl">
+          <div className="mx-auto mt-12 max-w-[760px] border-t border-[color:var(--nd-line)]">
             <Accordion type="single" collapsible className="w-full">
               {FAQS.map((f, i) => (
-                <AccordionItem key={i} value={`faq-${i}`} data-testid={`insurance-faq-item-${i}`}>
-                  <AccordionTrigger className="text-left text-base font-semibold">
-                    <span className="flex items-start gap-2">
-                      <HelpCircle className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" />
-                      {f.q}
+                <AccordionItem
+                  key={i}
+                  value={`faq-${i}`}
+                  data-testid={`insurance-faq-item-${i}`}
+                  className="border-b border-[color:var(--nd-line)]"
+                >
+                  <AccordionTrigger className="group gap-6 py-[22px] text-left text-[17px] font-medium tracking-[-0.012em] text-[color:var(--nd-ink)] hover:no-underline [&>svg]:hidden">
+                    <span>{f.q}</span>
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-[22px] font-light leading-none text-[color:var(--nd-ink-50)] transition-transform duration-200 group-data-[state=open]:rotate-45"
+                    >
+                      +
                     </span>
                   </AccordionTrigger>
-                  <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                  <AccordionContent className="max-w-[68ch] pb-6 text-[15px] leading-[1.65] text-[color:var(--nd-ink-70)]">
                     {f.a}
                   </AccordionContent>
                 </AccordionItem>
@@ -784,55 +951,60 @@ export default function InsurancePage() {
       </section>
 
       {/* ── SECTION 10 — CTA / contact ── */}
-      <section data-testid="section-insurance-cta" className="py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-2xl rounded-3xl border bg-white/60 p-8 text-center shadow-sm">
-            <Building2 className="mx-auto size-10 text-[hsl(var(--accent))]" />
-            <h2 data-testid="insurance-cta-title" className="mt-4 text-2xl font-semibold md:text-3xl">
-              Direct a Recurring-Revenue Insurance Agency in the U.S.
+      <section data-testid="section-insurance-cta" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-5 py-12 text-center md:py-16">
+            <SectionEyebrow>Next step</SectionEyebrow>
+            <h2 data-testid="insurance-cta-title" className="nd-title max-w-[820px]">
+              Direct a recurring-revenue insurance agency in the U.S.
+              <span className="nd-soft">Start with the FDD and an intro call.</span>
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-base">
+            <p className="nd-lead">
               Request the FDD and schedule an intro call to see whether the Insurance vertical fits your E-2 goals.
             </p>
-            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button data-testid="button-insurance-cta-fdd" className="gap-2" asChild>
-                <Link href="/request-fdd">
-                  Request the FDD
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-insurance-cta-call" variant="secondary" className="gap-2" asChild>
-                <a href={`tel:${COMPANY.phoneTel}`}>
-                  <Phone className="size-4" />
-                  Call {COMPANY.phone}
-                </a>
-              </Button>
-              <BrochureDownload kind="investor" variant="outline" testId="button-insurance-cta-brochure" />
+            <div className="nd-actions mt-2 justify-center">
+              <Link href="/request-fdd" data-testid="button-insurance-cta-fdd" className="nd-btn nd-btn-primary">
+                Request the FDD <span aria-hidden="true">→</span>
+              </Link>
+              <BrochureDownload
+                kind="investor"
+                variant="outline"
+                className="min-h-[42px] px-5 text-[15px]"
+                testId="button-insurance-cta-brochure"
+              />
+              <a
+                data-testid="button-insurance-cta-call"
+                href={`tel:${COMPANY.phoneTel}`}
+                className="nd-btn nd-btn-ghost"
+              >
+                <Phone className="size-4" strokeWidth={1.6} aria-hidden="true" />
+                Call {COMPANY.phone}
+              </a>
             </div>
 
-            <div className="mt-8 flex flex-col items-center gap-2 border-t pt-6 text-sm text-muted-foreground">
+            <div className="mt-6 flex w-full max-w-[760px] flex-col items-center justify-center gap-x-8 gap-y-2 border-t border-[color:var(--nd-line)] pt-6 text-[14px] text-[color:var(--nd-ink-70)] md:flex-row md:flex-wrap">
               <a
                 data-testid="link-insurance-address"
                 href={COMPANY.mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[color:var(--nd-ink)]"
               >
-                <MapPin className="size-4 shrink-0" />
+                <MapPin className="size-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                 {COMPANY.addressFull}
               </a>
               <a
                 data-testid="link-insurance-phone"
                 href={`tel:${COMPANY.phoneTel}`}
-                className="flex items-center gap-1.5 transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[color:var(--nd-ink)]"
               >
-                <Phone className="size-4 shrink-0" />
+                <Phone className="size-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                 {COMPANY.phone}
               </a>
               <a
                 data-testid="link-insurance-email"
                 href={`mailto:${COMPANY.email}`}
-                className="transition-colors hover:text-foreground"
+                className="break-all transition-colors hover:text-[color:var(--nd-ink)]"
               >
                 {COMPANY.email}
               </a>
@@ -842,22 +1014,19 @@ export default function InsurancePage() {
       </section>
 
       {/* ── Page-level fine-print disclaimer (in addition to the site-wide footer disclaimer) ── */}
-      <section data-testid="section-insurance-disclaimer" className="border-t bg-white/50">
-        <div className="nh-container py-8">
-          <div className="mx-auto max-w-4xl">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">
-              Important disclaimer
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/65">
-              This page is for informational purposes only and is not an offer to sell or the solicitation of an offer
-              to buy a franchise. Franchises are offered solely through a Franchise Disclosure Document in compliance
-              with the FTC Franchise Rule and applicable state law, and only in states where New Dawn Franchising is
-              registered, exempt, or otherwise authorized. New Dawn Franchising does not provide legal, immigration, or
-              insurance advice and does not guarantee any E-2 visa approval or any financial result. Insurance products
-              are offered only through appropriately licensed entities and producers. Prospective investors should
-              consult independent legal, immigration, and financial advisors.
-            </p>
-          </div>
+      <section data-testid="section-insurance-disclaimer" className="pb-14">
+        <div className="nd-container">
+          <hr className="nd-divider" />
+          <div className="nd-fine mt-6 font-medium uppercase tracking-[0.09em]">Important disclaimer</div>
+          <p className="nd-fine mt-2 max-w-[92ch]">
+            This page is for informational purposes only and is not an offer to sell or the solicitation of an offer
+            to buy a franchise. Franchises are offered solely through a Franchise Disclosure Document in compliance
+            with the FTC Franchise Rule and applicable state law, and only in states where New Dawn Franchising is
+            registered, exempt, or otherwise authorized. New Dawn Franchising does not provide legal, immigration, or
+            insurance advice and does not guarantee any E-2 visa approval or any financial result. Insurance products
+            are offered only through appropriately licensed entities and producers. Prospective investors should
+            consult independent legal, immigration, and financial advisors.
+          </p>
         </div>
       </section>
     </div>

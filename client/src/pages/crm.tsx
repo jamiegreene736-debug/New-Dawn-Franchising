@@ -954,7 +954,7 @@ export default function CrmPage() {
 
   useEffect(() => {
     if (!authLoading && (!authData || authData.role !== "admin")) {
-      setLocation("/login");
+      setLocation("/login?portal=staff");
     }
   }, [authData, authLoading, setLocation]);
 
@@ -1140,7 +1140,7 @@ export default function CrmPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-      setLocation("/login");
+      setLocation("/login?portal=staff");
     },
   });
 

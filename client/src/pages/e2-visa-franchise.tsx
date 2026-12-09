@@ -1,6 +1,4 @@
-import { ArrowRight, Building2, CheckCircle2, Cpu, Globe, Layers, ShieldCheck, UserCheck, Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Building2, Cpu, Globe, Layers, ShieldCheck, UserCheck, Wallet } from "lucide-react";
 import { Link } from "wouter";
 
 const VERTICALS = [
@@ -9,18 +7,21 @@ const VERTICALS = [
     title: "Property Management",
     desc: "Long-term rental management operations with local execution teams and owner-level reporting.",
     id: "property-management",
+    href: "/property-management",
   },
   {
     icon: Cpu,
     title: "Telecom",
     desc: "Recurring-service telecom operations supported by centralized systems, sales workflows, and oversight dashboards.",
     id: "telecom",
+    href: "/telecom",
   },
   {
     icon: ShieldCheck,
     title: "Insurance",
     desc: "Insurance-sector franchise operations designed around compliant supervision, client service, and recurring revenue.",
     id: "insurance",
+    href: "/insurance",
   },
 ];
 
@@ -84,144 +85,189 @@ const FAQ = [
     id: "director-led",
   },
   {
-    q: "Can I live anywhere in the U.S.?",
-    a: "Yes. New Dawn is headquartered in El Paso, Texas, but qualified E-2 owners can live anywhere in the United States while maintaining executive oversight of the franchise.",
+    q: "Can I oversee the business remotely?",
+    a: "New Dawn is headquartered in El Paso, Texas. Qualified E-2 owners can maintain executive oversight of the franchise remotely. Review your location plans and E-2 responsibilities with your attorney.",
     id: "live",
   },
 ];
 
+// Shared type styles for this page (the theme owns colors, fonts and tiles).
+const TILE_TITLE = "text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]";
+const TILE_ICON = "size-[18px] text-[color:var(--nd-ink)]";
+
+// Generic illustration of the owner / New Dawn split described in the "direct" tile.
+const ROLE_ROWS = [
+  { label: "Bank account", who: "You" },
+  { label: "Payments", who: "You" },
+  { label: "Hiring approvals", who: "You" },
+  { label: "Key decisions", who: "You" },
+  { label: "Day-to-day operations", who: "New Dawn, under your direction" },
+];
+
+function Arrow() {
+  return <span aria-hidden="true">→</span>;
+}
+
 export default function E2VisaFranchisePage() {
   return (
     <div data-testid="page-e2-visa-franchise" className="min-h-screen">
-      <section data-testid="section-e2vf-hero" className="border-b">
-        <div className="nh-container py-10 md:py-14">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">E-2 Visa Franchise</div>
-            <h1
-              data-testid="e2vf-title"
-              className="mt-3 text-balance text-4xl font-semibold tracking-tight md:text-5xl"
-            >
-              The Franchisor Built for the E-2 Visa
+      {/* ── HERO ── */}
+      <section data-testid="section-e2vf-hero" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center max-w-[800px]">
+            <div className="nd-eyebrow">E-2 Visa Franchise</div>
+            <h1 data-testid="e2vf-title" className="nd-display">
+              The franchisor built for the E-2 visa.{" "}
+              <span className="nd-soft">Own and direct a real U.S. business.</span>
             </h1>
-            <p className="mt-4 text-pretty text-base leading-relaxed text-muted-foreground md:text-lg">
-              New Dawn Franchising is a multi-vertical franchisor designed specifically for E-2 Treaty Investor Visa
-              investors. You choose one of three recurring-revenue franchises — Property Management, Telecom, or
-              Insurance — and own and direct a real U.S. business. You manage the bank account, make the payments, and
-              make the key decisions; New Dawn implements the day-to-day operations under your direction.
+            <p className="nd-lead">
+              New Dawn Franchising is a multi-vertical franchisor designed for E-2 Treaty Investor Visa investors.
+              Choose one of three recurring-revenue franchises: Property Management, Telecom, or Insurance. You manage
+              the bank account, make the payments, and make the key decisions. New Dawn implements the day-to-day
+              operations under your direction.
             </p>
-            <div className="mt-6 flex items-center justify-center gap-3">
-              <Button data-testid="button-e2vf-cta" className="gap-2" asChild>
-                <Link href="/contact">
-                  Request the FDD
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button data-testid="button-e2vf-why" variant="outline" asChild>
-                <Link href="/e2-fit">Why the E-2 visa?</Link>
-              </Button>
+            <div className="nd-actions mt-3 justify-center">
+              <Link href="/e2-fit" data-testid="button-e2vf-why" className="nd-btn nd-btn-ghost">
+                Why the E-2 visa? <Arrow />
+              </Link>
+              <Link href="/contact" data-testid="button-e2vf-cta" className="nd-btn nd-btn-primary">
+                Request the FDD <Arrow />
+              </Link>
             </div>
           </div>
         </div>
       </section>
 
-      <section data-testid="section-e2vf-builtfor" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">Built for E-2, not just E-2-eligible</div>
-            <h2 className="mt-3 text-balance text-3xl font-semibold md:text-4xl">
-              Designed around the E-2 requirements
+      {/* ── BUILT FOR THE E-2 REQUIREMENTS ── */}
+      <section data-testid="section-e2vf-builtfor" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
+            <div className="nd-eyebrow">Built for E-2</div>
+            <h2 className="nd-title">
+              Designed around the E-2 requirements.{" "}
+              <span className="nd-soft">Structure, operating model and technology.</span>
             </h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            <p className="nd-lead">
               Our legal structure, operating model, and proprietary technology all reflect what a credible E-2 petition
               needs — so you start from a strong foundation. (This is informational only, not legal or immigration advice.)
             </p>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="nd-bento mt-12 md:grid-cols-6">
             {E2_REQUIREMENTS.map((item) => {
               const Icon = item.icon;
+              const isDirect = item.id === "direct";
               return (
-                <Card key={item.id} data-testid={`card-e2req-${item.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                  <div className="flex items-start gap-3">
-                    <Icon className="mt-0.5 size-5 text-[hsl(var(--primary))]" />
-                    <div>
-                      <div className="text-sm font-semibold">{item.title}</div>
-                      <div className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.desc}</div>
-                    </div>
+                <div
+                  key={item.id}
+                  data-testid={`card-e2req-${item.id}`}
+                  className={
+                    "nd-card " +
+                    (isDirect ? "grid items-center gap-8 md:col-span-6 md:grid-cols-2 md:gap-12" : "md:col-span-3")
+                  }
+                >
+                  <div>
+                    <Icon className={TILE_ICON} strokeWidth={1.5} aria-hidden="true" />
+                    <h3 className={TILE_TITLE + " mt-5"}>{item.title}</h3>
+                    <p className="nd-body mt-2">{item.desc}</p>
                   </div>
-                </Card>
+
+                  {isDirect && (
+                    <div className="nd-panel" aria-hidden="true">
+                      <div className="pb-2 text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]">
+                        Who does what
+                      </div>
+                      {ROLE_ROWS.map((row) => (
+                        <div
+                          key={row.label}
+                          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[color:var(--nd-line)] py-[9px]"
+                        >
+                          <span>{row.label}</span>
+                          <span className="nd-chip">{row.who}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
         </div>
       </section>
 
-      <section data-testid="section-e2vf-verticals" className="border-b py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">Three industries, one E-2 platform</div>
-            <h2 className="mt-3 text-balance text-3xl font-semibold md:text-4xl">Choose your franchise vertical</h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+      {/* ── VERTICALS ── */}
+      <section data-testid="section-e2vf-verticals" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-center">
+            <div className="nd-eyebrow">Three verticals</div>
+            <h2 className="nd-title">
+              Choose your franchise vertical. <span className="nd-soft">Three recurring-revenue industries.</span>
+            </h2>
+            <p className="nd-lead">
               We selected three industries that lend themselves to recurring revenue, documented operating systems,
               supervisory control, staffing, and renewal-ready reporting — traits that support a credible E-2 business.
             </p>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-5xl gap-4 md:grid-cols-3">
+          <div className="nd-bento nd-bento-3 mt-12">
             {VERTICALS.map((v) => {
               const Icon = v.icon;
               return (
-                <Card key={v.id} data-testid={`card-vertical-${v.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                  <div className="grid size-10 place-items-center rounded-2xl border bg-[hsl(var(--accent))]/10 text-[hsl(var(--accent))]">
-                    <Icon className="size-5" />
+                <div key={v.id} data-testid={`card-vertical-${v.id}`} className="nd-card flex flex-col">
+                  <Icon className={TILE_ICON} strokeWidth={1.5} aria-hidden="true" />
+                  <h3 className={TILE_TITLE + " mt-5"}>{v.title}</h3>
+                  <p className="nd-body mt-2">{v.desc}</p>
+                  <div className="mt-auto pt-6">
+                    <Link href={v.href} data-testid={`link-vertical-${v.id}`} className="nd-btn nd-btn-ghost">
+                      Explore {v.title} <Arrow />
+                    </Link>
                   </div>
-                  <div className="mt-3 text-base font-semibold">{v.title}</div>
-                  <div className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{v.desc}</div>
-                </Card>
+                </div>
               );
             })}
           </div>
         </div>
       </section>
 
-      <section data-testid="section-e2vf-faq" className="border-b bg-white/50 py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-foreground/60">FAQ</div>
-            <h2 className="mt-3 text-balance text-3xl font-semibold md:text-4xl">Common questions</h2>
+      {/* ── FAQ ── */}
+      <section data-testid="section-e2vf-faq" className="nd-section-alt">
+        <div className="nd-container">
+          <div className="nd-center">
+            <div className="nd-eyebrow">FAQ</div>
+            <h2 className="nd-title">
+              Common questions. <span className="nd-soft">Plain answers.</span>
+            </h2>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-3xl gap-4">
+          <div className="nd-faq mx-auto mt-12 max-w-3xl">
             {FAQ.map((item) => (
-              <Card key={item.id} data-testid={`card-faq-${item.id}`} className="nh-surface nh-noise border-card-border/80 p-6">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[hsl(var(--accent))]" />
-                  <div>
-                    <div className="text-base font-semibold">{item.q}</div>
-                    <div className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.a}</div>
-                  </div>
-                </div>
-              </Card>
+              <details key={item.id} data-testid={`card-faq-${item.id}`}>
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
             ))}
           </div>
         </div>
       </section>
 
-      <section data-testid="section-e2vf-cta" className="py-8 md:py-20">
-        <div className="nh-container">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-balance text-3xl font-semibold md:text-4xl">Ready to explore the E-2 visa franchise?</h2>
-            <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-              Request the Franchise Disclosure Document and schedule an intro call. We'll help you compare the three
+      {/* ── CLOSING CTA ── */}
+      <section data-testid="section-e2vf-cta" className="nd-section">
+        <div className="nd-container">
+          <div className="nd-card flex flex-col items-center gap-4 text-center md:py-16">
+            <h2 className="nd-title">
+              Compare the three verticals. <span className="nd-soft">Start with the FDD.</span>
+            </h2>
+            <p className="nd-lead">
+              Request the Franchise Disclosure Document and schedule an intro call. We&rsquo;ll help you compare the three
               verticals and find the strongest fit for your E-2 strategy.
             </p>
-            <div className="mt-6">
-              <Button data-testid="button-e2vf-cta-bottom" className="gap-2" asChild>
-                <Link href="/contact">
-                  Request the FDD today
-                  <ArrowRight className="size-4" />
-                </Link>
-              </Button>
+            <div className="nd-actions mt-3 justify-center">
+              <Link href="/e-2-visa-process" className="nd-btn nd-btn-ghost">
+                See the E-2 process <Arrow />
+              </Link>
+              <Link href="/contact" data-testid="button-e2vf-cta-bottom" className="nd-btn nd-btn-primary">
+                Request the FDD <Arrow />
+              </Link>
             </div>
           </div>
         </div>

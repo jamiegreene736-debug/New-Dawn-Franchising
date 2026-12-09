@@ -106,7 +106,7 @@ router.post("/leads", async (req, res) => {
     }).returning();
     res.status(201).json(lead);
   } catch (err: any) {
-    if (err instanceof z.ZodError) return res.status(400).json({ message: "Validation error", errors: err.errors });
+    if (err instanceof z.ZodError) return res.status(400).json({ message: "Validation error", errors: err.issues });
     res.status(500).json({ message: err.message });
   }
 });
@@ -123,7 +123,7 @@ router.patch("/leads/:id", async (req, res) => {
     if (!lead) return res.status(404).json({ message: "Lead not found" });
     res.json(lead);
   } catch (err: any) {
-    if (err instanceof z.ZodError) return res.status(400).json({ message: "Validation error", errors: err.errors });
+    if (err instanceof z.ZodError) return res.status(400).json({ message: "Validation error", errors: err.issues });
     res.status(500).json({ message: err.message });
   }
 });
@@ -230,7 +230,7 @@ router.post("/leads/bulk", async (req, res) => {
 
     res.status(201).json({ inserted: inserted.length, leads: inserted });
   } catch (err: any) {
-    if (err instanceof z.ZodError) return res.status(400).json({ message: "Validation error", errors: err.errors });
+    if (err instanceof z.ZodError) return res.status(400).json({ message: "Validation error", errors: err.issues });
     res.status(500).json({ message: err.message });
   }
 });

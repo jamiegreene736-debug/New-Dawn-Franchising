@@ -92,7 +92,7 @@ const ActionSchema = z.object({
   ]),
   rationale: z.string().min(20),
   expected_impact: z.enum(["low", "medium", "high"]),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
 });
 
 const PlanSchema = z.array(ActionSchema).min(1).max(3);

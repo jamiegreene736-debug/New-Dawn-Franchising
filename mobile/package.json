@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "dependencies": {
     "@expo/ui": "~57.0.17",
+    "decode-uri-component": "file:./vendor/decode-uri-component",
     "expo": "~57.0.21",
     "expo-constants": "~57.0.16",
     "expo-device": "~57.0.1",
@@ -45,5 +46,8 @@
     "test:foundation": "../node_modules/.bin/tsx --test ../tests/mobile-foundation.test.ts",
     "verify": "npm run typecheck && npm run lint && npm run test:foundation"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "decode-uri-component": "$decode-uri-component"
+  }
 }

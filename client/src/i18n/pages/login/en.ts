@@ -38,6 +38,7 @@ const en = {
     gmailTitle: "Set your portal password using Gmail",
     gmailHelp: "New Dawn uses a Google app password once to send a private portal password setup link from your own work Gmail to that same inbox. New Dawn does not save the app password.",
     gmailInstructions: "Sign in to Google with your own New Dawn staff email, enable 2-Step Verification, then create a Google app password.",
+    gmailRequested: "Check your work Gmail. If the address is eligible and Google accepts the app password, the setup link will arrive there. It expires after 20 minutes.",
     gmailCreate: "Create a Google app password",
     gmailPassword: "Google app password",
     gmailPasswordRule: "Enter the 16 characters from Google’s app password screen.",

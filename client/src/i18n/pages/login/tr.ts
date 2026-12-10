@@ -38,6 +38,7 @@ const tr: LoginCopy = {
     gmailTitle: "Portal şifrenizi Gmail ile oluşturun",
     gmailHelp: "New Dawn, özel portal şifresi kurulum bağlantısını iş Gmail hesabınızdan aynı gelen kutusuna göndermek için Google uygulama şifrenizi bir kez kullanır. New Dawn uygulama şifrenizi saklamaz.",
     gmailInstructions: "Kendi New Dawn iş e-posta adresinizle Google’da oturum açın, 2 Adımlı Doğrulama’yı etkinleştirin ve bir uygulama şifresi oluşturun.",
+    gmailRequested: "İş Gmail hesabınızı kontrol edin. Adresiniz uygunsa ve Google uygulama şifresini kabul ederse kurulum bağlantısı bu adrese gelir. Bağlantı 20 dakika geçerlidir.",
     gmailCreate: "Google uygulama şifresi oluştur",
     gmailPassword: "Google uygulama şifresi",
     gmailPasswordRule: "Google’ın uygulama şifresi ekranındaki 16 karakteri girin.",

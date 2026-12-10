@@ -38,6 +38,7 @@ const es: LoginCopy = {
     gmailTitle: "Configura tu contraseña del portal con Gmail",
     gmailHelp: "New Dawn usa una contraseña de aplicación de Google una sola vez para enviar un enlace privado de configuración desde tu Gmail de trabajo a esa misma bandeja. New Dawn no guarda la contraseña de aplicación.",
     gmailInstructions: "Inicia sesión en Google con tu dirección personal de trabajo de New Dawn, activa la verificación en dos pasos y crea una contraseña de aplicación.",
+    gmailRequested: "Revisa tu Gmail de trabajo. Si la dirección es válida para este portal y Google acepta la contraseña de aplicación, recibirás allí el enlace. Caduca en 20 minutos.",
     gmailCreate: "Crear una contraseña de aplicación de Google",
     gmailPassword: "Contraseña de aplicación de Google",
     gmailPasswordRule: "Introduce los 16 caracteres que muestra Google al crear la contraseña de aplicación.",

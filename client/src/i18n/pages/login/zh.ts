@@ -38,6 +38,7 @@ const zh: LoginCopy = {
     gmailTitle: "使用 Gmail 设置门户密码",
     gmailHelp: "New Dawn 仅使用一次 Google 应用专用密码，从您本人的工作 Gmail 发送私密的门户密码设置链接到同一邮箱。New Dawn 不会保存该应用专用密码。",
     gmailInstructions: "使用您本人的 New Dawn 工作邮箱登录 Google，启用两步验证，然后创建应用专用密码。",
+    gmailRequested: "请查看您的工作 Gmail。如果此地址符合条件且 Google 接受该应用专用密码，设置链接将发送到该邮箱。链接在 20 分钟后失效。",
     gmailCreate: "创建 Google 应用专用密码",
     gmailPassword: "Google 应用专用密码",
     gmailPasswordRule: "请输入 Google 应用专用密码页面显示的 16 个字符。",

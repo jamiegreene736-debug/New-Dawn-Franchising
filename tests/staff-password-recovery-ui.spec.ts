@@ -86,7 +86,7 @@ test("staff can get their setup link through their own work Gmail before signing
   const sample = "abcd efgh ijkl mnop";
   await field.fill(sample);
   await page.getByRole("button", {name:"Send reset link"}).click();
-  await expect(page.getByRole("status").filter({hasText:"If a personal staff account exists"})).toBeVisible();
+  await expect(page.getByRole("status").filter({hasText:"Check your work Gmail"})).toBeVisible();
   expect(requests).toEqual([{email:"staff@example.test",googleAppPassword:sample.replaceAll(" ","")}]);
   const stored = await page.evaluate(() => JSON.stringify([location.href, localStorage, sessionStorage]));
   expect(stored).not.toContain(sample.replaceAll(" ",""));

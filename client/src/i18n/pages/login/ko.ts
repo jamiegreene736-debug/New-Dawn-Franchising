@@ -38,6 +38,7 @@ const ko: LoginCopy = {
     gmailTitle: "Gmail로 포털 비밀번호 설정",
     gmailHelp: "New Dawn은 Google 앱 비밀번호를 한 번만 사용하여 본인의 업무용 Gmail에서 같은 받은편지함으로 비공개 포털 비밀번호 설정 링크를 보냅니다. 앱 비밀번호는 저장하지 않습니다.",
     gmailInstructions: "본인의 New Dawn 업무용 이메일로 Google에 로그인하고 2단계 인증을 활성화한 후 앱 비밀번호를 만드세요.",
+    gmailRequested: "업무용 Gmail을 확인하세요. 등록된 주소이고 Google에서 앱 비밀번호를 승인하면 설정 링크가 도착합니다. 링크는 20분 동안 유효합니다.",
     gmailCreate: "Google 앱 비밀번호 만들기",
     gmailPassword: "Google 앱 비밀번호",
     gmailPasswordRule: "Google 앱 비밀번호 화면에 표시된 16자를 입력하세요.",

@@ -80,7 +80,7 @@ export function StaffPasswordRecovery({ view, token, email, onEmail, navigate, c
     {invalid ? <>
       <p role="alert">{t.invalid}</p>
       <button className={secondary} type="button" onClick={() => navigate("request")}>{t.newLink}</button>
-    </> : completed ? <p role="status">{requesting ? t.requested : t.changed}</p> :
+    </> : completed ? <p role="status">{gmailSetup ? t.gmailRequested : requesting ? t.requested : t.changed}</p> :
       <form className="space-y-4" onSubmit={submit}>
         {requesting ? <div className="space-y-2">
           <p className="text-sm">{gmailSetup ? t.gmailHelp : t.requestHelp}</p>

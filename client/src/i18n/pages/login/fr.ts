@@ -38,6 +38,7 @@ const fr: LoginCopy = {
     gmailTitle: "Définissez votre mot de passe du portail avec Gmail",
     gmailHelp: "New Dawn utilise une seule fois un mot de passe d’application Google pour envoyer un lien privé de configuration depuis votre compte Gmail professionnel vers cette même boîte. New Dawn ne conserve pas ce mot de passe d’application.",
     gmailInstructions: "Connectez-vous à Google avec votre adresse professionnelle personnelle New Dawn, activez la validation en deux étapes, puis créez un mot de passe d’application.",
+    gmailRequested: "Consultez votre Gmail professionnel. Si cette adresse est autorisée et que Google accepte le mot de passe d’application, vous y recevrez le lien. Il expire au bout de 20 minutes.",
     gmailCreate: "Créer un mot de passe d’application Google",
     gmailPassword: "Mot de passe d’application Google",
     gmailPasswordRule: "Saisissez les 16 caractères fournis par Google pour le mot de passe d’application.",

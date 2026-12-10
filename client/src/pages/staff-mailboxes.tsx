@@ -1,5 +1,6 @@
+import { takeMailtoLaunch } from "@/lib/mailto-launch";
 import { useSearch } from "wouter";
-import { MailHeader, MailMenu, InboxContact, listDate, senderParts } from "./mailbox-inbox-view";
+import { MailHeader, MailMenu, InboxContact, listDate, mailDateGroup, senderParts } from "./mailbox-inbox-view";
 import { useMailTouchGestures } from "./mail-touch-gestures";
 import { MailDayPanel } from "./mail-day-panel";
 import {applyInstantIntro, introPeople, type AppliedIntro} from "@shared/instant-intro";
@@ -10,13 +11,12 @@ import {FormattedMail} from "./formatted-mail";
 import { SalesCrmPanel } from "./sales-crm-panel";
 import {instantCommands, MailboxSplits, MessageShortcuts, quoteExcerpt, quoteSelection} from "./mailbox-shortcuts";
 import type {ProviderSplit} from "@shared/provider-splits";
-import { useContext, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CalendarDays,
   MoreHorizontal,
-  Settings2,
   ChevronRight,
   FileText,
   Inbox,
@@ -146,10 +146,15 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
     if (accounts.data) rememberMailboxList(userId, accounts.data.accounts);
   }, [userId, accounts.data]);
   const choices = accounts.data?.accounts ?? [];
+  const externalDraft = new URLSearchParams(useSearch()).has("launch");
+  const available = externalDraft ? choices.filter(account => !account.shared) : choices;
   const selected =
-    choices.find((a) => a.id === id) ??
-    choices.find((a) => a.email.toLowerCase() === userId.toLowerCase()) ??
-    choices[0];
+    available.find((a) => a.id === id) ??
+    available.find((a) => a.email.toLowerCase() === userId.toLowerCase()) ??
+    available[0];
+  useEffect(() => {
+    if (externalDraft && selected && id !== selected.id) setId(selected.id);
+  }, [externalDraft, selected, id]);
   const authorize = useMutation({
     mutationFn: (provider: MailProvider) => call<{ url: string }>("/connect", { provider }),
     onSuccess: (data) => window.location.assign(data.url),
@@ -231,6 +236,8 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
           {errorText(accounts.error)} <button onClick={() => accounts.refetch()}>Retry</button>
         </p>
       )}
+      {accounts.data && !selected && externalDraft &&
+        <p className="sm-notice" role="status">Connect your personal mailbox, then open the email link again to draft your message.</p>}
       {accounts.data && !selected && new URLSearchParams(location.search).has("sharedDraft") &&
         <p className="sm-notice" role="status">Connect a mailbox to copy this shared draft into your private composer.</p>}
       {accounts.data && (!selected || manage) && (
@@ -695,13 +702,23 @@ function Mailbox({
   function setMailboxLocation(view: LocalFolder, thread?: string) {
     const url = new URL(window.location.href);
     url.searchParams.set("account", account.id);
-    for (const key of ["folder", "thread", "compose"]) url.searchParams.delete(key);
+    for (const key of ["folder", "thread", "compose", "launch"]) url.searchParams.delete(key);
     if (view !== "inbox") url.searchParams.set("folder", view);
     if (thread) url.searchParams.set("thread", thread);
     handledRoute.current = url.search.slice(1);
     history.replaceState(history.state, "", url);
   }
-  const returnToList = () => { select(null); setMailboxLocation(folder); };
+  const rows = list.data?.messages;
+  const highlightedMessage = rows?.find(m => m.id === highlighted) ?? rows?.[0];
+  const listElement = useRef<HTMLDivElement>(null);
+  const focusHighlight = (id?: string) => {
+    if (id) requestAnimationFrame(() => listElement.current?.querySelector<HTMLButtonElement>(
+      '[data-row-id="' + CSS.escape(id) + '"]'
+    )?.focus());
+  };
+  const returnToList = () => {
+    select(null); setMailboxLocation(folder); focusHighlight(highlightedMessage?.id);
+  };
   function changeFolder(next: LocalFolder) {
     setNative(""); setPriority(null); setActiveSplit(null);
     setSearch(""); setTerm(""); setPages([""]); setHighlighted("");
@@ -711,16 +728,21 @@ function Mailbox({
   const touchSurface = useMailTouchGestures({
     mode: editor ? "disabled" : selection ? "reader" : folder === "inbox" ? "inbox" : "list",
     onRefresh: refresh, onBack: returnToList, onSearch: () => input.current?.focus(),
+    onMessageCommand: id => {
+      const message = thread.data?.messages.find(m => m.id === id);
+      if (message) select(message);
+    },
   });
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [snoozeTime, setSnoozeTime] = useState("");
   const triage = useMutation({
     mutationFn: async (destination: "inbox" | "done" | "snoozed" | "archive") => {
-      if (!selection) return;
-      if (destination === "archive") await call(base + "/archive", { threadId: selection.threadId });
+      const threadId = selection?.threadId ?? highlightedMessage?.threadId;
+      if (!threadId) throw new Error("Choose a conversation.");
+      if (destination === "archive") await call(base + "/archive", { threadId });
       else
         await call(base + "/triage", {
-          threadId: selection.threadId,
+          threadId,
           folder: destination,
           wakeAt: destination === "snoozed" ? new Date(snoozeTime).toISOString() : undefined,
         });
@@ -736,7 +758,7 @@ function Mailbox({
               : "Conversation snoozed.",
       );
       setSnoozeOpen(false);
-      select(null);
+      returnToList();
       void refresh();
     },
   });
@@ -871,8 +893,8 @@ function Mailbox({
   });
   const updateEditorBody=(current:Editor,body:string):Editor=>({...current,body,preserveBody:current.body===body && current.preserveBody,
     ...(current.format && {format:rebaseFormat(current.body,body,current.format)})});
-  const openEditor = (value: Editor) => {
-    if (editor && !window.confirm("Discard your unsaved changes?")) return;
+  const openEditor = (value: Editor, replacementApproved = false) => {
+    if (editor && !replacementApproved && !window.confirm("Discard your unsaved changes?")) return;
     if (!value.to && !value.subject && !value.body && !value.replyId && !value.draftId) select(null);
     action.reset();
     schedule("");
@@ -889,7 +911,18 @@ function Mailbox({
     const params = new URLSearchParams(routeSearch);
     const next = folders.find(([id]) => id === params.get("folder"))?.[0] || "inbox";
     if (params.has("compose")) {
-      openEditor(empty());
+      const launch = params.get("launch");
+      if (launch) {
+        const incoming = takeMailtoLaunch(launch);
+        if (incoming) {
+          const previous = editor || storedMailboxEditor<Editor>(userId, mailboxThreadKey(account.id, "new"));
+          if (!previous || window.confirm("Replace your unsaved draft with this email link?")) {
+            select(null);
+            openEditor(incoming, true);
+            setNotice("Review the recipients and message before sending.");
+          }
+        } else setNotice("This email link is invalid or expired. Open it again or compose a new message.");
+      } else openEditor(empty());
       setMailboxLocation(folder);
     } else if (!params.get("thread") && !params.has("sharedDraft")) {
       changeFolder(next);
@@ -899,6 +932,7 @@ function Mailbox({
     }
   }, [routeSearch]);
   const open = (m: MailMessage) => {
+    setHighlighted(m.id);
     if (m.threadId !== selection?.threadId) edit(null);
     setMailboxLocation(folder, m.threadId);
     select(m);
@@ -909,6 +943,7 @@ function Mailbox({
     const keydown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (
+        e.defaultPrevented || e.isComposing || document.querySelector('[role="dialog"],dialog[open],.sm-mail-menu[open]') ||
         e.metaKey ||
         e.ctrlKey ||
         e.altKey ||
@@ -922,13 +957,14 @@ function Mailbox({
       if (selection && (e.key === "ArrowLeft" || e.key === "Escape") && !e.defaultPrevented) {
         e.preventDefault(); returnToList(); return;
       }
-      if (selection && !e.repeat && !triage.isPending) {
+      if ((selection || highlightedMessage) && !e.repeat && !triage.isPending) {
         if (e.key === "e") {
           e.preventDefault();
           triage.mutate(folder === "done" ? "inbox" : "done");
         }
         if (e.key === "z") {
           e.preventDefault();
+          if (!selection && highlightedMessage) select(highlightedMessage);
           setSnoozeOpen(true);
         }
       }
@@ -940,18 +976,25 @@ function Mailbox({
         e.preventDefault();
         openEditor(empty());
       }
-      if (e.key === "j" || e.key === "k") {
-        const rows = list.data?.messages || [];
-        if (rows.length) {
-          e.preventDefault();
-          const index = rows.findIndex((m) => m.id === selection?.id);
-          open(rows[Math.max(0, Math.min(rows.length - 1, index + (e.key === "j" ? 1 : -1)))]);
-        }
+      if (!selection && e.key === "Enter" && highlightedMessage &&
+          !target.closest("a,input,button:not([data-mail-gesture-row]),summary")) {
+        e.preventDefault();
+        open(highlightedMessage);
       }
+      if (["j", "k", "ArrowDown", "ArrowUp"].includes(e.key) && rows?.length) {
+        if (selection && e.key.startsWith("Arrow")) return;
+        e.preventDefault();
+        const index = rows.findIndex(m => m.id === highlightedMessage?.id);
+        const delta = e.key === "j" || e.key === "ArrowDown" ? 1 : -1;
+        const next = rows[Math.max(0, Math.min(rows.length - 1, index + delta))];
+        if (selection) open(next);
+        else { setHighlighted(next.id); focusHighlight(next.id); }
+      }
+
     };
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
-  }, [list.data, selection, editor, folder, triage.isPending]);
+  });
   const reply = (m: MailMessage, mode: "reply" | "all" | "forward" | "draft", overrides:Partial<Pick<Editor,"to"|"cc"|"bcc"|"body"|"instantIntro">>={}) => {
     const forwarded = mode === "forward",
       draft = mode === "draft";
@@ -1001,11 +1044,12 @@ function Mailbox({
   const latest = thread.data?.messages.at(-1);
   const selectedMessage = selection?.id
     ? thread.data?.messages.find((m) => m.id === selection.id || (m.messageId && m.messageId === selection.messageId))
-    : latest;
+    : selection ? latest : highlightedMessage;
   const actionableMessage =
     !editor && !selection?.draftId && selectedMessage && !selectedMessage.draftId && !selectedMessage.isDraft
       ? selectedMessage
       : null;
+  const commandTarget = selection ? actionableMessage ?? latest : null;
   const introSource = editor ? thread.data?.messages.find(m => m.id === editor.replyId) : actionableMessage;
   const eligibleIntro = introSource && introPeople(introSource, account.email).length >= 2 ? introSource : null;
   const introduce = (source: MailMessage, chosen?: string) => {
@@ -1032,6 +1076,11 @@ function Mailbox({
       { label: dayOpen ? "Close day calendar" : "Open day calendar", shortcut: "0", execute: () => setDayOpen(!dayOpen) },
       { label: "Compose email", shortcut: "C", execute: () => openEditor(empty()) },
       { label: "Search mailbox", shortcut: "/", execute: () => input.current?.focus() },
+      ...(!selection && highlightedMessage && !editor ? [
+        {label:"Open conversation",shortcut:"Enter",execute:() => open(highlightedMessage)},
+        {label:folder === "done" ? "Move email to inbox" : "Mark email done", shortcut:"E",execute:() => triage.mutate(folder === "done" ? "inbox" : "done")},
+        {label:highlightedMessage.unread ? "Mark email read" : "Mark email unread",execute:() => mark.mutate({id:highlightedMessage.id,read:highlightedMessage.unread})},
+      ] : []),
       ...(actionableMessage ? instantCommands(actionableMessage,account.id,account.email,setNotice) : []),
       { label: "Refresh mailbox", execute: () => void refresh() },
       ...(actionableMessage && !messageAction.isPending
@@ -1048,7 +1097,7 @@ function Mailbox({
             },
           ]
         : []),
-      ...(latest && !editor
+      ...(commandTarget && !editor
         ? [
             {
               label: folder === "done" ? "Move email to inbox" : "Mark email done",
@@ -1070,12 +1119,12 @@ function Mailbox({
                   triage.mutate("archive");
               },
             },
-            { label: "Reply to email", shortcut: "R", execute: () => reply(latest, "reply") },
-            { label: "Reply all", shortcut: "A", execute: () => reply(latest, "all") },
-            { label: "Forward email", shortcut: "F", execute: () => reply(latest, "forward") },
+            { label: "Reply to email", shortcut: "R", execute: () => reply(commandTarget, "reply") },
+            { label: "Reply all", shortcut: "A", execute: () => reply(commandTarget, "all") },
+            { label: "Forward email", shortcut: "F", execute: () => reply(commandTarget, "forward") },
             {
-              label: latest.unread ? "Mark email read" : "Mark email unread",
-              execute: () => mark.mutate({ id: latest.id, read: latest.unread }),
+              label: commandTarget.unread ? "Mark email read" : "Mark email unread",
+              execute: () => mark.mutate({ id: commandTarget.id, read: commandTarget.unread }),
             },
           ]
         : []),
@@ -1096,7 +1145,7 @@ function Mailbox({
     return () => document.removeEventListener("keydown", shortcut);
   });
   useEffect(() => {
-    if (!latest || editor) return;
+    if ((!latest && !highlightedMessage) || editor) return;
     const keydown = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
@@ -1115,9 +1164,9 @@ function Mailbox({
         return;
       }
       const mode = ({ r: "reply", a: "all", f: "forward" } as const)[e.key as "r" | "a" | "f"];
-      if (mode) {
+      if (mode && commandTarget) {
         e.preventDefault();
-        reply(latest, mode);
+        reply(commandTarget, mode);
       }
     };
     document.addEventListener("keydown", keydown);
@@ -1268,7 +1317,7 @@ function Mailbox({
       )}
       <div ref={touchSurface} className={"sm-split" + (selection || editor ? " sm-show-reader" : "") + (dayOpen ? " sm-show-day" : "")}>
 
-        <div className="sm-list">
+        <div className="sm-list" ref={listElement}>
           {list.isPending && <p role="status">Loading messages…</p>}
           {list.error && (
             <p role="alert">
@@ -1282,16 +1331,21 @@ function Mailbox({
               <h3>{search ? "No matching mail" : "No messages"}</h3>
             </div>
           )}
-          {list.data?.messages.map((m) => (
-            <div className="sm-list-entry" key={m.id}
-              onMouseEnter={() => setHighlighted(m.id)} onFocus={() => setHighlighted(m.id)}>
+          {list.data?.messages.map((m, i, visible) => {
+            const group = mailDateGroup(m.date, new Date());
+            return <Fragment key={m.id}>
+            {!search && group && (!i || mailDateGroup(visible[i-1].date, new Date()) !== group) && <h3 className="sm-date-group">{group}</h3>}
+            <div className="sm-list-entry"
+              onFocus={() => setHighlighted(m.id)}>
               <button
                 className={
                   "sm-row" +
                   (m.unread ? " is-unread" : "") +
-                  ((selection?.id ? selection.id === m.id : selection?.threadId === m.threadId) ? " is-active" : "")
+                  (highlightedMessage?.id === m.id ? " is-active" : "")
                 }
                 data-mail-gesture-row
+                data-row-id={m.id}
+                tabIndex={highlightedMessage?.id === m.id ? 0 : -1}
                 onClick={() => open(m)}
               >
                 <span className="sm-sender">{senderParts(folder === "sent" || folder === "drafts" ? m.to || "No recipient" : m.from || account.email).name}</span>
@@ -1307,7 +1361,8 @@ function Mailbox({
                 </button>
               )}
             </div>
-          ))}
+            </Fragment>;
+          })}
           {(pages.length > 1 || list.data?.next) && (
             <div className="sm-pagination">
               <button disabled={pages.length <= 1} onClick={() => setPages((p) => p.slice(0, -1))}>
@@ -1523,7 +1578,7 @@ function Mailbox({
                     window.location.assign("/crm/calendar#new-event");
                   }}>Create calendar event</button>}
                   {thread.data.messages.map((m) => (
-                    <article key={m.id}>
+                    <article data-mail-gesture-message={m.id} key={m.id}>
                       <strong>{m.from}</strong>
                       <small>{formatDate(m.date)}</small>
                       <div className="sm-from">
@@ -1662,7 +1717,7 @@ function Mailbox({
         </div>
         {dayOpen ? <MailDayPanel owner={userId} account={account} onClose={() => setDayOpen(false)} /> :
           !editor && !selection && list.data?.messages.length ? <InboxContact
-            message={list.data.messages.find(m => m.id === highlighted) || list.data.messages[0]}
+            message={highlightedMessage!}
             outgoing={folder === "sent" || folder === "drafts"} messages={list.data.messages} open={open} /> : null}
       </div>
     </>

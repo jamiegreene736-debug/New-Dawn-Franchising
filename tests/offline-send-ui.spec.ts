@@ -95,6 +95,7 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
   });
   await page.goto("/crm/mailboxes");
   if(extended){
+    await page.getByLabel("Mailbox options", {exact:true}).click();
     const offlineAccess=page.getByRole("checkbox",{name:/Keep recent mail offline/});
     await offlineAccess.check();
     await expect(offlineAccess).toBeEnabled();

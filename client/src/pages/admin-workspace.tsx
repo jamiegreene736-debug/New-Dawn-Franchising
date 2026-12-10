@@ -13,6 +13,9 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  CalendarDays,
+  Inbox,
+  Menu,
   CornerDownLeft,
   Hash,
   LogOut,
@@ -290,6 +293,7 @@ function SignedInWorkspace({
     ? "⌘ K"
     : "Ctrl K";
   const personalMail = path === personalInbox;
+  const mailRail = personalMail || path === "/crm/calendar";
   const composeParams = new URLSearchParams(params);
   composeParams.set("compose", "1");
   const composeFromCurrentPage = path === "/crm" && search && !params.has("tab")
@@ -523,9 +527,20 @@ function SignedInWorkspace({
   );
 
   return (
-    <div className={"ndw-shell" + (personalMail ? " ndw-personal" : "")} data-testid="page-crm" data-mail-theme={appearance.resolved} data-mail-density={appearance.density}>
+    <div className={"ndw-shell" + (mailRail ? " ndw-personal" : "")} data-testid="page-crm" data-mail-theme={appearance.resolved} data-mail-density={appearance.density}>
       <WorkspaceNotificationListener userId={email} />
-      {!personalMail && <aside className="ndw-sidebar ndw-desktop">{sidebar}</aside>}
+      {mailRail ? (
+        <nav className="ndw-mail-rail" aria-label="Mail and calendar">
+          <Link href={personalInbox} className="ndw-rail-brand" aria-label="New Dawn Franchising home" title="New Dawn Franchising">
+            <BrandLogo className="ndw-rail-logo" data-testid="workspace-rail-logo" />
+          </Link>
+          <Link href={personalInbox} aria-label="Mail" title="Mail" aria-current={personalMail ? "page" : undefined}><Inbox size={17} /></Link>
+          <Link href="/crm/calendar" aria-label="Calendar" title="Calendar" aria-current={path === "/crm/calendar" ? "page" : undefined}><CalendarDays size={17} /></Link>
+          <div className="ndw-rail-account">
+            <button aria-label="Open account navigation" title={email} onClick={() => setMobileOpen(true)}>{initials}</button>
+          </div>
+        </nav>
+      ) : <aside className="ndw-sidebar ndw-desktop">{sidebar}</aside>}
       <div className="ndw-main">
         <header className="ndw-mobilebar">
           <button
@@ -534,8 +549,8 @@ function SignedInWorkspace({
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(true)}
           >
-            <BrandLogo data-testid="workspace-header-logo" />
-            <ChevronDown size={13} aria-hidden="true" />
+            <span className="ndw-mobile-brand"><BrandLogo data-testid="workspace-header-logo" /><ChevronDown size={13} aria-hidden="true" /></span>
+            <Menu className="ndw-folder-toggle" size={17} aria-hidden="true" />
           </button>
           {personalMail && <div id="workspace-mail-tools" />}
           <button

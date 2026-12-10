@@ -14,7 +14,7 @@ async function loginAsAdmin(page) {
 test.describe("Admin CRM", () => {
   test.beforeEach(async ({ page }) => {
     await loginAsAdmin(page);
-    await expect(page.getByTestId("workspace-header-logo")).toBeVisible();
+    await expect(page.getByTestId("workspace-rail-logo")).toBeVisible();
     await page.getByRole("button", { name: "Open workspace navigation" }).click();
   });
 

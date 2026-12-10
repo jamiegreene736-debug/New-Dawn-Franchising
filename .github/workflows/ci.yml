@@ -90,6 +90,15 @@ jobs:
           npx playwright test '.*-ui\.spec\.ts$' --project=chromium
 
 
+      - name: Publish synthetic staff mail screenshots
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: staff-mail-reference-views
+          path: test-results/**/mail-parity-*.png
+          if-no-files-found: warn
+          retention-days: 14
+
   outreach-desk:
     name: Outreach Desk integration
     runs-on: ubuntu-latest

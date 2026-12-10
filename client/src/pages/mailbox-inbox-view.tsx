@@ -63,3 +63,13 @@ export function listDate(value: string) {
     ? date.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"})
     : date.toLocaleDateString(undefined, {month:"short", day:"numeric"});
 }
+
+export function mailDateGroup(value: string, today: Date) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime()) || date.toDateString() === today.toDateString()) return "";
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  if (date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth()) return "Earlier this month";
+  return date.toLocaleDateString(undefined, { month: "long", ...(date.getFullYear() !== today.getFullYear() && { year: "numeric" }) });
+}

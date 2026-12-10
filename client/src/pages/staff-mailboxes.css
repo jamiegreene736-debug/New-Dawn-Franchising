@@ -472,3 +472,10 @@
   .sm-menu-content { position:fixed; top:48px; right:8px; }
   .sm-account-bar { flex-wrap:wrap; }
 }
+
+.sm-list h3.sm-date-group { font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--mail-muted,#696869); margin: 0; padding: 17px 0 6px clamp(16px,3vw,44px); }
+@media(max-width:800px) { .sm-list h3.sm-date-group { padding: 12px 12px 3px; } }
+.sm-box button.sm-row.is-active {
+  box-shadow:inset 3px 0 var(--mail-accent,#877ec6);
+  background:var(--mail-highlight,#f0eef9);
+}

@@ -90,7 +90,7 @@ test("staff login opens the inbox and the keyboard opens workspace destinations"
   await page.getByTestId("input-login-password").fill("local-test-password");
   await page.getByTestId("button-login").click();
   await expect(page).toHaveURL(/\/crm\/mailboxes$/);
-  await expect(page.getByTestId("workspace-header-logo").getByRole("img")).toBeVisible();
+  await expect(page.getByTestId("workspace-rail-logo").getByRole("img")).toBeVisible();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Command menu" });
   await expect(palette).toBeVisible();

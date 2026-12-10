@@ -31,7 +31,7 @@
   <body>
     <div id="root"></div>
     <script>
-      if (!/(?:^|\/)login\/?$/.test(location.pathname)) fetch('/api/config/ga').then(r=>r.json()).then(d=>{
+      if (!(location.pathname === '/crm/mailboxes' && location.hash.startsWith('#mailto=')) && !/(?:^|\/)login\/?$/.test(location.pathname)) fetch('/api/config/ga').then(r=>r.json()).then(d=>{
         if(!d.id)return;
         var s=document.createElement('script');
         s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+d.id;

@@ -132,6 +132,7 @@ test("staff can connect their own inbox on mobile and check saved inbox access",
   await expect(switcher).toHaveValue(personal.id);
   await expect(switcher.getByRole("option", { name: personalEmail + " (app password)" })).toHaveCount(1);
   await expect(switcher.getByRole("option", { name: personalEmail + " (provider sign-in)" })).toHaveCount(1);
+  await page.getByLabel("Mailbox options", {exact:true}).click();
   await page.getByRole("button", { name: "Manage accounts" }).click();
   await scope.getByRole("button", { name: "Check inbox access" }).click();
   await expect(scope.getByRole("status")).toContainText("Google confirmed inbox access for " + personalEmail);

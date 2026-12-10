@@ -7,9 +7,12 @@ export function useTeamChatEvents(userId: string) {
   useEffect(() => {
     if (typeof EventSource === "undefined") return;
     const stream = new EventSource(teamChatPath + "/events");
-    stream.addEventListener("changed", () => {
+    const refresh = () => {
       void cache.invalidateQueries({ queryKey: ["team-workspace", userId] });
-    });
+      void cache.invalidateQueries({ queryKey: ["lead-intake"], type: "active" });
+    };
+    stream.addEventListener("ready", refresh);
+    stream.addEventListener("changed", refresh);
     return () => stream.close();
   }, [cache, userId]);
 }

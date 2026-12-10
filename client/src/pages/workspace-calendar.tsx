@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import { availableTimes, type AgendaEvent, type MeetingRequest, type TeamAvailability, type CalendarDirectory } from "@shared/workspace-calendar";
+import { BookingLinkSettings } from "./calendar-booking-link";
 import "./workspace-calendar.css";
 
-interface Account { id: string; email: string; transport?: string }
+interface Account { id: string; email: string; transport?: string; provider?:"google"|"microsoft" }
 const localCalendar:Account={id:"workspace",email:"My workspace calendar"};
 type CalendarDay = { account: Account; events: AgendaEvent[] };
 function dateKey(day: Date) {
@@ -26,14 +27,18 @@ async function api<T>(url: string, body?: unknown): Promise<T> {
   return reply.json();
 }
 
-type MeetingChoice = {time:Date; minutes:number; attendees:string[]; accountId:string};
+type MeetingChoice = {time:Date; minutes:number; attendees:string[]; accountId:string; title?:string};
 function MeetingForm({accounts, choice, close, saved}: {
-  accounts:Account[]; choice:MeetingChoice; close:()=>void; saved:()=>void;
+  accounts:Account[]; choice:MeetingChoice; close:()=>void; saved:(result:{joinUrl?:string;conferenceStatus?:string})=>void;
 }) {
-  const [account,setAccount]=useState(choice.accountId || accounts[0]?.id);
+  const [account,setAccount]=useState(accounts.find(a=>a.id===choice.accountId)?.id || accounts[0]?.id);
   const [start,setStart]=useState(dateTime(choice.time));
   const [end,setEnd]=useState(dateTime(new Date(choice.time.getTime()+choice.minutes*60000)));
-  const [title,setTitle]=useState("");
+  const [title,setTitle]=useState(choice.title || "");
+  const [conference,setConference]=useState<MeetingRequest["conference"]>();
+  const provider=accounts.find(a=>a.id===account)?.provider;
+  const capability=useQuery({queryKey:["conference-options",account],enabled:!!provider,
+    queryFn:()=>api<{zoom:boolean}>("/api/crm/calendar/"+encodeURIComponent(account)+"/conferencing")});
   const [location,setLocation]=useState("");
   const [invites,setInvites]=useState(choice.attendees.join(", "));
   const [saving,setSaving]=useState(false);
@@ -45,14 +50,16 @@ function MeetingForm({accounts, choice, close, saved}: {
       e.preventDefault(); if(saving)return;
       const from=new Date(start),to=new Date(end);
       if(!(to>from)){setFailure("Choose an end time after the start.");return;}
-      const payload:MeetingRequest={requestId,title,start:from.toISOString(),end:to.toISOString(),location,attendees:account === "workspace" ? [] : [...new Set(invites.split(/[,;]/).map(x=>x.trim()).filter(Boolean))]};
+      const payload:MeetingRequest={requestId,title,conference,start:from.toISOString(),end:to.toISOString(),location,attendees:account === "workspace" ? [] : [...new Set(invites.split(/[,;]/).map(x=>x.trim()).filter(Boolean))]};
       setSaving(true);
-      try { await api("/api/crm/calendar/"+encodeURIComponent(account),payload); saved(); } catch (err) {setFailure((err as Error).message);} finally {setSaving(false);}
+      try { saved(await api("/api/crm/calendar/"+encodeURIComponent(account),payload)); } catch (err) {setFailure((err as Error).message);} finally {setSaving(false);}
     }}>
-      <fieldset disabled={saving}><label>Calendar<select value={account} onChange={e=>setAccount(e.target.value)}>{accounts.map(a=><option key={a.id} value={a.id}>{a.email}</option>)}</select></label>
+      <fieldset disabled={saving}><label>Calendar<select value={account} onChange={e=>{setAccount(e.target.value);setConference(undefined);}}>{accounts.map(a=><option key={a.id} value={a.id}>{a.email}</option>)}</select></label>
       <label>Event title<input autoFocus required maxLength={250} value={title} onChange={e=>setTitle(e.target.value)}/></label>
       <div className="wc-pair"><label>Starts<input type="datetime-local" required value={start} onChange={e=>setStart(e.target.value)}/></label><label>Ends<input type="datetime-local" required value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
       <label>Location or meeting link<input value={location} onChange={e=>setLocation(e.target.value)}/></label>
+      {provider && <label>Video meeting<select value={conference || ""} onChange={e=>setConference(e.target.value as MeetingRequest["conference"] || undefined)}>
+        <option value="">None</option>{provider==="google"?<option value="meet">Google Meet</option>:<option value="teams">Microsoft Teams</option>}{capability.data?.zoom && <option value="zoom">Zoom</option>}</select></label>}
       {account!=="workspace" && <label>Invitees<input type="email" multiple placeholder="name@company.com, colleague@company.com" value={invites} onChange={e=>setInvites(e.target.value)}/></label>}</fieldset>
       <small>{timeZone}</small>{failure && <p role="alert">{failure}</p>}
       <button className="wc-primary" type="submit" disabled={saving || !account}>{saving?"Saving…":account!=="workspace" && invites.trim()?"Create and send invitations":"Create event"}</button>
@@ -114,19 +121,37 @@ function TeamFinder({userId, day, minutes, accounts, initialAccount, propose}: {
 export default function WorkspaceCalendar({userId}:{userId:string}) {
   const [day,setDay]=useState(()=>dateKey(new Date()));
   const [selected,setSelected]=useState("");
+  const [view,setView]=useState<"day"|"week">("day");
+  const firstDay=view==="day"?day:shiftDay(day,-((dayStart(day).getDay()+6)%7));
+  const days=Array.from({length:view==="week"?7:1},(_,index)=>shiftDay(firstDay,index));
+  const [joinUrl,setJoinUrl]=useState("");
   const [minutes,setMinutes]=useState(30);
   const [picks,setPicks]=useState<number[]>([]);
-  const [meeting,setMeeting]=useState<MeetingChoice|null>(null);
+  const [meeting,setMeeting]=useState<MeetingChoice|null>(()=>{
+    if(location.hash!=="#new-event")return null;
+    try{
+      const key="calendar-event-draft:"+userId, raw=sessionStorage.getItem(key);
+      if(!raw)return null;
+      const draft=JSON.parse(raw) as Pick<MeetingChoice,"accountId"|"title"|"attendees"> & {start?:string};
+      return {...draft,time:draft.start && Number.isFinite(Date.parse(draft.start))?new Date(draft.start):new Date(Math.ceil(Date.now()/1800000)*1800000),minutes:30};
+    }catch{return null;}
+  });
+  useEffect(()=>{
+    if(location.hash==="#new-event"){
+      sessionStorage.removeItem("calendar-event-draft:"+userId);
+      history.replaceState(history.state,"",location.pathname+location.search);
+    }
+  },[userId]);
   const [notice,setNotice]=useState("");
   const [copyText,setCopyText]=useState("");
   const accounts=useQuery({queryKey:["staff-calendar-accounts",userId],queryFn:()=>api<{accounts:Account[]}>("/api/crm/mailboxes"),staleTime:0});
   const external=(accounts.data?.accounts ?? []).filter(a=>a.transport!=="imap");
   const connected=accounts.data ? [...external,localCalendar] : [];
   const visible=selected ? connected.filter(a=>a.id===selected):connected;
-  const agenda=useQuery({queryKey:["staff-calendar-agenda",userId,day,...visible.map(a=>a.id)],enabled:!!visible.length,
+  const agenda=useQuery({queryKey:["staff-calendar-agenda",userId,firstDay,view,...visible.map(a=>a.id)],enabled:!!visible.length,
     staleTime:15000,refetchInterval:60000,refetchOnWindowFocus:true,
     queryFn:()=>Promise.all(visible.map(async account=>{
-      const params=new URLSearchParams({start:dayStart(day).toISOString(),end:dayStart(shiftDay(day,1)).toISOString()});
+      const params=new URLSearchParams({start:dayStart(firstDay).toISOString(),end:dayStart(shiftDay(firstDay,days.length)).toISOString()});
       const {events}=await api<{events:AgendaEvent[]}>("/api/crm/calendar/"+encodeURIComponent(account.id)+"?"+params);
       return {account,events} as CalendarDay;
     }))});
@@ -141,21 +166,27 @@ export default function WorkspaceCalendar({userId}:{userId:string}) {
     {accounts.isError && <p role="alert">{accounts.error.message} <button onClick={()=>accounts.refetch()}>Retry</button></p>}
     {accounts.data && !external.length && <p className="wc-connect">Showing your private workspace events. <Link href="/crm/mailboxes?manage=1">Connect Google or Microsoft</Link> to include your outside calendar and send invitations.</p>}
     {connected.length>0 && <>
-      <div className="wc-toolbar"><button aria-label="Previous day" onClick={()=>changeDay(shiftDay(day,-1))}><ChevronLeft size={18}/></button>
-        <input aria-label="Calendar date" type="date" value={day} onChange={e=>changeDay(e.target.value)}/><button aria-label="Next day" onClick={()=>changeDay(shiftDay(day,1))}><ChevronRight size={18}/></button>
-        <button onClick={()=>changeDay(dateKey(new Date()))}>Today</button><select aria-label="Calendars to show" value={selected} onChange={e=>{setSelected(e.target.value);setPicks([]);setCopyText("");}}>
+      <div className="wc-toolbar"><button aria-label={"Previous "+view} onClick={()=>changeDay(shiftDay(day,-days.length))}><ChevronLeft size={18}/></button>
+        <input aria-label="Calendar date" type="date" value={day} onChange={e=>changeDay(e.target.value)}/><button aria-label={"Next "+view} onClick={()=>changeDay(shiftDay(day,days.length))}><ChevronRight size={18}/></button>
+        <button onClick={()=>changeDay(dateKey(new Date()))}>Today</button><select aria-label="Calendar view" value={view} onChange={e=>setView(e.target.value as "day"|"week")}><option value="day">Day</option><option value="week">Week</option></select><select aria-label="Calendars to show" value={selected} onChange={e=>{setSelected(e.target.value);setPicks([]);setCopyText("");}}>
           <option value="">All my calendars</option>{connected.map(a=><option key={a.id} value={a.id}>{a.email}</option>)}</select></div>
-      <div className="wc-grid"><section><h2>{heading}</h2>
+      <div className="wc-grid"><section><h2>{view==="day"?heading:"Week of "+dayStart(firstDay).toLocaleDateString([],{month:"long",day:"numeric"})}</h2>
         {agenda.isLoading && <p role="status">Loading events…</p>}
         {agenda.isError && <p role="alert">{agenda.error.message} <button onClick={()=>agenda.refetch()}>Retry</button></p>}
         {agenda.isSuccess && !events.length && <p>No events scheduled.</p>}
-        {events.map(event=><article key={event.account.id+event.id}><time>{event.allDay?"All day":clock(event.start)+" – "+clock(event.end)}</time>
+        {days.map(date=>{
+          const listed=events.filter(event=>event.allDay?event.start.slice(0,10)<=date && event.end.slice(0,10)>date:
+            Date.parse(event.start)<+dayStart(shiftDay(date,1)) && Date.parse(event.end)>+dayStart(date));
+          return <div key={date}>{view==="week" && <h3>{dayStart(date).toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"})}</h3>}
+          {view==="week" && agenda.isSuccess && !listed.length && <small>No events</small>}
+          {listed.map(event=><article key={event.account.id+event.id}><time>{event.allDay?"All day":clock(event.start)+" – "+clock(event.end)}</time>
           <strong>{event.title}</strong><small>{event.location ? event.location+" · ":""}{event.account.email}</small>
           {event.account.id==="workspace" && <button onClick={async()=>{
             if(!window.confirm("Remove this event from your private workspace calendar?"))return;
             try{const r=await fetch("/api/crm/calendar/workspace/"+encodeURIComponent(event.id),{method:"DELETE",credentials:"same-origin"});if(!r.ok)throw new Error("Event could not be removed.");await agenda.refetch();}catch(err){setNotice((err as Error).message);}
           }}>Remove event</button>}
-          {event.link && /^https:\/\//.test(event.link) && <a href={event.link} target="_blank" rel="noreferrer">Open calendar event <ExternalLink size={13}/></a>}</article>)}</section>
+          {event.joinUrl?.startsWith("https://") && <a href={event.joinUrl} target="_blank" rel="noreferrer">Join meeting</a>}
+          {event.link && /^https:\/\//.test(event.link) && <a href={event.link} target="_blank" rel="noreferrer">Open calendar event <ExternalLink size={13}/></a>}</article>)}</div>;})}</section>
         <section><h2>Share availability</h2><label>Meeting length <select value={minutes} onChange={e=>{setMinutes(Number(e.target.value));setPicks([]);setCopyText("");}}>
           {[15,30,45,60].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label>
           {agenda.isSuccess && <><p>Open times between 9 AM and 5 PM</p><div className="wc-slots">{slots.map(slot=><button key={slot.getTime()} aria-pressed={chosen.some(s=>s.getTime()===slot.getTime())} onClick={()=>{const t=slot.getTime();setPicks(p=>p.includes(t)?p.filter(x=>x!==t):[...p,t]);setCopyText("");}}>{clock(slot)}</button>)}</div>
@@ -166,9 +197,10 @@ export default function WorkspaceCalendar({userId}:{userId:string}) {
             }}><Copy size={15}/>Copy selected times</button>
             {copyText && <textarea readOnly aria-label="Availability to copy" value={copyText} onFocus={e=>e.target.select()}/>}</>}
         </section>
+        <BookingLinkSettings userId={userId} accounts={connected}/>
         <TeamFinder key={day+":"+selected} userId={userId} day={day} minutes={minutes} accounts={connected} initialAccount={selected} propose={setMeeting}/>
       </div></>}
-    {notice && <p role="status">{notice}</p>}
-    {meeting && <MeetingForm accounts={connected} choice={meeting} close={()=>setMeeting(null)} saved={()=>{setMeeting(null);setNotice("Calendar event created.");void agenda.refetch();}}/>}
+    {notice && <p role="status">{notice} {joinUrl && <a href={joinUrl} target="_blank" rel="noreferrer">Join video meeting</a>}</p>}
+    {meeting && connected.length>0 && <MeetingForm accounts={connected} choice={meeting} close={()=>setMeeting(null)} saved={result=>{setMeeting(null);setJoinUrl(result.joinUrl?.startsWith("https://")?result.joinUrl:"");setNotice(result.conferenceStatus==="pending"?"Event created. Google is preparing its meeting link.":result.conferenceStatus==="failure" || result.conferenceStatus==="unavailable"?"Event created. The calendar provider did not return a video link.":"Calendar event created.");void agenda.refetch();}}/>}
   </section>;
 }

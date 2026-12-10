@@ -142,6 +142,22 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
   assert.equal(actual.bcc, undefined);
   assert.equal(actual.text?.trim(), "Reply body");
   assert.equal(actual.attachments[0].content.toString(), "report");
+  const rich=await saveImapDraft(a,{...data,bcc:[],format:[{start:0,end:5,bold:true}]});
+  const stale=(await getImapOutboxDraft(a,rich)).version;
+  await saveImapDraft(a,{...data,bcc:[],draftId:rich,body:"Rich revision",format:[{start:5,end:13,italic:true,href:"https://example.test/details"}]});
+  await assert.rejects(saveImapDraft(a,{...data,draftId:rich,expectedVersion:stale}),/draft changed/);
+  await saveImapDraft(a,{...data,bcc:[],draftId:rich,expectedVersion:(await getImapOutboxDraft(a,rich)).version,preserveBody:true});
+  await attachImap(a,rich,"rich.txt",Buffer.from("first file"));
+  await attachImap(a,rich,"more.txt",Buffer.from("second file"));
+  const revision=await getImapOutboxDraft(a,rich,true);
+  assert.equal(revision.extraContent,true);
+  await assert.rejects(sendImapDraft(a,rich,{pixel:"https://example.test/pixel",expectedVersion:stale}),/draft changed/);
+  await sendImapDraft(a,rich,{pixel:"https://example.test/pixel",expectedVersion:revision.version});
+  const delivered=await simpleParser(smtpRaw!);
+  assert.equal(delivered.text?.trim(),"Rich revision");assert.match(String(delivered.html),/<em>revision<\/em>/);
+  assert.match(String(delivered.html),/href="https:\/\/example.test\/details"/);
+  assert.match(String(delivered.html),/<img/);
+  assert.deepEqual(delivered.attachments.map(f=>f.content.toString()),["first file","second file"]);
 });
 
 test("a rejected Gmail app password gives staff an actionable account-specific error", async t=>{

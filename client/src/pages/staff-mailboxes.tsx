@@ -1,3 +1,9 @@
+import {MailFormatTools} from "./mail-format-tools";
+import {editableDraft,rebaseFormat,type FormatSpan} from "@shared/mail-compose-format";
+import {FormattedMail} from "./formatted-mail";
+import { SalesCrmPanel } from "./sales-crm-panel";
+import {instantCommands, MailboxSplits, MessageShortcuts, quoteExcerpt, quoteSelection} from "./mailbox-shortcuts";
+import type {ProviderSplit} from "@shared/provider-splits";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,6 +20,7 @@ import {
   Send,
   Star,
 } from "lucide-react";
+import { eventDraftFromMail } from "@shared/workspace-calendar";
 import type {
   MailCompose,
   MailFolder,
@@ -21,21 +28,26 @@ import type {
   MailProvider,
   StaffAccount,
 } from "@shared/staff-mailboxes";
+import { RecentOpens, SharedConversationButton } from "./shared-conversations";
 import { useReplyPresence } from "./reply-presence";
+import { MailMcpAccess } from "./mail-mcp-access";
 import { AutoReplyDraft } from "./auto-reply-draft";
 import { InboxAssistant, InboxAiSearch } from "./inbox-assistant";
 import { SnippetPicker } from "./mail-personalization";
 import { MailCommandsContext } from "./mail-commands";
 import { SendTimeSuggestion } from "./send-time-suggestion";
 import { SharedDraftDialog, type SharedView } from "./shared-drafts";
+import { MailBulkCleanup } from "./mail-bulk-cleanup";
 import { MailArchiveRules } from "./mail-archive-rules";
 import {
   mailboxThreadKey,
   rememberMailboxThread,
+  rememberMailboxPage, offlineMail,
   rememberMailboxList,
   storedMailboxEditor,
   storeMailboxEditor,
 } from "@/lib/offline-mail";
+import {enableExtendedOffline, extendedOfflineEnabled, forgetExtendedOffline, saveOfflineFile, fileKey, maxCachedFile} from "@/lib/offline-vault";
 import "./staff-mailboxes.css";
 
 const prefix = "/api/crm/mailboxes";
@@ -96,6 +108,8 @@ const formatDate = (value: string) =>
       })
     : "";
 type Editor = {
+  expectedVersion?:string; preserveBody?:boolean;
+  format?:FormatSpan[];
   to: string;
   cc: string;
   bcc: string;
@@ -155,6 +169,8 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
           <h1>Mailboxes</h1>
           <span>{selected?.shared ? "Shared franchising mailbox" : "Your work email"}</span>
         </div>
+        <RecentOpens userId={userId} />
+        <SharedConversationButton userId={userId} />
         {selected && (
           <>
             <select aria-label="Select mailbox" value={selected.id} onChange={(e) => setId(e.target.value)}>
@@ -265,6 +281,7 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
                 <div>
                   <strong>{a.email}</strong>
                   <small>{name(a.provider)}</small>
+                  {a.transport !== "imap" && <MailMcpAccess owner={userId} accountId={a.id} email={a.email}/>}
                 </div>
                 {a.transport === "imap" ? (
                   <small>{a.shared ? "Shared staff mailbox" : "Configured staff mailbox"}</small>
@@ -556,6 +573,7 @@ function Mailbox({
   const [folder, setFolder] = useState<LocalFolder>("inbox"),
     [term, setTerm] = useState(""),
     [search, setSearch] = useState("");
+  const [activeSplit,setActiveSplit]=useState<ProviderSplit|null>(null);
   const [native, setNative] = useState("");
   const extra = useQuery({
     queryKey: [...key, "folders"],
@@ -605,10 +623,12 @@ function Mailbox({
       void refresh();
     },
   });
-  const [upload, setUpload] = useState<File | null>(null);
+  const [uploads, setUploads] = useState<File[]>([]);
+  const [extended,setExtended]=useState(()=>extendedOfflineEnabled(userId));
+  const [enablingOffline,setEnablingOffline]=useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useQuery({
-    queryKey: [...key, "list", folder, native, search, cursor],
+    queryKey: [...key, "list", folder, native, search, cursor, activeSplit?.field, activeSplit?.unread],
     queryFn: () =>
       call<{ messages: MailMessage[]; next: string | null }>(
         base +
@@ -616,12 +636,17 @@ function Mailbox({
           new URLSearchParams({
             folder,
             q: search,
+            ...(activeSplit && {field:activeSplit.field}), ...(activeSplit?.unread && {unread:"true"}),
             ...(native ? { nativeFolder: native } : {}),
             ...(cursor ? { cursor } : {}),
           }),
       ),
     refetchInterval: 60000,
   });
+  useEffect(()=>{
+    if(extended && list.data && folder !== "trash" && folder !== "drafts")
+      rememberMailboxPage(userId,account,list.data.messages,folder === "done" || folder === "snoozed" ? folder : "inbox");
+  },[extended,userId,account.id,list.data,folder]);
   const thread = useQuery({
     queryKey: [...key, "thread", selection?.threadId],
     enabled: !!selection,
@@ -641,7 +666,7 @@ function Mailbox({
         thread.data.messages,
         folder === "done" || folder === "snoozed" ? folder : "inbox",
       );
-  }, [userId, account.id, selection?.threadId, thread.data, folder]);
+  }, [userId, account.id, selection?.threadId, thread.data, folder, extended]);
   useEffect(() => {
     if (editor) storeMailboxEditor(userId, draftKey, editor);
   }, [userId, draftKey, editor]);
@@ -764,8 +789,9 @@ function Mailbox({
       if (send && !payload.to.length && !payload.cc.length && !payload.bcc.length)
         throw new Error("Enter a recipient before sending.");
       const { id } = await call<{ id: string }>(base + "/drafts", payload);
-      edit((e) => (e ? { ...e, draftId: id } : e));
-      if (upload) {
+      edit((e) => (e ? { ...e, draftId: id, expectedVersion:undefined } : e));
+      for (const upload of uploads) {
+        try {
         const response = await fetch(
           prefix + base + "/drafts/" + enc(id) + "/attachment?" + new URLSearchParams({ name: upload.name }),
           {
@@ -776,7 +802,12 @@ function Mailbox({
           },
         );
         if (!response.ok) throw new Error((await response.json()).message || "Could not attach file");
-        setUpload(null);
+        setUploads(files=>files.filter(f=>f!==upload));
+        } catch {
+          // The provider might already have attached the file. Reopen the saved draft before continuing.
+          setUploads([]);edit(null);storeMailboxEditor(userId,draftKey,null);void refresh();
+          throw new Error("Attachment could not be confirmed. Open the saved draft and check its files before sending.");
+        }
       }
       if (send) {
         const receipt = await call<{ id: string; sendAt: string }>(base + "/drafts/" + enc(id) + "/send", {
@@ -796,6 +827,8 @@ function Mailbox({
       void refresh();
     },
   });
+  const updateEditorBody=(current:Editor,body:string):Editor=>({...current,body,preserveBody:current.body===body && current.preserveBody,
+    ...(current.format && {format:rebaseFormat(current.body,body,current.format)})});
   const openEditor = (value: Editor) => {
     if (editor && !window.confirm("Discard your unsaved changes?")) return;
     if (!value.to && !value.subject && !value.body && !value.replyId && !value.draftId) select(null);
@@ -805,7 +838,7 @@ function Mailbox({
     track(false);
     setRequest(crypto.randomUUID());
     setNotice("");
-    setUpload(null);
+    setUploads([]);
     edit(value);
   };
   const open = (m: MailMessage) => {
@@ -859,7 +892,7 @@ function Mailbox({
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
   }, [list.data, selection, editor, folder, triage.isPending]);
-  const reply = (m: MailMessage, mode: "reply" | "all" | "forward" | "draft") => {
+  const reply = (m: MailMessage, mode: "reply" | "all" | "forward" | "draft", overrides:Partial<Pick<Editor,"to"|"cc"|"bcc"|"body">>={}) => {
     const forwarded = mode === "forward",
       draft = mode === "draft";
     const sender = addresses(m.from).map((s) => s.toLowerCase());
@@ -900,6 +933,9 @@ function Mailbox({
       draftId: draft ? selection?.draftId || m.draftId : undefined,
       replyId: !draft && !forwarded ? m.id : undefined,
       forwardId: forwarded ? m.id : undefined,
+      ...(!draft && !forwarded && {body:quoteExcerpt(quoteSelection(m.id))}),
+      ...(draft && {...editableDraft(m.body,m.formattedBody),expectedVersion:m.draftVersion,preserveBody:true}),
+      ...overrides,
     });
   };
   const latest = thread.data?.messages.at(-1);
@@ -916,6 +952,7 @@ function Mailbox({
     commands.current = [
       { label: "Compose email", shortcut: "C", execute: () => openEditor(empty()) },
       { label: "Search mailbox", shortcut: "/", execute: () => input.current?.focus() },
+      ...(actionableMessage ? instantCommands(actionableMessage,account.id,account.email,setNotice) : []),
       { label: "Refresh mailbox", execute: () => void refresh() },
       ...(actionableMessage && !messageAction.isPending
         ? [
@@ -1004,8 +1041,8 @@ function Mailbox({
         }}
         onCopy={(text) => {
           if (action.isPending) return false;
-          if (editor) edit({...editor, ...text});
-          else openEditor({...empty(), ...savedEditor, ...text});
+          if (editor) edit({...editor,...text,format:undefined,preserveBody:false});
+          else openEditor({...empty(), ...savedEditor, ...text,format:undefined,preserveBody:false});
           setNotice("Copied into your private composer. Review recipients and content before sending.");
           closeSharedDraft();
           requestAnimationFrame(() => bodyInput.current?.focus());
@@ -1023,7 +1060,7 @@ function Mailbox({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setSearch(term.trim());
+            setActiveSplit(null);setSearch(term.trim());
             setPages([""]);
           }}
         >
@@ -1041,6 +1078,18 @@ function Mailbox({
         </button>
         <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
       </div>
+      <label className="sm-offline-setting">
+        <input type="checkbox" checked={extended || enablingOffline} disabled={enablingOffline} aria-busy={enablingOffline} onChange={async e=>{
+          if(!e.target.checked){forgetExtendedOffline();setExtended(false);return;}
+          setEnablingOffline(true);
+          try {
+            const session=offlineMail();
+            if(session?.email!==userId.toLowerCase()) throw Error("Verify your staff session before enabling offline access.");
+            await enableExtendedOffline(userId,session.epoch);setExtended(true);
+          }catch(error){setNotice(error instanceof Error ? error.message : "Encrypted offline storage is unavailable in this browser.");}
+          finally{setEnablingOffline(false);}
+        }}/> Keep recent mail offline in this tab for up to 30 days
+      </label>
       <div className="sm-folders">
         {folders.map(([value, label]) => (
           <button
@@ -1048,7 +1097,7 @@ function Mailbox({
             aria-pressed={!native && folder === value}
             onClick={() => {
               setNative("");
-              setFolder(value);
+              setActiveSplit(null);setFolder(value);
               setPages([""]);
               select(null);
             }}
@@ -1061,7 +1110,7 @@ function Mailbox({
             aria-label="Browse provider folder or label"
             value={native}
             onChange={(e) => {
-              setNative(e.target.value);
+              setActiveSplit(null);setNative(e.target.value);
               setFolder("all");
               setPages([""]);
               select(null);
@@ -1076,6 +1125,11 @@ function Mailbox({
           </select>
         )}
       </div>
+      <MailboxSplits account={account.id} owner={userId} active={activeSplit} apply={rule=>{
+        setActiveSplit(rule);setFolder(rule?.folder || "inbox");setSearch(rule?.query || "");setTerm(rule?.query || "");
+        setNative("");setPages([""]);select(null);
+      }}/>
+      {folder==="inbox" && !native && list.data && <MailBulkCleanup key={account.id} account={account} messages={list.data.messages} refresh={refresh}/>}
       <MailArchiveRules accountId={account.id} userId={userId} sender={latest?.from} />
       {messageAction.error && (
         <p className="sm-notice" role="alert">{errorText(messageAction.error)} {repairButton(messageAction.error)}</p>
@@ -1173,7 +1227,7 @@ function Mailbox({
                   onClick={() => {
                     if (window.confirm("Discard unsaved changes?")) {
                       edit(null);
-                      setUpload(null);
+                      setUploads([]);
                     }
                   }}
                 >
@@ -1204,31 +1258,33 @@ function Mailbox({
                 onInsert={(value) => {
                   const start = bodyInput.current?.selectionStart ?? editor.body.length,
                     end = bodyInput.current?.selectionEnd ?? start;
-                  edit({ ...editor, body: editor.body.slice(0, start) + value + editor.body.slice(end) });
+                  edit(updateEditorBody(editor,editor.body.slice(0,start)+value+editor.body.slice(end)));
                   requestAnimationFrame(() => {
                     bodyInput.current?.focus();
                     bodyInput.current?.setSelectionRange(start + value.length, start + value.length);
                   });
                 }}
               />
+              <MailFormatTools input={bodyInput} body={editor.body} format={editor.format} disabled={action.isPending}
+                change={format=>edit({...editor,format,preserveBody:false})}/>
               <textarea
                 ref={bodyInput}
                 aria-label="Message body"
                 disabled={action.isPending}
                 placeholder="Write your message…"
                 value={editor.body}
-                onChange={(e) => edit({ ...editor, body: e.target.value })}
+                onChange={(e) => edit(updateEditorBody(editor,e.target.value))}
               />
               <label className="sm-attach">
                 <Paperclip size={14} />
-                <span>{upload?.name || "Attach file (up to 3 MB)"}</span>
+                <span>{uploads.map(f=>f.name).join(", ") || "Attach files (up to 3 MB each)"}</span>
                 <input
-                  type="file"
+                  type="file" multiple
                   disabled={action.isPending}
                   onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file && file.size <= 3 * 1024 * 1024) setUpload(file);
-                    else if (file) setNotice("Choose a file up to 3 MB.");
+                    const files=Array.from(e.target.files || []);
+                    if(files.length>10 || files.some(f=>!f.size || f.size>3*1024*1024)) setNotice("Choose up to 10 nonempty files, up to 3 MB each.");
+                    else setUploads(files);
                   }}
                 />
               </label>
@@ -1280,7 +1336,7 @@ function Mailbox({
                   }
                   draft={editor.body}
                   allowDraft
-                  onDraft={(body: string) => edit({ ...editor, body })}
+                  onDraft={(body: string) => edit(updateEditorBody(editor,body))}
                 />
               }
             </div>
@@ -1362,6 +1418,11 @@ function Mailbox({
               {thread.data && (
                 <>
                   <h2>{thread.data.messages[0]?.subject || "(No subject)"}</h2>
+                  {actionableMessage && <SalesCrmPanel userId={userId} context={{account:account.id,thread:selection.threadId,message:actionableMessage.id}}/>}
+                  {latest && <button onClick={()=>{
+                    sessionStorage.setItem("calendar-event-draft:"+userId,JSON.stringify({...eventDraftFromMail(latest,account.email),accountId:account.id}));
+                    window.location.assign("/crm/calendar#new-event");
+                  }}>Create calendar event</button>}
                   {thread.data.messages.map((m) => (
                     <article key={m.id}>
                       <strong>{m.from}</strong>
@@ -1376,7 +1437,10 @@ function Mailbox({
                           messageId={account.transport === "imap" ? m.messageId || m.id : m.id}
                         />
                       )}
-                      <p className="sm-body">{m.body}</p>
+                      <FormattedMail message={m}/>
+                      {!m.isDraft && !m.draftId && <MessageShortcuts message={m} account={account.id} email={account.email} notice={setNotice}
+                        quote={value=>reply(m,"reply",{body:quoteExcerpt(value)})}
+                        intro={(to,bcc)=>reply(m,"all",{to,bcc,cc:"",body:""})}/>}
                       {m.mailingList?.kind === "website" && (
                         <a href={m.mailingList.href} target="_blank" rel="noopener noreferrer">
                           Manage subscription at {m.mailingList.host}
@@ -1389,8 +1453,7 @@ function Mailbox({
                         }}>Draft unsubscribe request</button>
                       )}
                       {m.attachments.map((f) => (
-                        <a
-                          key={f.id}
+                        <span key={f.id}><a
                           href={
                             prefix +
                             base +
@@ -1405,6 +1468,14 @@ function Mailbox({
                           <Paperclip size={14} />
                           {f.name}
                         </a>
+                        {extended && f.size<=maxCachedFile && <button type="button" onClick={async()=>{
+                          try{
+                            const res=await fetch(prefix+base+"/attachments/"+enc(m.id)+"/"+enc(f.id)+"?"+new URLSearchParams({name:f.name}),{credentials:"same-origin",cache:"no-store"});
+                            if(!res.ok || Number(res.headers.get("content-length"))>maxCachedFile)throw Error();
+                            await saveOfflineFile(userId,fileKey(account.id,m.id,f.id),await res.arrayBuffer());
+                            setNotice(f.name+" is available offline in this tab.");
+                          }catch{setNotice("Could not save this attachment offline.");}
+                        }}>Save offline</button>}</span>
                       ))}
                       <div className="sm-actions">
                         {m.draftId || (selection.draftId && selection.id === m.id) ? (
@@ -1452,7 +1523,8 @@ function Mailbox({
                       </div>
                     </article>
                   ))}
-                  {folder === "inbox" && !savedEditor && thread.data.messages.length > 0 &&
+                  {thread.data.messages.some(m => !m.isDraft && !m.draftId && !m.trashed) && <SharedConversationButton key={selection.threadId} userId={userId} target={{accountId:account.id,threadId:selection.threadId}} />}
+                  {folder !== "trash" && !savedEditor && thread.data.messages.length > 0 &&
                     !thread.data.messages.some(m => m.isDraft || m.draftId) && (
                     <AutoReplyDraft
                       key={JSON.stringify([userId, account.id, selection.threadId, thread.data.messages.at(-1)!.id])}

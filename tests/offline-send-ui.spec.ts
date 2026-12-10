@@ -7,7 +7,7 @@ const accountId = "52e841b7-dce3-4309-8fcf-2ecb5ad4f65b";
 const subject = "Follow-up on the tour";
 const correspondent = "contact@example.test";
 
-async function fixture(page: Page) {
+async function fixture(page: Page, extended=false, disconnect=true,formatted=false) {
   const state = {
     identity: owner,
     loseFirstReceipt: false,
@@ -29,13 +29,14 @@ async function fixture(page: Page) {
     threadId: "thread-1",
     subject,
     from: correspondent,
-    to: owner,
+    to: disconnect ? owner : owner+", partner@example.test",
     cc: "",
     bcc: "",
     replyTo: "",
-    date: "2026-01-01T10:00:00Z",
-    body: "Can you send the availability?",
-    attachments: [],
+    date: new Date().toISOString(),
+    body: "Can you send the availability?"+(disconnect?"":" See https://example.test/booking"),
+    ...(formatted && {formattedBody:[{tag:"p",children:["Can you send the availability? See https://example.test/booking",{tag:"strong",children:["Meeting"]},{tag:"a",href:"https://example.test/invite",children:["Calendar invitation"]}]}]}),
+    attachments: extended ? [{id:"file1",name:"contract.txt",size:8}] : [],
     unread: false,
   };
   const base = "/api/crm/mailboxes/" + accountId;
@@ -49,6 +50,7 @@ async function fixture(page: Page) {
     if (path === "/api/crm/chat/events") return route.fulfill({ status: 204 });
     if (path === "/api/crm/chat")
       return route.fulfill({ json: { me: state.identity, members: [], rooms: [] } });
+    if (path === "/api/crm/sales-crm") return route.fulfill({json:{connections:[]}});
     if (path === "/api/crm/mail-preferences") return route.fulfill({ json: [] });
     if (path === "/api/crm/mailboxes")
       return route.fulfill({
@@ -60,6 +62,8 @@ async function fixture(page: Page) {
           configured: {},
         },
       });
+    if(extended && path===base+"/messages")return route.fulfill({json:{messages:[message,{...message,id:"preview",threadId:"preview",subject:"Unopened preview",body:"Preview only."}],next:null}});
+    if(path===base+"/attachments/message-1/file1") return route.fulfill({contentType:"application/octet-stream",body:"contract"});
     if (path === base + "/messages" || path === base + "/threads/thread-1")
       return route.fulfill({ json: { messages: [message], next: null } });
     if (path === base + "/folders") return route.fulfill({ json: { folders: [] } });
@@ -77,10 +81,27 @@ async function fixture(page: Page) {
     return route.fulfill({ json: { items: [], groups: [], rules: [], drafts: [] } });
   });
   await page.goto("/crm/mailboxes");
+  if(extended){
+    const offlineAccess=page.getByRole("checkbox",{name:/Keep recent mail offline/});
+    await offlineAccess.check();
+    await expect(offlineAccess).toBeEnabled();
+    await expect(offlineAccess).toBeChecked();
+  }
   await page.locator(".sm-row").filter({ hasText: subject }).click();
   await expect(page.locator(".sm-reader article")).toContainText(message.body);
-  await page.context().setOffline(true);
-  await expect(page.getByRole("heading", { name: "Offline inbox" })).toBeVisible();
+  if(extended){
+    await page.getByRole("button",{name:"Save offline",exact:true}).click();
+    await expect(page.getByText("contract.txt is available offline in this tab.")).toBeVisible();
+  }
+  if(disconnect){
+    await expect.poll(()=>page.evaluate(()=>{
+      const saved=JSON.parse(sessionStorage.getItem("new-dawn:offline-mail:v1") || "null");
+      return saved && saved.epoch===localStorage.getItem("new-dawn:staff-session-generation") && saved.threads.some((t:{mailbox?:{threadId:string}})=>t.mailbox?.threadId==="thread-1") ? saved.email : null;
+    })).toBe(owner);
+    await page.context().setOffline(true);
+    await expect(page.getByRole("heading", { name: "Offline inbox" })).toBeVisible();
+    await expect(page.locator(".of-account")).toContainText(owner);
+  }
   return state;
 }
 
@@ -183,4 +204,87 @@ test("a scheduled reply whose delivery time passes offline requires review in Ou
   await queue.getByRole("button", { name: "Dismiss reviewed email" }).click();
   await expect(queue).toHaveCount(0);
   expect(state.calls).toHaveLength(0);
+});
+
+test("opted-in mailbox previews and downloaded files survive disconnect and clear together",async({page})=>{
+  await fixture(page,true);
+  await expect(page.getByRole("link",{name:"contract.txt"})).toHaveAttribute("download","contract.txt");
+  const download=await page.getByRole("link",{name:"contract.txt"}).getAttribute("href");
+  expect(await page.evaluate(async url=>(await fetch(url!)).text(),download)).toBe("contract");
+  await page.getByRole("button",{name:/Unopened preview/}).click();
+  await expect(page.getByText("Preview only.")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Queue reply"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Clear offline data"}).click();
+  await expect(page.getByText("Preview only.")).toHaveCount(0);
+});
+test("offline compose keeps recipient roles and attachment contents through replay",async({page})=>{
+  const state=await fixture(page);
+  await page.getByRole("button",{name:"Compose offline"}).click();
+  const form=page.getByRole("form",{name:"Compose offline email"});
+  await form.getByLabel("To",{exact:true}).fill("one@example.test, two@example.test");
+  await form.getByLabel("Cc",{exact:true}).fill("copy@example.test");
+  await form.getByLabel("Bcc",{exact:true}).fill("blind@example.test");
+  await form.getByLabel("Subject").fill("Contract");
+  await form.getByLabel("Message").fill("Attached.");
+  await form.getByLabel(/Attachments/).setInputFiles({name:"contract.txt",mimeType:"text/plain",buffer:Buffer.from("contract")});
+  await form.getByRole("button",{name:"Queue email"}).click();
+  await expect(page.getByRole("region",{name:"Offline send queue"})).toContainText("contract.txt");
+  await page.context().setOffline(false);
+  await expect.poll(()=>state.calls.length).toBe(1);
+  expect(state.calls[0]).toMatchObject({cc:"copy@example.test",bcc:"blind@example.test",attachments:[{name:"contract.txt",data:"Y29udHJhY3Q="}]});
+});
+
+test("reply quotes only the highlighted passage from the selected message",async({page})=>{
+  await fixture(page,false,false);
+  await page.locator("[data-mail-body]").evaluate(body=>{
+    const range=document.createRange();range.setStart(body.firstChild!,0);range.setEnd(body.firstChild!,7);
+    const selection=window.getSelection()!;selection.removeAllRanges();selection.addRange(range);
+  });
+  await page.getByRole("button",{name:"Reply to selected text"}).click();
+  await expect(page.getByLabel("Message body")).toHaveValue("\n\n> Can you");
+});
+test("introduction replies review To and Bcc before creating the editable draft",async({page})=>{
+  const state=await fixture(page,false,false);
+  await page.getByText("Message actions",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Open link · https://example.test/booking"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Copy email body"})).toBeVisible();
+  await page.getByRole("button",{name:"Reply to introduction"}).click();
+  await expect(page.getByLabel("Move introducer to Bcc")).toHaveValue(correspondent);
+  await expect(page.getByLabel("Message body")).toHaveCount(0);
+  await page.getByRole("button",{name:"Create reply draft"}).click();
+  await expect(page.getByLabel("To",{exact:true})).toHaveValue("partner@example.test");
+  await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue(correspondent);
+  expect(state.calls).toHaveLength(0);
+});
+
+test("formatted email links and emphasis display without contacting linked websites",async({page})=>{
+  const remote:string[]=[];
+  page.on("request",req=>{if(new URL(req.url()).hostname==="example.test")remote.push(req.url());});
+  await fixture(page,false,false,true);
+  await expect(page.locator(".sm-formatted-body strong")).toHaveText("Meeting");
+  await expect(page.getByRole("link",{name:"Calendar invitation"})).toHaveAttribute("href","https://example.test/invite");
+  await page.getByRole("button",{name:"Show plain text"}).click();
+  await expect(page.locator(".sm-reader .sm-body")).toContainText("Can you send the availability?");
+  expect(remote).toEqual([]);
+});
+
+test("formatted replies resume online with their styles after disconnect and save to the ordinary provider draft path",async({page})=>{
+  await fixture(page,false,false);
+  await page.getByRole("button",{name:"Reply",exact:true}).click();
+  const body=page.getByLabel("Message body");
+  await body.fill("Review proposal");
+  await body.evaluate((element:HTMLTextAreaElement)=>{element.focus();element.setSelectionRange(7,15);});
+  await page.getByRole("button",{name:"Bold",exact:true}).click();
+  await expect(page.getByText("Formatting preview",{exact:true})).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(page.getByText("Formatting is saved in this tab. Reconnect to edit or send this formatted draft.")).toBeVisible();
+  await expect(page.getByLabel("Email draft")).toHaveAttribute("readonly","");
+  await page.context().setOffline(false);
+  await page.getByRole("button",{name:"Resume local draft",exact:true}).click();
+  await expect(page.getByLabel("Message body")).toHaveValue("Review proposal");
+  const draftPath="/api/crm/mailboxes/"+accountId+"/drafts";
+  await page.route("**"+draftPath,route=>route.fulfill({json:{id:"saved"}}));
+  const captured=page.waitForRequest(r=>r.method()==="POST" && new URL(r.url()).pathname===draftPath);
+  await page.getByRole("button",{name:"Save draft",exact:true}).click();
+  expect((await captured).postDataJSON()).toMatchObject({body:"Review proposal",format:[{start:7,end:15,bold:true}]});
 });

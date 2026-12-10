@@ -30,8 +30,9 @@ export const canReply = (event: InboxEvent) =>
   event.id.startsWith("inst:") ||
   event.id.startsWith("mail:") ||
   (event.id.startsWith("activity:") && event.source === "Email");
-export type ComposeTarget = { event?: InboxEvent; mode: MailMode };
+export type ComposeTarget = { origin?: "lead-intake"; event?: InboxEvent; mode: MailMode };
 type Draft = {
+  origin?: "lead-intake";
   chosen: string | null;
   mode: MailMode;
   subject: string;
@@ -278,6 +279,7 @@ export function MailComposer({
     setDraft((current) => ({
       ...current,
       ...addresses,
+      origin: next.origin ?? current.origin,
       chosen: event?.id ?? null,
       forwardFiles:
         mode === "forward"
@@ -342,6 +344,7 @@ export function MailComposer({
         throw new Error("Set the reminder after delivery.");
       return api<OutboxItem>("/outbox", {
         key: conv?.lead.key ?? "email:" + addresses[0],
+        origin: submitted.origin,
         parent: submitted.chosen,
         mode: submitted.mode,
         to: addresses,

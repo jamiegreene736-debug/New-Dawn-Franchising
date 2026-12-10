@@ -1,11 +1,16 @@
+import { salesCrmRouter } from "./sales-crm-routes";
 import { registerBrowserAlerts } from "./workspace-notifications";
 import { saveEvent as saveInboxEvent } from "./lead-inbox-store";
 import { LOCALES, localizePath, type LocaleCode } from "../client/src/i18n/locales";
+import { startAssistantDraftWorker } from "./inbox-assistant-worker";
+import { mailMcpRouter } from "./staff-mailboxes/mcp-http";
+import { mailMcpGrantRouter } from "./staff-mailboxes/mcp-grants";
 import { inboxAssistantRouter } from "./inbox-assistant-routes";
 import { personalMailRouter } from "./mail-personalization";
 import { createWorkspaceTextRouter } from "./workspace-texts";
 import { createStaffMailboxRouter } from "./staff-mailboxes/routes";
-import { workspaceCalendarRouter } from "./workspace-calendar";
+import { workspaceCalendarRouter, publicCalendarBookings } from "./workspace-calendar";
+import { sharedConversations } from "./shared-conversations";
 import { createTeamChatRouter } from "./team-chat";
 import { replyPresenceRouter } from "./reply-presence";
 import { registerLeadInbox, recordIncomingText } from "./lead-inbox-routes";
@@ -5767,11 +5772,17 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   });
 
   app.use("/api/crm/mailboxes", requireAdminAuth, createStaffMailboxRouter());
+  app.use("/book", publicCalendarBookings(owner=>owner===ADMIN_EMAIL || namedAdminHashes.has(owner)));
   app.use("/api/crm/calendar", requireAdminAuth, workspaceCalendarRouter([ADMIN_EMAIL, ...namedAdminHashes.keys()]));
+  app.use("/api/crm/shared-conversations", requireAdminAuth, sharedConversations(ADMIN_EMAIL, namedAdminHashes.keys()));
+  app.use("/api/crm/sales-crm", requireAdminAuth, salesCrmRouter(ADMIN_EMAIL));
   app.use("/api/crm/chat", requireAdminAuth, createTeamChatRouter(ADMIN_EMAIL, namedAdminHashes.keys()));
   app.use("/api/crm/mail-preferences", requireAdminAuth, personalMailRouter(ADMIN_EMAIL));
   app.use("/api/crm/texts", requireAdminAuth, createWorkspaceTextRouter());
-  app.use("/api/crm/inbox-assistant", requireAdminAuth, inboxAssistantRouter());
+  const mailMcpDirectory = new Set([ADMIN_EMAIL, ...namedAdminHashes.keys()]);
+  app.use("/api/mcp/mail", mailMcpRouter(mailMcpDirectory));
+  app.use("/api/crm/mail-mcp-grants",requireAdminAuth,mailMcpGrantRouter(mailMcpDirectory));
+  app.use("/api/crm/inbox-assistant", requireAdminAuth, inboxAssistantRouter(new Set([ADMIN_EMAIL, ...namedAdminHashes.keys()])));
   app.use("/api/crm/reply-presence", requireAdminAuth, replyPresenceRouter());
   registerLeadInbox(app, requireAdminAuth, ADMIN_EMAIL);
   registerBrowserAlerts(app, requireAdminAuth, ADMIN_EMAIL, new Set(namedAdminHashes.keys()));
@@ -6432,6 +6443,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   seedGlobevisaCampaign();
   scheduleDailyFacebookPosting();
   scheduleAgentCrons();
+  startAssistantDraftWorker(new Set([ADMIN_EMAIL, ...namedAdminHashes.keys()]));
   startDeskWorker();
 
   return httpServer;

@@ -1,3 +1,4 @@
+import { authoredPhone } from "./lead-intake-interest";
 import { contactActivity } from "./directory-contact-activity";
 import { htmlToPlainText } from "./unsubscribe-service";
 import { directoryProfiles, inferredRole } from "./lead-directory-profiles";
@@ -41,6 +42,8 @@ export function prepareInbox() {
       sender text NOT NULL DEFAULT '', thread text NOT NULL DEFAULT '', campaign text NOT NULL DEFAULT '',
       message_id text NOT NULL DEFAULT ''
     );
+    ALTER TABLE lead_inbox_events ADD COLUMN IF NOT EXISTS intake_interest boolean, ADD COLUMN IF NOT EXISTS intake_phone text;
+    CREATE INDEX IF NOT EXISTS lead_inbox_intake_pending ON lead_inbox_events(id) WHERE id LIKE 'inst:%' AND NOT outgoing AND (intake_interest IS NULL OR intake_phone IS NULL);
     CREATE INDEX IF NOT EXISTS lead_inbox_email ON lead_inbox_events(email, at);
     CREATE TABLE IF NOT EXISTS lead_inbox_triage (
       admin_id text NOT NULL, inbound_id text NOT NULL, folder text NOT NULL,
@@ -126,10 +129,11 @@ export async function saveEvent(e: InboxEvent) {
   await prepareInbox();
   await pool.query(
     `INSERT INTO lead_inbox_events
-    (id,source,name,email,phone,at,subject,body,outgoing,sender,thread,campaign,message_id)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+    (id,source,name,email,phone,at,subject,body,outgoing,sender,thread,campaign,message_id,intake_interest,intake_phone)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
     ON CONFLICT(id) DO UPDATE SET body=excluded.body, subject=excluded.subject,
-      campaign=excluded.campaign, source=excluded.source, name=excluded.name`,
+      campaign=excluded.campaign, source=excluded.source, name=excluded.name,
+      intake_interest=coalesce(excluded.intake_interest, lead_inbox_events.intake_interest), intake_phone=excluded.intake_phone`,
     [
       e.id,
       e.source,
@@ -144,6 +148,8 @@ export async function saveEvent(e: InboxEvent) {
       e.thread,
       e.campaign,
       e.messageId,
+      e.intakeInterest ?? null,
+      e.id.startsWith("inst:") && !e.outgoing ? authoredPhone(e.body) : null,
     ],
   );
   if (e.to || e.cc || e.replyTo) await saveMailEnvelope(e.id,e);
@@ -256,7 +262,7 @@ const events = raw + timeline + ranking;
 const folderProjection = `CASE WHEN a.folder='done' THEN 'done'
   WHEN a.snoozed_until>now() THEN 'snoozed' ELSE 'inbox' END AS folder,
   CASE WHEN a.snoozed_until>now() THEN a.snoozed_until END AS "snoozedUntil"`;
-function directoryTimeline(single: boolean, personal = false) {
+export function directoryTimeline(single: boolean, personal = false) {
   // Keep full historical inbox identities; only add profiles for the requested person on card reads.
   const filter = single
     ? `WHERE lower(trim(p.email))=substring($1 from 7) OR nullif(trim(p.email),'') IS NULL`

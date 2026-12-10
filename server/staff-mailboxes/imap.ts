@@ -1,8 +1,10 @@
+import {composeHtml} from "../../shared/mail-compose-format";
+import {readFormattedMail} from "./formatted-body";
+import {mimeDraftContent} from "./draft-content";
 import { createHash, randomUUID } from "node:crypto";
 import { mailingListAction } from "../../shared/mail-list";
 import type { FetchMessageObject, ImapFlow, ListResponse, MessageStructureObject } from "imapflow";
 import nodemailer from "nodemailer";
-import { load } from "cheerio";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { simpleParser, type ParsedMail } from "mailparser";
 import { automaticHeaders, automaticHeaderBlock, automaticHeader } from "./automatic-headers";
@@ -89,10 +91,13 @@ const summary = (row: FetchMessageObject, path: string, validity: string, isDraf
 };
 async function parseFull(row: FetchMessageObject, path: string, validity: string, isDraft = false) {
   const m = summary(row, path, validity, isDraft);
+  if(m.isDraft)m.draftVersion=createHash("sha256").update(row.source!).digest("hex");
   const parsed = await simpleParser(row.source!);
   const listHeader = parsed.headerLines.find(line => line.key === "list-unsubscribe");
   if (listHeader) m.mailingList = mailingListAction(listHeader.line.replace(/\r?\n[\t ]+/g, " "));
-  m.body = parsed.text || "";
+  const formatted=parsed.html ? readFormattedMail(parsed.html) : undefined;
+  m.body = parsed.text || formatted?.text || "";
+  if(formatted)m.formattedBody=formatted.nodes;
   m.automated = m.automated || parsed.headerLines.some(h => automaticHeader(h.key, h.line.slice(h.line.indexOf(":") + 1)));
   m.references = Array.isArray(parsed.references) ? parsed.references.join(" ") : parsed.references;
   m.attachments = parsed.attachments.map((f, i) => ({
@@ -118,12 +123,13 @@ export async function listImap(
     q = "",
     cursor,
     nativeFolder,
-    imapCriteria,
+    imapCriteria, field="text", unread=false,
   }: {
     folder: MailFolder;
     q?: string;
     cursor?: string;
     nativeFolder?: string;
+    field?:import("../../shared/provider-splits").SplitField; unread?:boolean;
     imapCriteria?: { terms: string[]; since?: Date; before?: Date };
   },
 ) {
@@ -136,19 +142,20 @@ export async function listImap(
       throw new MailError(400, "Invalid mailbox page");
     let rows: FetchMessageObject[], next: string | null;
     const starred = !nativeFolder && folder === "starred";
-    if (q || imapCriteria || starred) {
+    if (q || imapCriteria || starred || unread) {
       const terms = imapCriteria?.terms ?? (q ? [q] : []);
       // IMAP combines top-level criteria with AND. For multiple TEXT clauses,
       // NOT (NOT term1 OR NOT term2 ...) preserves the same semantics.
       const text =
         terms.length === 1
-          ? { text: terms[0] }
+          ? { [field]: terms[0] }
           : terms.length
             ? { not: { or: terms.map((term) => ({ not: { text: term } })) } }
             : { all: true };
       const uids = await c.search(
         {
           ...text,
+          ...(unread ? {seen:false} : {}),
           ...(starred ? { flagged: true } : {}),
           ...(imapCriteria?.since ? { since: imapCriteria.since } : {}),
           ...(imapCriteria?.before ? { before: imapCriteria.before } : {}),
@@ -194,7 +201,7 @@ async function readPartMessage(
   validity: string,
   isDraft: boolean,
 ) {
-  if (!row.bodyStructure) {
+  if (!row.bodyStructure || isDraft || hasDraftFlag(row)) {
     const full = row.source ? row : await c.fetchOne(row.uid, { ...fields, source: true }, { uid: true });
     if (!full || !full.source) throw new MailError(404, "Message not found");
     return (await parseFull(full, path, validity, isDraft)).m;
@@ -218,7 +225,7 @@ async function readPartMessage(
   }
   visit(row.bodyStructure);
   const bodies: string[] = [];
-  for (const part of plain.length ? plain : html) {
+  for (const part of [...plain,...(plain.length ? html.filter(p=>!p.size || p.size<=300000).slice(0,4) : html)]) {
     const data = await partBytes(c, row.uid, part.part || "1");
     let body: string;
     try {
@@ -227,10 +234,10 @@ async function readPartMessage(
       body = data.toString("utf8");
     }
     if (part.type === "text/html") {
-      const $ = load(body);
-      $("style,script,head").remove();
-      $("br,p,div,tr").append("\n");
-      body = $.text();
+      const formatted=readFormattedMail(body);
+      message.formattedBody=[...(message.formattedBody || []),...formatted.nodes].slice(0,1200);
+      if(plain.length)continue;
+      body=formatted.text;
     }
     bodies.push(body);
   }
@@ -308,7 +315,8 @@ async function draftMime(
     cc: data.cc,
     bcc: data.bcc,
     subject: data.subject,
-    text: data.body,
+    text: data.preserveBody && old ? old.text || "" : data.body,
+    html: added || (data.preserveBody && old) ? old?.html || undefined : composeHtml(data.body,data.format),
     messageId: id,
     inReplyTo: data.replyId ? source?.messageId : old?.inReplyTo,
     references:
@@ -332,10 +340,15 @@ export async function saveImapDraft(
     const sourceId = data.replyId || data.forwardId;
     const source = sourceId ? await simpleParser((await byId(c, sourceId)).row.source!) : undefined;
     const old = data.draftId ? await findDraft(c, path, data.draftId) : undefined;
+    if(data.expectedVersion && old?.source && createHash("sha256").update(old.source).digest("hex")!==data.expectedVersion)
+      throw new MailError(409,"This draft changed. Reopen it before saving.");
+    const parsed=old?.source ? await simpleParser(old.source,{skipImageLinks:true}) : undefined;
+    const content=added && parsed ? {...data,to:addresses(parsed.to),cc:addresses(parsed.cc),bcc:addresses(parsed.bcc),
+      subject:parsed.subject || "",body:parsed.text || ""} : data;
     const { id, raw } = await draftMime(
       a,
-      data,
-      old?.source ? await simpleParser(old.source) : undefined,
+      content,
+      parsed,
       source,
       added,
     );
@@ -357,7 +370,7 @@ export async function imapDraftMeta(a: MailAccess, id: string) {
 export async function getImapOutboxDraft(a: MailAccess, id: string, includeBody = false) {
   const { row, parsed } = await imapDraftMeta(a, id);
   return {
-    ...(includeBody && {plainBody:parsed.text, extraContent:!!parsed.html || parsed.attachments.length > 0}),
+    ...(includeBody && mimeDraftContent(parsed)),
     version: createHash("sha256").update(row.source!).digest("hex"),
     threadId: "mid:" + id,
     subject: parsed.subject || "",
@@ -416,19 +429,8 @@ export async function sendImapDraft(
   });
 }
 export async function attachImap(a: MailAccess, id: string, filename: string, content: Buffer) {
-  const { parsed } = await imapDraftMeta(a, id);
-  return saveImapDraft(
-    a,
-    {
-      draftId: id,
-      to: addresses(parsed.to),
-      cc: addresses(parsed.cc),
-      bcc: addresses(parsed.bcc),
-      body: parsed.text || "",
-      subject: parsed.subject || "",
-    },
-    { filename, content },
-  );
+  // Add to the exact MIME revision read by saveImapDraft, preserving alternatives, recipients and threading.
+  return saveImapDraft(a,{draftId:id,to:[],cc:[],bcc:[],body:"",subject:""},{filename,content});
 }
 export async function imapAttachment(a: MailAccess, id: string, part: string) {
   return withClient(a, async (c) => {

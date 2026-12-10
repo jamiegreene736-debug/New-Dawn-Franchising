@@ -1,3 +1,4 @@
+import { intakeExternalActionsEnabled,intakePausedMessage } from "./team-rollout";
 import { createHash, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { z } from "zod";
@@ -227,6 +228,10 @@ export async function processOutbox(
         known ? err.message : "Delivery checks are temporarily unavailable.",
       ],
     );
+    return true;
+  }
+  if (job.payload?.origin === "lead-intake" && !intakeExternalActionsEnabled()) {
+    await pool.query("UPDATE lead_mail_outbox SET state='failed',error=$3 WHERE id=$1 AND claim=$2 AND state='checking'", [job.id,claim,intakePausedMessage]);
     return true;
   }
   const started = await pool.query(

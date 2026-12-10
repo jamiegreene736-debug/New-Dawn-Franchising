@@ -103,3 +103,15 @@ test("personal sender and domain rules process new incoming mail once and preser
   assert.deepEqual(await inbox([message("after", "report@news.example", 10000)]), ["after"]);
   assert.equal((await pool.query("SELECT count(*) FROM staff_mail_rule_activity")).rows[0].count, "0");
 });
+
+test("bulk cleanup previews incoming conversations once and rejects a changed thread",async()=>{
+  const {cleanupCandidates,cleanupStillMatches}=await import("../shared/mail-cleanup");
+  const incoming={id:"first",threadId:"thread",date:"2028-04-05T12:00:00Z",from:"Sales <sales@example.test>",subject:"Offer"} as import("../shared/staff-mailboxes").MailMessage;
+  const latest={...incoming,id:"latest",date:"2028-04-05T14:00:00Z"};
+  const candidates=cleanupCandidates([incoming,latest,{...incoming,threadId:"draft",isDraft:true},
+    {...incoming,threadId:"mine",from:"owner@example.test"},{...incoming,threadId:"bad",from:"invalid"}],"owner@example.test");
+  assert.deepEqual(candidates,[{threadId:"thread",latestId:"latest",subject:"Offer",sender:"sales@example.test"}]);
+  assert.equal(cleanupStillMatches(latest,candidates[0]),true);
+  assert.equal(cleanupStillMatches(incoming,candidates[0]),false);
+  assert.equal(cleanupStillMatches({...latest,from:"another@example.test"},candidates[0]),false);
+});

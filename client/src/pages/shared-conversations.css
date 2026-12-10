@@ -1,0 +1,68 @@
+.sc-dialog {
+  width: min(42rem, 94vw);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 1.4rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #172033;
+  box-shadow: 0 20px 70px #17203338;
+}
+.sc-dialog::backdrop {
+  background: #17203366;
+}
+.sc-dialog header,
+.sc-dialog article time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sc-dialog h2,
+.sc-dialog h3 {
+  font-weight: 650;
+  margin: 0.6rem 0;
+}
+.sc-dialog article,
+.sc-dialog fieldset,
+.sc-dialog form,
+.sc-dialog .sc-entry {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #e1e6eb;
+}
+.sc-dialog fieldset label,
+.sc-entry small {
+  display: block;
+}
+.sc-dialog input {
+  margin-right: 0.6rem;
+}
+.sc-dialog textarea {
+  width: 100%;
+  display: block;
+  min-height: 4.5rem;
+  padding: 0.5rem;
+  border: 1px solid #b6c1cb;
+}
+.sc-dialog button {
+  padding: 0.35rem 0.7rem;
+  color: #174874;
+  border: 1px solid #ccd6dd;
+  border-radius: 0.35rem;
+  margin: 0.2rem 0;
+}
+.sc-dialog .sc-entry {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem;
+}
+.sc-dialog article time,
+.sc-entry small {
+  font-size: 0.8rem;
+  color: #526477;
+}
+.sc-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

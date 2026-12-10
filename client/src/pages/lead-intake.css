@@ -1,0 +1,15 @@
+.intake-list { flex: 1; min-height: 0; overflow: auto; padding: 1rem clamp(.75rem, 3vw, 2rem); }
+.intake-card { border-bottom: 1px solid var(--tw-line); padding: 1rem 0; overflow-wrap: anywhere; }
+.intake-card:first-child { padding-top: 0; }
+.intake-card header { display: flex; justify-content: space-between; gap: 1rem; }
+.intake-card time, .intake-meta { font-size: .79rem; color: var(--tw-muted); }
+.intake-subject { display: block; margin-top: .5rem; }
+.intake-card .intake-note { margin-top: .5rem; }
+.intake-actions, .intake-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .85rem; }
+.intake-actions { margin-top: .55rem; }
+.intake-actions :is(button,a), .intake-form button { color: var(--tw-accent); font-weight: 600; }
+.intake-external { border-top: 1px solid var(--tw-line); padding-top: .45rem; }
+.intake-form { padding: .5rem 0; }
+.intake-form textarea { display: block; width: 100%; border: 1px solid var(--tw-line); padding: .5rem; border-radius: 5px; }
+.intake-tabs { border-bottom: 1px solid var(--tw-line); padding: .45rem 1rem; }
+.intake-tabs button[aria-pressed=true] { font-weight: 650; color: var(--tw-accent); }

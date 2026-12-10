@@ -54,7 +54,7 @@ test(
       sourceId = "msgA",
       lastText = "Can we coordinate a call?",
       draft = false;
-    let bulk = false;
+    let bulk = false, sentDaysAgo = 0, scanning=false;
     let modelCalls = 0,
       delay = false,
       started: (() => void) | undefined,
@@ -77,19 +77,27 @@ test(
       }
       assert.equal(u.hostname, "gmail.googleapis.com");
       assert.equal(init?.method, "GET", "assistant must never write to a provider");
+      if(scanning && u.pathname==="/gmail/v1/users/me/messages") {
+        return Response.json({messages:[{id:sourceId}]});
+      }
+      if(scanning && u.pathname==="/gmail/v1/users/me/messages/"+sourceId){
+        return Response.json({id:sourceId,threadId:"t1",internalDate:String(Date.now()-sentDaysAgo*86400000),
+          labelIds:["SENT"],payload:{headers:[{name:"from",value:from},{name:"subject",value:"Introduction"}]}});
+      }
       assert.equal(u.pathname, "/gmail/v1/users/me/threads/t1");
       return Response.json({
         messages: [
           {
             id: sourceId,
             threadId: "t1",
-            internalDate: Date.now().toString(),
+            internalDate: String(Date.now()-sentDaysAgo*86400000),
             labelIds: draft ? ["DRAFT"] : ["INBOX"],
             payload: {
               mimeType: "text/plain",
               body: { data: Buffer.from(lastText).toString("base64url") },
               headers: [
                 { name: "from", value: from },
+                { name: "to", value: "recipient@example.test" },
                 ...(bulk ? [{ name: "List-Id", value: "partners.example.test" }] : []),
                 { name: "subject", value: "Introduction" },
               ],
@@ -184,6 +192,27 @@ test(
     await pool.query("UPDATE staff_mail_auto_draft_budget SET attempts=30");
     assert.equal((await get()).status, 429);
     assert.equal(modelCalls, 2);
+    await pool.query("DELETE FROM staff_mail_auto_draft_budget");
+    await post("reply-settings",{...cfg,proactive:true});
+    from=email;
+    sentDaysAgo=5;
+    sourceId="awaiting-reply";
+    lastText="Would the team like to meet?";
+    scanning=true;
+    const {scanAssistantMailbox}=await import("../server/inbox-assistant-worker");
+    await scanAssistantMailbox(new Set([other]));
+    const beforeScan=modelCalls;
+    await scanAssistantMailbox(new Set([owner]));
+    assert.equal(modelCalls,beforeScan+1);
+    await scanAssistantMailbox(new Set([owner]));
+    assert.equal(modelCalls,beforeScan+1);
+    scanning=false;
+    const followup=await (await get()).json();
+    assert.equal(followup.state,"ready");
+    const queue=await native("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/api/suggestions?accountId="+account,{headers:{"x-who":owner}});
+    assert.deepEqual((await queue.json()).items,[{threadId:"t1",purpose:"Follow up",subject:"Introduction"}]);
+    const hidden=await native("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/api/suggestions?accountId="+account,{headers:{"x-who":other}});
+    assert.equal(hidden.status,404);
     await post("reply-settings", { ...cfg, enabled: false });
     assert.equal((await get()).status, 409);
     assert.equal((await pool.query("SELECT count(*) FROM staff_mail_auto_drafts")).rows[0].count, "0");

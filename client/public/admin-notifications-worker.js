@@ -4,6 +4,7 @@ const browserAlertRoutes = {
   mail: "/crm",
   text: "/crm/texts",
   dm: "/crm/team",
+  activity: "/crm/team?work=activity",
 };
 self.addEventListener("push", (event) => {
   event.waitUntil(
@@ -41,6 +42,7 @@ self.addEventListener("push", (event) => {
         mail: "New mail",
         text: "New text message",
         dm: "New direct message",
+        activity: "New team activity",
       };
       await self.registration.showNotification("New Dawn Franchising", {
         body: kinds.length === 1 ? labels[kinds[0]] : "New workspace messages",

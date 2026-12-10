@@ -879,6 +879,23 @@ try {
   await due(queued.data.id);
   assert.equal(await processOutbox(), false);
 
+  const fromHandoff=await queue({origin:"lead-intake"});
+  assert.equal(fromHandoff.status,202);
+  process.env.LEAD_INTAKE_EXTERNAL_ACTIONS_ENABLED="false";
+  try {
+    assert.equal((await queue({origin:"lead-intake"})).status,409);
+    const fromCrm=await queue();
+    assert.equal(fromCrm.status,202);
+    await cancel(fromCrm.data.id);
+    await due(fromHandoff.data.id);
+    let attempts=0;
+    assert.equal(await processOutbox({validate:validateMailDelivery,send:async input=>{attempts++;return {sent:true,key:input.key};}}),true);
+    assert.equal(attempts,0);
+    const stopped=(await outbox("attention")).data.items.find((row:{id:string})=>row.id===fromHandoff.data.id);
+    assert.match(stopped.error,/lead intake is paused/i);
+    await cancel(fromHandoff.data.id);
+  } finally { delete process.env.LEAD_INTAKE_EXTERNAL_ACTIONS_ENABLED; }
+
   const scheduledTime = new Date(Date.now() + 3600_000).toISOString();
   const reminderTime = new Date(Date.now() + 86400_000).toISOString();
   const scheduleOptions = { requestId: randomUUID(), sendAt: scheduledTime, remindAt: reminderTime };

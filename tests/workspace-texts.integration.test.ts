@@ -171,6 +171,11 @@ test(
       1,
     );
     const data = { phone, id: randomUUID(), body: "Confirmed for Tuesday" };
+    process.env.LEAD_INTAKE_EXTERNAL_ACTIONS_ENABLED="false";
+    try {
+      assert.equal((await api("/send",{...data,origin:"lead-intake"})).status,409);
+      assert.equal(calls.length,0);
+    } finally { delete process.env.LEAD_INTAKE_EXTERNAL_ACTIONS_ENABLED; }
     const sent = await Promise.all([api("/send", data), api("/send", data)]);
     assert.ok(sent.some((r) => r.status === 201));
     assert.equal(calls.length, 1);

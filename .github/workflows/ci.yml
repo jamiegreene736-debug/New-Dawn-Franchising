@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     name: Type-check & build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       # CI only type-checks and builds — skip heavy browser binaries that the
       # e2e tooling would otherwise download on install.
@@ -78,6 +78,18 @@ jobs:
       - name: Build (client + server)
         run: npm run build
 
+      - name: Install Chromium for the staff workspace checks
+        run: npx playwright install --with-deps chromium
+
+      - name: Exercise staff workflows in the built portal
+        run: |
+          npx vite preview --port 5000 --strictPort --host 0.0.0.0 > /tmp/new-dawn-preview.log 2>&1 &
+          preview=$!
+          trap 'kill "$preview" || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null http://localhost:5000/crm
+          npx playwright test '.*-ui\.spec\.ts$' --project=chromium
+
+
   outreach-desk:
     name: Outreach Desk integration
     runs-on: ubuntu-latest
@@ -121,10 +133,10 @@ jobs:
           node --import tsx --test tests/staff-mailboxes.integration.test.ts tests/staff-mailbox-imap.test.ts tests/reply-presence.test.ts
           tests/workspace-texts.integration.test.ts tests/workspace-calendar.test.ts
           tests/inbox-assistant.test.ts tests/inbox-assistant.integration.test.ts
-          tests/lead-collaboration.integration.test.ts tests/mail-tracked-send.test.ts
+          tests/lead-collaboration.integration.test.ts tests/sales-crm.test.ts tests/mail-tracked-send.test.ts
           tests/mail-archive-rules.test.ts tests/staff-mail-actions.test.ts tests/offline-send.integration.test.ts
           tests/shared-drafts.integration.test.ts tests/suggest-send-time.test.ts tests/mail-list.test.ts
-          tests/inbox-auto-drafts.integration.test.ts
+          tests/inbox-auto-drafts.integration.test.ts tests/shared-conversations.integration.test.ts tests/inbox-answer.test.ts tests/mail-mcp.test.ts tests/mail-mcp.integration.test.ts
       - name: Personal inbox splits and snippets
         env:
           MAIL_PREFERENCES_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test

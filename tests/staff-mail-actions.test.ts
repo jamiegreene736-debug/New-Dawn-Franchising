@@ -159,3 +159,66 @@ test("IMAP moves by current mailbox UID, honors UIDVALIDITY, and opens trashed m
   assert.equal((await listMail(account, { folder: "starred" })).messages.length, 0);
   assert.deepEqual(moves, [trash, "INBOX"]);
 });
+
+test("provider mailbox splits combine the chosen field with unread across Gmail, Graph and IMAP", async t=>{
+  const queries:URL[]=[];
+  t.mock.method(globalThis,"fetch",async(url:string)=>{
+    queries.push(new URL(url));
+    return Response.json(url.includes("googleapis.com") ? {messages:[]} : {value:[]});
+  });
+  const options={folder:"inbox",q:"Partner",field:"subject",unread:true} as const;
+  await listMail(google,options);await listMail(graph,options);
+  assert.equal(queries[0].searchParams.get("q"),'subject:"Partner" is:unread');
+  assert.equal(queries[1].searchParams.get("$search"),'"subject:Partner"');
+  await listMail(graph,{...options,q:""});
+  assert.equal(queries[2].searchParams.get("$filter"),"isRead eq false");
+  const proto=ImapFlow.prototype;
+  t.mock.method(proto,"connect",async()=>undefined);
+  t.mock.method(proto,"list",async()=>[{path:"INBOX",flags:new Set(),specialUse:"\\Inbox"}]);
+  t.mock.method(proto,"close",()=>{});
+  t.mock.method(proto,"mailboxOpen",async()=>({exists:1,uidValidity:1}));
+  let criteria:unknown;
+  t.mock.method(proto,"search",async(input:unknown)=>{criteria=input;return [];});
+  await listMail({...google,transport:"imap",imapPassword:"fake"},options);
+  assert.deepEqual(criteria,{subject:"Partner",seen:false});
+});
+
+test("introduction drafts exclude the sender's own mailbox, hidden recipients and addresses embedded in display names", async()=>{
+  const {introRecipients,messageLinks,quoteExcerpt}=await import("../client/src/pages/mailbox-shortcuts");
+  const message={from:'"Email misleading@example.test" <host@example.test>',
+    to:'Me <staff@example.test>, "Partner, Lee" <partner@example.test>',cc:"PARTNER@example.test",
+    bcc:"private@example.test"};
+  assert.deepEqual(introRecipients(message,email),["host@example.test","PARTNER@example.test"]);
+  assert.deepEqual(messageLinks("Read https://example.test/a. Then (https://example.test/b(x)). Ignore javascript:foo and https://u:p@example.test/."),[
+    "https://example.test/a","https://example.test/b(x)"]);
+  assert.equal(quoteExcerpt("One\nTwo"),"\n\n> One\n> Two");
+});
+
+test("formatted mail preserves semantic text and explicit links without remote content or executable markup",async()=>{
+  const {readFormattedMail}=await import("../server/staff-mailboxes/formatted-body");
+  const {bodyLinks}=await import("../shared/mail-formatted-body");
+  const html='<h2>Franchise details</h2><p style="background:url(https://pixel.example)" onclick="go()">Hello <strong>team</strong>.</p>'+
+    '<ul><li>One</li></ul><a href="https://safe.example/path">Open booking</a><a href="javascript:alert(1)">unsafe</a>'+
+    '<img src="https://pixel.example/open" srcset="https://pixel.example/open" alt="Logo"><iframe src="https://pixel.example"></iframe>'+
+    '<form action="https://secret.example"><input name="private"></form><script>secret payload</script><svg><image href="https://pixel.example"/></svg>';
+  const safe=readFormattedMail(html);
+  assert.match(safe.text,/Franchise details/);assert.match(safe.text,/Hello team/);
+  assert.deepEqual(bodyLinks(safe.nodes),["https://safe.example/path"]);
+  assert.match(JSON.stringify(safe.nodes),/"tag":"strong"/);
+  assert.doesNotMatch(JSON.stringify(safe.nodes),/pixel\.example|secret|javascript|onclick|srcset|iframe/);
+  assert.match(safe.text,/\[Logo\]/);
+});
+
+test("both Gmail and Outlook return formatted and plain reading views from full provider threads",async t=>{
+  const html='<p>See the <a href="https://example.test/menu">menu</a>.</p>';
+  t.mock.method(globalThis,"fetch",async(url:string,init:RequestInit)=>{
+    if(url.includes("googleapis.com"))return Response.json({messages:[{id:"m",threadId:"t",internalDate:"1",payload:{parts:[
+      {mimeType:"text/plain",body:{data:Buffer.from("Our plain alternative").toString("base64url")}},
+      {mimeType:"text/html",body:{data:Buffer.from(html).toString("base64url")}}]}}]});
+    assert.equal(new Headers(init.headers).get("Prefer"),'IdType="ImmutableId"');
+    return Response.json({value:[{id:"m",conversationId:"t",body:{contentType:"html",content:html}}]});
+  });
+  const [gmail]=await readMailThread(google,"t"),[outlook]=await readMailThread(graph,"t");
+  assert.ok(gmail.formattedBody?.length);assert.deepEqual(outlook.formattedBody,gmail.formattedBody);
+  assert.equal(gmail.body,"Our plain alternative");assert.match(outlook.body,/See the menu/);
+});

@@ -8,7 +8,9 @@ import {
   getStaffMailboxAccess,
   staffMailboxOwner,
 } from "./staff-mailboxes/access";
-import { autoDraftRoutes } from "./inbox-auto-drafts";
+import { customLabelRoutes, customLabels } from "./inbox-custom-labels";
+import { answerInbox, answerOptions } from "./inbox-answer-sources";
+import { autoDraftRoutes, draftSettings } from "./inbox-auto-drafts";
 import { listMail, readMailThread } from "./staff-mailboxes/provider";
 import {
   brief,
@@ -106,9 +108,10 @@ async function categorize(
   hits: AiHit[],
 ): Promise<AiGroupHit[]> {
   if (!hits.length) return [];
+  const custom = await customLabels(owner, scope);
   const fingerprint = (h: AiHit) =>
     createHash("sha256")
-      .update(JSON.stringify([h.date, h.subject, h.preview, h.name]))
+      .update(JSON.stringify([h.date, h.subject, h.preview, h.name, custom]))
       .digest("hex");
   const { rows } = await pool.query<{
     thread_id: string;
@@ -122,7 +125,7 @@ async function categorize(
   const changed = hits.filter(
     (hit) => cached.get(hit.id)?.fingerprint !== fingerprint(hit),
   );
-  const labels = await classify(changed);
+  const labels = await classify(changed, undefined, custom);
   if (labels.length) {
     await pool.query(
       `INSERT INTO staff_mail_ai_categories(owner_id,scope,thread_id,fingerprint,category)
@@ -160,13 +163,17 @@ async function settingOwner(req: Request, accountId?: string) {
   return owner;
 }
 
-export function inboxAssistantRouter() {
+export function inboxAssistantRouter(teamDirectory: ReadonlySet<string> = new Set()) {
   const router = Router();
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
   });
   router.use(autoDraftRoutes());
+  router.use(customLabelRoutes());
+  router.get("/sources", (req, res) => {
+    res.json({ publicWeb: !!process.env.BRAVE_SEARCH_API_KEY, team: teamDirectory.has(staffMailboxOwner(req)) });
+  });
   router.get("/preferences", async (req, res) => {
     const { accountId } = z
       .object({ accountId: z.uuid().optional() })
@@ -216,12 +223,12 @@ export function inboxAssistantRouter() {
     const data = z
       .object({
         target,
-        mode: z.enum(["rewrite", "follow-up", "compose"]),
+        mode: z.enum(["rewrite", "follow-up", "compose", "continue"]),
         draft: z.string().max(15000).default(""),
         instruction: z.string().max(1500).default(""),
       })
       .parse(req.body);
-    if (data.mode === "rewrite" && !data.draft.trim())
+    if (["rewrite","continue"].includes(data.mode) && !data.draft.trim())
       throw new MailError(400, "Write a draft before rewriting it.");
     const thread = await source(req, data.target);
     if (
@@ -235,27 +242,32 @@ export function inboxAssistantRouter() {
       );
     if (thread.blocked)
       throw new MailError(409, "This contact is marked do not contact.");
-    res.json(
-      await draftMail(data.mode, thread.messages, data.draft, data.instruction),
-    );
+    const style = "accountId" in data.target && data.target.accountId
+      ? (await draftSettings(staffMailboxOwner(req),data.target.accountId)).writingStyle : "";
+    res.json(await draftMail(data.mode,thread.messages,data.draft,data.instruction,undefined,style));
   });
   router.post("/search", async (req, res) => {
-    const { query, accountId, timezone } = z
+    const { query, accountId, timezone, answer } = z
       .object({
         query: z.string().trim().min(2).max(500),
         accountId: z.uuid().optional(),
         timezone: tz,
+        answer: answerOptions.optional(),
       })
       .parse(req.body);
     const access = accountId
       ? await getStaffMailboxAccess(staffMailboxOwner(req), accountId)
       : undefined;
     const criteria = await interpretSearch(query, timezone, !!access);
+    const respond = async (hits: AiHit[], more = false) => {
+      const owner = staffMailboxOwner(req);
+      res.json({ hits, criteria, more, ...(answer ? { answer: await answerInbox({
+        question: query, criteria, hits, access, adminId: req.session.adminId!,
+        options: answer, owner, canSearchTeam: teamDirectory.has(owner),
+      }) } : {}) });
+    };
     if (!access) {
-      res.json({
-        hits: await searchLeadMail(req.session.adminId!, criteria, timezone),
-        criteria,
-      });
+      await respond(await searchLeadMail(req.session.adminId!, criteria, timezone));
       return;
     }
     // Search message content at the provider. Its list response only contains a
@@ -305,11 +317,7 @@ export function inboxAssistantRouter() {
       cursor = result.next ?? undefined;
       if (!cursor || hits.length >= 40) break;
     }
-    res.json({
-      hits: uniqueThreads(hits).slice(0, 40).map(mailHit),
-      criteria,
-      more: !!cursor,
-    });
+    await respond(uniqueThreads(hits).slice(0, 40).map(mailHit), !!cursor || uniqueThreads(hits).length > 40);
   });
   router.post("/organize", async (req, res) => {
     const { accountId, automatic } = z
@@ -359,7 +367,7 @@ export function inboxAssistantRouter() {
         (issue) =>
           issue.path[0] === "target" ||
           [
-            "setting", "writingStyle", "sourceId", "threadId", "expectedVersion",
+            "answer", "labels", "setting", "writingStyle", "sourceId", "threadId", "expectedVersion",
             "enabled",
             "automatic",
             "mode",

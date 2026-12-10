@@ -18,13 +18,18 @@ async function mockPortal(page: Page, authenticated = true) {
   const roomId = "189b117e-34ed-442c-ad46-b91270ec7328";
   const team: TeamChatWorkspace = {
     me: operator.id, members: [operator, { id: "colleague", name: "Casey" }],
-    rooms: [{ id: roomId, kind: "channel", name: "general", description: "Team updates", unread: 0, lastMessageId: null }],
+    rooms: [{ id: roomId, kind: "channel", accessMode: "public", name: "general", description: "Team updates", unread: 0, lastMessageId: null }],
   };
   const messages: TeamChatMessage[] = [];
   let folder: InboxFolder = "inbox";
   await page.route("**/api/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    const threadMessage = path.match(/^\/api\/crm\/chat\/rooms\/([^/]+)\/messages\/(\d+)$/);
+    if (threadMessage && request.method() === "GET") {
+      const msg = messages.find(item => item.roomId === threadMessage[1] && item.id === Number(threadMessage[2]));
+      return msg ? route.fulfill({ json: msg }) : route.fulfill({ status: 404, json: { message: "Message not found" } });
+    }
     switch (path) {
       case "/api/auth/login":
         authenticated = true;
@@ -129,7 +134,10 @@ test("a team message and a threaded reply are scoped to the conversation", async
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText("Thursday meeting confirmed.", { exact: true })).toBeVisible();
   await expect(composer).toHaveValue("");
+  const rootRequest = page.waitForResponse(res => res.request().method() === "GET" && /\/chat\/rooms\/[^/]+\/messages\/1$/.test(res.url()));
   await page.getByRole("button", { name: "Reply in thread" }).click();
+  expect((await rootRequest).status()).toBe(200);
+  await expect(page.getByRole("complementary", { name: "Thread" }).getByText("Thursday meeting confirmed.", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Reply to thread" }).fill("I'll prepare the notes.");
   await page.getByRole("button", { name: "Send reply" }).click();
   await expect(page.getByText("I'll prepare the notes.", { exact: true })).toBeVisible();
@@ -178,7 +186,15 @@ test("AI search opens a real lead and generated replies remain editable drafts",
   });
   await page.route("**/api/crm/inbox-assistant/**", route => {
     const action = new URL(route.request().url()).pathname.split("/").pop();
-    if (action === "search") return route.fulfill({ json: { hits: [{id:contact.key,name:contact.name,subject:contact.subject,preview:contact.preview,date:contact.at}] } });
+    if (action === "sources") return route.fulfill({json:{team:true,publicWeb:false}});
+    if (action === "preferences") return route.fulfill({json:{autoLabels:false,autoReplies:false}});
+    if (action === "search") {
+      expect(route.request().postDataJSON()).toMatchObject({query:"Who asked for a call?",answer:{calendar:false,attachments:false,team:false,publicQuery:""}});
+      return route.fulfill({ json: {
+        hits:[{id:contact.key,name:contact.name,subject:contact.subject,preview:contact.preview,date:contact.at}],
+        answer:{claims:[{text:"Avery asked about a Thursday call.",sources:[{kind:"Mail",title:contact.subject,threadId:contact.key,quote:conversation.events[0].body}]}],notices:[]},
+      }});
+    }
     if (action === "brief") return route.fulfill({ json: {summary:"Avery wants to schedule a call.", category:"Scheduling",
       evidence:[{quote:"Thursday",subject:contact.subject,date:contact.at}],replies:["Would Thursday afternoon work?"]} });
     return route.fulfill({json:{text:"What time on Thursday suits you?"}});
@@ -186,9 +202,13 @@ test("AI search opens a real lead and generated replies remain editable drafts",
   await page.goto("/crm");
   await page.getByRole("button", {name:"AI search and organization"}).click();
   const search = page.getByRole("dialog", {name:"Ask your inbox"});
-  await search.getByRole("textbox", {name:"Find conversations"}).fill("Who asked for a call?");
-  await search.getByRole("button", {name:"Search mail"}).click();
-  await search.getByRole("button",{name:/Avery Ellis/}).click();
+  await search.getByRole("textbox", {name:"Ask a question about your inbox"}).fill("Who asked for a call?");
+  await search.getByRole("button", {name:"Ask inbox",exact:true}).click();
+  await expect(search.getByText("Avery asked about a Thursday call.")).toBeVisible();
+  await search.getByText("Sources (1)",{exact:true}).click();
+  await expect(search.getByText(conversation.events[0].body,{exact:true})).toBeVisible();
+  await search.getByRole("button",{name:"Mail · "+contact.subject,exact:true}).click();
+  await expect(page.getByText(conversation.events[0].body,{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"AI assistant",exact:true}).click();
   const helper = page.getByRole("dialog", {name:"Conversation assistant"});
   await expect(helper.getByText("Avery wants to schedule a call.")).toBeVisible();

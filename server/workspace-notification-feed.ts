@@ -1,3 +1,5 @@
+import { teamEventFanoutEnabled } from "./team-rollout";
+import { activityFrom, activityVisible, unreadMessage } from "./team-chat-activity";
 import { createHash } from "node:crypto";
 import { pool } from "./db";
 import { prepareInbox } from "./lead-inbox-store";
@@ -6,7 +8,7 @@ import { getStaffMailboxAccess } from "./staff-mailboxes/access";
 import { listMail, providerRequest } from "./staff-mailboxes/provider";
 import { TextProvider } from "./workspace-text-provider";
 
-export const alertKinds = ["mail", "text", "dm"] as const;
+export const alertKinds = ["mail", "text", "dm", "activity"] as const;
 export type AlertKind = (typeof alertKinds)[number];
 export type Signal = { kind: AlertKind; stamp: number; id: string };
 export type Snapshot = Record<string, Signal>;
@@ -35,22 +37,16 @@ export async function notificationSnapshot(
   kinds: AlertKind[],
 ): Promise<Snapshot> {
   const pending: Promise<Snapshot>[] = [];
-  if (kinds.includes("dm"))
-    pending.push(
-      recent("dm:" + ownerEmail, async (): Promise<Snapshot> => {
-        const { rows } = await pool.query(
-          `SELECT m.id,m.created_at FROM team_chat_messages m
-      JOIN team_chat_rooms r ON r.id=m.room_id
-      LEFT JOIN team_chat_reads seen ON seen.room_id=r.id AND seen.member_id=$1
-      WHERE r.kind='dm' AND $1 IN (r.member_a,r.member_b) AND m.author_id<>$1 AND m.id>coalesce(seen.message_id,0)
-      ORDER BY m.id DESC LIMIT 1`,
-          [ownerEmail],
-        );
-        return rows.length
-          ? { dm: stamp("dm", String(rows[0].id), rows[0].created_at) }
-          : {};
-      }),
-    );
+  if (teamEventFanoutEnabled() && (kinds.includes("dm") || kinds.includes("activity"))) {
+    // Query current room access and mute settings on each notification sweep.
+    pending.push(pool.query(`SELECT DISTINCT ON (category.kind) category.kind,m.id,m.created_at ${activityFrom}
+      CROSS JOIN LATERAL (SELECT CASE WHEN r.kind='dm' OR r.access_mode='group' THEN 'dm' ELSE 'activity' END AS kind) category
+      WHERE ${activityVisible} AND (${unreadMessage}) AND category.kind=ANY($2::text[])
+      ORDER BY category.kind,m.created_at DESC,m.id DESC`,
+      [ownerEmail,kinds]).then(({rows})=>Object.fromEntries(rows.map(row=>[
+        row.kind,stamp(row.kind,String(row.id),row.created_at),
+      ]))));
+  }
   if (kinds.includes("text"))
     pending.push(
       recent("text", async (): Promise<Snapshot> => {

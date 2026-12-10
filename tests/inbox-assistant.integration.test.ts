@@ -27,6 +27,7 @@ test(
       }
     });
     let classifications = 0;
+    let citedSources = "";
     const ai = express();
     ai.use(express.json());
     ai.post("/chat/completions", (req, res) => {
@@ -37,9 +38,12 @@ test(
         answer = {
           labels: input.items.map((_: unknown, index: number) => ({
             index,
-            category: "Scheduling",
+            category: input.customLabels?.[0]?.name ?? "Scheduling",
           })),
         };
+      } else if (input.question) {
+        citedSources = JSON.stringify(input.evidence);
+        answer = {claims:[{text:"Avery requested Thursday.",citations:[{index:0,quote:"unique Thursday"}]}]};
       } else if (input.query) answer = { terms: ["unique Thursday"] };
       else if (input.mode)
         answer = { text: "What time on Thursday works for you?" };
@@ -95,6 +99,18 @@ test(
       );
     }
     await pool.query(inboxAiSchema);
+    const { teamChatSchema } = await import("../server/team-chat-schema");
+    const { workspaceCalendarSchema } = await import("../server/workspace-calendar");
+    await pool.query(workspaceCalendarSchema);
+    for (const statement of teamChatSchema) await pool.query(statement);
+    const owner = "first@example.test", other = "other@example.test";
+    for(const [accessMode,channel,content] of [["private","private-test","private team fact"],["public","public-test","public team fact"]]){
+      const room = await pool.query("INSERT INTO team_chat_rooms(kind,name,access_mode) VALUES('channel',$1,$2) RETURNING id",[channel,accessMode]);
+      await pool.query("INSERT INTO team_chat_messages(room_id,author_id,body,client_id) VALUES($1,$2,$3,$4)",[room.rows[0].id,owner,"unique Thursday "+content,randomUUID()]);
+    }
+    for (const staff of [owner,other]) await pool.query("INSERT INTO staff_calendar_events(owner_id,id,title,starts_at,ends_at) VALUES($1,$2,$3,now()+interval '1 day',now()+interval '2 days')",
+      [staff,randomUUID(),"Calendar for "+staff]);
+
     for (const statement of staffMailboxSchema) await pool.query(statement);
     const { saveEvent } = await import("../server/lead-inbox-store");
     const { inboxAssistantRouter } =
@@ -128,7 +144,7 @@ test(
         Object.assign(req, { session: { adminId } });
         next();
       },
-      inboxAssistantRouter(),
+      inboxAssistantRouter(new Set([owner, other])),
     );
     const server = api.listen(0, "127.0.0.1");
     await new Promise<void>((r) => server.once("listening", r));
@@ -189,6 +205,13 @@ test(
       await request("search", { query: "What emails discuss Thursday?" })
     ).json();
     assert.equal(found.hits[0].id, target.leadKey);
+    const cited=await (await request("search",{query:"Which day?",answer:{team:true,calendar:true}})).json();
+    assert.equal(cited.answer.claims[0].sources[0].threadId,target.leadKey);
+    assert.match(citedSources,/public team fact/);
+    assert.doesNotMatch(citedSources,/private team fact/);
+    assert.match(citedSources,/Calendar for first/);
+    assert.doesNotMatch(citedSources,/Calendar for other/);
+
     const grouped = await (
       await request("organize", { automatic: true })
     ).json();
@@ -197,6 +220,11 @@ test(
     assert.equal(classifications, 1);
     await request("organize", {}, "other@example.test");
     assert.equal(classifications, 2);
+    const label = {name:"Appointments",description:"Conversations about meeting times"};
+    assert.equal((await request("custom-labels",{labels:[label]})).status,200);
+    assert.equal((await (await request("organize",{})).json()).hits[0].category,"Appointments");
+    assert.equal((await (await request("organize",{},other)).json()).hits[0].category,"Scheduling");
+    assert.equal((await request("custom-labels",{labels:[label,label]})).status,400);
     const privateMailbox = randomUUID();
     await pool.query(
       "INSERT INTO staff_mailboxes(id,owner_id,provider,email,tokens) VALUES($1,$2,'google',$2,'fixture')",

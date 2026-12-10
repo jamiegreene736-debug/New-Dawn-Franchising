@@ -236,3 +236,24 @@ test("queued sends survive offline expiry only for the verified owner and fail i
   lockPrivateMail();rotateStaffSession();rememberVerifiedStaff(user);
   assert.equal(offlineMail()!.sends?.length || 0,0);
 });
+
+test("offline recipient lists preserve roles, reject invalid lists, and require capacity for every file", () => {
+  Object.defineProperty(globalThis, "window", {value:new EventTarget(), configurable:true});
+  Object.defineProperty(globalThis, "sessionStorage", {value:new TestStorage(), configurable:true});
+  Object.defineProperty(globalThis, "localStorage", {value:new TestStorage(), configurable:true});
+  try {
+    const email="owner@example.test";
+    rememberVerifiedStaff(email);
+    rememberMailboxList(email,[{id:"a",email,provider:"google"}]);
+    const input={accountId:"a",accountEmail:email,to:"one@example.test, two@example.test",
+      cc:"copy@example.test",bcc:"blind@example.test",attachments:[{name:"a.txt",data:"YQ=="}],body:"Attachments",subject:"Files"};
+    assert.equal(queueOfflineSend(email,input),true);
+    assert.equal(offlineMail()?.sends?.[0].bcc,input.bcc);
+    assert.deepEqual(offlineMail()?.sends?.[0].attachments,input.attachments);
+    assert.equal(queueOfflineSend(email,{...input,cc:"invalid"}),false);
+    assert.equal(queueOfflineSend(email,{...input,attachments:[{name:"large",data:"A".repeat(700004)}]}),false);
+    rotateStaffSession();assert.equal(offlineMail(),null);
+  } finally {
+    for(const key of ["window","sessionStorage","localStorage"])Reflect.deleteProperty(globalThis,key);
+  }
+});

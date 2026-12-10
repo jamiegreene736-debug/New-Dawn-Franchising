@@ -1,4 +1,5 @@
-import { load } from "cheerio";
+import {composeHtml} from "../../shared/mail-compose-format";
+import {readFormattedMail} from "./formatted-body";
 import { automaticHeader } from "./automatic-headers";
 import { mailingListAction } from "../../shared/mail-list";
 import MailComposer from "nodemailer/lib/mail-composer";
@@ -29,7 +30,7 @@ export async function providerRequest(
   path: string,
   method = "GET",
   body?: unknown,
-  options?: { html?: boolean; ifMatch?: string },
+  options?: { html?: boolean; nativeBody?:boolean; ifMatch?: string },
 ): Promise<Json> {
   if (a.transport === "imap") throw new MailError(409, "This action requires an OAuth mailbox connection");
   const response = await fetch((a.provider === "google" ? gmail : graph) + path, {
@@ -42,7 +43,7 @@ export async function providerRequest(
       ...(a.provider === "microsoft"
         ? {
             Prefer:
-              'outlook.body-content-type="' + (options?.html ? "html" : "text") + '", IdType="ImmutableId"',
+              options?.nativeBody ? 'IdType="ImmutableId"' : 'outlook.body-content-type="' + (options?.html ? "html" : "text") + '", IdType="ImmutableId"',
           }
         : {}),
       ...(options?.ifMatch ? { "If-Match": options.ifMatch } : {}),
@@ -50,6 +51,7 @@ export async function providerRequest(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
+    if(response.status===412 && options?.ifMatch)throw new MailError(409,"This draft changed. Reopen it before saving.");
     if (response.status === 404) throw new MailError(404, "Message or folder no longer exists");
     if (response.status === 401 || response.status === 403)
       throw new MailError(409, "Reconnect the mailbox and grant the requested permissions");
@@ -67,6 +69,7 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
   const attachments: MailAttachment[] = [],
     plain: string[] = [],
     html: string[] = [];
+  const formatted:NonNullable<MailMessage["formattedBody"]>=[];
   const visit = (p: Json) => {
     if (p.filename && (p.body?.attachmentId || typeof p.body?.data === "string"))
       attachments.push({
@@ -78,10 +81,9 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
       const value = Buffer.from(p.body.data, "base64url").toString("utf8");
       if (p.mimeType === "text/plain") plain.push(value);
       else {
-        const $ = load(value);
-        $("style,script,head").remove();
-        $("br,p,div,tr").append("\n");
-        html.push($.text());
+        const part=readFormattedMail(value);
+        html.push(part.text);
+        if(formatted.length<1200)formatted.push(...part.nodes.slice(0,1200-formatted.length));
       }
     }
     (p.parts || []).forEach(visit);
@@ -91,6 +93,7 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
     id: m.id,
     threadId: m.threadId,
     draftId,
+    draftVersion: draftId || m.labelIds?.includes("DRAFT") ? m.id : undefined,
     subject: header(part, "subject"),
     mailingList: mailingListAction(header(part, "list-unsubscribe")),
     from: header(part, "from"),
@@ -99,6 +102,7 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
     bcc: header(part, "bcc"),
     replyTo: header(part, "reply-to"),
     date: new Date(Number(m.internalDate || 0)).toISOString(),
+    ...(formatted.length && {formattedBody:formatted}),
     body: plain.join("\n") || html.join("\n") || m.snippet || "",
     unread: (m.labelIds || []).includes("UNREAD"),
     starred: (m.labelIds || []).includes("STARRED"),
@@ -112,8 +116,9 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
   };
 }
 const graphFields =
-  "id,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,bodyPreview,hasAttachments,isRead,isDraft,flag,parentFolderId";
+  "id,changeKey,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,bodyPreview,hasAttachments,isRead,isDraft,flag,parentFolderId";
 function summarizeMicrosoft(m: Json, trashId?: string): MailMessage {
+  const formatted=m.body?.contentType?.toLowerCase()==="html" ? readFormattedMail(m.body.content || "") : null;
   const list = (people: Json[]) =>
     (people || [])
       .map((p) => p.emailAddress?.address)
@@ -123,6 +128,7 @@ function summarizeMicrosoft(m: Json, trashId?: string): MailMessage {
     id: m.id,
     threadId: m.conversationId || m.id,
     draftId: m.isDraft ? m.id : undefined,
+    draftVersion: m.isDraft ? m.changeKey : undefined,
     subject: m.subject || "",
     mailingList: mailingListAction(header({ headers: m.internetMessageHeaders }, "list-unsubscribe")),
     from: m.from?.emailAddress?.address || "",
@@ -131,7 +137,8 @@ function summarizeMicrosoft(m: Json, trashId?: string): MailMessage {
     bcc: list(m.bccRecipients),
     replyTo: list(m.replyTo),
     date: m.receivedDateTime || "",
-    body: m.body?.content ?? m.bodyPreview ?? "",
+    ...(formatted && {formattedBody:formatted.nodes}),
+    body: formatted?.text ?? m.body?.content ?? m.bodyPreview ?? "",
     unread: !m.isRead,
     starred: m.flag?.flagStatus === "flagged",
     trashed: Boolean(trashId && m.parentFolderId === trashId),
@@ -165,17 +172,18 @@ export async function listMail(
     q = "",
     cursor,
     nativeFolder,
-    imapCriteria,
+    imapCriteria, field="text", unread=false,
   }: {
     folder: MailFolder;
     q?: string;
     cursor?: string;
     nativeFolder?: string;
+    field?:import("../../shared/provider-splits").SplitField; unread?:boolean;
     imapCriteria?: { terms: string[]; since?: Date; before?: Date };
   },
 ) {
-  if (a.transport === "imap") return listImap(a, { folder, q, cursor, nativeFolder, imapCriteria });
-  const binding = cursorBinding(a, nativeFolder || folder, q);
+  if (a.transport === "imap") return listImap(a, { folder, q, cursor, nativeFolder, imapCriteria, field, unread });
+  const binding = cursorBinding(a, nativeFolder || folder, field==="text" && !unread ? q : JSON.stringify([field,unread,q]));
   let page = "";
   if (cursor) {
     try {
@@ -188,10 +196,12 @@ export async function listMail(
     next: string | undefined;
   if (a.provider === "google") {
     const drafts = folder === "drafts";
+    const normalizedQ=field==="text" || !q ? q : field+':"'+q.replace(/["\\]/g," ")+'"';
+    const gmailQ=[normalizedQ,unread?"is:unread":""].filter(Boolean).join(" ");
     const query = new URLSearchParams({
       maxResults: "16",
       ...(page ? { pageToken: page } : {}),
-      ...(q ? { q } : {}),
+      ...(gmailQ ? { q:gmailQ } : {}),
     });
     if (nativeFolder) query.set("labelIds", nativeFolder);
     else if (!drafts && folder !== "all") query.set("labelIds", folder.toUpperCase());
@@ -219,8 +229,8 @@ export async function listMail(
   } else {
     const query = new URLSearchParams({ $top: "25", $select: graphFields });
     const starred = !nativeFolder && folder === "starred";
-    if (q) query.set("$search", '"' + q.replace(/["\\]/g, " ") + '"');
-    else if (starred) query.set("$filter", "flag/flagStatus eq 'flagged'");
+    if (q) query.set("$search", '"' + (field==="text"?"":field+":") + q.replace(/["\\]/g, " ") + '"');
+    else if (starred || unread) query.set("$filter", [starred?"flag/flagStatus eq 'flagged'":"", unread?"isRead eq false":""].filter(Boolean).join(" and "));
     else query.set("$orderby", "receivedDateTime desc");
     const folderPath = nativeFolder
       ? "/mailFolders/" + enc(nativeFolder)
@@ -237,7 +247,7 @@ export async function listMail(
       const result = summarizeMicrosoft(m, trashId);
       if (!nativeFolder && folder === "trash") result.trashed = true;
       return result;
-    }).filter((m) => !starred || !m.trashed);
+    }).filter((m) => (!starred || !m.trashed) && (!unread || m.unread));
     next = data["@odata.nextLink"];
   }
   return { messages, next: next ? seal(next, binding) : null };
@@ -257,7 +267,7 @@ export async function readMailThread(a: MailAccess, threadId: string): Promise<M
   const all: Json[] = [];
   let path = "/messages?" + params;
   while (path) {
-    const data = await providerRequest(a, path);
+    const data = await providerRequest(a, path,"GET",undefined,{nativeBody:true});
     all.push(...data.value);
     path = data["@odata.nextLink"] ? graphPath(data["@odata.nextLink"]) : "";
   }
@@ -269,10 +279,13 @@ const recipients = (list: string[]) => list.map((address) => ({ emailAddress: { 
 type DraftFile = { filename: string; content: Buffer; contentType?: string; cid?: string };
 async function googleDraft(a: MailAccess, data: MailCompose) {
   let files: DraftFile[] = [];
+  let text=data.body,html=composeHtml(data.body,data.format);
   let threadId: string | undefined, inReplyTo: string | undefined, references: string | undefined;
   if (data.draftId) {
     const old = await providerRequest(a, "/drafts/" + enc(data.draftId) + "?format=raw");
-    const parsed = await simpleParser(Buffer.from(old.message.raw, "base64url"));
+    if(data.expectedVersion && data.expectedVersion!==old.message.id) throw new MailError(409,"This draft changed. Reopen it before saving.");
+    const parsed = await simpleParser(Buffer.from(old.message.raw, "base64url"),{skipImageLinks:true});
+    if(data.preserveBody){text=parsed.text || "";html=parsed.html || undefined;}
     files = parsed.attachments.map((x) => ({
       filename: x.filename || "attachment",
       content: x.content,
@@ -307,7 +320,7 @@ async function googleDraft(a: MailAccess, data: MailCompose) {
     cc: data.cc,
     bcc: data.bcc,
     subject: data.subject,
-    text: data.body,
+    text, html,
     inReplyTo,
     references,
     attachments: files,
@@ -327,15 +340,22 @@ async function googleDraft(a: MailAccess, data: MailCompose) {
 export async function saveMailDraft(a: MailAccess, data: MailCompose) {
   if (a.transport === "imap") return saveImapDraft(a, data);
   if (a.provider === "google") return (await googleDraft(a, data)).id as string;
-  let draftId = data.draftId;
+  let draftId = data.draftId,etag:string|undefined;
+  if(draftId && data.expectedVersion){
+    const current=await providerRequest(a,"/messages/"+enc(draftId)+"?$select=isDraft,changeKey");
+    if(!current.isDraft || current.changeKey!==data.expectedVersion || !current["@odata.etag"])
+      throw new MailError(409,"This draft changed. Reopen it before saving.");
+    etag=current["@odata.etag"];
+  }
   if (!draftId && data.replyId)
     draftId = (await providerRequest(a, "/messages/" + enc(data.replyId) + "/createReply", "POST", {})).id;
   if (!draftId && data.forwardId)
     draftId = (await providerRequest(a, "/messages/" + enc(data.forwardId) + "/createForward", "POST", {}))
       .id;
+  const html=composeHtml(data.body,data.format);
   const payload = {
     subject: data.subject,
-    body: { contentType: "Text", content: data.body },
+    ...(!(data.draftId && data.preserveBody) && {body:html ? {contentType:"HTML",content:html} : { contentType: "Text", content: data.body }}),
     toRecipients: recipients(data.to),
     ccRecipients: recipients(data.cc),
     bccRecipients: recipients(data.bcc),
@@ -345,7 +365,7 @@ export async function saveMailDraft(a: MailAccess, data: MailCompose) {
       a,
       draftId ? "/messages/" + enc(draftId) : "/messages",
       draftId ? "PATCH" : "POST",
-      payload,
+      payload, etag?{ifMatch:etag}:undefined,
     )
   ).id as string;
 }
@@ -433,7 +453,7 @@ export async function attachToMailDraft(a: MailAccess, draftId: string, filename
     return;
   }
   const draft = await providerRequest(a, "/drafts/" + enc(draftId) + "?format=raw");
-  const original = await simpleParser(Buffer.from(draft.message.raw, "base64url"));
+  const original = await simpleParser(Buffer.from(draft.message.raw, "base64url"),{skipImageLinks:true});
   const attachments = original.attachments.map((f) => ({
     filename: f.filename || "attachment",
     content: f.content,

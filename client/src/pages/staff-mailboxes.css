@@ -423,3 +423,11 @@
   margin: 0 0 12px;
   font-size: 13px;
 }
+
+.sm-formatted-body { overflow-wrap: anywhere; overflow-x: auto; line-height: 1.5; margin-block: .75rem; }
+.sm-formatted-body :is(ol, ul) { padding-inline-start: 1.5rem; }
+.sm-formatted-body ul { list-style: disc; }
+.sm-formatted-body ol { list-style: decimal; }
+.sm-formatted-body td, .sm-formatted-body th { border: 1px solid currentColor; padding: .25rem .5rem; }
+.sm-formatted-body blockquote { border-inline-start: 2px solid currentColor; padding-inline-start: .75rem; }
+.sm-formatted-body a { text-decoration: underline; }

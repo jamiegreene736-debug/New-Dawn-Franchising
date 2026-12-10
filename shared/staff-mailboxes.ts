@@ -15,6 +15,8 @@ export interface MailAttachment {
   size: number;
 }
 export interface MailMessage {
+  draftVersion?:string;
+  formattedBody?:import("./mail-formatted-body").MailTextNode[];
   mailingList?: import("./mail-list").MailingListAction;
   id: string;
   threadId: string;
@@ -38,6 +40,9 @@ export interface MailMessage {
   references?: string;
 }
 export interface MailCompose {
+  expectedVersion?:string;
+  preserveBody?:boolean;
+  format?:import("./mail-compose-format").FormatSpan[];
   to: string[];
   cc: string[];
   bcc: string[];

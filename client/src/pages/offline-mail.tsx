@@ -14,6 +14,7 @@ import {
   type RecentThread,
 } from "@/lib/offline-mail";
 import { OfflineCompose, OfflineSendQueue } from "./offline-send";
+import {readOfflineThreads,readOfflineFile} from "@/lib/offline-vault";
 import "./offline-mail.css";
 
 export default function OfflineMail() {
@@ -31,9 +32,22 @@ export default function OfflineMail() {
       ""
     );
   });
+  const [archive,setArchive]=useState<{epoch:string;threads:RecentThread[]}|null>(null);
+  useEffect(()=>{
+    let active=true;
+    if(cache) void readOfflineThreads(cache.email).then(threads=>{
+      if(active && offlineMail()?.epoch===cache.epoch)setArchive({epoch:cache.epoch,threads});
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[cache?.epoch, cache?.email]);
+  const threads=new Map<string,RecentThread>();
+  for(const item of cache?.threads ?? [])threads.set(item.key,item);
+  if(cache && archive?.epoch===cache.epoch)for(const item of archive.threads)
+    if(!threads.has(item.key) || !item.preview)threads.set(item.key,item);
+  const recent=Array.from(threads.values());
   const [connection, setConnection] = useState("");
   const thread =
-    cache?.threads.find((item) => item.key === selected) ?? cache?.threads[0];
+    recent.find((item) => item.key === selected) ?? recent[0];
   useEffect(() => {
     const check = () => setCache(offlineMail());
     const timer = window.setInterval(check, 60000);
@@ -105,10 +119,10 @@ export default function OfflineMail() {
           </div>
           <OfflineSendQueue email={cache.email} />
           <OfflineCompose email={cache.email} />
-          {cache.threads.length ? (
+          {recent.length ? (
             <div className="of-panes">
               <nav aria-label="Recent conversations">
-                {cache.threads.map((item) => (
+                {recent.map((item) => (
                   <button
                     key={item.key}
                     aria-current={thread?.key === item.key ? "page" : undefined}
@@ -154,8 +168,8 @@ function OfflineThread({
   const [notice, setNotice] = useState("");
   const [snooze, setSnooze] = useState("");
   const [schedule,setSchedule] = useState("");
-  const editor = storedMailboxEditor<{draftId?: string; cc?: string; bcc?: string; forwardId?: string; to?: string; replyId?: string}>(email,thread.key);
-  const needsOnline = !!(thread.mailbox?.hasDraft || editor?.draftId || editor?.forwardId || editor?.cc || editor?.bcc ||
+  const editor = storedMailboxEditor<{format?:unknown[];draftId?: string; cc?: string; bcc?: string; forwardId?: string; to?: string; replyId?: string}>(email,thread.key);
+  const needsOnline = !!(editor?.format?.length || thread.mailbox?.hasDraft || editor?.draftId || editor?.forwardId || editor?.cc || editor?.bcc ||
     (editor?.to && editor.to.toLowerCase() !== thread.email.toLowerCase()) ||
     (editor?.replyId && editor.replyId !== thread.replyId));
   function queueReply() {
@@ -198,7 +212,8 @@ function OfflineThread({
     <article>
       <h2>{thread.subject || thread.name}</h2>
       <p>{thread.mailbox?.accountEmail || thread.email}</p>
-      {thread.latestInboundId && (
+      {thread.preview && <p>Cached mailbox preview. Open the full conversation when connected.</p>}
+      {!thread.preview && thread.latestInboundId && (
         <div className="of-triage">
           <button
             onClick={() =>
@@ -228,13 +243,15 @@ function OfflineThread({
           <strong>{event.author || "New Dawn"}</strong>{" "}
           <time>{new Date(event.at).toLocaleString()}</time>
           <p>{event.body}</p>
+          {event.files?.map(f=><CachedAttachment key={f.key} email={email} file={f}/>)}
         </section>
       ))}
-      {!thread.blocked && thread.email && (
+      {!thread.preview && !thread.blocked && thread.email && (
         <label className="of-draft">
           Email draft
           <textarea
             value={body}
+            readOnly={!!editor?.format?.length}
             rows={5}
             maxLength={50000}
             onChange={(e) => {
@@ -249,8 +266,8 @@ function OfflineThread({
           />
         </label>
       )}
-      {thread.mailbox && !thread.blocked && thread.email && (
-        needsOnline ? <p>Review this existing draft in your online mailbox before sending.</p> :
+      {!thread.preview && thread.mailbox && !thread.blocked && thread.email && (
+        needsOnline ? <p>{editor?.format?.length ? "Formatting is saved in this tab. Reconnect to edit or send this formatted draft." : "Review this existing draft in your online mailbox before sending."}</p> :
         <div className="of-triage">
           <span>Reply to {thread.email}</span>
           <label>Send later<input type="datetime-local" value={schedule} onChange={e => setSchedule(e.target.value)} /></label>
@@ -260,4 +277,16 @@ function OfflineThread({
       <p role="status">{notice}</p>
     </article>
   );
+}
+
+function CachedAttachment({email,file}:{email:string;file:{key:string;name:string}}) {
+  const [url,setUrl]=useState("");
+  useEffect(()=>{
+    let active=true,objectUrl="";
+    void readOfflineFile(email,file.key).then(blob=>{
+      if(active && blob && offlineMail()?.email===email){objectUrl=URL.createObjectURL(blob);setUrl(objectUrl);}
+    }).catch(()=>{});
+    return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[email,file.key]);
+  return url ? <a href={url} download={file.name}>{file.name}</a> : <small>{file.name} · available online</small>;
 }

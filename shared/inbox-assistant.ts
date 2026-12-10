@@ -10,7 +10,7 @@ export type AiTarget =
   | { compose: true; accountId?: string }
   | { leadKey: string }
   | { accountId: string; threadId: string };
-export type AiDraftMode = "compose" | "rewrite" | "follow-up";
+export type AiDraftMode = "compose" | "rewrite" | "follow-up" | "continue";
 export interface AiEvidence {
   subject: string;
   date: string;
@@ -30,7 +30,7 @@ export interface AiHit {
   date: string;
 }
 export interface AiGroupHit extends AiHit {
-  category: AiCategory;
+  category: string;
 }
 
 export interface AiPreferences {
@@ -41,7 +41,24 @@ export interface AiPreferences {
 export interface AutoDraftSettings {
   enabled: boolean;
   writingStyle: string;
+  proactive?: boolean;
 }
 export type AutoDraftResult =
   | { state: "ready"; sourceId: string; version: string; text: string }
   | { state: "pending" | "none" };
+
+export interface AnswerSource {
+  kind: "Mail" | "Attachment" | "Calendar" | "Team channel" | "Public web";
+  title: string;
+  threadId?: string;
+  url?: string;
+}
+export interface AnswerClaim {
+  text: string;
+  sources: (AnswerSource & { quote: string })[];
+}
+export interface InboxAnswer {
+  claims: AnswerClaim[];
+  notices: string[];
+}
+export interface CustomAiLabel { name: string; description: string }

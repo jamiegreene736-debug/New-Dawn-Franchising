@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
-type Kind = "mail" | "text" | "dm";
+type Kind = "mail" | "text" | "dm" | "activity";
 type Grant = { id: string; push: boolean; kinds: Kind[] };
 type Install = Event & {
   prompt: () => Promise<void>;
@@ -12,6 +12,7 @@ const labels: Record<Kind, string> = {
   mail: "New mail",
   text: "New text message",
   dm: "New direct message",
+  activity: "New team activity",
 };
 const base = "/api/crm/browser-notifications";
 const savedKey = (user: string) => "nd:browser-alerts:" + user.toLowerCase();
@@ -112,7 +113,7 @@ export function WorkspaceNotificationListener({ userId }: { userId: string }) {
             path:
               kinds.length !== 1
                 ? "/crm"
-                : { mail: "/crm", text: "/crm/texts", dm: "/crm/team" }[
+                : { mail: "/crm", text: "/crm/texts", dm: "/crm/team", activity: "/crm/team?work=activity" }[
                     kinds[0]
                   ],
           },
@@ -284,7 +285,7 @@ export default function NotificationPreferences() {
         disabled={busy}
         style={{ display: "flex", gap: 14, flexWrap: "wrap", margin: "12px 0" }}
       >
-        {(["mail", "text", "dm"] as const).map((k) => (
+        {(["mail", "text", "dm", "activity"] as const).map((k) => (
           <label
             key={k}
             style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
@@ -298,7 +299,7 @@ export default function NotificationPreferences() {
                 )
               }
             />
-            {{ mail: "Mail", text: "Texts", dm: "Direct messages" }[k]}
+            {{ mail: "Mail", text: "Texts", dm: "Direct messages", activity: "Team mentions and followed threads" }[k]}
           </label>
         ))}
       </fieldset>

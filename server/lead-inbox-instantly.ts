@@ -9,7 +9,11 @@ import { prepareInbox, saveEvent } from "./lead-inbox-store";
 import { htmlToPlainText } from "./unsubscribe-service";
 import type { InboxEvent } from "../shared/lead-inbox";
 
+import { intakeInterest } from "./lead-intake-interest";
+
 type Email = {
+  i_status?: number | null;
+  is_auto_reply?: number | null;
   id: string;
   lead?: string;
   from_address_email?: string;
@@ -163,7 +167,9 @@ export function fromInstantly(
     !Number.isFinite(Date.parse(m.timestamp_email))
   )
     return null;
+  const body = m.body?.text || htmlToPlainText(m.body?.html || "") || m.content_preview || "";
   return {
+    intakeInterest: !outgoing && intakeInterest(body, m.subject || "", m.i_status, m.is_auto_reply === 1),
     id: "inst:" + m.id,
     to: emailList(m.to_address_email_list), cc: emailList(m.cc_address_email_list), replyTo: emailList(m.reply_to),
     source: m.campaign_id ? "Cold email" : "Email",
@@ -172,11 +178,7 @@ export function fromInstantly(
     phone: "",
     at: m.timestamp_email,
     subject: m.subject || "(No subject)",
-    body:
-      m.body?.text ||
-      htmlToPlainText(m.body?.html || "") ||
-      m.content_preview ||
-      "",
+    body,
     outgoing,
     sender: m.eaccount,
     thread: m.thread_id || "",

@@ -175,30 +175,30 @@ const MOBILE_NAV: DesktopNavEntry[] = [
 // pointer toggles on click, and the menu closes on Escape, on focus leaving it and on
 // navigation. Hover is limited to real mice so a tap does not open-then-toggle shut.
 function useNavMenu(loc: string) {
-  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<"closed" | "hover" | "clicked">("closed");
   const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  useEffect(() => { setOpen(false); }, [loc]);
+  useEffect(() => { setState("closed"); }, [loc]);
   useEffect(() => () => clearTimeout(timeout.current), []);
 
   return {
-    open,
-    toggle: () => setOpen((v) => !v),
+    open: state !== "closed",
+    toggle: () => setState((current) => current === "clicked" ? "closed" : "clicked"),
     containerProps: {
       onPointerEnter: (e: React.PointerEvent) => {
         if (e.pointerType !== "mouse") return;
         clearTimeout(timeout.current);
-        setOpen(true);
+        setState((current) => current === "closed" ? "hover" : current);
       },
       onPointerLeave: (e: React.PointerEvent) => {
         if (e.pointerType !== "mouse") return;
-        timeout.current = setTimeout(() => setOpen(false), 150);
+        timeout.current = setTimeout(() => setState("closed"), 150);
       },
       onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === "Escape") setOpen(false);
+        if (e.key === "Escape") setState("closed");
       },
       onBlur: (e: React.FocusEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setState("closed");
       },
     },
   };
@@ -439,7 +439,7 @@ function AIChatWidget() {
   const [loading, setLoading] = useState(false);
   const [showLeaveMsg, setShowLeaveMsg] = useState(false);
   const [leaveForm, setLeaveForm] = useState({ name: "", email: "", phone: "", message: "" });
-  const [leaveSent, setLeaveSent] = useState(false);
+  const [leaveStatus, setLeaveStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -474,7 +474,9 @@ function AIChatWidget() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: newMsgs.map((m) => ({ role: m.role, content: m.content })) }),
       });
+      if (!res.ok) throw new Error("Chat request failed");
       const data = await res.json();
+      if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("Missing chat reply");
       setMessages((prev) => [...prev, { role: "assistant", content: data.reply, ts: Date.now() }]);
     } catch {
       setMessages((prev) => [
@@ -487,8 +489,10 @@ function AIChatWidget() {
   }
 
   async function submitLeaveMsg() {
+    if (leaveStatus === "sending") return;
+    setLeaveStatus("sending");
     try {
-      await fetch("/api/leads", {
+      const response = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -498,9 +502,10 @@ function AIChatWidget() {
           message: `[Chat Widget] ${leaveForm.message.trim()}`,
         }),
       });
-      setLeaveSent(true);
+      if (!response.ok) throw new Error("Message submission failed");
+      setLeaveStatus("sent");
     } catch {
-      setLeaveSent(true);
+      setLeaveStatus("error");
     }
   }
 
@@ -610,7 +615,8 @@ function AIChatWidget() {
             </a>
             <button
               type="button"
-              onClick={() => { setShowLeaveMsg((v) => !v); setLeaveSent(false); }}
+              disabled={leaveStatus === "sending"}
+              onClick={() => { setShowLeaveMsg((v) => !v); setLeaveStatus("idle"); }}
               className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-foreground/20 text-[12px] font-medium text-foreground transition-colors hover:border-foreground"
             >
               <Mail className="size-3.5" />
@@ -618,8 +624,8 @@ function AIChatWidget() {
             </button>
           </div>
 
-          {showLeaveMsg && !leaveSent && (
-            <div className="space-y-1.5">
+          {showLeaveMsg && leaveStatus !== "sent" && (
+            <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); void submitLeaveMsg(); }}>
               <input
                 value={leaveForm.name}
                 onChange={(e) => setLeaveForm((f) => ({ ...f, name: e.target.value }))}
@@ -648,17 +654,17 @@ function AIChatWidget() {
                 className={`${chatField} resize-none rounded-[14px]`}
               />
               <button
-                type="button"
-                onClick={submitLeaveMsg}
-                disabled={!leaveForm.name || !leaveForm.email || !leaveForm.message}
+                type="submit"
+                disabled={leaveStatus === "sending" || !leaveForm.name.trim() || !leaveForm.email.trim() || !leaveForm.message.trim()}
                 className="h-9 w-full rounded-full bg-primary text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {t.sendMessage}
               </button>
-            </div>
+              {leaveStatus === "error" && <p role="alert">{t.leaveError}</p>}
+            </form>
           )}
 
-          {showLeaveMsg && leaveSent && (
+          {showLeaveMsg && leaveStatus === "sent" && (
             <p className="py-1 text-center text-[13px] font-medium text-foreground">{t.thanks}</p>
           )}
         </div>

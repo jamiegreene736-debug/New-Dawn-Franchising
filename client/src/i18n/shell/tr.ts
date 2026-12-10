@@ -110,6 +110,7 @@ const tr: ShellCopy = {
     emailPlaceholder: "E-posta adresi *",
     phonePlaceholder: "Telefon numarası (isteğe bağlı)",
     briefMessagePlaceholder: "Kısa mesaj… *",
+    leaveError: "Mesajınız gönderilemedi. Lütfen tekrar deneyin.",
     sendMessage: "Mesajı gönder",
     thanks: "Teşekkürler! Dylan kısa süre içinde sizi geri arayacak. 😊",
     chatWithUs: "Bizimle sohbet edin",

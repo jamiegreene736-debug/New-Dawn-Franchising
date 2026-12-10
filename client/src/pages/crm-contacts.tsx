@@ -1,3 +1,4 @@
+import { useSearch } from "wouter";
 import { CrmLayout } from "@/components/crm-layout";
 import { ContactsManager } from "@/components/contacts-manager";
 
@@ -5,10 +6,11 @@ import { ContactsManager } from "@/components/contacts-manager";
 // it can be reused as the "Contacts" tab inside the Marketing Academy CRM shell
 // (client/src/pages/crm.tsx) without dragging the sidebar layout along.
 export default function CrmContactsPage() {
+  const search = useSearch();
   return (
     <CrmLayout>
       <div className="p-6">
-        <ContactsManager />
+        <ContactsManager key={search} initialQuery={search} />
       </div>
     </CrmLayout>
   );

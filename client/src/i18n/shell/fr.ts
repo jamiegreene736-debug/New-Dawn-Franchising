@@ -110,6 +110,7 @@ const fr: ShellCopy = {
     emailPlaceholder: "Adresse e-mail *",
     phonePlaceholder: "Téléphone (facultatif)",
     briefMessagePlaceholder: "Message court… *",
+    leaveError: "Votre message n’a pas pu être envoyé. Veuillez réessayer.",
     sendMessage: "Envoyer le message",
     thanks: "Merci ! Dylan vous rappellera très bientôt. 😊",
     chatWithUs: "Discutez avec nous",

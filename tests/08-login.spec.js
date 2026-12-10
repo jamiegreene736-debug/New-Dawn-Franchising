@@ -50,6 +50,8 @@ test.describe("Login Page", () => {
     // Switching portal clears the error; brokers and staff sign in through the shared endpoint.
     await choosePortal(page, "broker");
     await expect(page.getByTestId("text-login-error")).toHaveCount(0);
+    await expect(page.getByTestId("input-login-password")).toHaveValue("");
+    await page.getByTestId("input-login-password").fill("wrongpass");
     const accountCheck = page.waitForResponse((res) => res.url().endsWith("/api/auth/login"));
     await page.locator('[data-testid="button-login"]').click();
     expect((await accountCheck).status()).toBe(401);
@@ -57,8 +59,8 @@ test.describe("Login Page", () => {
   });
 
   test("valid credentials redirect away from /login", async ({ page }) => {
-    const email = process.env.ADMIN_EMAIL || "dylan@newdawnfranchising.com";
-    const password = process.env.ADMIN_PASSWORD || "NewHorizons@12";
+    const email = process.env.ADMIN_EMAIL;
+    const password = process.env.ADMIN_PASSWORD;
     await choosePortal(page, "staff");
     await page.locator('[data-testid="input-login-email"]').fill(email);
     await page.locator('[data-testid="input-login-password"]').fill(password);

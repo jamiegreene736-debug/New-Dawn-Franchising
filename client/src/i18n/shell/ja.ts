@@ -109,6 +109,7 @@ const ja: ShellCopy = {
     emailPlaceholder: "メールアドレス *",
     phonePlaceholder: "電話番号（任意）",
     briefMessagePlaceholder: "簡単なメッセージ… *",
+    leaveError: "メッセージを送信できませんでした。もう一度お試しください。",
     sendMessage: "メッセージを送信",
     thanks: "ありがとうございます！Dylanより折り返しご連絡いたします。😊",
     chatWithUs: "チャットで相談",

@@ -35,7 +35,7 @@ test.describe("AI Chat Widget", () => {
     await page.locator('[data-testid="button-whatsapp-chat"]').click();
     await page.locator("text=Leave a Message").click();
     await expect(page.locator('input[placeholder="Your name *"]')).toBeVisible();
-    await expect(page.locator('input[placeholder="Phone number"]')).toBeVisible();
+    await expect(page.locator('input[placeholder="Phone number (optional)"]')).toBeVisible();
     await expect(page.locator('textarea[placeholder="Brief message… *"]')).toBeVisible();
   });
 
@@ -43,7 +43,7 @@ test.describe("AI Chat Widget", () => {
     await page.locator('[data-testid="button-whatsapp-chat"]').click();
     await page.locator("text=Leave a Message").click();
 
-    // Use click + type to properly fire React onChange events
+    await page.getByPlaceholder("Email address *").fill("widget-test@example.test");
     await page.locator('input[placeholder="Your name *"]').click();
     await page.locator('input[placeholder="Your name *"]').type("Playwright Widget Test");
     await page.locator('textarea[placeholder="Brief message… *"]').click();
@@ -54,7 +54,13 @@ test.describe("AI Chat Widget", () => {
     // Wait for button to become enabled before clicking
     const sendBtn = page.locator("button").filter({ hasText: "Send Message" });
     await expect(sendBtn).toBeEnabled({ timeout: 5000 });
+    await page.route("**/api/leads", route => route.fulfill({ status: 503 }), { times: 1 });
     await sendBtn.click();
+    await expect(page.getByRole("alert")).toContainText("Your message could not be sent");
+    await expect(page.getByPlaceholder("Email address *")).toHaveValue("widget-test@example.test");
+    const submitted = page.waitForResponse(res => res.url().endsWith("/api/leads") && res.request().method() === "POST");
+    await sendBtn.click();
+    expect((await submitted).status()).toBe(201);
     await expect(page.locator("text=Dylan will call you back shortly")).toBeVisible({ timeout: 12000 });
   });
 });

@@ -144,7 +144,7 @@ test(
     page.once("dialog", (d) => d.accept());
     await page.keyboard.press("#");
     await first.waitFor({ state: "hidden" });
-    assert.ok(!new URL(page.url()).searchParams.has("thread"));
+    await page.waitForURL(url => !url.searchParams.has("thread"));
     await folder("Trash");
     await openFirst();
     await page.keyboard.press("Control+k");
@@ -152,11 +152,13 @@ test(
     await palette.getByRole("combobox").fill("Restore message to Inbox");
     page.once("dialog", (d) => d.accept());
     await page.keyboard.press("Enter");
+    await page.waitForURL(url => !url.searchParams.has("thread"));
     await first.waitFor({ state: "hidden" });
 
     await folder("Starred");
     await openFirst();
     await reader.getByRole("button", { name: "Unstar message" }).click();
+    await page.waitForURL(url => !url.searchParams.has("thread"));
     await first.waitFor({ state: "hidden" });
     await folder("Inbox");
     await first.waitFor();
@@ -179,7 +181,7 @@ test(
     await aiSettings.getByRole("checkbox",{name:"Prepare a draft when I open mail that needs a reply"}).check();
     await aiSettings.getByLabel("My writing style (optional)").fill("Keep it short.");
     await aiSettings.getByRole("button",{name:"Save draft preferences"}).click();
-    await page.waitForFunction(()=>document.querySelector(".ia-draft-prefs button")?.matches(":disabled"));
+    await aiSettings.getByRole("button", { name: "Save draft preferences", disabled: true }).waitFor();
     await page.keyboard.press("Escape");
     await openFirst();
     const suggestion=reader.getByRole("region",{name:"Personalized reply draft"});

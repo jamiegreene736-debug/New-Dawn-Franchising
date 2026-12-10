@@ -77,12 +77,13 @@ test.describe("Navigation", () => {
 
   test("homepage and broker page share the same footer", async ({ page }) => {
     const hrefs = () =>
-      page.getByTestId("footer-site").locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+      page.getByTestId("footer-site").locator('a:not([hreflang])').evaluateAll((links) => links.map((a) => a.getAttribute("href")));
     const home = await hrefs();
     await expect(page.getByTestId("text-footer-page-note")).toContainText("New York imagery");
     await page.goto("/partners", { waitUntil: "domcontentloaded" });
     await expect(page.getByTestId("page-partners")).toBeVisible();
     expect(await hrefs()).toEqual(home);
+    await expect(page.getByTestId("link-footer-lang-es")).toHaveAttribute("href", "/es/partners");
     await expect(page.getByTestId("text-footer-page-note")).toHaveCount(0);
   });
 

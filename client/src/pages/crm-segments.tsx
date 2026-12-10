@@ -68,6 +68,7 @@ export default function CrmSegmentsPage() {
     if (Array.isArray(filters.status) && filters.status.length) p.set("status", filters.status.join(","));
     if (Array.isArray(filters.country) && filters.country.length) p.set("country", filters.country.join(","));
     if (Array.isArray(filters.personaType) && filters.personaType.length) p.set("personaType", filters.personaType.join(","));
+    if (Array.isArray(filters.source) && filters.source.length) p.set("source", filters.source.join(","));
     if (typeof filters.minScore === "number") p.set("minScore", String(filters.minScore));
     if (typeof filters.maxScore === "number") p.set("maxScore", String(filters.maxScore));
     return `/crm/contacts?${p.toString()}`;

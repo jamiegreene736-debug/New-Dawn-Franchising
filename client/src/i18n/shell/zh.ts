@@ -108,6 +108,7 @@ const zh: ShellCopy = {
     emailPlaceholder: "电子邮箱 *",
     phonePlaceholder: "电话号码（选填）",
     briefMessagePlaceholder: "简短留言… *",
+    leaveError: "消息未能发送，请重试。",
     sendMessage: "发送留言",
     thanks: "谢谢！Dylan 会尽快给您回电。😊",
     chatWithUs: "在线咨询",

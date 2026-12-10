@@ -123,6 +123,7 @@ const en = {
     emailPlaceholder: "Email address *",
     phonePlaceholder: "Phone number (optional)",
     briefMessagePlaceholder: "Brief message… *",
+    leaveError: "Your message could not be sent. Please try again.",
     sendMessage: "Send Message",
     thanks: "Thanks! Dylan will call you back shortly. 😊",
     chatWithUs: "Chat with us",

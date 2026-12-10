@@ -453,6 +453,13 @@ try {
     manualCard.notes.map((n: any) => n.body),
     [intake.note],
   );
+  await add("contacts",{ id:"historical-broker",email:"newbroker@example.net",first_name:"New",last_name:"Broker" });
+  await add("contact_activities",{ id:"historical-reply",contact_id:"historical-broker",activity_type:"email_received",
+    created_at:"2030-01-01T12:00:00Z",metadata:{inboxSource:"Cold email",subject:"Re: franchise outreach",replyText:"Thanks for reaching out."} });
+  const attributed = await readLead(manual.data.key);
+  assert.equal(attributed?.lead.source,"Cold email");
+  assert.equal(attributed?.events.find(e=>e.id==="activity:historical-reply")?.source,"Cold email");
+  assert.equal((await listLeads("newbroker@example.net","Cold email")).leads[0]?.key,manual.data.key);
   const tel = await invoke("POST", "/lead", {
     ...intake,
     requestId: randomUUID(),

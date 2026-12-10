@@ -133,7 +133,9 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
         // The official desktop day image is 2546x1320 at 2x. Its icon rail is ~38 CSS px
         // and ordinary list rows ~36 px. Allow normal platform/font differences.
         const rail = await bounds(page.locator(".ndw-mail-rail"));
-        expect.soft(Math.abs(rail.width - 38)).toBeLessThanOrEqual(8);
+        expect.soft(Math.abs(rail.width - 38)).toBeLessThanOrEqual(2);
+        const railViews = await bounds(page.locator(".ndw-rail-views"));
+        expect.soft(Math.abs(railViews.y - 76)).toBeLessThanOrEqual(4);
         expect.soft(Math.abs(initial.height - 36)).toBeLessThanOrEqual(6);
       }
       await capture(page,info,device,"inbox");

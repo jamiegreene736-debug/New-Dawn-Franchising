@@ -49,10 +49,11 @@
 .ndw-account small { color: #bbb5c5; font-size: 10px; margin-top: 1px; }
 .ndw-account button, .ndw-mobilebar > button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; background: none; color: inherit; border: none; border-radius: 6px; cursor: pointer; }
 .ndw-account button:hover { background: #ffffff17; }
-.ndw-mail-rail { width: 42px; flex: 0 0 42px; display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 3px 9px; border-right:1px solid var(--mail-border,#dadadd); background:var(--mail-hover,#f0f0f1); color:var(--mail-muted,#65666c); }
-.ndw-mail-rail > a { width:34px; height:34px; display:grid; place-items:center; border-radius:5px; }
-.ndw-mail-rail > a[aria-current=page], .ndw-mail-rail > a:hover { background:var(--mail-highlight,#dedee0); color:var(--mail-text,#323339); }
-.ndw-mail-rail .ndw-rail-brand { margin-bottom:6px; }
+.ndw-mail-rail { width:38px; flex:0 0 38px; display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 3px 9px; border-right:1px solid var(--mail-border,#dedcda); background:var(--mail-surface,#fff); color:var(--mail-muted,#686663); }
+.ndw-mail-rail .ndw-rail-brand { display:grid; place-items:center; width:34px; height:34px; margin-bottom:32px; border-radius:4px; }
+.ndw-rail-views { display:grid; gap:3px; padding:3px; background:var(--mail-hover,#f1efec); border-radius:18px; }
+.ndw-rail-views a { display:grid; place-items:center; width:25px; height:25px; border-radius:50%; }
+.ndw-rail-views a[aria-current=page], .ndw-rail-views a:hover { background:var(--mail-surface,#fff); color:var(--mail-text,#353331); box-shadow:0 1px 4px #1613181a; }
 .ndw-rail-logo { width:32px; height:12px; aspect-ratio:auto; }
 .ndw-rail-logo img { width:121%; margin:-1% 0 0 -11%; }
 [data-mail-theme="dark"] .ndw-rail-logo { background:#fff; border-radius:2px; }

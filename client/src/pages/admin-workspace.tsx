@@ -15,6 +15,7 @@ import {
   ChevronDown,
   CalendarDays,
   Inbox,
+  Mail,
   Menu,
   CornerDownLeft,
   Hash,
@@ -534,8 +535,10 @@ function SignedInWorkspace({
           <Link href={personalInbox} className="ndw-rail-brand" aria-label="New Dawn Franchising home" title="New Dawn Franchising">
             <BrandLogo className="ndw-rail-logo" data-testid="workspace-rail-logo" />
           </Link>
-          <Link href={personalInbox} aria-label="Mail" title="Mail" aria-current={personalMail ? "page" : undefined}><Inbox size={17} /></Link>
-          <Link href="/crm/calendar" aria-label="Calendar" title="Calendar" aria-current={path === "/crm/calendar" ? "page" : undefined}><CalendarDays size={17} /></Link>
+          <div className="ndw-rail-views">
+            <Link href={personalInbox} aria-label="Mail" title="Mail" aria-current={personalMail ? "page" : undefined}><Mail size={15} /></Link>
+            <Link href="/crm/calendar" aria-label="Calendar" title="Calendar" aria-current={path === "/crm/calendar" ? "page" : undefined}><CalendarDays size={15} /></Link>
+          </div>
           <div className="ndw-rail-account">
             <button aria-label="Open account navigation" title={email} onClick={() => setMobileOpen(true)}>{initials}</button>
           </div>

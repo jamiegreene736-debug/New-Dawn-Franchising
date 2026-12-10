@@ -41,11 +41,15 @@ test("mobile inbox supports two-finger Command, directional pulls and reader bac
   let [x, y] = await startPoint();
   await touch("touchStart", [[x - 12, y], [x + 12, y]]);
   await touch("touchEnd", []);
-  const commands = page.getByRole("dialog");
+  const commands = page.locator('[role="dialog"].ndw-palette');
+  async function closeCommands() {
+    await page.keyboard.press("Escape");
+    // The closing dialog still intercepts touch until its exit animation finishes.
+    await expect(commands).toHaveCount(0);
+    await row.tap({ trial: true });
+  }
   await expect(commands).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(commands).toBeHidden();
-  await expect(row).toBeVisible();
+  await closeCommands();
 
   async function pull(direction: number) {
     [x, y] = await startPoint();
@@ -56,7 +60,7 @@ test("mobile inbox supports two-finger Command, directional pulls and reader bac
   }
   await pull(1);
   await expect(commands).toBeVisible();
-  await page.keyboard.press("Escape");
+  await closeCommands();
   const before = reads;
   await pull(-1);
   await expect.poll(() => reads).toBeGreaterThan(before);

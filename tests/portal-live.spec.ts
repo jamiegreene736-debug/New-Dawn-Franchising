@@ -40,7 +40,7 @@ test("a new directory contact and team note survive reopening the workspace", as
   await page.getByRole("button", { name: "Add contact" }).click();
   const form = page.getByRole("dialog", { name: "New contact" });
   await form.getByLabel("Name", { exact: true }).fill(name);
-  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Email", { exact: true }).fill(email);
   await form.getByRole("button", { name: "Save contact" }).click();
   await expect(page.getByText("Contact saved.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name, exact: true }).click();
@@ -75,4 +75,95 @@ test("running diagnostics twice preserves contacts and exercises each write", as
     expect(results).toContainEqual({ name: "Exact email duplicate is detected", passed: true });
     expect(await matchingCounts()).toEqual(before);
   }
+});
+
+test("completed tasks and their history survive merging duplicate contacts", async ({ page, request }) => {
+  await page.context().addCookies((await request.storageState()).cookies);
+  async function createContact() {
+    const data = { firstName: "Contact", lastName: "Merge", email: randomUUID() + "@example.test" };
+    const response = await request.post("/api/contacts", { data });
+    expect(response.status()).toBe(201);
+    return (await response.json()).id as string;
+  }
+  const keepId = await createContact();
+  const deleteId = await createContact();
+  const taskResponse = await request.post(`/api/contacts/${deleteId}/tasks`, { data: { title: "Follow up on referral" } });
+  expect(taskResponse.status()).toBe(201);
+  const task = await taskResponse.json();
+  await page.goto("/crm/tasks");
+  await page.getByTestId("button-complete-task-" + task.id).click();
+  await expect(page.getByTestId("task-row-" + task.id)).toBeHidden();
+  const oldHistory = await (await request.get(`/api/contacts/${deleteId}/activities`)).json();
+  expect(oldHistory.length).toBeGreaterThan(0);
+  const merge = () => request.post("/api/contacts/merge", { data: { keepId, deleteId } });
+  expect((await merge()).status()).toBe(200);
+  expect((await merge()).status()).toBe(409);
+  const tasks = await (await request.get(`/api/contacts/${keepId}/tasks`)).json();
+  expect(tasks).toEqual([expect.objectContaining({ id: task.id, completed: true, contactId: keepId })]);
+  const history = await (await request.get(`/api/contacts/${keepId}/activities`)).json();
+  for (const activity of oldHistory) {
+    expect(history).toContainEqual({ ...activity, contactId: keepId });
+  }
+});
+
+test("a saved segment opens the matching contacts and a pipeline card can move stages", async ({ page, request }) => {
+  await page.context().addCookies((await request.storageState()).cookies);
+  const source = "workflow-" + randomUUID();
+  const data = { firstName: "Segment", lastName: "Member", source, country: "Canada", email: randomUUID() + "@example.test" };
+  const contact = await (await request.post("/api/contacts", { data })).json();
+  const filters = { source: [source], country: ["Canada"], status: ["new"], minScore: 0 };
+  const segment = await (await request.post("/api/segments", { data: { name: "Workflow segment", filters } })).json();
+  await page.goto("/crm/segments");
+  const card = page.getByTestId("segment-" + segment.id);
+  await expect(card).toContainText(/1 contacts?/);
+  await card.getByText("View Contacts").click();
+  const list = page.locator(".ndw-content tbody tr");
+  await expect(list).toHaveCount(1);
+  await expect(list.first()).toContainText("Segment Member");
+
+  const deal = await (await request.post("/api/pipeline", { data: { contactId: contact.id, stage: "new" } })).json();
+  await page.goto("/crm/pipeline");
+  await page.getByTestId("pipeline-card-" + deal.id).dragTo(page.getByRole("heading", { name: "Contacted", exact: true }));
+  await expect.poll(async () => {
+    const deals = await (await request.get("/api/pipeline")).json();
+    return deals.find((row: { id: string }) => row.id === deal.id)?.stage;
+  }).toBe("contacted");
+});
+
+test("a newly registered broker can return to their portal", async ({ page }) => {
+  const email = randomUUID() + "@example.test";
+  const password = randomUUID();
+  await page.goto("/login?portal=broker&mode=register");
+  await page.getByTestId("input-reg-name").fill("Workflow Broker");
+  await page.getByTestId("input-reg-email").fill(email);
+  await page.getByTestId("input-reg-password").fill(password);
+  await page.getByTestId("input-reg-confirm").fill(password);
+  await page.getByTestId("button-register").click();
+  await expect(page).toHaveURL(/\/brokers$/);
+  await expect(page.getByTestId("broker-title")).toBeVisible();
+  expect((await page.request.post("/api/brokers/logout")).ok()).toBe(true);
+  await page.goto("/login?portal=broker");
+  await page.getByTestId("input-login-email").fill(email);
+  await page.getByTestId("input-login-password").fill(password);
+  await page.getByTestId("button-login").click();
+  await expect(page.getByTestId("broker-title")).toBeVisible();
+  expect(await (await page.request.get("/api/brokers/me")).json()).toMatchObject({ email });
+});
+
+test("a new franchisee can sign into the academy and access the onboarding checklist", async ({ page, request }) => {
+  const email = randomUUID() + "@example.test";
+  const password = randomUUID();
+  const created = await request.post("/api/franchisee/admin/franchisees", {
+    data: { firstName: "Workflow", lastName: "Franchisee", email, password },
+  });
+  expect(created.status()).toBe(201);
+  await page.goto("/login?portal=franchisee");
+  await page.getByTestId("input-login-email").fill(email);
+  await page.getByTestId("input-login-password").fill(password);
+  await page.getByTestId("button-login").click();
+  await expect(page).toHaveURL(/\/training(?:[/?#]|$)/);
+  await expect(page.getByRole("heading").first()).toBeVisible();
+  const checklist = await page.request.get("/api/franchisee/checklist");
+  expect(checklist.ok()).toBe(true);
+  expect((await checklist.json()).length).toBeGreaterThan(0);
 });

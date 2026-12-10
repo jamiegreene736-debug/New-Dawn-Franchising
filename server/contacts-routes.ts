@@ -1,9 +1,9 @@
 import type { Express, Request, Response } from "express";
-import { TransactionRollbackError } from "drizzle-orm";
+import { eq, inArray, TransactionRollbackError } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { storage } from "./storage";
-import { insertContactSchema, insertContactActivitySchema, insertContactTaskSchema, insertPipelineDealSchema, insertSavedSegmentSchema } from "@shared/schema";
+import { contacts, contactActivities, contactTasks, insertContactSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { calculateLeadScore, rescoreContact } from "./lead-scoring";
@@ -128,7 +128,7 @@ export function registerContactRoutes(app: Express) {
 
   app.get("/api/contacts/duplicates", requireAdminAuth, async (req, res) => {
     try {
-      const allContacts = await storage.getAllContactsRaw();
+      const allContacts = (await storage.getAllContactsRaw()).filter(c => c.status !== "archived");
       const pairs: Array<{ a: (typeof allContacts)[0]; b: (typeof allContacts)[0]; similarity: number }> = [];
       const seen = new Set<string>();
 
@@ -171,41 +171,30 @@ export function registerContactRoutes(app: Express) {
         return res.status(400).json({ message: "keepId and deleteId are required" });
       }
 
-      const keepContact = await storage.getContact(keepId);
-      const deleteContact = await storage.getContact(deleteId);
-      if (!keepContact || !deleteContact) {
-        return res.status(404).json({ message: "One or both contacts not found" });
-      }
+      if (keepId === deleteId) return res.status(400).json({ message: "Choose two different contacts" });
+      const result = await db.transaction(async tx => {
+        const locked = await tx.select().from(contacts).where(inArray(contacts.id, [keepId, deleteId]))
+          .orderBy(contacts.id).for("update");
+        const keep = locked.find(c => c.id === keepId);
+        const duplicate = locked.find(c => c.id === deleteId);
+        if (!keep || !duplicate) return { status: 404, body: { message: "One or both contacts not found" } };
+        if (keep.status === "archived" || duplicate.status === "archived") {
+          return { status: 409, body: { message: "One or both contacts are already archived" } };
+        }
 
-      const deleteActivities = await storage.getContactActivities(deleteId);
-      for (const act of deleteActivities) {
+        await tx.update(contactActivities).set({ contactId: keepId }).where(eq(contactActivities.contactId, deleteId));
+        await tx.update(contactTasks).set({ contactId: keepId }).where(eq(contactTasks.contactId, deleteId));
+        const tags = Array.from(new Set([...keep.tags, ...duplicate.tags]));
+        const merged = await storage.updateContact(keepId, { tags }, tx);
         await storage.createContactActivity({
           contactId: keepId,
-          activityType: act.activityType,
-          metadata: act.metadata as Record<string, unknown>,
-        });
-      }
-
-      const deleteTasks = await storage.getContactTasks(deleteId);
-      for (const task of deleteTasks) {
-        await storage.createContactTask({
-          contactId: keepId,
-          title: task.title,
-          dueDate: task.dueDate,
-        });
-      }
-
-      const mergedTags = Array.from(new Set([...(keepContact.tags || []), ...(deleteContact.tags || [])]));
-      await storage.updateContact(keepId, { tags: mergedTags });
-      await storage.createContactActivity({
-        contactId: keepId,
-        activityType: "note_added",
-        metadata: { note: `Merged with ${deleteContact.firstName} ${deleteContact.lastName} (${deleteContact.email || "no email"})` },
+          activityType: "note_added",
+          metadata: { note: `Merged with ${duplicate.firstName} ${duplicate.lastName} (${duplicate.email || "no email"})` },
+        }, tx);
+        await storage.deleteContact(deleteId, tx);
+        return { status: 200, body: merged };
       });
-
-      await storage.deleteContact(deleteId);
-      const merged = await storage.getContact(keepId);
-      res.json(merged);
+      res.status(result.status).json(result.body);
     } catch (err) {
       console.error("POST /api/contacts/merge error:", err);
       res.status(500).json({ message: "Failed to merge contacts" });

@@ -217,7 +217,7 @@ function AddContactModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
  * "Contacts" tab inside the Marketing Academy CRM shell (crm.tsx), so Lead Research
  * adds — which land in the `contacts` table — are visible without leaving the shell.
  */
-export function ContactsManager() {
+export function ContactsManager({ initialQuery = "" }: { initialQuery?: string } = {}) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -239,9 +239,13 @@ export function ContactsManager() {
     source: string[];
     minScore: string;
     maxScore: string;
-  }>({
-    status: [], country: [], personaType: [], source: [],
-    minScore: "", maxScore: "",
+  }>(() => {
+    const query = new URLSearchParams(initialQuery);
+    const values = (key: string) => query.get(key)?.split(",").filter(Boolean) ?? [];
+    return {
+      status: values("status"), country: values("country"), personaType: values("personaType"),
+      source: values("source"), minScore: query.get("minScore") ?? "", maxScore: query.get("maxScore") ?? "",
+    };
   });
 
   const params = new URLSearchParams();

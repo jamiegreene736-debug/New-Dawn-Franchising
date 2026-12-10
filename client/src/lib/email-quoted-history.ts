@@ -1,6 +1,6 @@
 // Mail providers store the whole reply chain in the plain-text body. Split it
 // only for presentation so forwarding and the source record retain the original.
-const replyHeader = /^(?:On [^\n]{1,300}(?:\n[^\n]{0,200}){0,2}?\bwrote:[ \t]*$|-{2,}[ \t]*Original Message[ \t]*-{2,}[ \t]*$|(?:_{5,}[ \t]*\n+)?From:[^\n]+\n(?:[ \t]*\n)*Sent:[^\n]+\n(?:[ \t]*\n)*To:)/im;
+const replyHeader = /^(?:On [^\n]{1,300}(?:\n[^\n]{0,200}){0,2}?\bwrote:[ \t]*$|-{2,}[ \t]*Original Message[ \t]*-{2,}[ \t]*$|(?:_{5,}[ \t]*\n+)?From:[^\n]+\n(?:[ \t]*\n)*(?:Sent|Date):[^\n]+\n(?:[ \t]*\n)*To:)/im;
 
 export function splitEmailHistory(body: string) {
   const text = body.replace(/\r\n?/g, "\n").trimEnd();

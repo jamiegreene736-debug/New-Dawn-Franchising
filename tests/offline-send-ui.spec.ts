@@ -7,7 +7,7 @@ const accountId = "52e841b7-dce3-4309-8fcf-2ecb5ad4f65b";
 const subject = "Follow-up on the tour";
 const correspondent = "contact@example.test";
 
-async function fixture(page: Page, extended=false, disconnect=true) {
+async function fixture(page: Page, extended=false, disconnect=true,formatted=false) {
   const state = {
     identity: owner,
     loseFirstReceipt: false,
@@ -35,6 +35,7 @@ async function fixture(page: Page, extended=false, disconnect=true) {
     replyTo: "",
     date: new Date().toISOString(),
     body: "Can you send the availability?"+(disconnect?"":" See https://example.test/booking"),
+    ...(formatted && {formattedBody:[{tag:"p",children:["Can you send the availability? See https://example.test/booking",{tag:"strong",children:["Meeting"]},{tag:"a",href:"https://example.test/invite",children:["Calendar invitation"]}]}]}),
     attachments: extended ? [{id:"file1",name:"contract.txt",size:8}] : [],
     unread: false,
   };
@@ -243,4 +244,15 @@ test("introduction replies review To and Bcc before creating the editable draft"
   await expect(page.getByLabel("To",{exact:true})).toHaveValue("partner@example.test");
   await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue(correspondent);
   expect(state.calls).toHaveLength(0);
+});
+
+test("formatted email links and emphasis display without contacting linked websites",async({page})=>{
+  const remote:string[]=[];
+  page.on("request",req=>{if(new URL(req.url()).hostname==="example.test")remote.push(req.url());});
+  await fixture(page,false,false,true);
+  await expect(page.locator(".sm-formatted-body strong")).toHaveText("Meeting");
+  await expect(page.getByRole("link",{name:"Calendar invitation"})).toHaveAttribute("href","https://example.test/invite");
+  await page.getByRole("button",{name:"Show plain text"}).click();
+  await expect(page.locator(".sm-reader .sm-body")).toContainText("Can you send the availability?");
+  expect(remote).toEqual([]);
 });

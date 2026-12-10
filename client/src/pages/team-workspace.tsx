@@ -291,9 +291,10 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
     enabled: Boolean(room && id),
   });
   const match = useQuery(exactMessage(matchId));
-  const matchParent = useQuery(exactMessage(match.data?.parentId ?? null));
+  const selectedRoot = thread?.roomId === room?.id ? thread : null;
+  const matchParent = useQuery(exactMessage(matchId ? match.data?.parentId ?? null : selectedRoot?.id ?? null));
   const currentThread = matchId ? (match.data?.parentId ? matchParent.data : match.data) :
-    thread?.roomId === room?.id ? thread : null;
+    selectedRoot ? matchParent.data ?? selectedRoot : null;
   const channels = rooms.filter(item => item.kind === "channel");
   const direct = rooms.filter(item => item.kind === "dm");
 

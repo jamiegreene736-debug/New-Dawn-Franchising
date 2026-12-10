@@ -2,7 +2,7 @@ import { checkRestartReplay } from "./fixtures/team-replica-check";
 import { chatMentions, type ChatActivityItem } from "../shared/team-chat-activity";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { AddressInfo } from "node:net";
+import { createServer, type AddressInfo } from "node:net";
 import { test } from "node:test";
 import express from "express";
 import session from "express-session";
@@ -37,6 +37,37 @@ test("room files validate contents, rebuild supported PNGs and fail closed", asy
 });
 
 const database = process.env.TEAM_CHAT_TEST_DATABASE_URL;
+
+test("configured ClamAV accepts an explicit clean verdict and rejects errors and malware", {skip:!database}, async t => {
+  const host=process.env.TEAM_CHAT_CLAMD_HOST, port=process.env.TEAM_CHAT_CLAMD_PORT;
+  let verdict="stream: OK\0";
+  const pdf=Buffer.from("%PDF-1.7\nTest fixture");
+  const daemon=createServer(socket=>{
+    let received=Buffer.alloc(0);
+    socket.on("data",chunk=>{
+      received=Buffer.concat([received,chunk]);
+      if(received.length < 17+pdf.length)return;
+      assert.equal(received.subarray(0,9).toString(),"zINSTREAM\0");
+      assert.equal(received.readUInt32BE(9),pdf.length);
+      assert.deepEqual(received.subarray(13,-4),pdf);
+      assert.equal(received.readUInt32BE(received.length-4),0);
+      socket.end(verdict);
+    });
+  }).listen(0,"127.0.0.1");
+  await new Promise<void>(resolve=>daemon.once("listening",resolve));
+  process.env.TEAM_CHAT_CLAMD_HOST="127.0.0.1";
+  process.env.TEAM_CHAT_CLAMD_PORT=String((daemon.address() as AddressInfo).port);
+  t.after(()=>{if(host===undefined)delete process.env.TEAM_CHAT_CLAMD_HOST;else process.env.TEAM_CHAT_CLAMD_HOST=host;
+    if(port===undefined)delete process.env.TEAM_CHAT_CLAMD_PORT;else process.env.TEAM_CHAT_CLAMD_PORT=port;});
+  try {
+    assert.equal((await prepareTeamFile("terms.pdf",pdf)).type,"application/pdf");
+    verdict="stream: Test-Signature FOUND\0";
+    await assert.rejects(()=>prepareTeamFile("terms.pdf",pdf),/malware scan/);
+    verdict="stream: scan ERROR\0";
+    await assert.rejects(()=>prepareTeamFile("terms.pdf",pdf),/unavailable/);
+  } finally {await new Promise<void>(resolve=>daemon.close(()=>resolve()));}
+  await assert.rejects(()=>prepareTeamFile("terms.pdf",pdf),/unavailable/);
+});
 
 test("chat API scopes rooms, threads, retries and read cursors to real CRM members", { skip: !database }, async t => {
   const url = new URL(database!);

@@ -88,7 +88,10 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
   const [id, setId] = useState(() => new URLSearchParams(location.search).get("account") || "");
   const [manage, setManage] = useState(() => new URLSearchParams(location.search).has("manage"));
   const accounts = useQuery({ queryKey: ["staff-mailboxes", userId], queryFn: () => call<Accounts>("") });
-  const selected = accounts.data?.accounts.find((a) => a.id === id) || accounts.data?.accounts[0];
+  const choices = accounts.data?.accounts ?? [];
+  const selected = choices.find((a) => a.id === id)
+    ?? choices.find((a) => a.email.toLowerCase() === userId.toLowerCase())
+    ?? choices[0];
   const authorize = useMutation({
     mutationFn: (provider: MailProvider) => call<{ url: string }>("/connect", { provider }),
     onSuccess: (data) => window.location.assign(data.url),

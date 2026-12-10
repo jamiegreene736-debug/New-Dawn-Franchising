@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import { simpleParser } from "mailparser";
 import {
   attachImap,
+  imapFolders,
   getImapOutboxDraft,
   imapAttachment,
   imapThread,
@@ -141,4 +142,15 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
   assert.equal(actual.bcc, undefined);
   assert.equal(actual.text?.trim(), "Reply body");
   assert.equal(actual.attachments[0].content.toString(), "report");
+});
+
+test("a rejected Gmail app password gives staff an actionable account-specific error", async t=>{
+  const email="franchising@newdawnfranchising.com";
+  process.env.GMAIL_APP_PASSWORD_FRANCHISING="fixture";
+  t.mock.method(ImapFlow.prototype,"connect",async()=>{throw Object.assign(new Error("provider details"),{authenticationFailed:true});});
+  t.mock.method(ImapFlow.prototype,"close",()=>{});
+  t.mock.method(ImapFlow.prototype,"logout",async()=>{});
+  await assert.rejects(imapFolders({provider:"google",email,transport:"imap",accessToken:""}),{
+    status:409,message:/Google rejected the saved credentials for franchising@newdawnfranchising\.com/,
+  });
 });

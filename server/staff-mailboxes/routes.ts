@@ -1,3 +1,4 @@
+import {mailFormat,validFormat} from "../../shared/mail-compose-format";
 import {providerSplitsRouter} from "./provider-splits";
 import { changeFolder, changeFolderInput, folderMessages, personalInboxPage } from "./triage";
 import { replayOfflineSend } from "./offline-send";
@@ -62,10 +63,12 @@ const compose = z.object({
     .max(998)
     .refine((v) => !/[\r\n]/.test(v)),
   body: z.string().max(80000),
+  format:mailFormat.optional(),
+  expectedVersion:resource.optional(), preserveBody:z.boolean().optional(),
   draftId: resource.optional(),
   replyId: resource.optional(),
   forwardId: resource.optional(),
-});
+}).refine(v=>validFormat(v.body,v.format),"Formatting must match the message text.");
 const hash = (s: string) => createHash("sha256").update(s).digest("base64url");
 function configured(p: MailProvider) {
   try {
@@ -268,7 +271,7 @@ export function createStaffMailboxRouter(): Router {
     await trashMail(res.locals.access, messageId, trashed);
     res.json({ ok: true });
   });
-  r.post("/:account/drafts", async (req, res) => {
+  r.post("/:account/drafts", express.json({limit:"1mb",inflate:false}), async (req, res) => {
     const id = await saveMailDraft(res.locals.access, compose.parse(req.body));
     res.json({ id });
   });

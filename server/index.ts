@@ -49,7 +49,7 @@ app.post("/api/crm/mailboxes/google-app-password", (req, res, next) => {
 app.use((req,res,next)=>{
   if (/^\/api\/mcp\/mail\/?$/i.test(req.path)) return next();
   // These authenticated routes parse their own upload-bearing JSON after the session check.
-  if (req.method==="POST" && (/^\/api\/crm\/inbox\/(?:send|outbox)\/?$/i.test(req.path) || /^\/api\/crm\/mailboxes\/[^/]+\/offline-send\/?$/i.test(req.path))) return next();
+  if (req.method==="POST" && (/^\/api\/crm\/inbox\/(?:send|outbox)\/?$/i.test(req.path) || /^\/api\/crm\/mailboxes\/[^/]+\/(?:drafts|offline-send)\/?$/i.test(req.path))) return next();
   return parseJson(req,res,next);
 });
 

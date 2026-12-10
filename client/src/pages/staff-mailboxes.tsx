@@ -1,3 +1,5 @@
+import {MailFormatTools} from "./mail-format-tools";
+import {editableDraft,rebaseFormat,type FormatSpan} from "@shared/mail-compose-format";
 import {FormattedMail} from "./formatted-mail";
 import { SalesCrmPanel } from "./sales-crm-panel";
 import {instantCommands, MailboxSplits, MessageShortcuts, quoteExcerpt, quoteSelection} from "./mailbox-shortcuts";
@@ -106,6 +108,8 @@ const formatDate = (value: string) =>
       })
     : "";
 type Editor = {
+  expectedVersion?:string; preserveBody?:boolean;
+  format?:FormatSpan[];
   to: string;
   cc: string;
   bcc: string;
@@ -784,7 +788,7 @@ function Mailbox({
       if (send && !payload.to.length && !payload.cc.length && !payload.bcc.length)
         throw new Error("Enter a recipient before sending.");
       const { id } = await call<{ id: string }>(base + "/drafts", payload);
-      edit((e) => (e ? { ...e, draftId: id } : e));
+      edit((e) => (e ? { ...e, draftId: id, expectedVersion:undefined } : e));
       for (const upload of uploads) {
         try {
         const response = await fetch(
@@ -822,6 +826,8 @@ function Mailbox({
       void refresh();
     },
   });
+  const updateEditorBody=(current:Editor,body:string):Editor=>({...current,body,preserveBody:current.body===body && current.preserveBody,
+    ...(current.format && {format:rebaseFormat(current.body,body,current.format)})});
   const openEditor = (value: Editor) => {
     if (editor && !window.confirm("Discard your unsaved changes?")) return;
     if (!value.to && !value.subject && !value.body && !value.replyId && !value.draftId) select(null);
@@ -927,6 +933,7 @@ function Mailbox({
       replyId: !draft && !forwarded ? m.id : undefined,
       forwardId: forwarded ? m.id : undefined,
       ...(!draft && !forwarded && {body:quoteExcerpt(quoteSelection(m.id))}),
+      ...(draft && {...editableDraft(m.body,m.formattedBody),expectedVersion:m.draftVersion,preserveBody:true}),
       ...overrides,
     });
   };
@@ -1033,8 +1040,8 @@ function Mailbox({
         }}
         onCopy={(text) => {
           if (action.isPending) return false;
-          if (editor) edit({...editor, ...text});
-          else openEditor({...empty(), ...savedEditor, ...text});
+          if (editor) edit({...editor,...text,format:undefined,preserveBody:false});
+          else openEditor({...empty(), ...savedEditor, ...text,format:undefined,preserveBody:false});
           setNotice("Copied into your private composer. Review recipients and content before sending.");
           closeSharedDraft();
           requestAnimationFrame(() => bodyInput.current?.focus());
@@ -1248,20 +1255,22 @@ function Mailbox({
                 onInsert={(value) => {
                   const start = bodyInput.current?.selectionStart ?? editor.body.length,
                     end = bodyInput.current?.selectionEnd ?? start;
-                  edit({ ...editor, body: editor.body.slice(0, start) + value + editor.body.slice(end) });
+                  edit(updateEditorBody(editor,editor.body.slice(0,start)+value+editor.body.slice(end)));
                   requestAnimationFrame(() => {
                     bodyInput.current?.focus();
                     bodyInput.current?.setSelectionRange(start + value.length, start + value.length);
                   });
                 }}
               />
+              <MailFormatTools input={bodyInput} body={editor.body} format={editor.format} disabled={action.isPending}
+                change={format=>edit({...editor,format,preserveBody:false})}/>
               <textarea
                 ref={bodyInput}
                 aria-label="Message body"
                 disabled={action.isPending}
                 placeholder="Write your message…"
                 value={editor.body}
-                onChange={(e) => edit({ ...editor, body: e.target.value })}
+                onChange={(e) => edit(updateEditorBody(editor,e.target.value))}
               />
               <label className="sm-attach">
                 <Paperclip size={14} />
@@ -1324,7 +1333,7 @@ function Mailbox({
                   }
                   draft={editor.body}
                   allowDraft
-                  onDraft={(body: string) => edit({ ...editor, body })}
+                  onDraft={(body: string) => edit(updateEditorBody(editor,body))}
                 />
               }
             </div>

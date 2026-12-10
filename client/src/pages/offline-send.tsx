@@ -81,6 +81,7 @@ export function OfflineCompose({email}: {email:string}) {
       <label>Cc<input type="email" multiple value={draft.cc || ""} onChange={e=>edit("cc",e.target.value)}/></label>
       <label>Bcc<input type="email" multiple value={draft.bcc || ""} onChange={e=>edit("bcc",e.target.value)}/></label>
       <label>Subject<input maxLength={998} value={draft.subject} onChange={e=>edit("subject",e.target.value)}/></label>
+      <small>Offline email uses plain text. Formatted drafts can be resumed in the online composer.</small>
       <label>Message<textarea rows={5} required maxLength={50000} value={draft.body} onChange={e=>edit("body",e.target.value)}/></label>
       <label>Send later<input type="datetime-local" value={draft.time} onChange={e=>edit("time",e.target.value)}/></label>
       <label>Attachments (up to 512 KB total)<input type="file" multiple onChange={e=>setFiles(Array.from(e.target.files || []))}/></label>

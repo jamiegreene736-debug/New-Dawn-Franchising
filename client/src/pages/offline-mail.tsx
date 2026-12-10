@@ -168,8 +168,8 @@ function OfflineThread({
   const [notice, setNotice] = useState("");
   const [snooze, setSnooze] = useState("");
   const [schedule,setSchedule] = useState("");
-  const editor = storedMailboxEditor<{draftId?: string; cc?: string; bcc?: string; forwardId?: string; to?: string; replyId?: string}>(email,thread.key);
-  const needsOnline = !!(thread.mailbox?.hasDraft || editor?.draftId || editor?.forwardId || editor?.cc || editor?.bcc ||
+  const editor = storedMailboxEditor<{format?:unknown[];draftId?: string; cc?: string; bcc?: string; forwardId?: string; to?: string; replyId?: string}>(email,thread.key);
+  const needsOnline = !!(editor?.format?.length || thread.mailbox?.hasDraft || editor?.draftId || editor?.forwardId || editor?.cc || editor?.bcc ||
     (editor?.to && editor.to.toLowerCase() !== thread.email.toLowerCase()) ||
     (editor?.replyId && editor.replyId !== thread.replyId));
   function queueReply() {
@@ -251,6 +251,7 @@ function OfflineThread({
           Email draft
           <textarea
             value={body}
+            readOnly={!!editor?.format?.length}
             rows={5}
             maxLength={50000}
             onChange={(e) => {
@@ -266,7 +267,7 @@ function OfflineThread({
         </label>
       )}
       {!thread.preview && thread.mailbox && !thread.blocked && thread.email && (
-        needsOnline ? <p>Review this existing draft in your online mailbox before sending.</p> :
+        needsOnline ? <p>{editor?.format?.length ? "Formatting is saved in this tab. Reconnect to edit or send this formatted draft." : "Review this existing draft in your online mailbox before sending."}</p> :
         <div className="of-triage">
           <span>Reply to {thread.email}</span>
           <label>Send later<input type="datetime-local" value={schedule} onChange={e => setSchedule(e.target.value)} /></label>

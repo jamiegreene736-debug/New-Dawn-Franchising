@@ -256,3 +256,24 @@ test("formatted email links and emphasis display without contacting linked websi
   await expect(page.locator(".sm-reader .sm-body")).toContainText("Can you send the availability?");
   expect(remote).toEqual([]);
 });
+
+test("formatted replies resume online with their styles after disconnect and save to the ordinary provider draft path",async({page})=>{
+  await fixture(page,false,false);
+  await page.getByRole("button",{name:"Reply",exact:true}).click();
+  const body=page.getByLabel("Message body");
+  await body.fill("Review proposal");
+  await body.evaluate((element:HTMLTextAreaElement)=>{element.focus();element.setSelectionRange(7,15);});
+  await page.getByRole("button",{name:"Bold",exact:true}).click();
+  await expect(page.getByText("Formatting preview",{exact:true})).toBeVisible();
+  await page.context().setOffline(true);
+  await expect(page.getByText("Formatting is saved in this tab. Reconnect to edit or send this formatted draft.")).toBeVisible();
+  await expect(page.getByLabel("Email draft")).toHaveAttribute("readonly","");
+  await page.context().setOffline(false);
+  await page.getByRole("button",{name:"Resume local draft",exact:true}).click();
+  await expect(page.getByLabel("Message body")).toHaveValue("Review proposal");
+  const draftPath="/api/crm/mailboxes/"+accountId+"/drafts";
+  await page.route("**"+draftPath,route=>route.fulfill({json:{id:"saved"}}));
+  const captured=page.waitForRequest(r=>r.method()==="POST" && new URL(r.url()).pathname===draftPath);
+  await page.getByRole("button",{name:"Save draft",exact:true}).click();
+  expect((await captured).postDataJSON()).toMatchObject({body:"Review proposal",format:[{start:7,end:15,bold:true}]});
+});

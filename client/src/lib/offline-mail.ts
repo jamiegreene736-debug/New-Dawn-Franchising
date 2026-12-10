@@ -360,6 +360,7 @@ export function saveOfflineDraft(
   const key = draftPrefix + JSON.stringify([email, thread.key]);
   try {
     const previous = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if(previous?.format?.length)return false;
     const draft =
       previous ??
       (thread.mailbox

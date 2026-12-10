@@ -78,7 +78,16 @@ export function readFormattedMail(html: string): {
         if (alt) output.push("[" + alt + "]");
         continue;
       }
-      const children = convert(node.children, depth + 1);
+      let children = convert(node.children, depth + 1);
+      // Some providers normalize semantic marks into inline spans. Translate only these CSS declarations into structure.
+      const inline=(node.attribs.style || "").slice(0,2048);
+      for(const token of inline.split(";")){
+        const [property,value]=token.toLowerCase().trim().split(/\s*:\s*/,2);
+        const mark=property==="font-weight" && /^(bold|[6-9]00)$/.test(value) ? "strong" :
+          property==="font-style" && value==="italic" ? "em" :
+          property==="text-decoration" && value==="underline" ? "u" : undefined;
+        if(mark)children=[{tag:mark,children}];
+      }
       const name = Object.hasOwn(renamed, node.name)
         ? renamed[node.name]
         : node.name;

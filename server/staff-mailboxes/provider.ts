@@ -1,3 +1,4 @@
+import {composeHtml} from "../../shared/mail-compose-format";
 import {readFormattedMail} from "./formatted-body";
 import { automaticHeader } from "./automatic-headers";
 import { mailingListAction } from "../../shared/mail-list";
@@ -91,6 +92,7 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
     id: m.id,
     threadId: m.threadId,
     draftId,
+    draftVersion: draftId || m.labelIds?.includes("DRAFT") ? m.id : undefined,
     subject: header(part, "subject"),
     mailingList: mailingListAction(header(part, "list-unsubscribe")),
     from: header(part, "from"),
@@ -113,7 +115,7 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
   };
 }
 const graphFields =
-  "id,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,bodyPreview,hasAttachments,isRead,isDraft,flag,parentFolderId";
+  "id,changeKey,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,bodyPreview,hasAttachments,isRead,isDraft,flag,parentFolderId";
 function summarizeMicrosoft(m: Json, trashId?: string): MailMessage {
   const formatted=m.body?.contentType?.toLowerCase()==="html" ? readFormattedMail(m.body.content || "") : null;
   const list = (people: Json[]) =>
@@ -125,6 +127,7 @@ function summarizeMicrosoft(m: Json, trashId?: string): MailMessage {
     id: m.id,
     threadId: m.conversationId || m.id,
     draftId: m.isDraft ? m.id : undefined,
+    draftVersion: m.isDraft ? m.changeKey : undefined,
     subject: m.subject || "",
     mailingList: mailingListAction(header({ headers: m.internetMessageHeaders }, "list-unsubscribe")),
     from: m.from?.emailAddress?.address || "",
@@ -275,10 +278,13 @@ const recipients = (list: string[]) => list.map((address) => ({ emailAddress: { 
 type DraftFile = { filename: string; content: Buffer; contentType?: string; cid?: string };
 async function googleDraft(a: MailAccess, data: MailCompose) {
   let files: DraftFile[] = [];
+  let text=data.body,html=composeHtml(data.body,data.format);
   let threadId: string | undefined, inReplyTo: string | undefined, references: string | undefined;
   if (data.draftId) {
     const old = await providerRequest(a, "/drafts/" + enc(data.draftId) + "?format=raw");
-    const parsed = await simpleParser(Buffer.from(old.message.raw, "base64url"));
+    if(data.expectedVersion && data.expectedVersion!==old.message.id) throw new MailError(409,"This draft changed. Reopen it before saving.");
+    const parsed = await simpleParser(Buffer.from(old.message.raw, "base64url"),{skipImageLinks:true});
+    if(data.preserveBody){text=parsed.text || "";html=parsed.html || undefined;}
     files = parsed.attachments.map((x) => ({
       filename: x.filename || "attachment",
       content: x.content,
@@ -313,7 +319,7 @@ async function googleDraft(a: MailAccess, data: MailCompose) {
     cc: data.cc,
     bcc: data.bcc,
     subject: data.subject,
-    text: data.body,
+    text, html,
     inReplyTo,
     references,
     attachments: files,
@@ -333,15 +339,22 @@ async function googleDraft(a: MailAccess, data: MailCompose) {
 export async function saveMailDraft(a: MailAccess, data: MailCompose) {
   if (a.transport === "imap") return saveImapDraft(a, data);
   if (a.provider === "google") return (await googleDraft(a, data)).id as string;
-  let draftId = data.draftId;
+  let draftId = data.draftId,etag:string|undefined;
+  if(draftId && data.expectedVersion){
+    const current=await providerRequest(a,"/messages/"+enc(draftId)+"?$select=isDraft,changeKey");
+    if(!current.isDraft || current.changeKey!==data.expectedVersion || !current["@odata.etag"])
+      throw new MailError(409,"This draft changed. Reopen it before saving.");
+    etag=current["@odata.etag"];
+  }
   if (!draftId && data.replyId)
     draftId = (await providerRequest(a, "/messages/" + enc(data.replyId) + "/createReply", "POST", {})).id;
   if (!draftId && data.forwardId)
     draftId = (await providerRequest(a, "/messages/" + enc(data.forwardId) + "/createForward", "POST", {}))
       .id;
+  const html=composeHtml(data.body,data.format);
   const payload = {
     subject: data.subject,
-    body: { contentType: "Text", content: data.body },
+    ...(!(data.draftId && data.preserveBody) && {body:html ? {contentType:"HTML",content:html} : { contentType: "Text", content: data.body }}),
     toRecipients: recipients(data.to),
     ccRecipients: recipients(data.cc),
     bccRecipients: recipients(data.bcc),
@@ -351,7 +364,7 @@ export async function saveMailDraft(a: MailAccess, data: MailCompose) {
       a,
       draftId ? "/messages/" + enc(draftId) : "/messages",
       draftId ? "PATCH" : "POST",
-      payload,
+      payload, etag?{ifMatch:etag}:undefined,
     )
   ).id as string;
 }
@@ -439,7 +452,7 @@ export async function attachToMailDraft(a: MailAccess, draftId: string, filename
     return;
   }
   const draft = await providerRequest(a, "/drafts/" + enc(draftId) + "?format=raw");
-  const original = await simpleParser(Buffer.from(draft.message.raw, "base64url"));
+  const original = await simpleParser(Buffer.from(draft.message.raw, "base64url"),{skipImageLinks:true});
   const attachments = original.attachments.map((f) => ({
     filename: f.filename || "attachment",
     content: f.content,

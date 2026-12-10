@@ -126,3 +126,76 @@ test("SMTP strips only the Bcc header and its continuation", () => {
     "To: team@example.test\r\nSubject: Header example\r\n\r\nBcc: leave this body text intact.\r\n",
   );
 });
+
+test("structured composition escapes text, rebases edits, validates links, and restores styled ranges from provider HTML",async()=>{
+  const {composeHtml,editableDraft,rebaseFormat,setFormat}=await import("../shared/mail-compose-format");
+  const {readFormattedMail}=await import("../server/staff-mailboxes/formatted-body");
+  const original="Price < 4\nSee offer";
+  let marks=setFormat([],0,5,"bold");
+  marks=setFormat(marks,2,5,"italic");
+  marks=setFormat(marks,14,19,"href","https://example.test/offer?a=1&b=2");
+  const body="New "+original;
+  const rebased=rebaseFormat(original,body,marks);
+  const html=composeHtml(body,rebased)!;
+  assert.match(html,/&lt; 4<br>/);
+  assert.match(html,/a=1&amp;b=2/);
+  assert.deepEqual(editableDraft("fallback",readFormattedMail(html).nodes),{body,format:rebased});
+  assert.equal(composeHtml("just text"),undefined);
+  assert.throws(()=>composeHtml("x",[{start:0,end:2,bold:true}]),/Invalid formatting/);
+  assert.throws(()=>composeHtml("x",[{start:0,end:1,href:"javascript:alert(1)"}]),/Invalid formatting/);
+  assert.deepEqual(editableDraft("hello",readFormattedMail('<span style="font-weight:700;background-image:url(fake)">hello</span>').nodes),
+    {body:"hello",format:[{start:0,end:5,bold:true}]});
+});
+
+test("Gmail raw rich draft survives an edit, attachment, and tracked send with the latest immutable version",async t=>{
+  const {saveMailDraft,attachToMailDraft}=await import("../server/staff-mailboxes/provider");
+  const access={provider:"google",email:"staff@example.test",accessToken:"fixture"} as const;
+  let raw="",id="",revision=0,sent:Buffer|undefined;
+  t.mock.method(globalThis,"fetch",async(input:string,init:RequestInit)=>{
+    const {pathname}=new URL(input);
+    const method=init.method;
+    if(method==="GET")return Response.json({message:{id:"v"+revision,threadId:"t",raw}});
+    const data=JSON.parse(String(init.body));
+    if(pathname.endsWith("/drafts/send")){
+      sent=Buffer.from(data.message.raw,"base64url");return Response.json({id:"sent",threadId:"t"});
+    }
+    raw=data.message.raw;revision++;return Response.json({id:"d",message:{id:"v"+revision,threadId:"t"}});
+  });
+  const compose={to:["peer@example.test"],cc:[],bcc:[],subject:"Proposal",body:"Review proposal",
+    format:[{start:7,end:15,bold:true as const,href:"https://example.test/proposal"}]};
+  id=await saveMailDraft(access,compose);assert.equal(id,"d");
+  await saveMailDraft(access,{...compose,draftId:id,subject:"Updated proposal"});
+  await attachToMailDraft(access,id,"sheet.txt",Buffer.from("private file"));
+  await assert.rejects(sendTrackedPrivateDraft(access,id,pixel,"t","v1"),/draft changed/);
+  assert.equal(sent,undefined);
+  await sendTrackedPrivateDraft(access,id,pixel,"t","v"+revision);
+  const parsed=await simpleParser(sent!);
+  assert.equal(parsed.subject,"Updated proposal");assert.equal(parsed.text?.trim(),compose.body);
+  assert.match(String(parsed.html),/<strong>proposal<\/strong>/);assert.match(String(parsed.html),/https:\/\/example.test\/proposal/);
+  assert.match(String(parsed.html),/<img/);assert.equal(parsed.attachments[0].content.toString(),"private file");
+});
+
+test("Outlook rich create, attachment, edit and tracked delivery preserve HTML and file metadata",async t=>{
+  const {saveMailDraft,attachToMailDraft}=await import("../server/staff-mailboxes/provider");
+  const access={provider:"microsoft",email:"staff@example.test",accessToken:"fixture"} as const;
+  let body:{contentType:string;content:string}|undefined,version=0,sent=false,attachment="";
+  t.mock.method(globalThis,"fetch",async(input:string,init:RequestInit)=>{
+    const path=new URL(input).pathname;
+    if(init.method==="GET")return Response.json({body,changeKey:String(version),isDraft:true,"@odata.etag":String(version)});
+    if(path.endsWith("/send")){sent=true;return new Response(null,{status:202});}
+    const payload=JSON.parse(String(init.body));
+    if(path.endsWith("/attachments"))attachment=payload.contentBytes;
+    else body=payload.body;
+    version++;return Response.json({id:"draft"});
+  });
+  const base={to:["peer@example.test"],cc:[],bcc:[],subject:"Hello",body:"First"};
+  const id=await saveMailDraft(access,base);assert.equal(body?.contentType,"Text");
+  await saveMailDraft(access,{...base,draftId:id,body:"Final",format:[{start:0,end:5,underline:true}]});
+  assert.equal(body?.contentType,"HTML");assert.match(body!.content,/<u>Final<\/u>/);
+  await attachToMailDraft(access,id,"doc.txt",Buffer.from("doc"));
+  await assert.rejects(sendTrackedPrivateDraft(access,id,pixel,"t","1"),/draft changed/);
+  assert.equal(sent,false);
+  await sendTrackedPrivateDraft(access,id,pixel,"t",String(version));
+  assert.equal(sent,true);assert.match(body!.content,/<u>Final<\/u>/);assert.match(body!.content,/<img/);
+  assert.equal(Buffer.from(attachment,"base64").toString(),"doc");
+});

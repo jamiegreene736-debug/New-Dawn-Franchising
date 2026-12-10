@@ -1,3 +1,4 @@
+import {composeHtml} from "../../shared/mail-compose-format";
 import {readFormattedMail} from "./formatted-body";
 import {mimeDraftContent} from "./draft-content";
 import { createHash, randomUUID } from "node:crypto";
@@ -90,6 +91,7 @@ const summary = (row: FetchMessageObject, path: string, validity: string, isDraf
 };
 async function parseFull(row: FetchMessageObject, path: string, validity: string, isDraft = false) {
   const m = summary(row, path, validity, isDraft);
+  if(m.isDraft)m.draftVersion=createHash("sha256").update(row.source!).digest("hex");
   const parsed = await simpleParser(row.source!);
   const listHeader = parsed.headerLines.find(line => line.key === "list-unsubscribe");
   if (listHeader) m.mailingList = mailingListAction(listHeader.line.replace(/\r?\n[\t ]+/g, " "));
@@ -199,7 +201,7 @@ async function readPartMessage(
   validity: string,
   isDraft: boolean,
 ) {
-  if (!row.bodyStructure) {
+  if (!row.bodyStructure || isDraft || hasDraftFlag(row)) {
     const full = row.source ? row : await c.fetchOne(row.uid, { ...fields, source: true }, { uid: true });
     if (!full || !full.source) throw new MailError(404, "Message not found");
     return (await parseFull(full, path, validity, isDraft)).m;
@@ -313,7 +315,8 @@ async function draftMime(
     cc: data.cc,
     bcc: data.bcc,
     subject: data.subject,
-    text: data.body,
+    text: data.preserveBody && old ? old.text || "" : data.body,
+    html: added || (data.preserveBody && old) ? old?.html || undefined : composeHtml(data.body,data.format),
     messageId: id,
     inReplyTo: data.replyId ? source?.messageId : old?.inReplyTo,
     references:
@@ -337,10 +340,15 @@ export async function saveImapDraft(
     const sourceId = data.replyId || data.forwardId;
     const source = sourceId ? await simpleParser((await byId(c, sourceId)).row.source!) : undefined;
     const old = data.draftId ? await findDraft(c, path, data.draftId) : undefined;
+    if(data.expectedVersion && old?.source && createHash("sha256").update(old.source).digest("hex")!==data.expectedVersion)
+      throw new MailError(409,"This draft changed. Reopen it before saving.");
+    const parsed=old?.source ? await simpleParser(old.source,{skipImageLinks:true}) : undefined;
+    const content=added && parsed ? {...data,to:addresses(parsed.to),cc:addresses(parsed.cc),bcc:addresses(parsed.bcc),
+      subject:parsed.subject || "",body:parsed.text || ""} : data;
     const { id, raw } = await draftMime(
       a,
-      data,
-      old?.source ? await simpleParser(old.source) : undefined,
+      content,
+      parsed,
       source,
       added,
     );
@@ -421,19 +429,8 @@ export async function sendImapDraft(
   });
 }
 export async function attachImap(a: MailAccess, id: string, filename: string, content: Buffer) {
-  const { parsed } = await imapDraftMeta(a, id);
-  return saveImapDraft(
-    a,
-    {
-      draftId: id,
-      to: addresses(parsed.to),
-      cc: addresses(parsed.cc),
-      bcc: addresses(parsed.bcc),
-      body: parsed.text || "",
-      subject: parsed.subject || "",
-    },
-    { filename, content },
-  );
+  // Add to the exact MIME revision read by saveImapDraft, preserving alternatives, recipients and threading.
+  return saveImapDraft(a,{draftId:id,to:[],cc:[],bcc:[],body:"",subject:""},{filename,content});
 }
 export async function imapAttachment(a: MailAccess, id: string, part: string) {
   return withClient(a, async (c) => {

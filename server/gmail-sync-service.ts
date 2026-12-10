@@ -1,3 +1,4 @@
+import { isStaffRecoveryMail } from "../shared/staff-recovery-mail";
 import { replyFolders, originalMessageIds } from "./mailbox-evidence";
 import { pool } from "./db";
 import { authoredReply, classifyReply, REPLY_POLICY_VERSION } from "./outreach-signals";
@@ -188,6 +189,7 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
           const fromAddr = msg.envelope?.from?.[0]?.address?.toLowerCase() || "";
           const fromName = msg.envelope?.from?.[0]?.name || fromAddr;
           const subject = msg.envelope?.subject || "(no subject)";
+          if (isStaffRecoveryMail(subject)) continue;
           const rawSource = msg.source ? msg.source.toString("utf8") : "";
 
           // Bounce / non-delivery reports FIRST — and intentionally NOT subject to

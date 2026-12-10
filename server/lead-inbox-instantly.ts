@@ -1,3 +1,4 @@
+import { isStaffRecoveryMail } from "../shared/staff-recovery-mail";
 import {
   createCipheriv,
   createDecipheriv,
@@ -153,6 +154,7 @@ export function fromInstantly(
     ![1, 2, 3].includes(m.ue_type)
   )
     return null;
+  if (isStaffRecoveryMail(m.subject || "", (m.body?.text || "") + (m.body?.html || "") + (m.content_preview || ""))) return null;
   const outgoing = m.ue_type !== 2;
   const email = (
     m.lead ||

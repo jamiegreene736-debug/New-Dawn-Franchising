@@ -424,9 +424,7 @@ export async function sendImapDraft(
     });
     try {
       const result = await transport.sendMail({ envelope: { from: a.email, to }, raw });
-      const accepted = new Set(result.accepted.map(recipient =>
-        (typeof recipient === "string" ? recipient : recipient.address).toLowerCase(),
-      ));
+      const accepted = new Set(result.accepted.map(recipient => recipient.toLowerCase()));
       if (!to.length || !to.every(recipient => accepted.has(recipient.toLowerCase())))
         throw new MailError(502, "Gmail did not confirm acceptance for every recipient.");
     } catch (error) {

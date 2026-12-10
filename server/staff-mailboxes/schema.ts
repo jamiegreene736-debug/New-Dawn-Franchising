@@ -31,4 +31,5 @@ export const staffMailboxSchema = [
     state_hash text PRIMARY KEY, session_hash text NOT NULL, owner_id text NOT NULL,
     provider text NOT NULL, verifier text NOT NULL, expires_at timestamptz NOT NULL
   )`,
+  `ALTER TABLE staff_mailbox_oauth ADD COLUMN IF NOT EXISTS expected_email text`,
 ];

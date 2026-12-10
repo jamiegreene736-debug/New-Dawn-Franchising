@@ -86,6 +86,14 @@
   background: #eeebf5;
   font-size: 13px;
 }
+.sm-personal-connect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+}
 .sm-toolbar,
 .sm-folders {
   padding: 10px 18px;

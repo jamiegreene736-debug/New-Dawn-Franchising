@@ -1,3 +1,5 @@
+import { staffPasswordRecoveryRouter, namedStaffLoginVersion, staffSessionIsCurrent } from "./staff-password-recovery";
+import { deliverStaffPasswordReset } from "./staff-password-mail";
 import { salesCrmRouter } from "./sales-crm-routes";
 import { registerBrowserAlerts } from "./workspace-notifications";
 import { saveEvent as saveInboxEvent } from "./lead-inbox-store";
@@ -812,11 +814,18 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  app.use((req, _res, next) => {
+  const personalStaff = (email: string) => email !== ADMIN_EMAIL && email !== "franchising@newdawnfranchising.com" && namedAdminHashes.has(email);
+  app.use(async (req, _res, next) => {
     const id = req.session?.adminId;
-    if (id && id !== "admin" && !namedAdminHashes.has(id)) delete req.session.adminId;
+    if (id && id !== "admin") {
+      if (!namedAdminHashes.has(id) || !await staffSessionIsCurrent(id, req.session.staffPasswordVersion)) {
+        delete req.session.adminId;
+        delete req.session.staffPasswordVersion;
+      }
+    }
     next();
   });
+  app.use("/api/auth/staff-password", staffPasswordRecoveryRouter(personalStaff, deliverStaffPasswordReset));
   app.use((req, _res, next) => {
     if (req.method === "GET" && !req.path.startsWith("/api/") && req.session && !req.session.linkedinArrival) {
       const tagged = String(req.query.utm_source || "").toLowerCase() === "linkedin";
@@ -1587,14 +1596,15 @@ export async function registerRoutes(
       const isPrimary = normalizedEmail === ADMIN_EMAIL;
       const hash = namedAdminHashes.get(normalizedEmail);
       if (isPrimary || hash) {
-        const valid = isPrimary
-          ? password.trim() === ADMIN_PASSWORD
-          : await bcrypt.compare(password, hash!);
-        if (!valid) return res.status(401).json({ message: "Invalid email or password" });
+        const version = isPrimary
+          ? (password.trim() === ADMIN_PASSWORD ? 0 : null)
+          : await namedStaffLoginVersion(normalizedEmail, password, hash!);
+        if (version === null) return res.status(401).json({ message: "Invalid email or password" });
         await new Promise<void>((resolve, reject) =>
           req.session.regenerate(err => err ? reject(err) : resolve())
         );
         req.session.adminId = isPrimary ? "admin" : normalizedEmail;
+        if (!isPrimary) req.session.staffPasswordVersion = version;
         return res.json({ role: "admin", email: normalizedEmail });
       }
 

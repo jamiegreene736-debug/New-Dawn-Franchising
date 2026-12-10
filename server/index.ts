@@ -30,6 +30,7 @@ declare module "express-session" {
     linkedinArrival?: boolean;
     brokerId?: string;
     adminId?: string;
+    staffPasswordVersion?: number;
   }
 }
 
@@ -38,11 +39,11 @@ const parseJson = express.json({
 });
 // Parser errors can carry the original input. Keep credential payloads out of rawBody and error logs.
 const parseMailboxCredential = express.json({ limit: "1kb", inflate: false });
-app.post("/api/crm/mailboxes/google-app-password", (req, res, next) => {
+app.post(["/api/crm/mailboxes/google-app-password", "/api/auth/staff-password/request", "/api/auth/staff-password/reset"], (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
-  if (!req.is("application/json")) return res.status(415).json({ message: "Send the mailbox settings as JSON." });
+  if (!req.is("application/json")) return res.status(415).json({ message: "Send the request as JSON." });
   parseMailboxCredential(req, res, (error) => {
-    if (error) return res.status(error.status || 400).json({ message: "Invalid mailbox settings." });
+    if (error) return res.status(error.status || 400).json({ message: "Invalid request body." });
     next();
   });
 });

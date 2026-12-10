@@ -1,3 +1,4 @@
+import { staffPasswordSchema } from "./staff-password-recovery-schema";
 import { browserNotificationSchema } from "./workspace-notification-schema";
 import { replyPresenceSchema } from "./reply-presence";
 import { workspaceCalendarSchema } from "./workspace-calendar";
@@ -19,6 +20,7 @@ import { teamChatSchema } from "./team-chat-schema";
  * every boot.
  */
 const STATEMENTS: string[] = [
+  ...staffPasswordSchema,
   workspaceCalendarSchema,
   ...replyPresenceSchema,
   ...workspaceTextSchema,

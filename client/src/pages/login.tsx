@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { Eye, EyeOff, GraduationCap, Handshake, Loader2, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DISCOVERY_CALL_URL } from "@/components/franchise/discovery-call-link";
+import { StaffPasswordRecovery, type RecoveryView } from "./staff-password-recovery";
+import { initialStaffRecoveryLink, clearInitialRecoveryLink, readStaffRecoveryLink } from "@/lib/staff-recovery-link";
 import { rotateStaffSession } from "@/lib/offline-mail";
 import { useCopy, useLocale, useLocalizePath, usePageMeta } from "@/i18n";
 import { loginCopy, type LoginCopy } from "@/i18n/pages/login";
@@ -66,6 +68,7 @@ function isPortalId(value: string | null): value is PortalId {
 }
 
 function initialPortal(): PortalId {
+  if (initialStaffRecoveryLink() !== null) return "staff";
   const fromUrl = new URLSearchParams(window.location.search).get("portal");
   if (isPortalId(fromUrl)) return fromUrl;
   try {
@@ -114,6 +117,23 @@ export default function LoginPage() {
   const localizePath = useLocalizePath();
   usePageMeta(loginMeta);
   const [portalId, setPortalId] = useState<PortalId>(initialPortal);
+  const [resetToken, setResetToken] = useState<string | null>(initialStaffRecoveryLink);
+  const [recovery, setRecovery] = useState<RecoveryView>(() => {
+    if (resetToken !== null) return resetToken ? "reset" : "invalid";
+    return portalId === "staff" && new URLSearchParams(window.location.search).get("recovery") === "1" ? "request" : "login";
+  });
+  useEffect(() => {
+    clearInitialRecoveryLink();
+    function receiveLink() {
+      const value = readStaffRecoveryLink();
+      if (value === null) return;
+      setResetToken(value);
+      setPortalId("staff");
+      setRecovery(value ? "reset" : "invalid");
+    }
+    window.addEventListener("hashchange", receiveLink);
+    return () => window.removeEventListener("hashchange", receiveLink);
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -124,7 +144,21 @@ export default function LoginPage() {
   const portalCopy = t.portals[portalId];
   const PortalIcon = portal.icon;
 
+  const navigateRecovery = (view: RecoveryView) => {
+    const url = new URL(window.location.href);
+    if (view === "request") url.searchParams.set("recovery", "1");
+    else url.searchParams.delete("recovery");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    setResetToken(null);
+    setPassword("");
+    setError(null);
+    setRecovery(view);
+  };
+
   const choosePortal = (id: PortalId) => {
+    setRecovery("login");
+    setPassword("");
+    setResetToken(null);
     setPortalId(id);
     setError(null);
     // Absolute URL, so it keeps the locale prefix (/es/login?portal=…).
@@ -216,7 +250,9 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <form
+          {portalId === "staff" && recovery !== "login" ?
+            <StaffPasswordRecovery key={recovery} view={recovery} token={resetToken} email={email} onEmail={setEmail}
+              navigate={navigateRecovery} clearToken={() => setResetToken(null)} copy={t} /> : <form
             className="mt-7 space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
@@ -285,7 +321,10 @@ export default function LoginPage() {
                 </>
               )}
             </button>
-          </form>
+            {portalId === "staff" && <button type="button" className={HELP_LINK} onClick={() => navigateRecovery("request")}>
+              {t.recovery.forgot}
+            </button>}
+          </form>}
         </div>
 
         <p data-testid="text-login-help" className="mt-6 text-center text-[14px] leading-relaxed text-[color:var(--nd-ink-70)]">

@@ -1,3 +1,4 @@
+import "./lib/staff-recovery-link";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 // Self-hosted fonts so the site renders without Google Fonts, which is blocked in mainland China.

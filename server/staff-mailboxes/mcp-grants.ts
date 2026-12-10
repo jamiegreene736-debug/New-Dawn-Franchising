@@ -37,10 +37,10 @@ export function mailMcpGrantRouter(directory: ReadonlySet<string>) {
   });
   r.get("/:account", async (req, res) => {
     const { rows } = await pool.query(
-      'SELECT expires_at AS "expiresAt" FROM staff_mail_mcp_grants WHERE owner_id=$1 AND account_id=$2 AND expires_at>now()',
+      'SELECT expires_at AS "expiresAt", allow_drafts AS "allowDrafts" FROM staff_mail_mcp_grants WHERE owner_id=$1 AND account_id=$2 AND expires_at>now()',
       [res.locals.owner, req.params.account],
     );
-    res.json({ expiresAt: rows[0]?.expiresAt ?? null });
+    res.json({ expiresAt: rows[0]?.expiresAt ?? null, allowDrafts: rows[0]?.allowDrafts ?? false });
   });
   r.post("/:account", async (req, res) => {
     const operation = z
@@ -48,6 +48,7 @@ export function mailMcpGrantRouter(directory: ReadonlySet<string>) {
         z
           .object({
             action: z.literal("issue"),
+            allowDrafts: z.boolean().default(false),
             days: z.union([z.literal(1), z.literal(7), z.literal(30)]),
           })
           .strict(),
@@ -68,11 +69,11 @@ export function mailMcpGrantRouter(directory: ReadonlySet<string>) {
     }
     const token = mintMailToken();
     const result = await pool.query(
-      `INSERT INTO staff_mail_mcp_grants(owner_id,account_id,token_hash,expires_at)
-      SELECT owner_id,id,$3,now()+$4::integer*interval '1 day' FROM staff_mailboxes WHERE owner_id=$1 AND id=$2
-      ON CONFLICT(account_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, expires_at=EXCLUDED.expires_at,requests=0,window_start=now()
+      `INSERT INTO staff_mail_mcp_grants(owner_id,account_id,token_hash,expires_at,allow_drafts)
+      SELECT owner_id,id,$3,now()+$4::integer*interval '1 day',$5 FROM staff_mailboxes WHERE owner_id=$1 AND id=$2
+      ON CONFLICT(account_id) DO UPDATE SET token_hash=EXCLUDED.token_hash, allow_drafts=EXCLUDED.allow_drafts, expires_at=EXCLUDED.expires_at,requests=0,window_start=now()
       WHERE staff_mail_mcp_grants.owner_id=EXCLUDED.owner_id RETURNING expires_at AS "expiresAt"`,
-      [...keys, digestMailToken(token), operation.data.days],
+      [...keys, digestMailToken(token), operation.data.days, operation.data.allowDrafts],
     );
     if (!result.rowCount) return res.sendStatus(404);
     res.status(201).json({ token, expiresAt: result.rows[0].expiresAt });
@@ -80,6 +81,7 @@ export function mailMcpGrantRouter(directory: ReadonlySet<string>) {
   return r;
 }
 export interface MailGrant {
+  allow_drafts: boolean;
   owner_id: string;
   account_id: string;
 }
@@ -88,7 +90,7 @@ export async function resolveMailGrant(
   directory: ReadonlySet<string>,
 ): Promise<MailGrant | undefined> {
   const result = await pool.query<MailGrant>(
-    `SELECT g.owner_id,g.account_id FROM staff_mail_mcp_grants g
+    `SELECT g.owner_id,g.account_id,g.allow_drafts FROM staff_mail_mcp_grants g
     JOIN staff_mailboxes a ON a.id=g.account_id AND a.owner_id=g.owner_id
     WHERE g.token_hash=$1 AND g.expires_at>now() AND g.owner_id=ANY($2::text[])`,
     [hash, [...directory]],

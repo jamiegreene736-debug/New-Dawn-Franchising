@@ -7,11 +7,12 @@ const accountId = "52e841b7-dce3-4309-8fcf-2ecb5ad4f65b";
 const subject = "Follow-up on the tour";
 const correspondent = "contact@example.test";
 
-async function fixture(page: Page, extended=false, disconnect=true,formatted=false) {
+async function fixture(page: Page, extended=false, disconnect=true,formatted=false, background=false) {
   const state = {
     identity: owner,
     loseFirstReceipt: false,
     authCount: 0,
+    nextPageRequested: false,
     calls: [] as {
       requestId: string;
       forAccount: string;
@@ -51,6 +52,7 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
     if (path === "/api/crm/chat")
       return route.fulfill({ json: { me: state.identity, members: [], rooms: [] } });
     if (path === "/api/crm/sales-crm") return route.fulfill({json:{connections:[]}});
+    if (path === "/api/crm/mail-preferences/instant-intro") return route.fulfill({json:{template:"Thank you, {first_name}."}});
     if (path === "/api/crm/mail-preferences") return route.fulfill({ json: [] });
     if (path === "/api/crm/mailboxes")
       return route.fulfill({
@@ -62,6 +64,17 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
           configured: {},
         },
       });
+    if (background && path === base + "/messages") {
+      if (new URL(request.url()).searchParams.has("cursor")) {
+        expect(request.headers()["x-offline-owner"]).toBe(owner);
+        state.nextPageRequested = true;
+        return route.fulfill({ json: { messages: [], next: null } });
+      }
+      return route.fulfill({ json: { messages: [{...message, body: "Short preview."}], next: "second-page" } });
+    }
+    if (background && path === base + "/read") throw Error("Background sync marked a message read");
+    if (background && (path.includes("/threads/") || path.includes("/attachments/")))
+      expect(request.headers()["x-offline-owner"]).toBe(owner);
     if(extended && path===base+"/messages")return route.fulfill({json:{messages:[message,{...message,id:"preview",threadId:"preview",subject:"Unopened preview",body:"Preview only."}],next:null}});
     if(path===base+"/attachments/message-1/file1") return route.fulfill({contentType:"application/octet-stream",body:"contract"});
     if (path === base + "/messages" || path === base + "/threads/thread-1")
@@ -87,6 +100,7 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
     await expect(offlineAccess).toBeEnabled();
     await expect(offlineAccess).toBeChecked();
   }
+  if (background) return state;
   await page.locator(".sm-row").filter({ hasText: subject }).click();
   await expect(page.locator(".sm-reader article")).toContainText(message.body);
   if(extended){
@@ -104,6 +118,20 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
   }
   return state;
 }
+
+test("opted-in sync saves unopened message bodies and attachments without marking messages read", async ({page}) => {
+  const state = await fixture(page, true, true, false, true);
+  await expect.poll(() => state.nextPageRequested).toBe(true);
+  await page.context().setOffline(true);
+  await expect(page.getByRole("heading", {name:"Offline inbox"})).toBeVisible();
+  const search = page.getByRole("searchbox", {name:"Search offline mail"});
+  await search.fill("availability");
+  await expect(page.getByRole("button", {name:new RegExp(subject)})).toBeVisible();
+  await expect(page.getByText("Can you send the availability?", {exact:true})).toBeVisible();
+  await expect(page.getByRole("link", {name:"contract.txt"})).toHaveAttribute("download","contract.txt");
+  await search.fill("nonexistent");
+  await expect(page.getByText("No matching offline conversations.")).toBeVisible();
+});
 
 test("a saved offline reply needs an explicit queue action and can be cancelled before reconnect", async ({
   page,
@@ -255,6 +283,19 @@ test("introduction replies review To and Bcc before creating the editable draft"
   await expect(page.getByLabel("To",{exact:true})).toHaveValue("partner@example.test");
   await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue(correspondent);
   expect(state.calls).toHaveLength(0);
+});
+
+test("Instant Intro keyboard command prepares the reply and cycles introducers without losing edits",async({page})=>{
+  await fixture(page,false,false);
+  await page.keyboard.press("Control+Shift+i");
+  const body = page.getByRole("textbox",{name:"Message body"});
+  await expect(body).toHaveValue("Thank you, contact.\n\n");
+  await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue(correspondent);
+  await body.fill("Thank you, contact.\n\nGreat to meet you!");
+  await body.press("Control+Shift+i");
+  await expect(body).toHaveValue("Thank you, partner.\n\nGreat to meet you!");
+  await expect(page.getByLabel("To",{exact:true})).toHaveValue(correspondent);
+  await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue("partner@example.test");
 });
 
 test("formatted email links and emphasis display without contacting linked websites",async({page})=>{

@@ -18,7 +18,7 @@ const loadedRuntimeModule = await import("../mobile/src/config/runtime") as Runt
 const loadedMessagesModule = await import("../mobile/src/i18n/messages") as MessagesModule & { default?: MessagesModule };
 const loadedWelcomeFunnelModule = await import("../mobile/src/analytics/welcome-funnel") as WelcomeFunnelModule & { default?: WelcomeFunnelModule };
 const loadedE2OverviewModule = await import("../mobile/src/content/e2-overview") as E2OverviewModule & { default?: E2OverviewModule };
-const { createRuntimeConfig } = loadedRuntimeModule.default ?? loadedRuntimeModule;
+const { createRuntimeConfig, staffMailboxUrl } = loadedRuntimeModule.default ?? loadedRuntimeModule;
 const { hasTranslationParity, translate } = loadedMessagesModule.default ?? loadedMessagesModule;
 const { trackWelcomeFunnelEvent, welcomeFunnelEvents } = loadedWelcomeFunnelModule.default ?? loadedWelcomeFunnelModule;
 const { getE2OverviewContent, officialE2Sources } = loadedE2OverviewModule.default ?? loadedE2OverviewModule;
@@ -70,6 +70,15 @@ test("mobile runtime remains isolated unless connected mode is complete", () => 
     () => createRuntimeConfig({ appMode: "connected" }),
     /API_BASE_URL is required/,
   );
+});
+
+test("staff mailbox opens the production HTTPS mailbox independently of the mobile pilot", () => {
+  const url = new URL(staffMailboxUrl);
+  assert.equal(url.origin, "https://www.newdawnfranchising.com");
+  assert.equal(url.pathname, "/crm/mailboxes");
+  assert.equal(url.search + url.hash + url.username + url.password, "");
+  assert.equal(translate("en", "welcome.staffMailbox"), "Open staff mailbox in browser");
+  assert.equal(translate("es", "welcome.staffMailbox"), "Abrir el correo del personal en el navegador");
 });
 
 test("English and Spanish controlled navigation content have key parity", () => {

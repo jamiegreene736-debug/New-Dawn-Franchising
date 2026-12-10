@@ -172,18 +172,19 @@ export async function listMail(
     q = "",
     cursor,
     nativeFolder,
-    imapCriteria, field="text", unread=false,
+    imapCriteria, field="text", unread=false, priority,
   }: {
     folder: MailFolder;
     q?: string;
     cursor?: string;
     nativeFolder?: string;
     field?:import("../../shared/provider-splits").SplitField; unread?:boolean;
+    priority?: "important" | "other";
     imapCriteria?: { terms: string[]; since?: Date; before?: Date };
   },
 ) {
-  if (a.transport === "imap") return listImap(a, { folder, q, cursor, nativeFolder, imapCriteria, field, unread });
-  const binding = cursorBinding(a, nativeFolder || folder, field==="text" && !unread ? q : JSON.stringify([field,unread,q]));
+  if (a.transport === "imap") return listImap(a, { folder, q, cursor, nativeFolder, imapCriteria, field, unread, priority });
+  const binding = cursorBinding(a, nativeFolder || folder, priority ? JSON.stringify([field,unread,q,priority]) : field==="text" && !unread ? q : JSON.stringify([field,unread,q]));
   let page = "";
   if (cursor) {
     try {
@@ -197,7 +198,7 @@ export async function listMail(
   if (a.provider === "google") {
     const drafts = folder === "drafts";
     const normalizedQ=field==="text" || !q ? q : field+':"'+q.replace(/["\\]/g," ")+'"';
-    const gmailQ=[normalizedQ,unread?"is:unread":""].filter(Boolean).join(" ");
+    const gmailQ=[normalizedQ,unread?"is:unread":"",priority==="important"?"is:important":priority==="other"?"-is:important":""].filter(Boolean).join(" ");
     const query = new URLSearchParams({
       maxResults: "16",
       ...(page ? { pageToken: page } : {}),
@@ -230,7 +231,7 @@ export async function listMail(
     const query = new URLSearchParams({ $top: "25", $select: graphFields });
     const starred = !nativeFolder && folder === "starred";
     if (q) query.set("$search", '"' + (field==="text"?"":field+":") + q.replace(/["\\]/g, " ") + '"');
-    else if (starred || unread) query.set("$filter", [starred?"flag/flagStatus eq 'flagged'":"", unread?"isRead eq false":""].filter(Boolean).join(" and "));
+    else if (starred || unread || priority) query.set("$filter", [priority ? "inferenceClassification eq '" + (priority === "important" ? "focused" : "other") + "'" : "", starred?"flag/flagStatus eq 'flagged'":"", unread?"isRead eq false":""].filter(Boolean).join(" and "));
     else query.set("$orderby", "receivedDateTime desc");
     const folderPath = nativeFolder
       ? "/mailFolders/" + enc(nativeFolder)

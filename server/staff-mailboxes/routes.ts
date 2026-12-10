@@ -84,6 +84,9 @@ export function createStaffMailboxRouter(): Router {
   r.use((req, res, next) => {
     res.locals.owner = staffMailboxOwner(req);
     res.set({ "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
+    const expectedOwner = req.get("X-Offline-Owner");
+    if (expectedOwner && expectedOwner !== res.locals.owner)
+      return res.status(403).json({ message: "The offline mailbox session changed." });
     if (req.method === "POST" && !req.is("application/json"))
       return res.status(415).json({ message: "Send a JSON request" });
     next();
@@ -234,12 +237,15 @@ export function createStaffMailboxRouter(): Router {
       .object({
         folder: z.enum(["inbox", "sent", "drafts", "all", "starred", "trash"]).default("inbox"),
         nativeFolder: resource.optional(),
+        priority: z.enum(["important", "other"]).optional(),
         field:z.enum(["text","from","to","subject"]).optional(),
         unread:z.literal("true").optional().transform(v=>v==="true"),
         q: z.string().trim().max(250).optional(),
         cursor: z.string().max(16000).optional(),
       })
       .parse(req.query);
+    if (params.priority && (params.folder !== "inbox" || params.nativeFolder || params.q))
+      throw new MailError(400, "Priority splits apply to the inbox only.");
     const page = await listMail(res.locals.access, params);
     if (params.folder === "inbox" && !params.nativeFolder) {
       page.messages = await personalInboxPage(
@@ -247,7 +253,7 @@ export function createStaffMailboxRouter(): Router {
         req.params.account,
         res.locals.access.email,
         page.messages,
-        !params.cursor && !params.q && !params.unread,
+        !params.cursor && !params.q && !params.unread && !params.priority,
       );
     }
     res.json(page);

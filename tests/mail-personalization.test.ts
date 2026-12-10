@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {applyInstantIntro, defaultIntroTemplate, introPeople} from "../shared/instant-intro";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
@@ -39,6 +40,26 @@ test("snippets validate variables and substitute recipient values literally", ()
     }).success,
     false,
   );
+});
+
+test("Instant Intro cycles visible people, personalizes the greeting and keeps private copy private", () => {
+  const self = "me@example.test";
+  const source = { from: '"Ada Lovelace" <ada@example.test>', to: self + ", Grace Hopper <grace@example.test>",
+    cc: "GRACE@example.test, Bea <bea@example.test>", bcc: "hidden@example.test" };
+  const template = "Thank you, {first_name}.";
+  assert.equal(introPeople(source,self).length,3);
+  const draft = applyInstantIntro(source,self,template)!;
+  assert.deepEqual([draft.to,draft.bcc,draft.body], ["grace@example.test, bea@example.test","ada@example.test","Thank you, Ada.\n\n"]);
+  const next = applyInstantIntro(source,self,template,{ ...draft, body: draft.body + "I can meet Tuesday.",
+    bcc: draft.bcc + ", private@example.test" }, draft.instantIntro)!;
+  assert.deepEqual([next.to,next.bcc,next.body], ["bea@example.test, ada@example.test","private@example.test, grace@example.test","Thank you, Grace.\n\nI can meet Tuesday."]);
+  const edited = applyInstantIntro(source,self,template,{ ...next, body: "My custom wording." },next.instantIntro)!;
+  assert.equal(edited.body,"My custom wording.");
+  const plainReply = applyInstantIntro(source,self,template,{to:"ada@example.test",cc:"",bcc:"",body:"Draft in progress."})!;
+  assert.equal(plainReply.body,"Thank you, Ada.\n\nDraft in progress.");
+  assert.equal(plainReply.to,draft.to);
+  assert.equal(applyInstantIntro({...source,from:self},self,template),null);
+  assert.equal(applyInstantIntro({...source,to:self,cc:""},self,template),null);
 });
 
 const database = process.env.MAIL_PREFERENCES_TEST_DATABASE_URL;
@@ -119,6 +140,11 @@ test(
     assert.deepEqual((await (await call(owner,"GET",path)).json()).items,[{id,...rule}]);
     await call(owner,"DELETE",path+"/"+id);
     assert.deepEqual((await (await call(owner,"GET",path)).json()).items,[]);
+    assert.deepEqual(await (await call(owner, "GET", "/instant-intro")).json(), { template: defaultIntroTemplate });
+    assert.equal((await call(owner, "PUT", "/instant-intro", { template: "Thanks {first_name}!" })).status, 200);
+    assert.deepEqual(await (await call(owner, "GET", "/instant-intro")).json(), { template: "Thanks {first_name}!" });
+    assert.deepEqual(await (await call(another, "GET", "/instant-intro")).json(), { template: defaultIntroTemplate });
+    assert.equal((await call(owner, "PUT", "/instant-intro", { owner:"other", template:"Hi" })).status, 400);
     const entry = {
       kind: "split",
       name: "Website leads",

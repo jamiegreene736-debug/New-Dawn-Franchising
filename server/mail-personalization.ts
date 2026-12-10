@@ -1,3 +1,4 @@
+import { defaultIntroTemplate, introPreference } from "../shared/instant-intro";
 import { Router, type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import { pool } from "./db";
@@ -7,7 +8,7 @@ export const mailPersonalizationSchema = `CREATE TABLE IF NOT EXISTS staff_mail_
   owner text NOT NULL, id uuid NOT NULL, setting jsonb NOT NULL, PRIMARY KEY(owner,id)
 ); CREATE TABLE IF NOT EXISTS staff_mailbox_splits (
  owner text NOT NULL, account uuid NOT NULL, id uuid NOT NULL, rule jsonb NOT NULL, PRIMARY KEY(owner,account,id)
-)`;
+); CREATE TABLE IF NOT EXISTS staff_instant_intro_preferences (owner text PRIMARY KEY, template text NOT NULL)`;
 
 export function personalMailRouter(primaryEmail: string) {
   const router = Router();
@@ -18,6 +19,18 @@ export function personalMailRouter(primaryEmail: string) {
       req.session.adminId === "admin" ? primaryEmail : req.session.adminId;
     res.set("Cache-Control", "private, no-store");
     next();
+  });
+  router.get("/instant-intro", async (_req, res) => {
+    const result = await pool.query("SELECT template FROM staff_instant_intro_preferences WHERE owner=$1", [res.locals.owner]);
+    res.json({ template: result.rows[0]?.template ?? defaultIntroTemplate });
+  });
+  router.put("/instant-intro", async (req, res) => {
+    if (!req.is("application/json")) return res.sendStatus(415);
+    const parsed = introPreference.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Enter an introduction message of up to 12,000 characters." });
+    await pool.query(`INSERT INTO staff_instant_intro_preferences(owner,template) VALUES($1,$2)
+      ON CONFLICT(owner) DO UPDATE SET template=EXCLUDED.template`, [res.locals.owner, parsed.data.template]);
+    res.json(parsed.data);
   });
   router.get("/", async (_req, res) => {
     const result = await pool.query(

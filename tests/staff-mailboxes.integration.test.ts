@@ -77,6 +77,10 @@ test(
         .split(";")[0];
     const owner = await login("admin"),
       other = await login("other@example.test");
+    const staleOfflineOwner = await fetch(base + "/mail", {
+      headers: { cookie: other, "X-Offline-Owner": "owner@example.test" },
+    });
+    assert.equal(staleOfflineOwner.status, 403);
     const native = globalThis.fetch;
     const calls: { url: URL; method: string; body: any; auth?: string }[] = [];
     let refreshCount = 0;

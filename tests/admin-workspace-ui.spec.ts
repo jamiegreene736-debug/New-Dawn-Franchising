@@ -36,6 +36,8 @@ async function mockPortal(page: Page, authenticated = true) {
         return route.fulfill({ json: operator });
       case "/api/auth/me":
         return route.fulfill({ status: authenticated ? 200 : 401, json: authenticated ? operator : {} });
+      case "/api/crm/mailboxes":
+        return route.fulfill({json:{accounts:[],configured:{google:false,microsoft:false}}});
       case "/api/crm/chat/lead-discussion":
         return route.fulfill({json:{key:contact.key,owner:null,members:team.members,updates:[],before:null}});
       case "/api/crm/inbox-assistant/preferences":
@@ -87,8 +89,8 @@ test("staff login opens the inbox and the keyboard opens workspace destinations"
   await page.getByTestId("input-login-email").fill(operator.email);
   await page.getByTestId("input-login-password").fill("local-test-password");
   await page.getByTestId("button-login").click();
-  await expect(page).toHaveURL(/\/crm(?:\?lead=[^#]+)?$/);
-  await expect(page.getByText(contact.name, { exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/crm\/mailboxes$/);
+  await expect(page.getByTestId("workspace-header-logo").getByRole("img")).toBeVisible();
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Command menu" });
   await expect(palette).toBeVisible();
@@ -97,7 +99,10 @@ test("staff login opens the inbox and the keyboard opens workspace destinations"
   await expect(page).toHaveURL(/\/crm\/team/);
   await expect(page.getByRole("textbox", { name: "Message #general" })).toBeVisible();
   await page.goBack();
-  await expect(page.getByText(contact.name, { exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/crm\/mailboxes$/);
+  await page.getByRole("button", {name:"Open workspace navigation"}).click();
+  await page.getByRole("link", { name: "Lead inbox", exact: true }).click();
+  await expect(page.getByText(contact.name, {exact:true}).first()).toBeVisible();
 });
 
 test("a bookmarked inbox conversation and contact directory remain accessible", async ({ page }) => {
@@ -128,7 +133,7 @@ test("a team message and a threaded reply are scoped to the conversation", async
   await page.goto("/crm/team");
   const composer = page.getByRole("textbox", { name: "Message #general" });
   await composer.fill("Thursday meeting confirmed.");
-  await page.getByRole("link", { name: "Inbox", exact: true }).click();
+  await page.getByRole("link", { name: "Lead inbox", exact: true }).click();
   await page.getByRole("link", { name: "Team chat", exact: true }).click();
   await expect(composer).toHaveValue("Thursday meeting confirmed.");
   await page.getByRole("button", { name: "Send message" }).click();
@@ -199,7 +204,7 @@ test("AI search opens a real lead and generated replies remain editable drafts",
       evidence:[{quote:"Thursday",subject:contact.subject,date:contact.at}],replies:["Would Thursday afternoon work?"]} });
     return route.fulfill({json:{text:"What time on Thursday suits you?"}});
   });
-  await page.goto("/crm");
+  await page.goto("/crm?view=inbox");
   await page.getByRole("button", {name:"AI search and organization"}).click();
   const search = page.getByRole("dialog", {name:"Ask your inbox"});
   await search.getByRole("textbox", {name:"Ask a question about your inbox"}).fill("Who asked for a call?");

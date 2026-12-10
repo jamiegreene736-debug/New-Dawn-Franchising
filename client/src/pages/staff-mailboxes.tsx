@@ -1,3 +1,9 @@
+import { useSearch } from "wouter";
+import { MailHeader, MailMenu, InboxContact, listDate, senderParts } from "./mailbox-inbox-view";
+import { useMailTouchGestures } from "./mail-touch-gestures";
+import { MailDayPanel } from "./mail-day-panel";
+import {applyInstantIntro, introPeople, type AppliedIntro} from "@shared/instant-intro";
+import {InstantIntroSettings, useIntroTemplate} from "./instant-intro-settings";
 import {MailFormatTools} from "./mail-format-tools";
 import {editableDraft,rebaseFormat,type FormatSpan} from "@shared/mail-compose-format";
 import {FormattedMail} from "./formatted-mail";
@@ -8,6 +14,9 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  CalendarDays,
+  MoreHorizontal,
+  Settings2,
   ChevronRight,
   FileText,
   Inbox,
@@ -42,11 +51,12 @@ import { MailArchiveRules } from "./mail-archive-rules";
 import {
   mailboxThreadKey,
   rememberMailboxThread,
-  rememberMailboxPage, offlineMail,
+  offlineMail,
   rememberMailboxList,
   storedMailboxEditor,
   storeMailboxEditor,
 } from "@/lib/offline-mail";
+import { prefetchMailboxPage } from "@/lib/offline-prefetch";
 import {enableExtendedOffline, extendedOfflineEnabled, forgetExtendedOffline, saveOfflineFile, fileKey, maxCachedFile} from "@/lib/offline-vault";
 import "./staff-mailboxes.css";
 
@@ -108,6 +118,7 @@ const formatDate = (value: string) =>
       })
     : "";
 type Editor = {
+  instantIntro?: AppliedIntro;
   expectedVersion?:string; preserveBody?:boolean;
   format?:FormatSpan[];
   to: string;
@@ -162,13 +173,7 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
     },
   });
   const result = new URLSearchParams(location.search).get("connection");
-  return (
-    <section className="sm-box" aria-label="Personal mailboxes">
-      <header className="sm-head">
-        <div>
-          <h1>Mailboxes</h1>
-          <span>{selected?.shared ? "Shared franchising mailbox" : "Your work email"}</span>
-        </div>
+  const accountControls = <>
         <RecentOpens userId={userId} />
         <SharedConversationButton userId={userId} />
         {selected && (
@@ -195,7 +200,12 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
             </button>
           </>
         )}
-      </header>
+  </>;
+  return (
+    <section className="sm-box" aria-label="Personal mailboxes">
+      {(!selected || manage) && <MailHeader>
+        <h1>Mailboxes</h1><div className="sm-account-bar">{accountControls}</div>
+      </MailHeader>}
       {result && (
         <p role="status" className="sm-notice">
           {
@@ -310,6 +320,7 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
         <Mailbox
           key={selected.id}
           account={selected}
+          accountControls={accountControls}
           userId={userId}
           onRepair={
             accounts.data?.appPassword?.available && selected.transport === "imap"
@@ -541,10 +552,12 @@ function GmailConnections({
 }
 
 function Mailbox({
+  accountControls,
   account,
   userId,
   onRepair,
 }: {
+  accountControls: React.ReactNode;
   account: StaffAccount;
   userId: string;
   onRepair?: () => void;
@@ -556,6 +569,8 @@ function Mailbox({
   const cache = useQueryClient();
   const base = "/" + enc(account.id);
   const commands = useContext(MailCommandsContext);
+  const introTemplate = useIntroTemplate(userId);
+  const [introSettings, showIntroSettings] = useState(false);
   const bodyInput = useRef<HTMLTextAreaElement>(null);
   const [sharedDraft, setSharedDraft] = useState<SharedView | null>(() => {
     const id = new URLSearchParams(location.search).get("sharedDraft");
@@ -570,6 +585,11 @@ function Mailbox({
     }
   };
   const key = ["personal-mail", userId, account.id];
+  const routeSearch = useSearch();
+  const handledRoute = useRef<string | null>(null);
+  const [priority, setPriority] = useState<"important" | "other" | null>(null);
+  const [dayOpen, setDayOpen] = useState(false);
+  const [highlighted, setHighlighted] = useState("");
   const [folder, setFolder] = useState<LocalFolder>("inbox"),
     [term, setTerm] = useState(""),
     [search, setSearch] = useState("");
@@ -628,7 +648,7 @@ function Mailbox({
   const [enablingOffline,setEnablingOffline]=useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useQuery({
-    queryKey: [...key, "list", folder, native, search, cursor, activeSplit?.field, activeSplit?.unread],
+    queryKey: [...key, "list", folder, native, search, cursor, activeSplit?.field, activeSplit?.unread, priority],
     queryFn: () =>
       call<{ messages: MailMessage[]; next: string | null }>(
         base +
@@ -636,6 +656,7 @@ function Mailbox({
           new URLSearchParams({
             folder,
             q: search,
+            ...(priority && {priority}),
             ...(activeSplit && {field:activeSplit.field}), ...(activeSplit?.unread && {unread:"true"}),
             ...(native ? { nativeFolder: native } : {}),
             ...(cursor ? { cursor } : {}),
@@ -645,8 +666,8 @@ function Mailbox({
   });
   useEffect(()=>{
     if(extended && list.data && folder !== "trash" && folder !== "drafts")
-      rememberMailboxPage(userId,account,list.data.messages,folder === "done" || folder === "snoozed" ? folder : "inbox");
-  },[extended,userId,account.id,list.data,folder]);
+      return prefetchMailboxPage({owner:userId, account, page:list.data, folder, search, nativeFolder:native, split:activeSplit});
+  },[extended,userId,account,list.data,folder,search,native,activeSplit]);
   const thread = useQuery({
     queryKey: [...key, "thread", selection?.threadId],
     enabled: !!selection,
@@ -671,6 +692,26 @@ function Mailbox({
     if (editor) storeMailboxEditor(userId, draftKey, editor);
   }, [userId, draftKey, editor]);
   const refresh = () => cache.invalidateQueries({ queryKey: key });
+  function setMailboxLocation(view: LocalFolder, thread?: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("account", account.id);
+    for (const key of ["folder", "thread", "compose"]) url.searchParams.delete(key);
+    if (view !== "inbox") url.searchParams.set("folder", view);
+    if (thread) url.searchParams.set("thread", thread);
+    handledRoute.current = url.search.slice(1);
+    history.replaceState(history.state, "", url);
+  }
+  const returnToList = () => { select(null); setMailboxLocation(folder); };
+  function changeFolder(next: LocalFolder) {
+    setNative(""); setPriority(null); setActiveSplit(null);
+    setSearch(""); setTerm(""); setPages([""]); setHighlighted("");
+    setFolder(next); select(null); edit(null);
+    setMailboxLocation(next);
+  }
+  const touchSurface = useMailTouchGestures({
+    mode: editor ? "disabled" : selection ? "reader" : folder === "inbox" ? "inbox" : "list",
+    onRefresh: refresh, onBack: returnToList, onSearch: () => input.current?.focus(),
+  });
   const [snoozeOpen, setSnoozeOpen] = useState(false);
   const [snoozeTime, setSnoozeTime] = useState("");
   const triage = useMutation({
@@ -780,8 +821,9 @@ function Mailbox({
   const action = useMutation({
     mutationFn: async (send: boolean) => {
       if (!editor) return;
+      const { instantIntro: _localIntro, ...draft } = editor;
       const payload: MailCompose = {
-        ...editor,
+        ...draft,
         to: addresses(editor.to),
         cc: addresses(editor.cc),
         bcc: addresses(editor.bcc),
@@ -841,12 +883,24 @@ function Mailbox({
     setUploads([]);
     edit(value);
   };
+  useEffect(() => {
+    if (handledRoute.current === routeSearch) return;
+    handledRoute.current = routeSearch;
+    const params = new URLSearchParams(routeSearch);
+    const next = folders.find(([id]) => id === params.get("folder"))?.[0] || "inbox";
+    if (params.has("compose")) {
+      openEditor(empty());
+      setMailboxLocation(folder);
+    } else if (!params.get("thread") && !params.has("sharedDraft")) {
+      changeFolder(next);
+    } else if (params.get("account") === account.id && params.get("thread")) {
+      setFolder(next);
+      select({threadId: params.get("thread")!});
+    }
+  }, [routeSearch]);
   const open = (m: MailMessage) => {
     if (m.threadId !== selection?.threadId) edit(null);
-    const url = new URL(window.location.href);
-    url.searchParams.set("account", account.id);
-    url.searchParams.set("thread", m.threadId);
-    history.replaceState(history.state, "", url);
+    setMailboxLocation(folder, m.threadId);
     select(m);
     setNotice("");
     if (m.unread && !m.draftId) mark.mutate({ id: m.id, read: true });
@@ -862,6 +916,12 @@ function Mailbox({
         editor
       )
         return;
+      if (e.key === "0" && !e.repeat) {
+        e.preventDefault(); setDayOpen(current => !current); return;
+      }
+      if (selection && (e.key === "ArrowLeft" || e.key === "Escape") && !e.defaultPrevented) {
+        e.preventDefault(); returnToList(); return;
+      }
       if (selection && !e.repeat && !triage.isPending) {
         if (e.key === "e") {
           e.preventDefault();
@@ -892,7 +952,7 @@ function Mailbox({
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
   }, [list.data, selection, editor, folder, triage.isPending]);
-  const reply = (m: MailMessage, mode: "reply" | "all" | "forward" | "draft", overrides:Partial<Pick<Editor,"to"|"cc"|"bcc"|"body">>={}) => {
+  const reply = (m: MailMessage, mode: "reply" | "all" | "forward" | "draft", overrides:Partial<Pick<Editor,"to"|"cc"|"bcc"|"body"|"instantIntro">>={}) => {
     const forwarded = mode === "forward",
       draft = mode === "draft";
     const sender = addresses(m.from).map((s) => s.toLowerCase());
@@ -946,10 +1006,30 @@ function Mailbox({
     !editor && !selection?.draftId && selectedMessage && !selectedMessage.draftId && !selectedMessage.isDraft
       ? selectedMessage
       : null;
+  const introSource = editor ? thread.data?.messages.find(m => m.id === editor.replyId) : actionableMessage;
+  const eligibleIntro = introSource && introPeople(introSource, account.email).length >= 2 ? introSource : null;
+  const introduce = (source: MailMessage, chosen?: string) => {
+    if (action.isPending || (editor && editor.replyId !== source.id)) return;
+    if (!introTemplate.data) {
+      setNotice(introTemplate.isPending ? "Loading your Instant Intro settings. Try again in a moment." : "Your introduction settings are unavailable. Open Instant Intro settings to retry.");
+      return;
+    }
+    const changes = applyInstantIntro(source, account.email, introTemplate.data, editor ?? undefined, editor?.instantIntro, chosen);
+    if (!changes) {
+      setNotice("Check the recipient addresses. Instant Intro needs the introducer and another contact in To or Cc.");
+      return;
+    }
+    if (editor) edit({ ...updateEditorBody(editor, changes.body), ...changes });
+    else reply(source, "all", changes);
+    requestAnimationFrame(() => bodyInput.current?.focus());
+  };
   const savedEditor = editor ? undefined : storedMailboxEditor<Editor>(userId, draftKey);
   useEffect(() => {
     if (!commands) return;
     commands.current = [
+      { label: "Instant Intro settings", execute: () => showIntroSettings(true) },
+      ...(eligibleIntro ? [{ label: "Instant Intro", shortcut: "⌘/Ctrl+Shift+I", execute: () => introduce(eligibleIntro) }] : []),
+      { label: dayOpen ? "Close day calendar" : "Open day calendar", shortcut: "0", execute: () => setDayOpen(!dayOpen) },
       { label: "Compose email", shortcut: "C", execute: () => openEditor(empty()) },
       { label: "Search mailbox", shortcut: "/", execute: () => input.current?.focus() },
       ...(actionableMessage ? instantCommands(actionableMessage,account.id,account.email,setNotice) : []),
@@ -1005,6 +1085,17 @@ function Mailbox({
     };
   });
   useEffect(() => {
+    if (!eligibleIntro || action.isPending) return;
+    const shortcut = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "i" || !(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey ||
+          e.isComposing || e.repeat || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      introduce(eligibleIntro);
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  });
+  useEffect(() => {
     if (!latest || editor) return;
     const keydown = (e: KeyboardEvent) => {
       if (
@@ -1034,6 +1125,7 @@ function Mailbox({
   });
   return (
     <>
+      {introSettings && <InstantIntroSettings userId={userId} close={() => showIntroSettings(false)} />}
       {sharedDraft && <SharedDraftDialog userId={userId} initial={sharedDraft} onClose={closeSharedDraft}
         needsCopyConfirmation={text => {
           const current = editor || savedEditor;
@@ -1048,19 +1140,27 @@ function Mailbox({
           requestAnimationFrame(() => bodyInput.current?.focus());
           return true;
         }} />}
-      <div className="sm-toolbar">
-        <button className="sm-primary" onClick={() => openEditor(empty())}>
-          <Pencil size={15} />
-          Compose
+      <MailHeader>
+        <h1 className="sr-only">Mailboxes</h1>
+        <div className="sm-view-tabs" aria-label="Mailbox views">
+          <button aria-pressed={!priority && !activeSplit} onClick={() => changeFolder(folder)}>
+            {search && !activeSplit ? "Search results" : native ? extra.data?.folders.find(f => f.id === native)?.name : folders.find(([id]) => id === folder)?.[1]}
+          </button>
+          {folder === "inbox" && !native && (["important", "other"] as const).map(split =>
+            <button key={split} aria-pressed={priority === split} onClick={() => {
+              changeFolder("inbox"); setPriority(split);
+            }}>{split === "important" ? "Important" : "Other"}</button>
+          )}
+          {activeSplit && <span aria-current="page">{activeSplit.name}</span>}
+        </div>
+        <div className="sm-header-actions">
+        <button className="sm-icon" aria-label="Compose" title="Compose (C)" onClick={() => openEditor(empty())}>
+          <Pencil size={17} />
         </button>
-        <button onClick={() => setSharedDraft({kind:"list"})}>Shared drafts</button>
-        {savedEditor?.body && (
-          <button onClick={() => openEditor({ ...empty(), ...savedEditor })}>Resume local draft</button>
-        )}
-        <form
+        <form className="sm-search" role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            setActiveSplit(null);setSearch(term.trim());
+            returnToList(); setPriority(null); setActiveSplit(null);setSearch(term.trim());
             setPages([""]);
           }}
         >
@@ -1073,11 +1173,13 @@ function Mailbox({
             onChange={(e) => setTerm(e.target.value)}
           />
         </form>
-        <button onClick={() => void refresh()} aria-label="Refresh mailbox">
-          <RefreshCw size={15} />
-        </button>
-        <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
-      </div>
+        <button className="sm-icon" title="Day calendar (0)" aria-label="Day calendar" aria-pressed={dayOpen} onClick={() => setDayOpen(!dayOpen)}><CalendarDays size={17} /></button>
+        <MailMenu label="Mailbox options" icon={<MoreHorizontal size={19} />}>
+          <button onClick={() => void refresh()} aria-label="Refresh mailbox"><RefreshCw size={15} /> Refresh mailbox</button>
+          <button onClick={() => setSharedDraft({kind:"list"})}>Shared drafts</button>
+          {savedEditor?.body && <button onClick={() => openEditor({ ...empty(), ...savedEditor })}>Resume local draft</button>}
+          <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
+          {accountControls}
       <label className="sm-offline-setting">
         <input type="checkbox" checked={extended || enablingOffline} disabled={enablingOffline} aria-busy={enablingOffline} onChange={async e=>{
           if(!e.target.checked){forgetExtendedOffline();setExtended(false);return;}
@@ -1095,11 +1197,9 @@ function Mailbox({
           <button
             key={value}
             aria-pressed={!native && folder === value}
-            onClick={() => {
-              setNative("");
-              setActiveSplit(null);setFolder(value);
-              setPages([""]);
-              select(null);
+            onClick={e => {
+              changeFolder(value);
+              e.currentTarget.closest("details")?.removeAttribute("open");
             }}
           >
             {label}
@@ -1110,7 +1210,7 @@ function Mailbox({
             aria-label="Browse provider folder or label"
             value={native}
             onChange={(e) => {
-              setActiveSplit(null);setNative(e.target.value);
+              setPriority(null);setSearch("");setTerm("");setActiveSplit(null);setNative(e.target.value);
               setFolder("all");
               setPages([""]);
               select(null);
@@ -1126,11 +1226,14 @@ function Mailbox({
         )}
       </div>
       <MailboxSplits account={account.id} owner={userId} active={activeSplit} apply={rule=>{
-        setActiveSplit(rule);setFolder(rule?.folder || "inbox");setSearch(rule?.query || "");setTerm(rule?.query || "");
+        setPriority(null);setActiveSplit(rule);setFolder(rule?.folder || "inbox");setSearch(rule?.query || "");setTerm(rule?.query || "");
         setNative("");setPages([""]);select(null);
       }}/>
       {folder==="inbox" && !native && list.data && <MailBulkCleanup key={account.id} account={account} messages={list.data.messages} refresh={refresh}/>}
       <MailArchiveRules accountId={account.id} userId={userId} sender={latest?.from} />
+        </MailMenu>
+        </div>
+      </MailHeader>
       {messageAction.error && (
         <p className="sm-notice" role="alert">{errorText(messageAction.error)} {repairButton(messageAction.error)}</p>
       )}
@@ -1163,7 +1266,8 @@ function Mailbox({
             ))}
         </div>
       )}
-      <div className={"sm-split" + (selection || editor ? " sm-show-reader" : "")}>
+      <div ref={touchSurface} className={"sm-split" + (selection || editor ? " sm-show-reader" : "") + (dayOpen ? " sm-show-day" : "")}>
+
         <div className="sm-list">
           {list.isPending && <p role="status">Loading messages…</p>}
           {list.error && (
@@ -1179,21 +1283,20 @@ function Mailbox({
             </div>
           )}
           {list.data?.messages.map((m) => (
-            <div className="sm-list-entry" key={m.id}>
+            <div className="sm-list-entry" key={m.id}
+              onMouseEnter={() => setHighlighted(m.id)} onFocus={() => setHighlighted(m.id)}>
               <button
                 className={
                   "sm-row" +
                   (m.unread ? " is-unread" : "") +
                   ((selection?.id ? selection.id === m.id : selection?.threadId === m.threadId) ? " is-active" : "")
                 }
+                data-mail-gesture-row
                 onClick={() => open(m)}
               >
-                <span>
-                  {folder === "sent" || folder === "drafts" ? m.to || "No recipient" : m.from || account.email}
-                </span>
-                <small>{formatDate(m.date)}</small>
-                <strong>{m.subject || "(No subject)"}</strong>
-                <em>{m.body}</em>
+                <span className="sm-sender">{senderParts(folder === "sent" || folder === "drafts" ? m.to || "No recipient" : m.from || account.email).name}</span>
+                <span className="sm-summary"><strong>{m.subject || "(No subject)"}</strong>{m.body && <em>{m.body}</em>}</span>
+                <time dateTime={m.date} title={formatDate(m.date)}>{listDate(m.date)}</time>
               </button>
               {!m.isDraft && !m.draftId && (
                 <button className="sm-row-star" disabled={messageAction.isPending}
@@ -1235,6 +1338,7 @@ function Mailbox({
                 </button>
               </header>
               <p className="sm-from">From {account.email}</p>
+              {eligibleIntro && <button type="button" disabled={action.isPending} onClick={() => introduce(eligibleIntro)}>Instant Intro</button>}
               <button type="button" disabled={action.isPending}
                 onClick={() => setSharedDraft({kind:"new", text:{subject:editor.subject, body:editor.body}})}>
                 Share draft text
@@ -1340,14 +1444,9 @@ function Mailbox({
                 />
               }
             </div>
-          ) : !selection ? (
-            <div className="sm-blank">
-              <Mail />
-              <h3>Select a conversation</h3>
-            </div>
-          ) : (
+          ) : !selection ? null : (
             <>
-              <button className="sm-back" onClick={() => select(null)}>
+              <button className="sm-back" onClick={returnToList}>
                 <ArrowLeft size={15} />
                 Message list
               </button>
@@ -1440,7 +1539,7 @@ function Mailbox({
                       <FormattedMail message={m}/>
                       {!m.isDraft && !m.draftId && <MessageShortcuts message={m} account={account.id} email={account.email} notice={setNotice}
                         quote={value=>reply(m,"reply",{body:quoteExcerpt(value)})}
-                        intro={(to,bcc)=>reply(m,"all",{to,bcc,cc:"",body:""})}/>}
+                        quickIntro={() => introduce(m)} intro={(_to,bcc) => introduce(m,bcc)}/>}
                       {m.mailingList?.kind === "website" && (
                         <a href={m.mailingList.href} target="_blank" rel="noopener noreferrer">
                           Manage subscription at {m.mailingList.host}
@@ -1561,6 +1660,10 @@ function Mailbox({
             </>
           )}
         </div>
+        {dayOpen ? <MailDayPanel owner={userId} account={account} onClose={() => setDayOpen(false)} /> :
+          !editor && !selection && list.data?.messages.length ? <InboxContact
+            message={list.data.messages.find(m => m.id === highlighted) || list.data.messages[0]}
+            outgoing={folder === "sent" || folder === "drafts"} messages={list.data.messages} open={open} /> : null}
       </div>
     </>
   );

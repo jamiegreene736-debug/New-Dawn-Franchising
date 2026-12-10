@@ -14,10 +14,12 @@ async function loginAsAdmin(page) {
 test.describe("Admin CRM", () => {
   test.beforeEach(async ({ page }) => {
     await loginAsAdmin(page);
+    await expect(page.getByTestId("workspace-header-logo")).toBeVisible();
+    await page.getByRole("button", { name: "Open workspace navigation" }).click();
   });
 
   test("CRM dashboard renders title and logout button", async ({ page }) => {
-    await expect(page.locator('[data-testid="crm-title"]')).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("img", {name: /New Dawn/})).toBeVisible();
     await expect(page.locator('[data-testid="button-admin-logout"]')).toBeVisible();
   });
 

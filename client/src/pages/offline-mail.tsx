@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   clearPrivateMail,
   lockPrivateMail,
   rememberVerifiedStaff,
   offlineDraft,
   offlineMail,
+  mailboxThreadKey,
   onOtherStaffSession,
   queueOfflineMove,
   queueOfflineSend,
@@ -23,11 +24,7 @@ export default function OfflineMail() {
     const params = new URLSearchParams(location.search);
     return (
       params.get("lead") ||
-      cache?.threads.find(
-        (t) =>
-          t.mailbox?.threadId === params.get("thread") &&
-          t.mailbox?.accountId === params.get("account"),
-      )?.key ||
+      (params.get("thread") && params.get("account") && mailboxThreadKey(params.get("account")!, params.get("thread")!)) ||
       cache?.threads[0]?.key ||
       ""
     );
@@ -44,7 +41,21 @@ export default function OfflineMail() {
   for(const item of cache?.threads ?? [])threads.set(item.key,item);
   if(cache && archive?.epoch===cache.epoch)for(const item of archive.threads)
     if(!threads.has(item.key) || !item.preview)threads.set(item.key,item);
-  const recent=Array.from(threads.values());
+  const [search, setSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const query = search.trim().toLocaleLowerCase();
+  const recent = Array.from(threads.values()).filter(item => !query ||
+    [item.name, item.email, item.subject].some(value => value.toLocaleLowerCase().includes(query)) ||
+    item.events.some(event => [event.author, event.body].some(value => value.toLocaleLowerCase().includes(query))));
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
+          (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))) return;
+      if (searchInput.current) { event.preventDefault(); searchInput.current.focus(); }
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
   const [connection, setConnection] = useState("");
   const thread =
     recent.find((item) => item.key === selected) ?? recent[0];
@@ -119,6 +130,11 @@ export default function OfflineMail() {
           </div>
           <OfflineSendQueue email={cache.email} />
           <OfflineCompose email={cache.email} />
+          {threads.size > 0 && <input
+            ref={searchInput} className="of-search" type="search" aria-label="Search offline mail"
+            placeholder="Search offline mail" value={search} onChange={e => setSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === "Escape") { setSearch(""); searchInput.current?.blur(); } }}
+          />}
           {recent.length ? (
             <div className="of-panes">
               <nav aria-label="Recent conversations">
@@ -146,7 +162,7 @@ export default function OfflineMail() {
               )}
             </div>
           ) : (
-            <p>Conversations you open online will appear here.</p>
+            <p>{query ? "No matching offline conversations." : "Conversations saved while online will appear here."}</p>
           )}
         </>
       )}

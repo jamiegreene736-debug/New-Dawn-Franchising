@@ -127,3 +127,10 @@
 .of-compose select, .of-compose input, .of-compose textarea { padding: 6px; border: 1px solid #d9d4e1; border-radius: 6px; font: inherit; }
 .of-send-queue article { background: #f7f5fa; padding: 10px; margin: 5px 0; overflow-wrap: anywhere; }
 .of-message-text { white-space: pre-wrap; }
+
+.of-search {
+  width: min(100%, 32rem);
+  padding: 8px 12px;
+  border: 1px solid #d9d4e1;
+  border-radius: 6px;
+}

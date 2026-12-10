@@ -1,3 +1,4 @@
+import {introPeople} from "@shared/instant-intro";
 import {bodyLinks} from "@shared/mail-formatted-body";
 import parseAddress from "nodemailer/lib/addressparser";
 import { useEffect, useState } from "react";
@@ -126,6 +127,7 @@ export function MessageShortcuts({
   email,
   notice,
   quote,
+  quickIntro,
   intro,
 }: {
   message: MailMessage;
@@ -133,11 +135,12 @@ export function MessageShortcuts({
   email: string;
   notice: (value: string) => void;
   quote: (value: string) => void;
+  quickIntro: () => void;
   intro: (to: string, bcc: string) => void;
 }) {
   const [text, setText] = useState(""),
     [review, setReview] = useState(false);
-  const people = introRecipients(message, email);
+  const people = introPeople(message, email).map(person => person.address);
   const [introducer, choose] = useState(people[0] || "");
   useEffect(() => {
     const changed = () => setText(quoteSelection(message.id));
@@ -162,6 +165,7 @@ export function MessageShortcuts({
             {action.label}
           </button>
         ))}
+        {people.length >= 2 && <button type="button" onClick={quickIntro}>Instant Intro</button>}
         {people.length >= 2 && (
           <button type="button" onClick={() => setReview(true)}>
             Reply to introduction

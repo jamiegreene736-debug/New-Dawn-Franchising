@@ -165,6 +165,8 @@ test("Gmail raw rich draft survives an edit, attachment, and tracked send with t
     format:[{start:7,end:15,bold:true as const,href:"https://example.test/proposal"}]};
   id=await saveMailDraft(access,compose);assert.equal(id,"d");
   await saveMailDraft(access,{...compose,draftId:id,subject:"Updated proposal"});
+  await assert.rejects(saveMailDraft(access,{...compose,draftId:id,expectedVersion:"v1"}),/draft changed/);
+  await saveMailDraft(access,{...compose,draftId:id,expectedVersion:"v2",preserveBody:true,subject:"Updated proposal",body:"unmodified local projection",format:undefined});
   await attachToMailDraft(access,id,"sheet.txt",Buffer.from("private file"));
   await assert.rejects(sendTrackedPrivateDraft(access,id,pixel,"t","v1"),/draft changed/);
   assert.equal(sent,undefined);
@@ -185,13 +187,16 @@ test("Outlook rich create, attachment, edit and tracked delivery preserve HTML a
     if(path.endsWith("/send")){sent=true;return new Response(null,{status:202});}
     const payload=JSON.parse(String(init.body));
     if(path.endsWith("/attachments"))attachment=payload.contentBytes;
-    else body=payload.body;
+    else if(payload.body)body=payload.body;
     version++;return Response.json({id:"draft"});
   });
   const base={to:["peer@example.test"],cc:[],bcc:[],subject:"Hello",body:"First"};
   const id=await saveMailDraft(access,base);assert.equal(body?.contentType,"Text");
   await saveMailDraft(access,{...base,draftId:id,body:"Final",format:[{start:0,end:5,underline:true}]});
   assert.equal(body?.contentType,"HTML");assert.match(body!.content,/<u>Final<\/u>/);
+  await assert.rejects(saveMailDraft(access,{...base,draftId:id,expectedVersion:"1"}),/draft changed/);
+  await saveMailDraft(access,{...base,draftId:id,expectedVersion:"2",preserveBody:true});
+  assert.match(body!.content,/<u>Final<\/u>/);
   await attachToMailDraft(access,id,"doc.txt",Buffer.from("doc"));
   await assert.rejects(sendTrackedPrivateDraft(access,id,pixel,"t","1"),/draft changed/);
   assert.equal(sent,false);

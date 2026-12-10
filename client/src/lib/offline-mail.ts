@@ -389,7 +389,7 @@ export function saveOfflineDraft(
             remindAt: "",
             templateLabel: "",
           });
-    sessionStorage.setItem(key, JSON.stringify({ ...draft, body }));
+    sessionStorage.setItem(key, JSON.stringify({ ...draft, body, ...(draft.preserveBody && draft.body!==body && {preserveBody:false}) }));
     return true;
   } catch {
     return false;

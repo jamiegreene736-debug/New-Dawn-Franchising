@@ -145,6 +145,8 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
   const rich=await saveImapDraft(a,{...data,bcc:[],format:[{start:0,end:5,bold:true}]});
   const stale=(await getImapOutboxDraft(a,rich)).version;
   await saveImapDraft(a,{...data,bcc:[],draftId:rich,body:"Rich revision",format:[{start:5,end:13,italic:true,href:"https://example.test/details"}]});
+  await assert.rejects(saveImapDraft(a,{...data,draftId:rich,expectedVersion:stale}),/draft changed/);
+  await saveImapDraft(a,{...data,bcc:[],draftId:rich,expectedVersion:(await getImapOutboxDraft(a,rich)).version,preserveBody:true});
   await attachImap(a,rich,"rich.txt",Buffer.from("first file"));
   await attachImap(a,rich,"more.txt",Buffer.from("second file"));
   const revision=await getImapOutboxDraft(a,rich,true);

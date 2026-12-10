@@ -51,6 +51,7 @@ export async function providerRequest(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
+    if(response.status===412 && options?.ifMatch)throw new MailError(409,"This draft changed. Reopen it before saving.");
     if (response.status === 404) throw new MailError(404, "Message or folder no longer exists");
     if (response.status === 401 || response.status === 403)
       throw new MailError(409, "Reconnect the mailbox and grant the requested permissions");

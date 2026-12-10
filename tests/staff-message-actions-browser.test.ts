@@ -26,7 +26,7 @@ test(
       date: "2026-01-0" + (i + 1) + "T10:00:00Z",
       body: id,
       attachments: [],
-      unread: false,
+      unread: i === 1,
       starred: false,
       trashed: false,
     }));
@@ -51,6 +51,10 @@ test(
     app.get(base + "/folders", (_req, res) => res.json({ folders: [] }));
     app.get(base + "/follow-ups", (_req, res) => res.json({ items: [] }));
     const actions: string[] = [];
+    const readChanges: string[] = [];
+    app.post(base + "/read", (req,res) => {
+      readChanges.push(req.body.messageId); res.json({ok:true});
+    });
     for (const [action, flag] of [
       ["star", "starred"],
       ["trash", "trashed"],
@@ -102,27 +106,46 @@ test(
     const rows = page.locator(".sm-row");
     const first = rows.filter({ hasText: "first message" });
     const reader = page.locator(".sm-reader");
-    const folder = (name: string) => page.locator(".sm-folders").getByRole("button", { name, exact: true });
+    const options = page.getByLabel("Mailbox options",{exact:true});
+    const folder = async (name: string) => {
+      await options.click();
+      await page.locator(".sm-folders").getByRole("button", { name, exact: true }).click();
+    };
     const openFirst = async () => {
       await first.click();
       await reader.getByText("from@example.test").first().waitFor();
     };
+    await first.waitFor();
+    await page.keyboard.press("j");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-row-id") === "list-second");
+    assert.equal(await reader.isVisible(), false);
+    assert.deepEqual(readChanges, []);
+    await page.keyboard.press("Enter");
+    await reader.getByRole("button",{name:"Message list"}).waitFor();
+    assert.deepEqual(readChanges, ["list-second"]);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-row-id") === "list-second");
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-row-id") === "list-first");
     await openFirst();
     await page.keyboard.press("s");
     const starredFirst = page.getByRole("button", { name: "Star first message", pressed: true, exact: true });
+    await reader.getByRole("button", {name:"Unstar message", exact:true}).waitFor();
+    await reader.getByRole("button", {name:"Message list"}).click();
     await starredFirst.waitFor();
-    await folder("Starred").click();
+    await folder("Starred");
     await openFirst();
     assert.equal(await rows.count(), 1);
 
     page.once("dialog", (d) => d.dismiss());
+    await reader.getByLabel("Message actions", { exact: true }).first().click();
     await reader.getByRole("button", { name: "Move message to Trash" }).first().click();
     assert.deepEqual(actions, ["first starred true"]);
     page.once("dialog", (d) => d.accept());
     await page.keyboard.press("#");
     await first.waitFor({ state: "hidden" });
     assert.ok(!new URL(page.url()).searchParams.has("thread"));
-    await folder("Trash").click();
+    await folder("Trash");
     await openFirst();
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog", { name: "Command menu" });
@@ -131,17 +154,17 @@ test(
     await page.keyboard.press("Enter");
     await first.waitFor({ state: "hidden" });
 
-    await folder("Starred").click();
+    await folder("Starred");
     await openFirst();
     await reader.getByRole("button", { name: "Unstar message" }).click();
     await first.waitFor({ state: "hidden" });
-    await folder("Inbox").click();
+    await folder("Inbox");
     await first.waitFor();
     assert.equal(await rows.count(), 2);
     const secondStar = page.getByRole("button", { name: "Star second message", pressed: false, exact: true });
     await secondStar.click();
     await page.getByRole("button", { name: "Star second message", pressed: true, exact: true }).waitFor();
-    await reader.getByText("Select a conversation").waitFor();
+    assert.equal(await reader.isVisible(), false);
     assert.deepEqual(actions, [
       "first starred true",
       "first trashed true",
@@ -150,6 +173,7 @@ test(
       "second starred true",
     ]);
     assert.deepEqual(draftRequests, []);
+    await options.click();
     await page.getByRole("button",{name:"AI search and organization"}).click();
     const aiSettings = page.getByRole("dialog",{name:"Ask your inbox"});
     await aiSettings.getByRole("checkbox",{name:"Prepare a draft when I open mail that needs a reply"}).check();

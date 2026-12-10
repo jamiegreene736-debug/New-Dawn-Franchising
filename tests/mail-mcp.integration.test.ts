@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { Pool } from "pg";
@@ -35,9 +35,12 @@ test(
     const owner = "staff@example.test",
       other = "other@example.test",
       account = randomUUID();
+    const {seal, tokenBinding} = await import("../server/staff-mailboxes/access");
+    process.env.STAFF_MAILBOX_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    const tokens = seal(JSON.stringify({access:"test-provider-token",refresh:"test-refresh",expires:Date.now()+3600000}), tokenBinding(owner,"google",owner));
     await pool.query(
-      "INSERT INTO staff_mailboxes(id,owner_id,provider,email,tokens) VALUES($1,$2,'google',$2,'fixture')",
-      [account, owner],
+      "INSERT INTO staff_mailboxes(id,owner_id,provider,email,tokens) VALUES($1,$2,'google',$2,$3)",
+      [account, owner, tokens],
     );
     const allowed = new Set([owner, other]),
       app = express();
@@ -55,15 +58,15 @@ test(
     await new Promise<void>((r) => server.once("listening", r));
     t.after(() => new Promise<void>((r) => server.close(() => r())));
     const base = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
-    const grant = (action: "issue" | "revoke", staff = owner) =>
+    const grant = (action: "issue" | "revoke", staff = owner, allowDrafts?: boolean) =>
       fetch(base + "/grants/" + account, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Staff": staff },
         body: JSON.stringify(
-          action === "issue" ? { action, days: 7 } : { action },
+          action === "issue" ? { action, days: 7, allowDrafts } : { action },
         ),
       });
-    const rpc = (token: string, origin?: string) =>
+    const rpc = (token: string, origin?: string, params?: object) =>
       fetch(base + "/mcp", {
         method: "POST",
         headers: {
@@ -73,7 +76,7 @@ test(
           Authorization: "Bearer " + token,
           ...(origin ? { Origin: origin } : {}),
         },
-        body: JSON.stringify({ jsonrpc: "2.0", method: "tools/list", id: 4 }),
+        body: JSON.stringify({ jsonrpc: "2.0", method: params ? "tools/call" : "tools/list", id: 4, params }),
       });
     assert.equal((await grant("issue", other)).status, 404);
     assert.equal((await rpc("invalid")).status, 401);
@@ -88,13 +91,41 @@ test(
         headers: { "X-Staff": owner },
       })
     ).json();
-    assert.deepEqual(Object.keys(status), ["expiresAt"]);
+    assert.deepEqual(Object.keys(status).sort(), ["allowDrafts", "expiresAt"]);
+    assert.equal(status.allowDrafts, false);
     assert.equal((await rpc(first.token)).status, 200);
     assert.equal(
       (await rpc(first.token, "https://untrusted.test")).status,
       403,
     );
-    const second = await (await grant("issue")).json();
+    const draft = {requestKey:randomUUID(), to:[other], subject:"Draft fixture", body:"Draft only."};
+    const call = (token: string, args: object) => rpc(token, undefined, {name:"create_draft", arguments:args});
+    assert.equal((await call(first.token, draft)).status, 400);
+    const second = await (await grant("issue",owner,true)).json();
+    const advertised = (await (await rpc(second.token)).json()).result.tools;
+    assert.equal(advertised.find((tool: {name:string}) => tool.name === "create_draft").annotations.readOnlyHint,false);
+    assert.equal((await call(second.token, {...draft,accountId:randomUUID()})).status, 400);
+    assert.equal((await call(second.token, {...draft,send:true})).status, 400);
+    const realFetch = globalThis.fetch;
+    let draftCreates = 0;
+    t.mock.method(globalThis, "fetch", async (url: string | URL, init?: RequestInit) => {
+      if (String(url).startsWith(base + "/")) return realFetch(url,init);
+      assert.equal(String(url),"https://gmail.googleapis.com/gmail/v1/users/me/drafts");
+      assert.equal(init?.method,"POST");
+      const raw = JSON.parse(String(init?.body)).message.raw;
+      const { simpleParser } = await import("mailparser");
+      const parsed = await simpleParser(Buffer.from(raw,"base64url"));
+      assert.equal(parsed.from?.value[0].address,owner);
+      assert.equal(parsed.subject,draft.subject);
+      draftCreates++;
+      return Response.json({id:"draft-fixture"});
+    });
+    const receipt = async () => JSON.parse((await (await call(second.token,draft)).json()).result.content[0].text);
+    assert.deepEqual(await receipt(),{draftId:"draft-fixture"});
+    assert.deepEqual(await receipt(),{draftId:"draft-fixture"});
+    const conflict = await (await call(second.token,{...draft,body:"Changed"})).json();
+    assert.equal(conflict.result.isError,true);
+    assert.equal(draftCreates,1);
     assert.equal((await rpc(first.token)).status, 401);
     allowed.delete(owner);
     assert.equal((await rpc(second.token)).status, 401);

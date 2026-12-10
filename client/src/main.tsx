@@ -1,3 +1,4 @@
+import {captureMailtoLaunch} from "./lib/mailto-launch";
 import "./lib/staff-recovery-link";
 import { createRoot } from "react-dom/client";
 import App from "./App";
@@ -14,4 +15,5 @@ import "@fontsource-variable/newsreader/opsz-italic.css";
 import "./index.css";
 import "./styles/site-theme.css";
 
+captureMailtoLaunch();
 createRoot(document.getElementById("root")!).render(<App />);

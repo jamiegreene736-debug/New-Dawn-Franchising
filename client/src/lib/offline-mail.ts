@@ -1,4 +1,5 @@
 import { forgetExtendedOffline, extendedOfflineEnabled, saveOfflineThreads, removeOfflineThread, fileKey } from "./offline-vault";
+import { isStaffRecoveryMail } from "../../../shared/staff-recovery-mail";
 import type { MailMessage, StaffAccount } from "@shared/staff-mailboxes";
 import type { Conversation, InboxFolder } from "@shared/lead-inbox";
 
@@ -215,7 +216,7 @@ function mailboxThread(
   messages: MailMessage[],
   folder: InboxFolder = "inbox",
 ) {
-  const visible = messages.filter((message) => !message.trashed);
+  const visible = messages.filter(message => !message.trashed && !isStaffRecoveryMail(message.subject, message.body));
   const last = visible.at(-1);
   if (!last) return;
   const sender = (last.from.match(/<([^>]+)>/)?.[1] || last.from).trim();
@@ -253,14 +254,20 @@ function mailboxThread(
   };
   return thread;
 }
-export function rememberMailboxPage(owner:string,account:StaffAccount,messages:MailMessage[],folder:InboxFolder) {
+export async function rememberMailboxPage(owner:string,account:StaffAccount,messages:MailMessage[],folder:InboxFolder) {
   if(offlineMail()?.email!==normalized(owner) || !extendedOfflineEnabled(owner)) return;
   const cutoff=Date.now()-30*86400000;
   const threads=messages.filter(m=>Date.parse(m.date)>=cutoff && !m.trashed).flatMap(m=>{
     const thread=mailboxThread(account,m.threadId,[m],folder);
     return thread ? [{...thread,preview:true,events:thread.events.map(e=>({...e,body:e.body.slice(0,2000)}))}] : [];
   });
-  void saveOfflineThreads(owner,threads,true).catch(()=>{});
+  await saveOfflineThreads(owner,threads,true).catch(()=>{});
+}
+// Background reads belong in the encrypted vault, not the ten most recently opened threads.
+export async function cacheMailboxConversation(owner: string, account: StaffAccount, threadId: string, messages: MailMessage[], folder: InboxFolder) {
+  if (offlineMail()?.email !== normalized(owner) || !extendedOfflineEnabled(owner)) return;
+  const thread = mailboxThread(account, threadId, messages, folder);
+  if (thread) await saveOfflineThreads(owner, [thread], false);
 }
 export function rememberMailboxThread(owner:string,account:StaffAccount,threadId:string,messages:MailMessage[],folder:InboxFolder="inbox") {
   const cache=offlineMail();if(cache?.email!==normalized(owner))return;

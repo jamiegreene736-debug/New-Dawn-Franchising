@@ -4,25 +4,18 @@ import { Link } from "wouter";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-import { availableTimes, type AgendaEvent, type MeetingRequest, type TeamAvailability, type CalendarDirectory } from "@shared/workspace-calendar";
+import { dateKey, dayStart, shiftDay, availableTimes, type AgendaEvent, type MeetingRequest, type TeamAvailability, type CalendarDirectory } from "@shared/workspace-calendar";
 import { BookingLinkSettings } from "./calendar-booking-link";
 import "./workspace-calendar.css";
 
 interface Account { id: string; email: string; transport?: string; provider?:"google"|"microsoft" }
 const localCalendar:Account={id:"workspace",email:"My workspace calendar"};
 type CalendarDay = { account: Account; events: AgendaEvent[] };
-function dateKey(day: Date) {
-  return [String(day.getFullYear()),String(day.getMonth()+1).padStart(2,"0"),String(day.getDate()).padStart(2,"0")].join("-");
-}
 function dateTime(date: Date) { return dateKey(date) + "T" + date.toTimeString().slice(0,5); }
-function dayStart(date: string) { return new Date(date + "T00:00:00"); }
-function shiftDay(date: string, count: number) {
-  const result = dayStart(date); result.setDate(result.getDate()+count); return dateKey(result);
-}
 const clock = (value: Date | string) => new Date(value).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-async function api<T>(url: string, body?: unknown): Promise<T> {
-  const reply=await fetch(url,{credentials:"same-origin", method:body ? "POST":"GET",headers:body ? {"Content-Type":"application/json"} : undefined,body:body ? JSON.stringify(body):undefined});
+async function api<T>(url: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {
+  const reply=await fetch(url,{credentials:"same-origin", method,headers:body ? {"Content-Type":"application/json"} : undefined,body:body ? JSON.stringify(body):undefined});
   if (!reply.ok) throw new Error((await reply.json().catch(()=>({}))).message || "Calendar unavailable");
   return reply.json();
 }
@@ -64,6 +57,62 @@ function MeetingForm({accounts, choice, close, saved}: {
       <small>{timeZone}</small>{failure && <p role="alert">{failure}</p>}
       <button className="wc-primary" type="submit" disabled={saving || !account}>{saving?"Saving…":account!=="workspace" && invites.trim()?"Create and send invitations":"Create event"}</button>
     </form></DialogContent></Dialog>;
+}
+
+type ChangeReview = { account: Account; event: AgendaEvent; cancel: boolean };
+function EventChangeReview({review, close, saved}: {review: ChangeReview; close:()=>void; saved:()=>void}) {
+  const {account,event,cancel} = review;
+  const info = event.change!;
+  const originalStart = event.allDay ? "" : dateTime(new Date(event.start));
+  const originalEnd = event.allDay ? "" : dateTime(new Date(event.end));
+  const [title,setTitle] = useState(event.title);
+  const [location,setLocation] = useState(event.location);
+  const [start,setStart] = useState(originalStart);
+  const [end,setEnd] = useState(originalEnd);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  const dirty = title.trim() !== event.title || location.trim() !== event.location || start !== originalStart || end !== originalEnd;
+  const object = info.occurrence ? "occurrence" : "event";
+  const action = cancel ? (info.guests ? "Cancel and notify guests" : "Confirm cancellation")
+    : (info.guests ? "Save and notify guests" : "Save changes");
+  return <Dialog open onOpenChange={open=>{if(!open && !busy)close();}}><DialogContent aria-describedby={undefined}>
+    <DialogHeader><DialogTitle>{cancel ? "Cancel" : "Edit"} {object}</DialogTitle></DialogHeader>
+    <form className="wc-form" onSubmit={async e=>{
+      e.preventDefault();
+      if (busy) return;
+      const payload: Record<string, unknown> = { version: info.version, notifyGuests: info.guests };
+      if (!cancel) {
+        if (!dirty) return;
+        if (title.trim() !== event.title) payload.title = title.trim();
+        if (location.trim() !== event.location) payload.location = location.trim();
+        if (start !== originalStart || end !== originalEnd) {
+          const from = new Date(start === originalStart ? event.start : start);
+          const to = new Date(end === originalEnd ? event.end : end);
+          if (!(to > from)) { setError("Choose an end time after the start."); return; }
+          payload.start = from.toISOString(); payload.end = to.toISOString();
+        }
+      }
+      setBusy(true); setError("");
+      try {
+        await api("/api/crm/calendar/"+encodeURIComponent(account.id)+"/events/"+encodeURIComponent(event.id),payload,cancel ? "DELETE" : "PATCH");
+        saved();
+      } catch (err) { setError((err as Error).message); }
+      finally { setBusy(false); }
+    }}>
+      <p>{account.email}{info.occurrence && " · This occurrence only"}</p>
+      {cancel ? <p><strong>{event.title}</strong><br/>{event.allDay ? event.start : new Date(event.start).toLocaleString()}</p> :
+        <fieldset disabled={busy}><label>Event title<input required maxLength={250} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        {event.allDay ? <small>All-day event beginning {event.start}. Change its dates in the original calendar.</small> :
+          <div className="wc-pair"><label>Starts<input required type="datetime-local" value={start} onChange={e=>setStart(e.target.value)}/></label>
+          <label>Ends<input required type="datetime-local" value={end} onChange={e=>setEnd(e.target.value)}/></label></div>}
+        <label>Location or meeting link<input maxLength={450} value={location} onChange={e=>setLocation(e.target.value)}/></label></fieldset>}
+      {info.guests && <p>Your calendar provider will notify the invited guests about this {cancel ? "cancellation" : "update"}.</p>}
+      {info.publicBooking && <p>This will release the booked time. The workspace calendar does not email the guest.</p>}
+      {error && <p role="alert">{error}</p>}
+      <button className="wc-primary" type="submit" disabled={busy || (!cancel && !dirty)}>{busy ? "Saving…" : action}</button>
+      <button type="button" onClick={close} disabled={busy}>Keep event unchanged</button>
+    </form>
+  </DialogContent></Dialog>;
 }
 
 function TeamFinder({userId, day, minutes, accounts, initialAccount, propose}: {
@@ -143,6 +192,7 @@ export default function WorkspaceCalendar({userId}:{userId:string}) {
     }
   },[userId]);
   const [notice,setNotice]=useState("");
+  const [review,setReview]=useState<ChangeReview|null>(null);
   const [copyText,setCopyText]=useState("");
   const accounts=useQuery({queryKey:["staff-calendar-accounts",userId],queryFn:()=>api<{accounts:Account[]}>("/api/crm/mailboxes"),staleTime:0});
   const external=(accounts.data?.accounts ?? []).filter(a=>a.transport!=="imap");
@@ -181,10 +231,10 @@ export default function WorkspaceCalendar({userId}:{userId:string}) {
           {view==="week" && agenda.isSuccess && !listed.length && <small>No events</small>}
           {listed.map(event=><article key={event.account.id+event.id}><time>{event.allDay?"All day":clock(event.start)+" – "+clock(event.end)}</time>
           <strong>{event.title}</strong><small>{event.location ? event.location+" · ":""}{event.account.email}</small>
-          {event.account.id==="workspace" && <button onClick={async()=>{
-            if(!window.confirm("Remove this event from your private workspace calendar?"))return;
-            try{const r=await fetch("/api/crm/calendar/workspace/"+encodeURIComponent(event.id),{method:"DELETE",credentials:"same-origin"});if(!r.ok)throw new Error("Event could not be removed.");await agenda.refetch();}catch(err){setNotice((err as Error).message);}
-          }}>Remove event</button>}
+          {event.change && <>
+            {!event.change.publicBooking && <button onClick={()=>setReview({account:event.account,event,cancel:false})}>Edit {event.change.occurrence ? "occurrence" : "event"}</button>}
+            <button onClick={()=>setReview({account:event.account,event,cancel:true})}>Cancel {event.change.occurrence ? "occurrence" : "event"}</button>
+          </>}
           {event.joinUrl?.startsWith("https://") && <a href={event.joinUrl} target="_blank" rel="noreferrer">Join meeting</a>}
           {event.link && /^https:\/\//.test(event.link) && <a href={event.link} target="_blank" rel="noreferrer">Open calendar event <ExternalLink size={13}/></a>}</article>)}</div>;})}</section>
         <section><h2>Share availability</h2><label>Meeting length <select value={minutes} onChange={e=>{setMinutes(Number(e.target.value));setPicks([]);setCopyText("");}}>
@@ -201,6 +251,9 @@ export default function WorkspaceCalendar({userId}:{userId:string}) {
         <TeamFinder key={day+":"+selected} userId={userId} day={day} minutes={minutes} accounts={connected} initialAccount={selected} propose={setMeeting}/>
       </div></>}
     {notice && <p role="status">{notice} {joinUrl && <a href={joinUrl} target="_blank" rel="noreferrer">Join video meeting</a>}</p>}
+    {review && <EventChangeReview review={review} close={()=>{setReview(null);void agenda.refetch();}} saved={()=>{
+      setNotice(review.cancel ? "Event cancelled." : "Event updated.");setReview(null);void agenda.refetch();
+    }}/>}
     {meeting && connected.length>0 && <MeetingForm accounts={connected} choice={meeting} close={()=>setMeeting(null)} saved={result=>{setMeeting(null);setJoinUrl(result.joinUrl?.startsWith("https://")?result.joinUrl:"");setNotice(result.conferenceStatus==="pending"?"Event created. Google is preparing its meeting link.":result.conferenceStatus==="failure" || result.conferenceStatus==="unavailable"?"Event created. The calendar provider did not return a video link.":"Calendar event created.");void agenda.refetch();}}/>}
   </section>;
 }

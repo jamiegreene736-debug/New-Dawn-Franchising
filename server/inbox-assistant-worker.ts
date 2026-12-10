@@ -1,6 +1,6 @@
 import { pool } from "./db";
 import { autoDraft } from "./inbox-auto-drafts";
-import { getStaffMailboxAccess } from "./staff-mailboxes/access";
+import { getStaffMailboxAccess, MailError } from "./staff-mailboxes/access";
 import { listMail, readMailThread } from "./staff-mailboxes/provider";
 
 export async function scanAssistantMailbox(directory: ReadonlySet<string>) {
@@ -23,6 +23,37 @@ export async function scanAssistantMailbox(directory: ReadonlySet<string>) {
   if (!setting) return;
   const access = await getStaffMailboxAccess(setting.owner_id, setting.scope);
   const seen = new Set<string>();
+  const reviewThread = async (threadId: string) => {
+    seen.add(threadId);
+    const messages = await readMailThread(access, threadId);
+    const source = messages.at(-1);
+    if (source) await autoDraft(setting.owner_id, setting.scope, threadId, access.email, messages, source.id, undefined, true);
+    return Boolean(source);
+  };
+  // Revisit suggestions even when a busy mailbox has pushed the thread off the
+  // first page. Reserve only two per scan, and keep the existing per-owner AI budget.
+  const stale = await pool.query<{thread_id: string; version: string}>(
+    `WITH candidates AS (
+       SELECT thread_id FROM staff_mail_auto_drafts WHERE owner_id=$1 AND scope=$2 AND state='ready'
+       AND source_at>=now()-interval '30 days' AND attempted_at<=now()-interval '1 day'
+       AND (reviewed_at IS NULL OR reviewed_at<now()-interval '1 hour')
+       ORDER BY reviewed_at NULLS FIRST,attempted_at LIMIT 2 FOR UPDATE SKIP LOCKED
+     ) UPDATE staff_mail_auto_drafts d SET reviewed_at=now() FROM candidates c
+       WHERE d.owner_id=$1 AND d.scope=$2 AND d.thread_id=c.thread_id RETURNING d.thread_id,d.version`,
+    [setting.owner_id, setting.scope],
+  );
+  for (const candidate of stale.rows) {
+    try {
+      if (await reviewThread(candidate.thread_id)) continue;
+    } catch (error) {
+      if (!(error instanceof MailError && error.status === 404)) continue;
+    }
+    await pool.query(
+      "DELETE FROM staff_mail_auto_drafts WHERE owner_id=$1 AND scope=$2 AND thread_id=$3 AND version=$4 AND state='ready'",
+      [setting.owner_id, setting.scope, candidate.thread_id, candidate.version],
+    );
+  }
+
   for (const folder of ["inbox", "sent"] as const) {
     const since = new Date(Date.now() - 31 * 86400000),
       before = new Date(Date.now() - 2 * 86400000);
@@ -48,22 +79,9 @@ export async function scanAssistantMailbox(directory: ReadonlySet<string>) {
       ...page.messages.slice(offset, offset + 2),
     ]) {
       if (!hit || seen.has(hit.threadId)) continue;
-      seen.add(hit.threadId);
       if (folder === "sent" && Date.parse(hit.date) > Date.now() - 3 * 86400000)
         continue;
-      const thread = await readMailThread(access, hit.threadId);
-      const source = thread.at(-1);
-      if (source)
-        await autoDraft(
-          setting.owner_id,
-          setting.scope,
-          hit.threadId,
-          access.email,
-          thread,
-          source.id,
-          undefined,
-          true,
-        );
+      await reviewThread(hit.threadId);
     }
   }
 }

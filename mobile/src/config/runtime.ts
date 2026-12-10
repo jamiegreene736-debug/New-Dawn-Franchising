@@ -1,3 +1,5 @@
+export const staffMailboxUrl = 'https://www.newdawnfranchising.com/crm/mailboxes';
+
 export type AppMode = 'prototype' | 'connected';
 
 type RuntimeValues = {

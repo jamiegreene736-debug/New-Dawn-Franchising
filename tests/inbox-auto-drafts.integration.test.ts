@@ -54,7 +54,7 @@ test(
       sourceId = "msgA",
       lastText = "Can we coordinate a call?",
       draft = false;
-    let bulk = false, sentDaysAgo = 0, scanning=false;
+    let bulk = false, sentDaysAgo = 0, scanning=false, showOnFirstPage=true;
     let modelCalls = 0,
       delay = false,
       started: (() => void) | undefined,
@@ -67,6 +67,7 @@ test(
         const payload = JSON.parse(String(init?.body));
         const prompt = JSON.parse(payload.messages[1].content);
         assert.equal(prompt.writingStyle, "Use short sentences.");
+        assert.match(prompt.todayUtc, /^\d{4}-\d{2}-\d{2}$/);
         assert.equal(prompt.evidence.at(-1).body, lastText);
         if (delay) {
           started!();
@@ -78,7 +79,7 @@ test(
       assert.equal(u.hostname, "gmail.googleapis.com");
       assert.equal(init?.method, "GET", "assistant must never write to a provider");
       if(scanning && u.pathname==="/gmail/v1/users/me/messages") {
-        return Response.json({messages:[{id:sourceId}]});
+        return Response.json({messages:showOnFirstPage ? [{id:sourceId}] : []});
       }
       if(scanning && u.pathname==="/gmail/v1/users/me/messages/"+sourceId){
         return Response.json({id:sourceId,threadId:"t1",internalDate:String(Date.now()-sentDaysAgo*86400000),
@@ -211,6 +212,34 @@ test(
     assert.equal(followup.state,"ready");
     const queue=await native("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/api/suggestions?accountId="+account,{headers:{"x-who":owner}});
     assert.deepEqual((await queue.json()).items,[{threadId:"t1",purpose:"Follow up",subject:"Introduction"}]);
+    // A previously generated suggestion still needs day-aware review after it drops off both discovery pages.
+    const makeStale = async () => {
+      await pool.query("UPDATE staff_mail_auto_drafts SET attempted_at=now()-interval '25 hours',reviewed_at=NULL");
+      await pool.query("UPDATE staff_mail_ai_settings SET scan_at=NULL");
+    };
+    scanning = true;
+    showOnFirstPage = false;
+    const callsBeforeRefresh = modelCalls;
+    await makeStale();
+    await scanAssistantMailbox(new Set([owner]));
+    const refreshed = await (await get()).json();
+    assert.equal(refreshed.state, "ready");
+    assert.notEqual(refreshed.version, followup.version);
+    assert.deepEqual(await (await get(followup.version)).json(), {state:"none"});
+    assert.equal(modelCalls, callsBeforeRefresh + 1);
+    await post("auto-draft/dismiss", {accountId:account,threadId:"t1",expectedVersion:refreshed.version});
+    await makeStale();
+    await scanAssistantMailbox(new Set([owner]));
+    assert.deepEqual(await (await get()).json(), {state:"none"});
+    assert.equal(modelCalls, callsBeforeRefresh + 1);
+    // A provider draft created by the human invalidates the suggestion. Provider calls remain read-only.
+    lastText = "Did you decide on a time?";
+    assert.equal((await (await get()).json()).state, "ready");
+    draft = true;
+    await makeStale();
+    await scanAssistantMailbox(new Set([owner]));
+    assert.equal((await pool.query("SELECT count(*) FROM staff_mail_auto_drafts WHERE state='ready'")).rows[0].count, "0");
+    scanning = false;
     const hidden=await native("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/api/suggestions?accountId="+account,{headers:{"x-who":other}});
     assert.equal(hidden.status,404);
     await post("reply-settings", { ...cfg, enabled: false });

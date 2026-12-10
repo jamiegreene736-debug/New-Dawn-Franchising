@@ -72,6 +72,7 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
     smtpRaw: Buffer | null = null,
     envelope: any;
   let rejectAddress: string | undefined;
+  const prioritySearches: string[] = [];
   t.mock.method(proto, "connect", async () => {});
   t.mock.method(proto, "close", () => {});
   t.mock.method(proto, "list", async () => boxes);
@@ -86,6 +87,7 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
     return [...db(this).values()].filter((v) => typeof range === "string" || range.includes(v.uid));
   });
   t.mock.method(proto, "search", async function (this: ImapFlow, s: any) {
+    if (s.gmraw) prioritySearches.push(s.gmraw);
     return [...db(this).values()]
       .filter((v) =>
         s.header
@@ -130,6 +132,9 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
   );
   const inbox = await listImap(a, { folder: "inbox" });
   assert.equal(inbox.messages[0].subject, "Intro");
+  await listImap(a, {folder:"inbox",priority:"important"});
+  await listImap(a, {folder:"inbox",priority:"other"});
+  assert.deepEqual(prioritySearches, ["is:important","-is:important"]);
   assert.equal((await imapThread(a, "tid:123"))[0].body.trim(), "First email");
   const data = {
     to: ["peer@example.test"],
@@ -201,4 +206,51 @@ test("a rejected Gmail app password gives staff an actionable account-specific e
   await assert.rejects(imapFolders({provider:"google",email,transport:"imap",accessToken:""}),{
     status:409,code:"gmail_credentials_rejected",message:/Google rejected the app password for franchising@newdawnfranchising\.com/,
   });
+});
+
+test("IMAP inbox rows batch partial body previews, preserve canonical addresses, and skip attached content", async (t) => {
+  const { Buffer } = await import("node:buffer");
+  const from = [{ name: "María Reyes", address: "maria@example.test" }];
+  const to = [{ name: "Dylan", address: "dylan@example.test" }];
+  const plain = { type: "text/plain", part: "1", encoding: "quoted-printable", parameters: { charset: "iso-8859-1" } };
+  const html = { type: "text/html", part: "2", encoding: "base64" };
+  const file = { type: "text/plain", part: "3", disposition: "attachment", dispositionParameters: { filename: "internal.txt" } };
+  const structure = [
+    { type: "multipart/alternative", childNodes: [html, plain] },
+    plain,
+    { type: "multipart/mixed", childNodes: [file, html] },
+    { type: "message/rfc822", childNodes: [plain], disposition: "attachment" },
+  ];
+  const rows = structure.map((bodyStructure, n) => ({ uid: n + 1, seq: n + 1, bodyStructure,
+    flags: new Set(), envelope: { from, to, messageId: String(n), subject: "Preview" } }));
+  const partials: { key: string; ids: number[]; limit: number }[] = [];
+  const proto = ImapFlow.prototype as any;
+  t.mock.method(proto, "connect", async () => {});
+  t.mock.method(proto, "list", async () => []);
+  t.mock.method(proto, "close", () => {});
+  t.mock.method(proto, "mailboxOpen", async (path: string, options: { readOnly: boolean }) => {
+    assert.equal(path, "INBOX"); assert.equal(options.readOnly, true);
+    return { exists: rows.length, uidValidity: 5n };
+  });
+  t.mock.method(proto, "fetchAll", async (range: string | number[], query: any, options: any) => {
+    assert.equal(query.source, undefined, "inbox preview must never download full raw mail");
+    if (!query.bodyParts) {
+      assert.equal(query.bodyStructure, true);
+      return rows;
+    }
+    assert.ok(Array.isArray(range)); assert.equal(options.uid, true);
+    const [{key, start, maxLength}] = query.bodyParts;
+    assert.equal(start, 0);
+    partials.push({key, ids:range, limit:maxLength});
+    const markup = "<html><head><style>.hidden{display:none}</style></head><body>Hello &amp; <strong>welcome</strong><script>secret()</script></body></html>";
+    return range.map(uid => ({ uid, bodyParts: new Map([[key, key === "1" ? Buffer.from("Caf=E9 de=\r\nmain") :
+      Buffer.from(Buffer.from(markup).toString("base64"))]]) }));
+  });
+  const { messages } = await listImap({ transport: "imap", provider: "google", email: "dylan@example.test",
+    imapPassword: "fixture", accessToken: "" }, { folder: "inbox" });
+  assert.deepEqual(partials, [{key:"1",ids:[1,2],limit:1536},{key:"2",ids:[3],limit:16384}]);
+  assert.deepEqual(messages.map(m => m.body), ["", "Hello & welcome", "Café demain", "Café demain"]);
+  assert.equal(messages[0].from, "maria@example.test"); assert.equal(messages[0].fromName, "María Reyes");
+  assert.equal(messages[0].to, "dylan@example.test"); assert.equal(messages[0].toName, "Dylan");
+  assert.ok(messages.every(m=>m.unread));
 });

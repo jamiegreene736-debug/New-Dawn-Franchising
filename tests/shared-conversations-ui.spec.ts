@@ -58,6 +58,7 @@ test("invited teammate can open shared email and post an internal note without c
     return json([]);
   });
   await page.goto("/crm/mailboxes");
+  await page.getByLabel("Mailbox options", {exact:true}).click();
   await page
     .getByRole("button", { name: "Shared conversations", exact: true })
     .click();

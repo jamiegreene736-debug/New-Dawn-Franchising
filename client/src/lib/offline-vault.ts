@@ -4,8 +4,8 @@ import type { RecentThread } from "./offline-mail";
 const keyName = "new-dawn:offline-vault-key";
 const epochName = "new-dawn:staff-session-generation";
 const tabLifetime = 30 * 86400000;
-const maxBytes = 32 * 1024 * 1024;
-export const maxCachedFile = 3 * 1024 * 1024;
+const maxBytes = 128 * 1024 * 1024;
+export const maxCachedFile = 10 * 1024 * 1024;
 type Session = { owner: string; epoch: string; token: string; key: string };
 type Entry = {
   id: string;
@@ -42,6 +42,7 @@ function session(owner?: string): Session | null {
     return null;
   }
 }
+export const offlineVaultId = (owner: string) => session(owner)?.token;
 export const extendedOfflineEnabled = (owner: string) => !!session(owner);
 function pack(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes));
@@ -165,7 +166,7 @@ async function save(s: Session, label: string, bytes: Uint8Array) {
         if (
           saved < at - tabLifetime ||
           size + bytes > maxBytes ||
-          count >= 1250
+          count >= 5000
         )
           store.delete(item.primaryKey);
         else {
@@ -215,7 +216,7 @@ export async function saveOfflineFile(
 ) {
   const s = session(owner);
   if (!s || bytes.byteLength > maxCachedFile)
-    throw Error("Choose a file up to 3 MB with offline access enabled.");
+    throw Error("Choose a file up to 10 MB with offline access enabled.");
   await save(s, "file:" + key, new Uint8Array(bytes));
 }
 async function readEntries(s: Session, id?: string) {

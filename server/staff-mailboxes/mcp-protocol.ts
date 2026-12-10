@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DraftRequestError, mcpDraftInput, type McpDraftInput } from "./mcp-drafts";
 import { listMail, readMailThread } from "./provider";
 import type { MailAccess } from "./access";
 
@@ -40,6 +41,13 @@ const tools = [
     openWorldHint: true,
   },
 }));
+const { $schema: _schema, ...draftSchema } = z.toJSONSchema(mcpDraftInput, { io: "input" });
+const draftTool = {
+  name: "create_draft",
+  description: "Create an unsent draft in the linked mailbox. Supply a new UUID requestKey per draft and reuse it with the same content when retrying.",
+  inputSchema: draftSchema,
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+};
 const request = z
   .object({
     jsonrpc: z.literal("2.0"),
@@ -74,6 +82,7 @@ export async function mailRpc(
   body: unknown,
   headers: RpcHeaders,
   access: () => Promise<MailAccess>,
+  createDraft?: (input: McpDraftInput) => Promise<string>,
 ) {
   const parsed = request.safeParse(body);
   if (!parsed.success)
@@ -142,7 +151,7 @@ export async function mailRpc(
     return ok({ protocolVersion: legacy, capabilities, serverInfo });
   }
   if (method === "ping") return ok({});
-  if (method === "tools/list") return ok({ tools });
+  if (method === "tools/list") return ok({ tools: createDraft ? [...tools, draftTool] : tools });
   if (method !== "tools/call")
     return error(isModern ? 404 : 200, -32601, "Method not found");
   const { name, arguments: args } = params;
@@ -194,11 +203,15 @@ export async function mailRpc(
           body: m.body.slice(0, 2400),
         }));
       payload = { messages };
+    } else if (name === "create_draft" && createDraft) {
+      const input = mcpDraftInput.safeParse(args);
+      if (!input.success) return error(400, -32602, "Invalid draft arguments");
+      payload = { draftId: await createDraft(input.data) };
     } else return error(400, -32602, "Unknown tool");
-  } catch {
+  } catch (err) {
     return ok({
       isError: true,
-      content: [{ type: "text", text: "Mailbox content is unavailable." }],
+      content: [{ type: "text", text: err instanceof DraftRequestError ? err.message : name === "create_draft" ? "Draft creation could not be confirmed. Check Drafts." : "Mailbox content is unavailable." }],
     });
   }
   return ok({ content: [{ type: "text", text: JSON.stringify(payload) }] });

@@ -1,3 +1,4 @@
+import {captureMailtoLaunch} from "./lib/mailto-launch";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import OfflineMail from "./pages/offline-mail";
@@ -20,5 +21,6 @@ async function resumeWorkspace() {
 window.addEventListener("online", resumeWorkspace);
 document.addEventListener("visibilitychange", resumeWorkspace);
 window.setInterval(resumeWorkspace, 3000);
+captureMailtoLaunch();
 void resumeWorkspace();
 createRoot(document.getElementById("root")!).render(<OfflineMail />);

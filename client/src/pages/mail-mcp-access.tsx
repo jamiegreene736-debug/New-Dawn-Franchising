@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 interface TokenInfo {
   expiresAt: string | null;
   token?: string;
+  allowDrafts?: boolean;
 }
 
 export function MailMcpAccess({
@@ -17,7 +18,7 @@ export function MailMcpAccess({
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Read-only MCP access</summary>
+      <summary>Mailbox MCP access</summary>
       {open && (
         <TokenControls
           key={accountId}
@@ -39,6 +40,7 @@ function TokenControls({
   email: string;
 }) {
   const [days, setDays] = useState(7),
+    [allowDrafts, setAllowDrafts] = useState(false),
     [secret, setSecret] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -64,7 +66,7 @@ function TokenControls({
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          action === "issue" ? { action, days } : { action },
+          action === "issue" ? { action, days, allowDrafts } : { action },
         ),
       });
       if (!r.ok) throw new Error("Could not change mailbox access.");
@@ -89,7 +91,7 @@ function TokenControls({
       </label>
       {status.data?.expiresAt && (
         <p>
-          Access expires {new Date(status.data.expiresAt).toLocaleString()}.
+          {status.data.allowDrafts ? "Read and draft access" : "Read-only access"} expires {new Date(status.data.expiresAt).toLocaleString()}.
         </p>
       )}
       <label>
@@ -102,12 +104,16 @@ function TokenControls({
           ))}
         </select>
       </label>
+      <label>
+        <input type="checkbox" checked={allowDrafts} disabled={busy} onChange={(e) => setAllowDrafts(e.target.checked)} />
+        Allow the new token to create unsent drafts in {email}
+      </label>
       <button
         type="button"
         disabled={busy || !status.isSuccess}
         onClick={() => change("issue")}
       >
-        {status.data?.expiresAt ? "Replace token" : "Create read-only token"}
+        {status.data?.expiresAt ? "Replace token" : allowDrafts ? "Create read and draft token" : "Create read-only token"}
       </button>
       {status.data?.expiresAt && (
         <button type="button" disabled={busy} onClick={() => change("revoke")}>

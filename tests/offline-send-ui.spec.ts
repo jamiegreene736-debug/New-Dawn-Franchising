@@ -7,11 +7,12 @@ const accountId = "52e841b7-dce3-4309-8fcf-2ecb5ad4f65b";
 const subject = "Follow-up on the tour";
 const correspondent = "contact@example.test";
 
-async function fixture(page: Page, extended=false, disconnect=true,formatted=false) {
+async function fixture(page: Page, extended=false, disconnect=true,formatted=false, background=false) {
   const state = {
     identity: owner,
     loseFirstReceipt: false,
     authCount: 0,
+    nextPageRequested: false,
     calls: [] as {
       requestId: string;
       forAccount: string;
@@ -51,6 +52,7 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
     if (path === "/api/crm/chat")
       return route.fulfill({ json: { me: state.identity, members: [], rooms: [] } });
     if (path === "/api/crm/sales-crm") return route.fulfill({json:{connections:[]}});
+    if (path === "/api/crm/mail-preferences/instant-intro") return route.fulfill({json:{template:"Thank you, {first_name}."}});
     if (path === "/api/crm/mail-preferences") return route.fulfill({ json: [] });
     if (path === "/api/crm/mailboxes")
       return route.fulfill({
@@ -62,6 +64,17 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
           configured: {},
         },
       });
+    if (background && path === base + "/messages") {
+      if (new URL(request.url()).searchParams.has("cursor")) {
+        expect(request.headers()["x-offline-owner"]).toBe(owner);
+        state.nextPageRequested = true;
+        return route.fulfill({ json: { messages: [], next: null } });
+      }
+      return route.fulfill({ json: { messages: [{...message, body: "Short preview."}], next: "second-page" } });
+    }
+    if (background && path === base + "/read") throw Error("Background sync marked a message read");
+    if (background && (path.includes("/threads/") || path.includes("/attachments/")))
+      expect(request.headers()["x-offline-owner"]).toBe(owner);
     if(extended && path===base+"/messages")return route.fulfill({json:{messages:[message,{...message,id:"preview",threadId:"preview",subject:"Unopened preview",body:"Preview only."}],next:null}});
     if(path===base+"/attachments/message-1/file1") return route.fulfill({contentType:"application/octet-stream",body:"contract"});
     if (path === base + "/messages" || path === base + "/threads/thread-1")
@@ -82,11 +95,13 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
   });
   await page.goto("/crm/mailboxes");
   if(extended){
+    await page.getByLabel("Mailbox options", {exact:true}).click();
     const offlineAccess=page.getByRole("checkbox",{name:/Keep recent mail offline/});
     await offlineAccess.check();
     await expect(offlineAccess).toBeEnabled();
     await expect(offlineAccess).toBeChecked();
   }
+  if (background) return state;
   await page.locator(".sm-row").filter({ hasText: subject }).click();
   await expect(page.locator(".sm-reader article")).toContainText(message.body);
   if(extended){
@@ -104,6 +119,20 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
   }
   return state;
 }
+
+test("opted-in sync saves unopened message bodies and attachments without marking messages read", async ({page}) => {
+  const state = await fixture(page, true, true, false, true);
+  await expect.poll(() => state.nextPageRequested).toBe(true);
+  await page.context().setOffline(true);
+  await expect(page.getByRole("heading", {name:"Offline inbox"})).toBeVisible();
+  const search = page.getByRole("searchbox", {name:"Search offline mail"});
+  await search.fill("availability");
+  await expect(page.getByRole("button", {name:new RegExp(subject)})).toBeVisible();
+  await expect(page.getByText("Can you send the availability?", {exact:true})).toBeVisible();
+  await expect(page.getByRole("link", {name:"contract.txt"})).toHaveAttribute("download","contract.txt");
+  await search.fill("nonexistent");
+  await expect(page.getByText("No matching offline conversations.")).toBeVisible();
+});
 
 test("a saved offline reply needs an explicit queue action and can be cancelled before reconnect", async ({
   page,
@@ -245,7 +274,7 @@ test("reply quotes only the highlighted passage from the selected message",async
 });
 test("introduction replies review To and Bcc before creating the editable draft",async({page})=>{
   const state=await fixture(page,false,false);
-  await page.getByText("Message actions",{exact:true}).click();
+  await page.getByLabel("Message actions",{exact:true}).click();
   await expect(page.getByRole("button",{name:"Open link · https://example.test/booking"})).toBeVisible();
   await expect(page.getByRole("button",{name:"Copy email body"})).toBeVisible();
   await page.getByRole("button",{name:"Reply to introduction"}).click();
@@ -255,6 +284,68 @@ test("introduction replies review To and Bcc before creating the editable draft"
   await expect(page.getByLabel("To",{exact:true})).toHaveValue("partner@example.test");
   await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue(correspondent);
   expect(state.calls).toHaveLength(0);
+});
+
+test("Instant Intro keyboard command prepares the reply and cycles introducers without losing edits",async({page})=>{
+  await fixture(page,false,false);
+  await page.keyboard.press("Control+Shift+i");
+  const body = page.getByRole("textbox",{name:"Message body"});
+  await expect(body).toHaveValue("Thank you, contact.\n\n");
+  await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue(correspondent);
+  await body.fill("Thank you, contact.\n\nGreat to meet you!");
+  await body.press("Control+Shift+i");
+  await expect(body).toHaveValue("Thank you, partner.\n\nGreat to meet you!");
+  await expect(page.getByLabel("To",{exact:true})).toHaveValue(correspondent);
+  await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue("partner@example.test");
+});
+
+test("availability inserts selected calendar openings into the draft in the recipient zone", async ({page})=>{
+  await page.clock.setFixedTime(new Date("2031-11-19T12:00:00Z"));
+  const state = await fixture(page,false,false);
+  let checks = 0;
+  const writes:string[] = [];
+  page.on("request",req=>{if(req.method()==="POST" && !req.url().endsWith("/availability")) writes.push(req.url());});
+  await page.route("**/api/crm/calendar/workspace/availability",async route=>{
+    expect(route.request().postDataJSON().members).toEqual([]);
+    checks++;
+    await route.fulfill({json:{busy:[{start:"2031-11-19T14:00:00Z",end:"2031-11-19T15:00:00Z"}],unavailable:[]}});
+  });
+  await page.getByRole("button",{name:"Reply",exact:true}).click();
+  const body=page.getByRole("textbox",{name:"Message body"});
+  await body.fill("Here are the options.");
+  await body.press("End");
+  await page.getByRole("button",{name:"Share availability",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Share availability"});
+  await dialog.getByLabel("Recipient time zone").fill("Europe/London");
+  await expect(dialog.getByRole("button",{name:"Wed, Nov 19, 2031, 2:00 PM – 2:30 PM",exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Wed, Nov 19, 2031, 3:00 PM – 3:30 PM",exact:true}).click();
+  await dialog.getByRole("button",{name:"Insert availability"}).click();
+  await expect(body).toHaveValue("Here are the options.\n\nAvailable times (Europe/London)\nWed, Nov 19, 2031, 3:00 PM – 3:30 PM");
+  expect(checks).toBeGreaterThanOrEqual(2);
+  expect(writes).toEqual([]);
+  expect(state.calls).toHaveLength(0);
+});
+
+test("availability recheck leaves the draft intact if a selected opening becomes busy", async ({page})=>{
+  await page.clock.setFixedTime(new Date("2031-11-19T12:00:00Z"));
+  await fixture(page,false,false);
+  let occupied = false;
+  await page.route("**/api/crm/calendar/workspace/availability",route=>route.fulfill({json:{
+    busy:occupied ? [{start:"2031-11-19T14:00:00Z",end:"2031-11-19T14:30:00Z"}] : [],unavailable:[],
+  }}));
+  await page.getByRole("button",{name:"Reply",exact:true}).click();
+  const body=page.getByRole("textbox",{name:"Message body"});
+  await body.fill("Original draft.");
+  await page.getByRole("button",{name:"Share availability",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Share availability"});
+  await dialog.getByLabel("Recipient time zone").fill("UTC");
+  await dialog.getByRole("button",{name:"Wed, Nov 19, 2031, 2:00 PM – 2:30 PM",exact:true}).click();
+  occupied = true;
+  await dialog.getByRole("button",{name:"Insert availability"}).click();
+  await expect(dialog.getByRole("status")).toContainText("Availability changed");
+  await expect(dialog.getByRole("button",{name:"Insert availability"})).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(body).toHaveValue("Original draft.");
 });
 
 test("formatted email links and emphasis display without contacting linked websites",async({page})=>{

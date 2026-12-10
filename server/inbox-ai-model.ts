@@ -130,8 +130,8 @@ export async function brief(
 
 export async function personalizedReply(messages: AiMessage[], writingStyle: string, run: Completion = complete) {
   const result = await run(
-    "Decide whether the most recent incoming message calls for a personal reply. For newsletters, automatic notices, delivery updates, promotions, closed conversations, or mail needing no response, return {text:null}. Otherwise write one plain-text reply in the staff member's stated writing style, responding to the sender's actual question. Never invent details or offer an unverified commitment. Return only {text:string|null}.",
-    { evidence: context(messages), writingStyle },
+    "Decide whether the most recent incoming message calls for a personal reply. For newsletters, automatic notices, delivery updates, promotions, closed conversations, or mail needing no response, return {text:null}. Otherwise write one plain-text reply in the staff member's stated writing style, responding to the sender's actual question. Use todayUtc and message timestamps to avoid stale relative dates or proposing meetings already past. Never invent details or offer an unverified commitment. Return only {text:string|null}.",
+    { evidence: context(messages), writingStyle, todayUtc: new Date().toISOString().slice(0,10) },
   );
   return z.object({ text: line.max(5000).nullable() }).parse(result).text;
 }
@@ -222,8 +222,8 @@ export async function classify(hits: AiHit[], run: Completion = complete, custom
 
 export async function personalizedFollowup(messages: AiMessage[], writingStyle: string, run: Completion = complete) {
   const result = await run(
-    "The latest message was sent by the staff member at least three days ago, with no subsequent reply. If it explicitly asks for a response or requires a next step from a recipient, write a short polite follow-up draft. For FYIs, completed matters, bulk correspondence, or no open question, return null. Preserve facts, avoid a signature and do not suggest an unverified deadline. Return {text:string|null}.",
-    {evidence:context(messages), writingStyle});
+    "The latest message was sent by the staff member at least three days ago, with no subsequent reply. If it explicitly asks for a response or requires a next step from a recipient, write a short polite follow-up draft. For FYIs, completed matters, bulk correspondence, or no open question, return null. Use todayUtc and the message timestamps when referring to elapsed time or past events. Preserve facts, avoid a signature and do not suggest an unverified deadline. Return {text:string|null}.",
+    {evidence:context(messages), writingStyle, todayUtc:new Date().toISOString().slice(0,10)});
   return z.object({text:line.max(5000).nullable()}).parse(result).text;
 }
 

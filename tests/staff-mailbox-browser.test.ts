@@ -184,8 +184,10 @@ test(
       await rows.filter({ hasText: subject }).first().click();
       await main.locator("article").first().waitFor();
     };
-    const folder = (label: string) =>
-      main.locator(".sm-folders").getByRole("button", { name: label, exact: true }).click();
+    const folder = async (label: string) => {
+      await page.getByLabel("Mailbox options", {exact:true}).click();
+      await page.locator(".sm-folders").getByRole("button", { name: label, exact: true }).click();
+    };
     await rows.first().waitFor();
     assert.equal(await rows.count(), 25);
     await button("Next").click();
@@ -245,7 +247,7 @@ test(
     assert.ok(!lists.get("INBOX")!.has(27));
     assert.ok(lists.get("All Mail")!.has(27));
 
-    await button("Compose").click();
+    await page.getByRole("button", {name:"Compose",exact:true}).click();
     await main.getByLabel("To", { exact: true }).fill("peer@example.test");
     await main.getByLabel("Subject", { exact: true }).fill("Browser draft");
     await main.getByLabel("Message body").fill("Saved through the portal");

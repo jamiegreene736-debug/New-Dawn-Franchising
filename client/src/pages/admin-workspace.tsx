@@ -7,21 +7,25 @@ import {
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useSearch } from "wouter";
+import { Link, Redirect, useLocation, useSearch } from "wouter";
 import {
   ArrowDown,
   ArrowUp,
   Check,
   ChevronDown,
+  CalendarDays,
+  Inbox,
+  Mail,
+  Menu,
   CornerDownLeft,
   Hash,
   LogOut,
   Layers,
   SquarePen,
-  Menu,
   Search,
   SlidersHorizontal,
-  Sunrise,
+  Command as CommandIcon,
+  Zap,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -32,11 +36,16 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { BrandLogo } from "@/components/brand-logo";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import {
   crmLinks,
+  mailFolders,
+  leadInbox,
+  personalInbox,
+  personalCompose,
   currentWorkspaceLink,
   toolLinks,
   workLinks,
@@ -45,6 +54,7 @@ import {
 import { useTeamChatEvents } from "./use-team-chat-events";
 import { useTeamWorkspace } from "./team-workspace-data";
 import { MailCommandsContext, type MailCommand } from "./mail-commands";
+import { useMailAppearance } from "./mail-appearance";
 import { useMailPreferences, MailSettings } from "./mail-personalization";
 import { WorkspaceNotificationListener } from "./notification-preferences";
 import OfflineMail from "./offline-mail";
@@ -186,6 +196,7 @@ function SignedInWorkspace({
   const current = currentWorkspaceLink(path, params);
   const [palette, setPalette] = useState(false);
   const inboxCommands = useRef<MailCommand[]>([]);
+  const appearance = useMailAppearance(email);
   const preferences = useMailPreferences(email);
   const splits = (preferences.data ?? [])
     .filter((item) => item.kind === "split")
@@ -282,6 +293,13 @@ function SignedInWorkspace({
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform)
     ? "⌘ K"
     : "Ctrl K";
+  const personalMail = path === personalInbox;
+  const mailRail = personalMail || path === "/crm/calendar";
+  const composeParams = new URLSearchParams(params);
+  composeParams.set("compose", "1");
+  const composeFromCurrentPage = path === "/crm" && search && !params.has("tab")
+    ? "/crm?" + composeParams
+    : personalCompose;
   const view = params.get("view");
   const isTool = toolLinks.includes(current);
 
@@ -293,6 +311,10 @@ function SignedInWorkspace({
   }, [path, search, current.label, isTool]);
 
   useEffect(() => {
+    const showCommands = () => {
+      setMobileOpen(false);
+      setPalette(true);
+    };
     const openCommands = (event: KeyboardEvent) => {
       if (
         (event.metaKey || event.ctrlKey) &&
@@ -318,14 +340,23 @@ function SignedInWorkspace({
           ))
       )
         return;
+      if (event.key === "ArrowLeft" && personalMail) {
+        event.preventDefault();
+        setMobileOpen(true);
+        return;
+      }
       if (event.key === "c") {
         event.preventDefault();
-        navigate("/crm?compose=1");
+        navigate(composeFromCurrentPage);
       }
     };
     window.addEventListener("keydown", openCommands);
-    return () => window.removeEventListener("keydown", openCommands);
-  }, [navigate]);
+    window.addEventListener("new-dawn:open-mail-commands", showCommands);
+    return () => {
+      window.removeEventListener("keydown", openCommands);
+      window.removeEventListener("new-dawn:open-mail-commands", showCommands);
+    };
+  }, [navigate, personalMail, composeFromCurrentPage]);
 
   const logout = useMutation({
     mutationFn: () => apiRequest("POST", "/api/auth/logout"),
@@ -374,15 +405,9 @@ function SignedInWorkspace({
 
   const sidebar = (
     <>
-      <div className="ndw-brand">
-        <span className="ndw-mark">
-          <Sunrise size={23} strokeWidth={1.65} />
-        </span>
-        <div>
-          <strong data-testid="crm-title">New Dawn</strong>
-          <small>Franchising</small>
-        </div>
-      </div>
+      <Link href={personalInbox} className="ndw-brand" aria-label="Open personal inbox" onClick={() => setMobileOpen(false)}>
+        <BrandLogo />
+      </Link>
       <button
         type="button"
         className="ndw-search"
@@ -395,13 +420,13 @@ function SignedInWorkspace({
       </button>
       <Link
         className="ndw-compose"
-        href="/crm?compose=1"
+        href={personalCompose}
         onClick={(event) => {
           const local = inboxCommands.current.find(
             (command) => command.label === "Compose email",
           );
           if (
-            local &&
+            personalMail && local &&
             !event.metaKey &&
             !event.ctrlKey &&
             !event.shiftKey &&
@@ -418,18 +443,22 @@ function SignedInWorkspace({
       </Link>
       <nav aria-label="Workspace navigation" className="ndw-navigation">
         <div className="ndw-group">
+          <h2>Mail</h2>
+          {mailFolders.map(item => link(item))}
+        </div>
+        <div className="ndw-group">
           <h2>Workspace</h2>
           {workLinks.map((item) =>
             link(
               item,
-              item.href === current.href && !(item.href === "/crm" && params.has("split")),
+              item.href === current.href && !(item.href === leadInbox && params.has("split")),
               item.href === "/crm/team" ? unread : 0,
             ),
           )}
         </div>
         {splits.length > 0 && (
           <div className="ndw-group">
-            <h2>Inbox splits</h2>
+            <h2>Lead inbox splits</h2>
             {splits.map((item) =>
               link(
                 item,
@@ -482,7 +511,7 @@ function SignedInWorkspace({
         </span>
         <div title={email}>
           <strong>{name}</strong>
-          <small>Administrator</small>
+          <small>{email}</small>
         </div>
         <button
           type="button"
@@ -499,9 +528,22 @@ function SignedInWorkspace({
   );
 
   return (
-    <div className="ndw-shell" data-testid="page-crm">
+    <div className={"ndw-shell" + (mailRail ? " ndw-personal" : "")} data-testid="page-crm" data-mail-theme={appearance.resolved} data-mail-density={appearance.density}>
       <WorkspaceNotificationListener userId={email} />
-      <aside className="ndw-sidebar ndw-desktop">{sidebar}</aside>
+      {mailRail ? (
+        <nav className="ndw-mail-rail" aria-label="Mail and calendar">
+          <Link href={personalInbox} className="ndw-rail-brand" aria-label="New Dawn Franchising home" title="New Dawn Franchising">
+            <BrandLogo className="ndw-rail-logo" data-testid="workspace-rail-logo" />
+          </Link>
+          <div className="ndw-rail-views">
+            <Link href={personalInbox} aria-label="Mail" title="Mail" aria-current={personalMail ? "page" : undefined}><Mail size={15} /></Link>
+            <Link href="/crm/calendar" aria-label="Calendar" title="Calendar" aria-current={path === "/crm/calendar" ? "page" : undefined}><CalendarDays size={15} /></Link>
+          </div>
+          <div className="ndw-rail-account">
+            <button aria-label="Open account navigation" title={email} onClick={() => setMobileOpen(true)}>{initials}</button>
+          </div>
+        </nav>
+      ) : <aside className="ndw-sidebar ndw-desktop">{sidebar}</aside>}
       <div className="ndw-main">
         <header className="ndw-mobilebar">
           <button
@@ -510,24 +552,23 @@ function SignedInWorkspace({
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(true)}
           >
-            <Menu size={21} />
+            <span className="ndw-mobile-brand"><BrandLogo data-testid="workspace-header-logo" /><ChevronDown size={13} aria-hidden="true" /></span>
+            <Menu className="ndw-folder-toggle" size={17} aria-hidden="true" />
           </button>
-          <span>
-            <Sunrise size={17} />
-            New Dawn
-          </span>
+          {personalMail && <div id="workspace-mail-tools" />}
           <button
             type="button"
             aria-label="Open command menu"
             onClick={openPalette}
           >
-            <Search size={19} />
+            <CommandIcon size={17} />
+            <span>Command</span>
           </button>
         </header>
         <div className="ndw-content">
           <Suspense fallback={<LoadingView />}>
             <MailCommandsContext.Provider value={inboxCommands}>
-              {children ??
+              {path === "/crm" && !search ? <Redirect to={personalInbox} replace /> : children ??
                 {
                   "/crm/team": <TeamWorkspace userId={email} />,
                   "/crm/outbox": <MailOutbox email={email} />,
@@ -535,7 +576,7 @@ function SignedInWorkspace({
                   "/crm/shared-drafts": <SharedDraftPage userId={email} />,
                   "/crm/mailboxes": <StaffMailboxes userId={email} />,
                   "/crm/calendar": <WorkspaceCalendar userId={email} />,
-                  "/crm/mail-preferences": <MailSettings userId={email} />,
+                  "/crm/mail-preferences": <MailSettings userId={email} appearance={appearance} />,
                 }[path] ?? (
                   <LeadInbox
                     userId={email}
@@ -548,6 +589,7 @@ function SignedInWorkspace({
           </Suspense>
         </div>
       </div>
+      {personalMail && <div id="workspace-mail-context" />}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent
           side="left"
@@ -559,15 +601,20 @@ function SignedInWorkspace({
         </SheetContent>
       </Sheet>
       <Dialog open={palette} onOpenChange={setPalette}>
-        <DialogContent className="ndw-palette" aria-describedby={undefined}>
+        <DialogContent className="ndw-palette" data-mail-theme={appearance.resolved} aria-describedby={undefined}>
           <DialogTitle className="sr-only">Command menu</DialogTitle>
           <Command label="Command menu">
-            <CommandInput placeholder="Search commands and pages…" />
+            <div className="ndw-command-heading"><Zap size={13} /> Command</div>
+            <CommandInput placeholder="What would you like to do?" />
             <CommandList>
               <CommandEmpty>No matching commands or pages.</CommandEmpty>
               <CommandGroup heading="Actions">
                 {[
                   ...inboxCommands.current,
+                  { label: "Light mode", execute: () => appearance.change({ theme: "light" }) },
+                  { label: "Dark mode", execute: () => appearance.change({ theme: "dark" }) },
+                  { label: "Match system theme", execute: () => appearance.change({ theme: "system" }) },
+                  { label: "Inbox density", execute: () => navigate("/crm/mail-preferences") },
                   ...(inboxCommands.current.some(
                     (command) => command.label === "Compose email",
                   )
@@ -576,7 +623,7 @@ function SignedInWorkspace({
                         {
                           label: "Compose email",
                           shortcut: "C",
-                          execute: () => navigate("/crm?compose=1"),
+                          execute: () => navigate(composeFromCurrentPage),
                         },
                       ]),
                 ].map((action) => (
@@ -588,7 +635,6 @@ function SignedInWorkspace({
                       requestAnimationFrame(action.execute);
                     }}
                   >
-                    <SquarePen />
                     <span>{action.label}</span>
                     {action.shortcut && (
                       <kbd className="ml-auto">{action.shortcut}</kbd>
@@ -597,8 +643,9 @@ function SignedInWorkspace({
                 ))}
               </CommandGroup>
               {[
+                { name: "Go to", links: mailFolders },
                 { name: "Workspace", links: workLinks },
-                { name: "Inbox splits", links: splits },
+                { name: "Lead inbox splits", links: splits },
                 { name: "Channels", links: roomLinks },
                 { name: "Sales CRM", links: crmLinks },
                 { name: "CRM tools", links: toolLinks },

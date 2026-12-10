@@ -90,6 +90,37 @@ jobs:
           npx playwright test '.*-ui\.spec\.ts$' --project=chromium
 
 
+  mail-reference:
+    name: Mail reference views
+    runs-on: ubuntu-24.04
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx vite build
+      - run: npx playwright install --with-deps chromium
+      - name: Compare the desktop and phone mail layouts
+        run: |
+          npx vite preview --port 5000 --strictPort --host 127.0.0.1 > /tmp/new-dawn-mail-preview.log 2>&1 &
+          preview=$!
+          trap 'kill "$preview" || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null http://localhost:5000/crm/mailboxes
+          npx playwright test tests/mail-reference-views.spec.ts --project=chromium --reporter=list
+      - name: Publish synthetic staff mail screenshots
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: staff-mail-reference-views
+          path: test-results/**/mail-parity-*.png
+          if-no-files-found: warn
+          retention-days: 14
+
   outreach-desk:
     name: Outreach Desk integration
     runs-on: ubuntu-latest

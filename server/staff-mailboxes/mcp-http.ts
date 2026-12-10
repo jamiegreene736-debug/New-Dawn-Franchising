@@ -5,6 +5,7 @@ import {
   spendMailRequest,
 } from "./mcp-grants";
 import { mailRpc, rpcError } from "./mcp-protocol";
+import { createGrantedDraft } from "./mcp-drafts";
 import { getStaffMailboxAccess } from "./access";
 
 export function allowedMailMcpOrigin(value?: string) {
@@ -69,6 +70,9 @@ export function mailMcpRouter(directory: ReadonlySet<string>) {
         name: req.get("mcp-name"),
       },
       () => getStaffMailboxAccess(grant.owner_id, grant.account_id),
+      grant.allow_drafts
+        ? (draft) => createGrantedDraft(hash, grant, draft)
+        : undefined,
     );
     if (!(await resolveMailGrant(hash, directory))) return reject();
     if (!result.body) return res.status(result.status).end();

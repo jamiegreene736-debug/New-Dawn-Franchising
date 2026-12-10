@@ -47,3 +47,45 @@ test("finds a team opening and prepares an invitation for review", async ({page}
   expect(invitations).toHaveLength(1);
   expect(invitations[0]).toMatchObject({start:"2028-04-05T14:00:00.000Z",end:"2028-04-05T15:00:00.000Z",attendees:[peer]});
 });
+
+test("provider calendar changes are reviewed before notifying guests", async ({page}) => {
+  const staff = "owner@example.test", account = "connected";
+  const writes: {method:string;body:any}[] = [];
+  let name = "Contract review", version = "initial", cancelled = false;
+  await page.clock.setFixedTime(new Date("2031-11-19T15:00:00Z"));
+  await page.route("**/api/**", route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.pathname === "/api/crm/mail-preferences") return route.fulfill({json:[]});
+    if (url.pathname === "/api/auth/me") return route.fulfill({json:{role:"admin",email:staff}});
+    if (url.pathname === "/api/crm/mailboxes") return route.fulfill({json:{accounts:[{id:account,email:staff,provider:"google",transport:"oauth"}]}});
+    if (url.pathname === "/api/crm/calendar/connected/events/e1") {
+      writes.push({method:req.method(),body:req.postDataJSON()});
+      if(req.method() === "PATCH") {name=req.postDataJSON().title;version="updated";}
+      if(req.method() === "DELETE") cancelled = true;
+      return route.fulfill({json:{ok:true}});
+    }
+    if(url.pathname === "/api/crm/calendar/connected") {
+      const start=url.searchParams.get("start")!,end = new Date(Date.parse(start)+3600000).toISOString();
+      return route.fulfill({json:{events:cancelled ? [] : [{id:"e1",title:name,start,end,location:"",allDay:false,busy:true,
+        change:{version,guests:true,occurrence:true}}]}});
+    }
+    if(url.pathname.endsWith("/team/settings")) return route.fulfill({json:{members:[],sharing:false}});
+    if(url.pathname === "/api/crm/chat/events") return route.fulfill({status:204});
+    return route.fulfill({json:{events:[],rooms:[],members:[]}});
+  });
+  await page.goto("/crm/calendar");
+  await expect(page.getByText("Contract review",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Edit occurrence"}).click();
+  const dialog=page.getByRole("dialog");
+  await expect(dialog.getByText(/This occurrence only/)).toBeVisible();
+  await dialog.getByLabel("Event title").fill("Updated contract review");
+  expect(writes).toHaveLength(0);
+  await dialog.getByRole("button",{name:"Save and notify guests"}).click();
+  await expect(page.getByText("Updated contract review",{exact:true})).toBeVisible();
+  expect(writes[0]).toEqual({method:"PATCH",body:{version:"initial",notifyGuests:true,title:"Updated contract review"}});
+  await page.getByRole("button",{name:"Cancel occurrence"}).click();
+  expect(writes).toHaveLength(1);
+  await dialog.getByRole("button",{name:"Cancel and notify guests"}).click();
+  await expect(page.getByText("Event cancelled.",{exact:true})).toBeVisible();
+  expect(writes[1]).toEqual({method:"DELETE",body:{version:"updated",notifyGuests:true}});
+});

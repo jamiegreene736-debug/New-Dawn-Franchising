@@ -91,7 +91,8 @@ const manifest = JSON.parse(
     "utf8",
   ),
 );
-assert.equal(manifest.start_url, "/crm");
+assert.equal(manifest.id, "/crm");
+assert.equal(manifest.start_url, "/crm/mailboxes");
 assert.equal(manifest.display, "standalone");
 for (const icon of manifest.icons) {
   const bytes = await readFile(

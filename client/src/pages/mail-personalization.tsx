@@ -28,6 +28,8 @@ import {
   type SnippetVariable,
   type SplitRule,
 } from "@shared/mail-personalization";
+import { AppearanceControls, type MailAppearance } from "./mail-appearance";
+import { InstantIntroSettingsButton } from "./instant-intro-settings";
 import NotificationPreferences from "./notification-preferences";
 import "./mail-personalization.css";
 
@@ -275,7 +277,7 @@ export function SettingEditor({
 export function newSplit(rule: SplitRule = defaultSplit): PersonalSetting {
   return { id: crypto.randomUUID(), kind: "split", name: "", rule };
 }
-export function MailSettings({ userId }: { userId: string }) {
+export function MailSettings({ userId, appearance }: { userId: string; appearance: MailAppearance }) {
   const prefs = useMailPreferences(userId);
   const cache = useQueryClient();
   const [editing, setEditing] = useState<PersonalSetting | null>(null);
@@ -299,8 +301,10 @@ export function MailSettings({ userId }: { userId: string }) {
     <main className="mp-page">
       <header>
         <h1>Mail preferences</h1>
-        <p>Your saved inbox splits and reusable snippets.</p>
+
       </header>
+      <AppearanceControls appearance={appearance} />
+      <InstantIntroSettingsButton userId={userId} />
       {prefs.isError && (
         <p role="alert">
           {prefs.error.message}{" "}

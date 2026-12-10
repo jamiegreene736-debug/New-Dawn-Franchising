@@ -21,6 +21,12 @@ export const staffMailboxSchema = [
     email text NOT NULL, tokens text NOT NULL, UNIQUE(owner_id,provider,email)
   )`,
   mailMcpSchema,
+  `ALTER TABLE staff_mail_mcp_grants ADD COLUMN IF NOT EXISTS allow_drafts boolean NOT NULL DEFAULT false`,
+  `CREATE TABLE IF NOT EXISTS staff_mail_mcp_draft_requests (
+    account_id uuid NOT NULL REFERENCES staff_mail_mcp_grants(account_id) ON DELETE CASCADE,
+    request_key uuid NOT NULL, content_hash text NOT NULL, draft_id text,
+    PRIMARY KEY(account_id, request_key)
+  )`,
   `CREATE TABLE IF NOT EXISTS staff_mailbox_oauth (
     state_hash text PRIMARY KEY, session_hash text NOT NULL, owner_id text NOT NULL,
     provider text NOT NULL, verifier text NOT NULL, expires_at timestamptz NOT NULL

@@ -1,4 +1,11 @@
+export interface CalendarChangeInfo {
+  version: string;
+  guests: boolean;
+  occurrence: boolean;
+  publicBooking?: boolean;
+}
 export interface AgendaEvent {
+  change?: CalendarChangeInfo;
   id: string;
   title: string;
   start: string;
@@ -21,6 +28,14 @@ export interface MeetingRequest {
 }
 
 /** Intervals use a half-open range: a meeting ending at 10 allows another to begin at 10. */
+export function dateKey(day: Date) {
+  return [String(day.getFullYear()),String(day.getMonth()+1).padStart(2,"0"),String(day.getDate()).padStart(2,"0")].join("-");
+}
+export function dayStart(date: string) { return new Date(date + "T00:00:00"); }
+export function shiftDay(date: string, count: number) {
+  const result = dayStart(date); result.setDate(result.getDate()+count); return dateKey(result);
+}
+
 export function availableTimes(day: Date, events: Pick<AgendaEvent, "busy" | "allDay" | "start" | "end">[], minutes: number, now = new Date()) {
   const slots: Date[] = [];
   const endOfDay = new Date(day);

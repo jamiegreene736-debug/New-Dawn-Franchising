@@ -146,3 +146,23 @@ test("grant secrets use fresh random credentials and only a digest for lookup; b
   assert.equal(allowedMailMcpOrigin("null"), false);
   assert.equal(allowedMailMcpOrigin("https://untrusted.example.test"), false);
 });
+
+test("create_draft validates input and is available only on draft-enabled grants", async () => {
+  const args = { requestKey:"90b1176b-adef-4b27-a68b-dc3257cfa501", to:["to@example.test"], subject:"Hello", body:"Draft only" };
+  let created = 0;
+  const create = async (draft: import("../server/staff-mailboxes/mcp-drafts").McpDraftInput) => {
+    assert.deepEqual(draft, {...args,cc:[],bcc:[]});
+    created++;
+    return "draft-id";
+  };
+  const call = (args: object, enabled = false, name = "create_draft") =>
+    mailRpc(body("tools/call",{name, arguments:args}),{method:"tools/call",name,version:modern},noAccess,enabled ? create : undefined);
+  assert.equal((await call(args)).status,400);
+  for (const invalid of [{accountId:"another"}, {draftId:"existing"}, {to:["invalid"]}, {subject:"Break\r\nBcc: other"}, {send:true}])
+    assert.equal((await call({...args,...invalid},true)).status,400);
+  assert.equal((await call(args,true,"send_mail")).status,400);
+  assert.equal(created,0);
+  const ok = await call(args,true);
+  assert.deepEqual(JSON.parse((ok.body as any).result.content[0].text),{draftId:"draft-id"});
+  assert.equal(created,1);
+});

@@ -116,6 +116,8 @@ test("workspace calendar persists and isolates each staff member's events", {ski
   const teamSettings=(staff:string,share?:boolean)=>fetch(settings,{method:share===undefined?"GET":"POST",headers:{staff,"content-type":"application/json"},
     body:share===undefined ? undefined : JSON.stringify({sharing:share})});
   const find=(staff:string,members:string[])=>request(staff,"POST","/availability",{members,start:event.start,end:event.end});
+  assert.deepEqual(await (await find(owner,[])).json(),{busy:[{start:event.start,end:event.end}],unavailable:[]});
+  assert.deepEqual(await (await find(teammate,[])).json(),{busy:[],unavailable:[]});
   assert.deepEqual(await (await teamSettings(teammate)).json(),{members:[owner,third].sort(),sharing:false});
   assert.deepEqual(await (await find(teammate,[owner,third])).json(),{busy:[],unavailable:[owner,third]});
   assert.equal((await find(teammate,["stranger@example.test"])).status,400);
@@ -125,7 +127,18 @@ test("workspace calendar persists and isolates each staff member's events", {ski
   assert.deepEqual(await (await find(teammate,[owner,third])).json(),{busy:[{start:event.start,end:event.end}],unavailable:[]});
   assert.equal((await teamSettings(owner,false)).status,200);
   assert.deepEqual(await (await find(teammate,[owner,third])).json(),{busy:[],unavailable:[owner]});
-  assert.equal((await request(owner,"DELETE","/"+id)).status,200);
+  const initial = (await (await request(owner,"GET",query)).json()).events[0];
+  const updatePath = "/events/" + id;
+  const update = { version: initial.change.version, notifyGuests:false, title:"Moved hold" };
+  assert.equal((await request(teammate,"PATCH",updatePath,update)).status,404);
+  assert.equal((await request(owner,"PATCH",updatePath,update)).status,200);
+  const updated = (await (await request(owner,"GET",query)).json()).events[0];
+  assert.equal(updated.title,"Moved hold");
+  assert.notEqual(updated.change.version,initial.change.version);
+  assert.equal((await request(owner,"DELETE",updatePath,{version:update.version,notifyGuests:false})).status,409);
+  assert.equal((await request(teammate,"DELETE",updatePath,{version:updated.change.version,notifyGuests:false})).status,404);
+  assert.equal((await request(owner,"DELETE",updatePath,{version:updated.change.version,notifyGuests:false})).status,200);
+  assert.equal((await request(owner,"DELETE","/"+id)).status,404);
 });
 
 test("booking slots follow the host’s IANA time zone across daylight saving and omit busy intervals", async()=>{
@@ -275,4 +288,50 @@ test("Zoom produces one participant link per request and never returns the host 
   assert.equal(creates,1);
   await assert.rejects(zoomMeeting(host,{...request,title:"Different"}),/changed/);
   await assert.rejects(zoomMeeting("other@example.test",request),/unavailable/);
+});
+
+test("calendar edits and cancellations require the organizer, reviewed guests, and current provider version", async t => {
+  const { changeProviderEvent } = await import("../server/workspace-calendar-changes");
+  const version = '"fixture-tag"';
+  const writes: {method:string;url:string;headers:Headers;body?:unknown}[] = [];
+  let record: Record<string, unknown> = {};
+  let writeStatus = 204;
+  t.mock.method(globalThis, "fetch", async (url: string, init:RequestInit) => {
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get("Authorization"),"Bearer fixture");
+    if (!init.method || init.method === "GET") return Response.json(record);
+    writes.push({method:init.method,url,headers,body:init.body ? JSON.parse(String(init.body)) : undefined});
+    return new Response(null,{status:writeStatus});
+  });
+  for (const provider of ["google","microsoft"] as const) {
+    writes.length = 0; writeStatus = 204;
+    const access = {provider, email:"owner@example.test", accessToken:"fixture"};
+    const google = provider === "google";
+    const base = google
+      ? {etag:version,organizer:{self:true},recurringEventId:"series",attendees:[{self:false}],start:{dateTime:event.start}}
+      : {"@odata.etag":version,isOrganizer:true,type:"occurrence",attendees:[{type:"required"}],isAllDay:false};
+    const edit = {version,notifyGuests:true,title:"Reviewed change"};
+    record = base;
+    await assert.rejects(changeProviderEvent(access,"event-abc","PATCH",{...edit,version:"stale"}),/changed/);
+    await assert.rejects(changeProviderEvent(access,"event-abc","DELETE",{version,notifyGuests:false}),/notifications/);
+    record = {...base,...(google ? {organizer:{self:false}} : {isOrganizer:false})};
+    await assert.rejects(changeProviderEvent(access,"event-abc","PATCH",edit),/original calendar/);
+    record = {...base,...(google ? {recurrence:["RRULE:FREQ=DAILY"]} : {type:"seriesMaster"})};
+    await assert.rejects(changeProviderEvent(access,"event-abc","DELETE",edit),/original calendar/);
+    record = {...base,...(google ? {start:{date:"2028-04-05"}} : {isAllDay:true})};
+    await assert.rejects(changeProviderEvent(access,"event-abc","PATCH",{...edit,start:event.start,end:event.end}),/all-day/);
+    assert.equal(writes.length,0);
+    record = base;
+    await changeProviderEvent(access,"event-abc","PATCH",edit);
+    assert.deepEqual(writes[0].body,{[google ? "summary" : "subject"]:"Reviewed change"});
+    assert.equal(writes[0].headers.get("If-Match"),version);
+    assert.equal(new URL(writes[0].url).pathname.endsWith("/events/event-abc"),true);
+    if (google) assert.equal(new URL(writes[0].url).searchParams.get("sendUpdates"),"all");
+    writeStatus = 412;
+    await assert.rejects(changeProviderEvent(access,"event-abc","DELETE",{version,notifyGuests:true}),/changed/);
+    writeStatus = 204;
+    await changeProviderEvent(access,"event-abc","DELETE",{version,notifyGuests:true});
+    assert.equal(writes.at(-1)?.method,"DELETE");
+    assert.equal(writes.at(-1)?.headers.get("If-Match"),version);
+  }
 });

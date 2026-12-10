@@ -732,7 +732,7 @@ function InboxView({ userId }: { userId: string }) {
   if (preferences.isPending) return <div className="ndw-loading" role="status">Loading inbox split…</div>;
   if (preferences.isError) return <div className="ndw-loading" role="alert">Couldn’t load this split. <button onClick={() => preferences.refetch()}>Retry</button></div>;
   const split = preferences.data.find((item): item is SavedSplit => item.id === splitId && item.kind === "split");
-  if (!split) return <div className="ndw-loading" role="status">This split is unavailable. <Link href="/crm">Open inbox</Link></div>;
+  if (!split) return <div className="ndw-loading" role="status">This split is unavailable. <Link href="/crm?view=inbox">Open inbox</Link></div>;
   return <IncomingLeads key={JSON.stringify([userId, split])} userId={userId} activeSplit={split} />;
 }
 
@@ -762,7 +762,11 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
   function closeComposer() {
     setComposing(false);
     const url=new URL(location.href);
-    if(url.searchParams.has("compose")) {url.searchParams.delete("compose");history.replaceState(history.state,"",url);}
+    if (url.searchParams.has("compose")) {
+      url.searchParams.delete("compose");
+      if (!url.search) url.searchParams.set("view", "inbox");
+      history.replaceState(history.state, "", url);
+    }
   }
   const linkedLead = params.get("lead") || params.get("contact") || "";
   const searchInput = useRef<HTMLInputElement>(null);
@@ -920,6 +924,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
     url.searchParams.delete("contact");
     if (key) url.searchParams.set("lead", key);
     else url.searchParams.delete("lead");
+    if (!url.search) url.searchParams.set("view", "inbox");
     history.replaceState(history.state, "", url);
   }
   function navigate(delta: number) {
@@ -1156,7 +1161,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
           )}
           {filtersOpen && <div className="mp-splitcontrols">
             <button onClick={()=>setEditingSplit(newSplit(currentRule))}>Save as split</button>
-            {activeSplit && <button onClick={()=>go("/crm")}>Clear split</button>}
+            {activeSplit && <button onClick={()=>go("/crm?view=inbox")}>Clear split</button>}
           </div>}
           <div className="li-splits" aria-label="Inbox views">
             {(

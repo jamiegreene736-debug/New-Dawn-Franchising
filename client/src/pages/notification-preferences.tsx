@@ -73,7 +73,10 @@ export function WorkspaceNotificationListener({ userId }: { userId: string }) {
     const icon = document.createElement("link");
     icon.rel = "apple-touch-icon";
     icon.href = "/admin-icons/icon-192.png";
-    document.head.append(manifest, icon);
+    const color = document.createElement("meta");
+    color.name = "theme-color";
+    color.content = "#19191c";
+    document.head.append(manifest, icon, color);
     const capture = (e: Event) => {
       e.preventDefault();
       installEvent = e as Install;
@@ -146,6 +149,7 @@ export function WorkspaceNotificationListener({ userId }: { userId: string }) {
       window.clearInterval(timer);
       manifest.remove();
       icon.remove();
+      color.remove();
       window.removeEventListener("nd-alerts-change", poll);
       window.removeEventListener("beforeinstallprompt", capture);
       window.removeEventListener("appinstalled", installed);

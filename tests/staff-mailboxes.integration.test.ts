@@ -77,6 +77,10 @@ test(
         .split(";")[0];
     const owner = await login("admin"),
       other = await login("other@example.test");
+    const staleOfflineOwner = await fetch(base + "/mail", {
+      headers: { cookie: other, "X-Offline-Owner": "owner@example.test" },
+    });
+    assert.equal(staleOfflineOwner.status, 403);
     const native = globalThis.fetch;
     const calls: { url: URL; method: string; body: any; auth?: string }[] = [];
     let refreshCount = 0;
@@ -218,6 +222,15 @@ test(
     const page = await api(owner, "/" + account.id + "/messages?folder=inbox&q=subject").then((r) =>
       r.json(),
     );
+    for (const split of ["important", "other"]) {
+      const suffix = "/messages?folder=inbox&priority=" + split;
+      assert.equal((await api(owner, "/" + account.id + suffix)).status, 200);
+      assert.ok(calls.some(c => c.url.searchParams.get("q") === (split === "important" ? "is:important" : "-is:important") && c.url.searchParams.get("labelIds") === "INBOX"));
+      assert.equal((await api(owner, "/" + ms.id + suffix)).status, 200);
+      const filter = "inferenceClassification eq '" + (split === "important" ? "focused" : "other") + "'";
+      assert.ok(calls.some(c => c.url.searchParams.get("$filter") === filter));
+    }
+    assert.equal((await api(owner, "/" + account.id + "/messages?folder=sent&priority=other")).status, 400);
     assert.equal(page.messages[0].subject, "Re: Test");
     assert.ok(page.next);
     assert.equal(

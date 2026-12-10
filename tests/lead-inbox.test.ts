@@ -121,6 +121,7 @@ try {
   const org = "org1";
   const raw = {
     id: "m1",
+    thread_id: "thread-1",
     lead: a,
     from_address_email: a,
     eaccount: "dylan@example.org",
@@ -173,6 +174,7 @@ try {
   const outgoing = {
     ...raw,
     id: "m2",
+    to_address_email_list: a,
     ue_type: 3,
     from_address_email: raw.eaccount,
     body: { text: "Thanks for asking." },
@@ -184,11 +186,12 @@ try {
     let result: any;
     if (u.pathname.endsWith("/workspaces/current"))
       result = { name: "New Dawn Franchising", id: org };
+    else if (u.pathname.endsWith("/emails/m1")) result = raw;
     else if (u.pathname.endsWith("/emails/reply")) {
       const b = JSON.parse(opts.body);
       assert.equal(b.reply_to_uuid, "m1");
       assert.equal(b.eaccount, raw.eaccount);
-      assert.equal(b.to_address_email_list, a);
+      assert.equal(b.to_address_email_list, undefined);
       sends++;
       result = outgoing;
     } else if (u.pathname.endsWith("/emails"))
@@ -231,6 +234,28 @@ try {
   assert.equal(r.data.events.length, 4);
   assert.equal(r.data.campaigns.c1, "E-2 brokers");
   assert.equal(r.data.lead.source, "Website");
+  // Replying from our sent card must use the inbound message in that thread.
+  const fromSent = { ...request, parent: "inst:m2", requestId: randomUUID(),
+    to: [a, "partner@example.com"], bcc: ["archive@example.org"] };
+  const fixtureFetch = global.fetch;
+  let routed = 0;
+  global.fetch = (async (url, opts) => {
+    if (!String(url).endsWith("/emails/reply")) return fixtureFetch(url, opts);
+    const body = JSON.parse(String(opts?.body));
+    assert.equal(body.reply_to_uuid, "m1");
+    assert.deepEqual(body.additional_recipients, ["partner@example.com"]);
+    assert.equal(body.bcc_address_email_list, "archive@example.org");
+    routed++;
+    return Response.json({ ...outgoing, id: "reply-" + routed,
+      to_address_email_list: routed === 1 ? fromSent.to.join(",") : raw.eaccount,
+      bcc_address_email_list: "archive@example.org" });
+  }) as typeof fetch;
+  assert.equal((await invoke("POST","/send",fromSent)).status,200);
+  assert.equal((await invoke("POST","/send",{...fromSent,to:["other@example.com"],requestId:randomUUID()})).status,409);
+  assert.equal(routed,1);
+  assert.equal((await invoke("POST","/send",{...fromSent,requestId:randomUUID()})).status,502);
+  assert.equal(routed,2);
+  global.fetch = fixtureFetch;
   const originalFetch = global.fetch;
   const sentFixture = {
     ...raw,

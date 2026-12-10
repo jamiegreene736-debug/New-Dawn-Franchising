@@ -19,6 +19,7 @@ import {
   InboxError,
   addressPattern,
   replyInstantly,
+  verifyInstantlyReply,
 } from "./lead-inbox-instantly";
 import { mailRecipientLeads, readLead, saveEvent, saveMailEnvelope } from "./lead-inbox-store";
 import type { InboxEvent } from "../shared/lead-inbox";
@@ -189,6 +190,16 @@ export async function validateMailDelivery(input: MailSendInput) {
       400,
       "Use New email to send attachments from the franchising mailbox.",
     );
+  let instantTarget;
+  if (instant && parent) {
+    const inbound = parent.outgoing
+      ? conv?.events.slice().reverse().find(event =>
+          !event.outgoing && event.id.startsWith("inst:") && !!parent.thread &&
+          event.thread === parent.thread && event.sender === parent.sender && event.email === parent.email)
+      : parent;
+    if (!inbound) throw new InboxError(409, "This thread has no incoming email to reply to. Choose New email to contact the lead.");
+    instantTarget = await verifyInstantlyReply(inbound, to);
+  }
   if (!instant && !(await getSharedMailboxPassword()))
     throw new InboxError(
       503,
@@ -227,6 +238,7 @@ export async function validateMailDelivery(input: MailSendInput) {
     target,
     parent,
     instant,
+    instantTarget,
     subject,
     files,
   };
@@ -244,6 +256,7 @@ export async function deliverMail(
     target,
     parent,
     instant,
+    instantTarget,
     subject,
     files,
   } = await validateMailDelivery(input);
@@ -293,9 +306,9 @@ export async function deliverMail(
       : undefined;
   const html = paragraph + escapeHtml(input.text) + "</p>";
   const now = new Date().toISOString();
-  if (instant && parent) {
+  if (instantTarget && parent) {
     const result = await replyInstantly(
-      parent,
+      instantTarget,
       subject,
       html + (pixel ? pixelTag(pixel) : ""),
       input.text,

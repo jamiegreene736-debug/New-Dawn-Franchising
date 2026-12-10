@@ -1,0 +1,22 @@
+[data-mail-theme="dark"] {
+  --mail-surface: #222426;
+  --mail-text: #ececee;
+  --mail-muted: #b6b6bc;
+  --mail-border: #414246;
+  --mail-hover: #2c2d31;
+  --mail-highlight: #3d374b;
+}
+[data-mail-density="compact"] { --mail-row-height: 32px; }
+[data-mail-density="comfortable"] { --mail-row-height: 36px; }
+[data-mail-density="spacious"] { --mail-row-height: 52px; }
+.mail-appearance label { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; font-size: 14px; }
+.mail-appearance select { min-width: 10rem; border: 1px solid var(--mail-border, #dedde2); border-radius: 5px; padding: 5px 8px; }
+[data-mail-theme="dark"] :is(.mp-page,.sm-box), .ndw-palette[data-mail-theme="dark"] { color-scheme: dark; background: var(--mail-surface); color: var(--mail-text); }
+[data-mail-theme="dark"] .mp-page :is(section, input, select, button, textarea),
+[data-mail-theme="dark"] .sm-box :is(select, input, textarea, .sm-editor, .sm-reader article, .sm-body) {
+  background-color: var(--mail-surface); color: var(--mail-text); border-color: var(--mail-border);
+}
+[data-mail-theme="dark"] .mp-page :is(small, p) { color: var(--mail-muted); }
+.ndw-palette[data-mail-theme="dark"] :is([cmdk-root],[cmdk-input],[cmdk-item],.ndw-palette-footer) { background: var(--mail-surface); color: var(--mail-text); border-color: var(--mail-border); }
+.ndw-palette[data-mail-theme="dark"] :is([cmdk-group-heading],kbd) { color: var(--mail-muted); }
+.ndw-palette[data-mail-theme="dark"] [cmdk-item][data-selected=true] { background: var(--mail-highlight); }

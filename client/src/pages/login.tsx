@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
@@ -14,6 +14,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DISCOVERY_CALL_URL } from "@/components/franchise/discovery-call-link";
+import { StaffPasswordRecovery, type RecoveryView } from "./staff-password-recovery";
+import { initialStaffRecoveryLink, clearInitialRecoveryLink, readStaffRecoveryLink } from "@/lib/staff-recovery-link";
+import { rotateStaffSession } from "@/lib/offline-mail";
 import { useCopy, useLocale, useLocalizePath, usePageMeta } from "@/i18n";
 import { loginCopy, type LoginCopy } from "@/i18n/pages/login";
 import loginMeta from "@/i18n/pages/login/meta";
@@ -50,6 +53,7 @@ function isPortalId(value: string | null): value is PortalId {
 }
 
 function initialPortal(): PortalId {
+  if (initialStaffRecoveryLink() !== null) return "staff";
   const fromUrl = new URLSearchParams(window.location.search).get("portal");
   if (isPortalId(fromUrl)) return fromUrl;
   try {
@@ -137,6 +141,27 @@ export default function LoginPage() {
   usePageMeta(loginMeta);
   const [portalId, setPortalId] = useState<PortalId>(initialPortal);
   const [mode, setMode] = useState<AuthMode>(() => initialMode(initialPortal()));
+  const [resetToken, setResetToken] = useState<string | null>(initialStaffRecoveryLink);
+  const [recovery, setRecovery] = useState<RecoveryView>(() => {
+    if (resetToken !== null) return resetToken ? "reset" : "invalid";
+    if (portalId !== "staff") return "login";
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("setup") === "gmail") return "gmail";
+    return params.get("recovery") === "1" ? "request" : "login";
+  });
+  useEffect(() => {
+    clearInitialRecoveryLink();
+    function receiveLink() {
+      const value = readStaffRecoveryLink();
+      if (value === null) return;
+      setResetToken(value);
+      setPortalId("staff");
+      setMode("login");
+      setRecovery(value ? "reset" : "invalid");
+    }
+    window.addEventListener("hashchange", receiveLink);
+    return () => window.removeEventListener("hashchange", receiveLink);
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -164,7 +189,23 @@ export default function LoginPage() {
     window.history.replaceState(window.history.state, "", localizePath(`/login${query}`));
   };
 
+  const navigateRecovery = (view: RecoveryView) => {
+    const url = new URL(window.location.href);
+    if (view === "gmail") url.searchParams.set("setup", "gmail");
+    else url.searchParams.delete("setup");
+    if (view === "request") url.searchParams.set("recovery", "1");
+    else url.searchParams.delete("recovery");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    setResetToken(null);
+    setPassword("");
+    setError(null);
+    setRecovery(view);
+  };
+
   const choosePortal = (id: PortalId) => {
+    setRecovery("login");
+    setPassword("");
+    setResetToken(null);
     setPortalId(id);
     setMode("login");
     setError(null);
@@ -183,12 +224,20 @@ export default function LoginPage() {
     } catch {
       // Not remembering the portal is harmless.
     }
-    // Remove any cached null/401 auth results so the destination portal fetches fresh
-    // session state instead of immediately bouncing back to /login on stale data.
-    queryClient.removeQueries({ queryKey: ["/api/auth/me"] });
-    queryClient.removeQueries({ queryKey: ["/api/brokers/me"] });
+    // Session-bound inboxes, drafts, chat, and cached auth queries must refetch under the new account.
+    rotateStaffSession(destination === "/crm" ? email : undefined);
+    queryClient.clear();
+    const next = new URLSearchParams(window.location.search).get("next");
+    const target =
+      destination === "/crm" && next && /^\/crm(?:[/?#]|$)/.test(next)
+        ? new URL(next, window.location.origin)
+        : null;
+    const returnTo =
+      target?.origin === window.location.origin && /^\/crm(?:\/|$)/.test(target.pathname)
+        ? target.pathname + target.search + target.hash
+        : destination;
     // "~" makes it absolute: inside /es the portals would otherwise resolve to /es/crm, a 404.
-    setLocation(`~${destination}`);
+    setLocation(`~${returnTo}`);
   };
 
   const loginMutation = useMutation({
@@ -267,7 +316,18 @@ export default function LoginPage() {
             </h2>
           </div>
 
-          {isBrokerRegister ? (
+          {portalId === "staff" && recovery !== "login" ? (
+            <StaffPasswordRecovery
+              key={recovery}
+              view={recovery}
+              token={resetToken}
+              email={email}
+              onEmail={setEmail}
+              navigate={navigateRecovery}
+              clearToken={() => setResetToken(null)}
+              copy={t}
+            />
+          ) : isBrokerRegister ? (
             <form
               className="mt-5 space-y-3.5"
               onSubmit={(e) => {
@@ -485,6 +545,18 @@ export default function LoginPage() {
                   </>
                 )}
               </button>
+
+              {portalId === "staff" && (
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => navigateRecovery("request")}
+                    className="text-[12.5px] font-medium text-[#4c4e52] underline decoration-[#cfd1d6] underline-offset-4 transition-colors hover:text-[#101112] hover:decoration-[#101112]"
+                  >
+                    {t.recovery.forgot}
+                  </button>
+                </div>
+              )}
             </form>
           )}
 

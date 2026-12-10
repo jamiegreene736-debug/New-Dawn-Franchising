@@ -1,17 +1,21 @@
-import { createHash, randomUUID } from "node:crypto";
+import { directText, TextProvider } from "./workspace-text-provider";
+import { rememberVerifiedTexts } from "./workspace-texts";
+import { registerMailReceipts } from "./mail-read-status";
+import { registerMailOutbox } from "./mail-outbox";
+import { sharedLeadReplyTicket } from "./reply-presence";
+import { deliverMail, mailSendSchema, parseMailBody } from "./mail-compose";
+import { randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { z } from "zod";
 import { pool } from "./db";
 import {
   FRANCHISING_MAILBOX,
-  SIGNATURE_SENTINEL,
-  getSenderPassword,
-  getSenderProfile,
-  sendEmailFromSender,
+  getSharedMailboxPassword,
 } from "./email-service";
 
 import {
   sources,
+  inboxFolders,
   contactRoles,
   leadStatuses,
   leadTypes,
@@ -25,7 +29,7 @@ import {
   readDirectoryActivity,
   prepareInbox,
   readLead,
-  saveEvent,
+  setInboxFolder,
 } from "./lead-inbox-store";
 
 import {
@@ -41,13 +45,7 @@ import {
   hydrate,
   InboxError,
   refreshFeed,
-  replyInstantly,
 } from "./lead-inbox-instantly";
-
-const mailboxConfigured = () => {
-  const profile = getSenderProfile(FRANCHISING_MAILBOX);
-  return Boolean(profile && getSenderPassword(profile));
-};
 
 const emailField = z
   .string()
@@ -104,68 +102,22 @@ export async function recordIncomingText(id: string) {
     !m.from
   )
     return;
-  await saveEvent({
-    id: "sms:" + id,
-    source: "Text",
-    name: "",
-    email: "",
-    phone: m.from,
-    at: m.createdAt,
-    subject: "Text message",
-    body: m.text || "Media message",
-    outgoing: false,
-    sender: "",
-    thread: "",
-    campaign: "",
-    messageId: id,
-  });
+  const line = process.env.QUO_PHONE_NUMBER_ID;
+  const provider = new TextProvider(line, token);
+  const message = directText(m, line, await provider.line());
+  if (message) await rememberVerifiedTexts(line, [message]);
 }
 
-const escapeHtml = (s: string) =>
-  s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\n/g, "<br>");
-function replySubject(title: string) {
-  return /^re:/i.test(title) ? title : "Re: " + title;
-}
-
-async function ensureClient(
-  email: string,
-  name: string,
-  phone: string,
-  source: string,
-) {
-  const conn = await pool.connect();
-  try {
-    await conn.query("BEGIN");
-    await conn.query("SELECT pg_advisory_xact_lock(hashtext($1))", [email]);
-    let client = (
-      await conn.query(
-        "SELECT id FROM crm_clients WHERE lower(trim(email))=$1 ORDER BY created_at,id LIMIT 1",
-        [email],
-      )
-    ).rows[0];
-    if (!client)
-      client = (
-        await conn.query(
-          "INSERT INTO crm_clients(full_name,email,phone,lead_source) VALUES($1,$2,$3,$4) RETURNING id",
-          [name || email, email, phone || null, source],
-        )
-      ).rows[0];
-    await conn.query("COMMIT");
-    return client.id as string;
-  } catch (err) {
-    await conn.query("ROLLBACK");
-    throw err;
-  } finally {
-    conn.release();
-  }
-}
-
-export function registerLeadInbox(app: Express, auth: RequestHandler) {
+export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEmail?: string) {
   const path = "/api/crm/inbox";
+  registerMailOutbox(app, auth, guarded);
+  registerMailReceipts(app, auth);
+  app.get(path+"/attachment",auth,guarded(async(req,res)=>{
+    const event=keyField.parse(req.query.event),id=z.coerce.number().int().min(0).max(63).parse(req.query.id);
+    const {rows}=await pool.query("SELECT filename,bytes FROM lead_mail_files WHERE event_id=$1 AND file_no=$2 AND bytes IS NOT NULL",[event,id]);
+    if(!rows.length)throw new InboxError(404,"This attachment is unavailable.");
+    res.set("X-Content-Type-Options","nosniff").attachment(rows[0].filename).type("application/octet-stream").send(rows[0].bytes);
+  }));
   const timer = setInterval(() => {
     void refreshFeed();
     void refreshDirectory();
@@ -175,13 +127,14 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     path,
     auth,
     guarded(async (req, res) => {
-      const { q, source, status, leadType, sort, at, key, name } = z
+      const { q, source, status, leadType, sort, at, key, name, folder } = z
         .object({
           q: z.string().max(200).default(""),
           source: z.union([z.enum(sources), z.literal("")]).default(""),
           status: z.union([z.enum(leadStatuses), z.literal("")]).default(""),
           leadType: z.union([z.enum(leadTypes), z.literal("")]).default(""),
           sort: z.enum(leadSorts).default("newest"),
+          folder: z.enum(inboxFolders).default("inbox"),
           name: z.string().optional(),
           at: z.string().datetime({ offset: true }).optional(),
           key: keyField.optional(),
@@ -195,8 +148,46 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         status,
         sort,
         leadType,
+        req.session.adminId!,
+        folder,
       );
       res.json({ ...list, status: feedStatus });
+    }),
+  );
+  app.post(
+    path + "/triage",
+    auth,
+    guarded(async (req, res) => {
+      const { key, folder, snoozedUntil, latestInboundId, forAccount } = z
+        .object({
+          key: keyField,
+          folder: z.enum(inboxFolders),
+          forAccount: z.string().email().max(254).optional(),
+          snoozedUntil: z.string().datetime({ offset: true }).optional(),
+          latestInboundId: z.string().min(1).max(500).optional(),
+        })
+        .parse(req.body);
+      const staff = req.session.adminId === "admin" ? primaryEmail : req.session.adminId;
+      if (forAccount && staff?.toLowerCase() !== forAccount.toLowerCase()) {
+        throw new InboxError(403, "The signed-in account has changed.");
+      }
+      if (folder === "snoozed" && (!snoozedUntil || Date.parse(snoozedUntil) <= Date.now())) {
+        throw new InboxError(400, "Choose a future time to return this conversation to your inbox.");
+      }
+      const result = await setInboxFolder(
+        req.session.adminId!,
+        key,
+        folder,
+        folder === "snoozed" ? snoozedUntil! : null,
+        latestInboundId,
+      );
+      if (result === "missing") {
+        throw new InboxError(404, "Conversation not found in the inbox.");
+      }
+      if (result === "stale") {
+        throw new InboxError(409, "A new reply arrived. Refresh the conversation and try again.");
+      }
+      res.json({ ok: true });
     }),
   );
   app.get(
@@ -261,11 +252,23 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     guarded(async (req, res) => {
       const { kind, recipient, cursor } = z
         .object({
-          kind: z.enum(["sent", "manual"]).default("sent"),
+          kind: z.enum(["sent", "manual", "shared"]).default("sent"),
           recipient: emailField.or(z.literal("")).default(""),
           cursor: z.string().min(1).max(500).optional(),
         })
         .parse(req.query);
+      if (kind === "shared") {
+        const result = await pool.query(`SELECT 'mail:'||m.id AS id,m.to_email AS recipient,c.full_name AS name,
+          m.from_email AS sender,m.subject,m.sent_at AS at,'' AS campaign
+          FROM crm_direct_emails m JOIN crm_clients c ON c.id=m.client_id
+          WHERE lower(m.from_email)=$1 AND m.direction='outbound' AND m.status NOT IN ('failed','draft','pending','scheduled','bounced')
+          AND ($2='' OR $2=ANY(regexp_split_to_array(lower(m.to_email),'[[:space:]]*,[[:space:]]*')))
+          AND ($3::text IS NULL OR (m.sent_at,m.id)<(SELECT sent_at,id FROM crm_direct_emails WHERE id=$3))
+          ORDER BY m.sent_at DESC,m.id DESC LIMIT 51`,[FRANCHISING_MAILBOX,recipient,cursor]);
+        const messages=result.rows.slice(0,50);
+        res.json({messages,next:result.rows.length>50 ? messages[messages.length-1].id.slice(5) : null});
+        return;
+      }
       res.json(await listSentEmails(kind, recipient, cursor));
     }),
   );
@@ -273,6 +276,13 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     path + "/sent-message",
     auth,
     guarded(async (req, res) => {
+      if (typeof req.query.id==="string" && req.query.id.startsWith("mail:")) {
+        const result=await pool.query(`SELECT coalesce(nullif(body_text,''),regexp_replace(body_html,'<[^>]+>',' ','g')) AS body
+          FROM crm_direct_emails WHERE id=$1 AND lower(from_email)=$2 AND direction='outbound' AND status NOT IN ('failed','draft','pending','scheduled','bounced')`,
+          [keyField.parse(req.query.id.slice(5)),FRANCHISING_MAILBOX]);
+        if (!result.rows.length) throw new InboxError(404,"This sent email is unavailable.");
+        res.json(result.rows[0]);return;
+      }
       res.json(await readSentEmail(z.string().uuid().parse(req.query.id)));
     }),
   );
@@ -307,7 +317,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     auth,
     guarded(async (req, res) => {
       const key = keyField.parse(req.query.key);
-      let conv = await readLead(key);
+      let conv = await readLead(key, req.session.adminId!);
       if (!conv)
         throw new InboxError(404, "This lead is no longer in the inbox.");
       let warning = null;
@@ -319,7 +329,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       ) {
         try {
           await hydrate(conv.lead.email);
-          conv = (await readLead(key)) || conv;
+          conv = (await readLead(key, req.session.adminId!)) || conv;
         } catch (err) {
           warning =
             err instanceof InboxError
@@ -336,10 +346,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       res.json({
         lead: conv.lead,
         events: conv.events,
+        replyTicket: sharedLeadReplyTicket(req, conv),
         warning,
         campaigns,
         sender: FRANCHISING_MAILBOX,
-        senderConfigured: mailboxConfigured(),
+        senderConfigured: Boolean(await getSharedMailboxPassword().catch(() => undefined)),
         blocked,
       });
     }),
@@ -513,136 +524,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
   app.post(
     path + "/send",
     auth,
+    parseMailBody,
     guarded(async (req, res) => {
-      const input = z
-        .object({
-          key: keyField,
-          parent: z.string().max(300).nullable(),
-          subject: z
-            .string()
-            .trim()
-            .min(1)
-            .max(400)
-            .regex(/^[^\r\n]+$/),
-          text: z.string().trim().min(1).max(50000),
-          hasTemplateSignature: z.boolean().optional(),
-          requestId: z.string().uuid(),
-        })
-        .parse(req.body);
-      const conv = await readLead(input.key);
-      if (!conv || !addressPattern.test(conv.lead.email))
-        throw new InboxError(400, "Add the lead’s email first.");
-      const { email, name, phone, source } = conv.lead;
-      const parent = input.parent
-        ? conv.events.find((e) => e.id === input.parent)
-        : undefined;
-      if (input.parent && !parent)
-        throw new InboxError(
-          409,
-          "Reload the conversation to select the original message.",
-        );
-      if (["opt_out", "dnc"].includes(conv.lead.status))
-        throw new InboxError(409, "Email is disabled for this contact.");
-      if (
-        parent &&
-        !parent.id.startsWith("inst:") &&
-        !parent.id.startsWith("mail:") &&
-        !(parent.id.startsWith("activity:") && parent.source === "Email")
-      ) {
-        throw new InboxError(400, "Select an email to reply to.");
-      }
-      const instant = parent?.id.startsWith("inst:");
-      if (!instant && !mailboxConfigured())
-        throw new InboxError(
-          503,
-          "Connect the franchising mailbox before sending.",
-        );
-      const subject = parent ? replySubject(parent.subject) : input.subject;
-      const content = [input.key, input.parent, subject, input.text];
-      if (input.hasTemplateSignature && !instant)
-        content.push("template-signature");
-      const fingerprint = createHash("sha256")
-        .update(JSON.stringify(content))
-        .digest("hex");
-      const claimed = await pool.query(
-        "INSERT INTO lead_inbox_dispatch(id,fingerprint) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",
-        [input.requestId, fingerprint],
-      );
-      if (!claimed.rowCount) {
-        const { rows } = await pool.query(
-          "SELECT state,fingerprint FROM lead_inbox_dispatch WHERE id=$1",
-          [input.requestId],
-        );
-        if (rows[0]?.state === "sent" && rows[0].fingerprint === fingerprint) {
-          res.json({ sent: true });
-          return;
-        }
-        throw new InboxError(
-          409,
-          "This send is pending or its delivery is unconfirmed. Check the thread before trying again.",
-        );
-      }
-      // The template already includes the editable sign-off. Keep the mailer's normal footer.
-      const paragraph =
-        input.hasTemplateSignature && !instant
-          ? `<p ${SIGNATURE_SENTINEL}>`
-          : "<p>";
-      const html = paragraph + escapeHtml(input.text) + "</p>";
-      const now = new Date().toISOString();
-      if (instant && parent) {
-        const result = await replyInstantly(parent, subject, html, input.text);
-        if (result?.id) {
-          const event: InboxEvent = {
-            ...parent,
-            id: "inst:" + result.id,
-            subject,
-            body: input.text,
-            at: result?.timestamp_email || now,
-            outgoing: true,
-            messageId: result?.message_id || "",
-          };
-          await saveEvent(event);
-        }
-      } else {
-        const client = await ensureClient(email, name, phone, source);
-        const messageId = "<" + input.requestId + "@newdawnfranchising.com>";
-        const ref =
-          parent?.messageId && /^<[^<>\s]+>$/.test(parent.messageId)
-            ? parent.messageId
-            : undefined;
-        const result = await sendEmailFromSender(
-          FRANCHISING_MAILBOX,
-          email,
-          subject,
-          html,
-          undefined,
-          undefined,
-          { messageId, inReplyTo: ref },
-        );
-        if (!result.success)
-          throw new InboxError(
-            502,
-            "The mailbox did not confirm delivery. Check Sent before retrying.",
-          );
-        await pool.query(
-          `INSERT INTO crm_direct_emails(client_id,from_email,from_name,to_email,subject,body_html,body_text,message_id)
-        VALUES($1,$2,$2,$3,$4,$5,$6,$7)`,
-          [
-            client,
-            FRANCHISING_MAILBOX,
-            email,
-            subject,
-            html,
-            input.text,
-            result.messageId || messageId,
-          ],
-        );
-      }
-      await pool.query(
-        "UPDATE lead_inbox_dispatch SET state='sent' WHERE id=$1",
-        [input.requestId],
-      );
-      res.json({ sent: true });
+      const input = mailSendSchema.parse(req.body);
+      await deliverMail(input,req.session.adminId);
+      res.json({sent:true});
     }),
   );
 }

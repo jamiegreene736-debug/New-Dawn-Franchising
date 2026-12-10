@@ -1,0 +1,217 @@
+.mo-page {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  overflow: auto;
+  background: #fcfbfd;
+  color: #2e2b34;
+  padding: clamp(18px, 4vw, 54px);
+  font-family: "DM Sans", sans-serif;
+}
+.mo-heading,
+.mo-tabs,
+.mo-pages,
+.mo-reminder,
+.mo-actions {
+  display: flex;
+  align-items: center;
+}
+.mo-heading {
+  gap: 12px;
+}
+.mo-heading h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 660;
+  letter-spacing: -0.045em;
+}
+.mo-icon,
+.mo-row-icon {
+  display: grid;
+  place-items: center;
+  color: #6555a4;
+  background: #eee9f7;
+  border-radius: 11px;
+  height: 38px;
+  width: 38px;
+}
+.mo-tabs {
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid #e7e4eb;
+  padding: 18px 0 9px;
+}
+.mo-tabs button,
+.mo-actions button,
+.mo-pages button,
+.mo-empty button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 6px;
+  padding: 6px 10px;
+  background: transparent;
+  color: #655f70;
+  font-size: 13px;
+  cursor: pointer;
+}
+.mo-tabs button[aria-current],
+.mo-tabs button:hover,
+.mo-actions button:hover,
+.mo-pages button:hover {
+  background: #eeeaf5;
+  color: #57458f;
+}
+.mo-tabs button:focus-visible,
+.mo-page a:focus-visible,
+.mo-actions button:focus-visible,
+.mo-pages button:focus-visible {
+  outline: 2px solid #6b57ac;
+}
+.mo-notice {
+  padding: 11px 0;
+  font-size: 13px;
+  color: #604b94;
+}
+.mo-empty {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  color: #777080;
+  font-size: 14px;
+}
+.mo-empty svg {
+  color: #8d7cad;
+}
+.mo-empty button,
+.mo-actions button,
+.mo-pages button {
+  border: 1px solid #e0dce7;
+  background: white;
+}
+.mo-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mo-list li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 17px 0;
+  border-bottom: 1px solid #e9e6ed;
+}
+.mo-row-icon {
+  background: #f0eef3;
+  color: #777081;
+  flex-shrink: 0;
+}
+.mo-message {
+  min-width: 0;
+  flex: 1;
+}
+.mo-message a {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  color: #36303d;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.mo-message a:hover {
+  color: #664f9c;
+  text-decoration: underline;
+}
+.mo-message small,
+.mo-status time {
+  color: #706978;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mo-message small {
+  display: block;
+  margin-top: 3px;
+}
+.mo-message .mo-reminder {
+  display: flex;
+  gap: 5px;
+  color: #66538e;
+}
+.mo-message .mo-error {
+  color: #995648;
+}
+.mo-status {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.mo-status span {
+  border-radius: 4px;
+  background: #eae6ee;
+  color: #514859;
+  padding: 2px 7px;
+}
+.mo-status [data-state="sent"] {
+  color: #32694a;
+  background: #e4f0e8;
+}
+.mo-status [data-state="failed"],
+.mo-status [data-state="unconfirmed"] {
+  color: #89521b;
+  background: #f9eddd;
+}
+.mo-actions,
+.mo-pages {
+  gap: 5px;
+}
+.mo-actions:empty {
+  display: none;
+}
+.mo-pages {
+  margin: 14px 0;
+  justify-content: flex-end;
+}
+.mo-page button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (max-width: 750px) {
+  .mo-list li {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .mo-row-icon {
+    display: none;
+  }
+  .mo-actions {
+    width: 100%;
+  }
+  .mo-tabs button {
+    padding: 7px;
+  }
+}
+
+.mo-reschedule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mo-reschedule input {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #c8c1d3;
+  padding: 5px;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.mo-actions {
+  flex-wrap: wrap;
+}

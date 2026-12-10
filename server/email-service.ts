@@ -44,6 +44,13 @@ export function getSenderPassword(profile: SenderProfile): string | undefined {
   return clean || undefined;
 }
 
+// Only the explicitly shared inbox can use a portal-managed password for CRM delivery.
+export async function getSharedMailboxPassword(): Promise<string | undefined> {
+  const { readManagedGmailPassword } = await import("./staff-mailboxes/app-password-store");
+  return (await readManagedGmailPassword(FRANCHISING_MAILBOX))
+    ?? getSenderPassword(getSenderProfile(FRANCHISING_MAILBOX)!);
+}
+
 /** Outreach sending capacity is limited to Dylan's mailbox. */
 export function countConfiguredSenders(): number {
   // Outreach is owned by Dylan; other inboxes do not add sending capacity.
@@ -61,15 +68,16 @@ export function getSenderProfile(email: string): SenderProfile | undefined {
 // ─── Transporter Cache ────────────────────────────────────────────────────────
 const transporterCache = new Map<string, Transporter>();
 
-function getTransporter(senderEmail: string): Transporter {
-  if (transporterCache.has(senderEmail)) {
-    return transporterCache.get(senderEmail)!;
-  }
+async function getTransporter(senderEmail: string): Promise<Transporter> {
   const profile = getSenderProfile(senderEmail);
   if (!profile) {
     throw new Error(`No sender profile found for ${senderEmail}`);
   }
-  const password = getSenderPassword(profile);
+  // Shared credentials can rotate in another process between two sends.
+  const shared = profile.email === FRANCHISING_MAILBOX;
+  const cached = transporterCache.get(profile.email);
+  if (!shared && cached) return cached;
+  const password = shared ? await getSharedMailboxPassword() : getSenderPassword(profile);
   if (!password) {
     throw new Error(`No Gmail App Password configured for ${senderEmail} — set ${profile.envVar} (or GMAIL_APP_PASSWORD for dylan@)`);
   }
@@ -87,7 +95,7 @@ function getTransporter(senderEmail: string): Transporter {
     disableFileAccess: true,
     disableUrlAccess: true,
   });
-  transporterCache.set(senderEmail, transporter);
+  if (!shared) transporterCache.set(profile.email, transporter);
   return transporter;
 }
 
@@ -111,6 +119,7 @@ export interface EmailSendOptions {
   skipSignature?: boolean;
   skipUnsubscribe?: boolean;
   cc?: string;
+  bcc?: string;
   messageId?: string;
   inReplyTo?: string;
   placementTestHeader?: string;
@@ -155,7 +164,7 @@ export async function sendEmailFromSender(
       trackingPixelUrl = undefined;
     }
     const profile = getSenderProfile(fromEmail);
-    const transport = getTransporter(fromEmail);
+    const transport = await getTransporter(fromEmail);
 
     // Resolve the recipient up front — the visible unsubscribe footer and the
     // List-Unsubscribe headers both need it. Only a single, well-formed
@@ -269,6 +278,7 @@ ${innerHtml}${footerHtml}
       from: `"${profile?.name || "New Dawn Franchising"}" <${fromEmail}>`,
       to,
       ...(options?.cc ? { cc: options.cc } : {}),
+      ...(options?.bcc ? { bcc: options.bcc } : {}),
       replyTo: fromEmail,
       messageId: options?.messageId,
       inReplyTo: options?.inReplyTo,

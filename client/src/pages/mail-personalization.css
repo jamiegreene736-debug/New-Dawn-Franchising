@@ -1,0 +1,136 @@
+.mp-page {
+  max-width: 940px;
+  padding: clamp(20px, 4vw, 54px);
+  color: #302b3c;
+}
+.mp-page h1 {
+  font-size: clamp(27px, 3vw, 36px);
+  margin: 0;
+  letter-spacing: -0.045em;
+}
+.mp-page p,
+.mp-page small {
+  color: #6c6676;
+  font-size: 13px;
+}
+.mp-page > section {
+  margin-top: 28px;
+  background: white;
+  border: 1px solid #e4e0eb;
+  border-radius: 12px;
+  padding: 18px;
+}
+.mp-page section header,
+.mp-item,
+.mp-page h2,
+.mp-buttons,
+.mp-page button,
+.mp-variables {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mp-page section header {
+  justify-content: space-between;
+  gap: 12px;
+}
+.mp-page h2 {
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.mp-page section p {
+  margin: 14px 0 0;
+}
+.mp-item {
+  padding: 13px 0;
+  border-top: 1px solid #eeeaf3;
+  margin-top: 10px;
+}
+.mp-item > div {
+  flex: 1;
+  min-width: 0;
+}
+.mp-item strong,
+.mp-item small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mp-item strong {
+  font-size: 14px;
+}
+.mp-page button,
+.mp-dialog button:not([class*="absolute"]),
+.mp-splitcontrols button {
+  border: 1px solid #ddd7e8;
+  background: white;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+  color: #554c67;
+  cursor: pointer;
+}
+.mp-dialog {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.mp-dialog form,
+.mp-dialog label {
+  display: grid;
+  gap: 5px;
+}
+.mp-dialog form {
+  gap: 13px;
+}
+.mp-dialog label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4c435c;
+}
+.mp-dialog input,
+.mp-dialog textarea,
+.mp-dialog select,
+.mp-splitcontrols select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d8d2e1;
+  color: #302b3c;
+  background: #fff;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.mp-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.mp-dialog .mp-primary {
+  background: #6053a6 !important;
+  border-color: #6053a6 !important;
+  color: white !important;
+}
+.mp-buttons {
+  justify-content: flex-end;
+}
+.mp-variables {
+  flex-wrap: wrap;
+}
+.mp-dialog button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.mp-splitcontrols {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mp-splitcontrols select {
+  width: auto;
+  max-width: 65%;
+  font-size: 12px;
+}

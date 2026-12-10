@@ -1,3 +1,4 @@
+import { isStaffRecoveryMail } from "../shared/staff-recovery-mail";
 import { replyFolders, originalMessageIds } from "./mailbox-evidence";
 import { pool } from "./db";
 import { authoredReply, classifyReply, REPLY_POLICY_VERSION } from "./outreach-signals";
@@ -12,6 +13,8 @@ import { suppressReplyOutreach } from "./call-queue-service";
 // messages, matches the sender to a CRM client (or attorney contact), and stores
 // the reply as an inbound crm_direct_emails row + an activity. Deduped by Message-ID.
 
+import { storeMailFiles } from "./shared-mail-files";
+import { saveMailEnvelope } from "./lead-inbox-store";
 import { simpleParser } from "mailparser";
 import { findReplySend } from "./campaign-replies";
 import type { ImapFlow } from "imapflow";
@@ -20,7 +23,7 @@ import cron from "node-cron";
 import { storage } from "./storage";
 import { addToDnc, isOnDnc } from "./agent-service";
 import { isAutomatedOrBulkEmail } from "./crm-email-filter";
-import { sendEmail, ALL_SENDER_PROFILES, getSenderPassword, DEFAULT_SENDER } from "./email-service";
+import { sendEmail, ALL_SENDER_PROFILES, getSenderPassword, getSharedMailboxPassword, FRANCHISING_MAILBOX, DEFAULT_SENDER } from "./email-service";
 import { getDeliverabilitySettings } from "./deliverability-settings-service";
 
 const PRIMARY_EMAIL = DEFAULT_SENDER;
@@ -186,6 +189,7 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
           const fromAddr = msg.envelope?.from?.[0]?.address?.toLowerCase() || "";
           const fromName = msg.envelope?.from?.[0]?.name || fromAddr;
           const subject = msg.envelope?.subject || "(no subject)";
+          if (isStaffRecoveryMail(subject)) continue;
           const rawSource = msg.source ? msg.source.toString("utf8") : "";
 
           // Bounce / non-delivery reports FIRST — and intentionally NOT subject to
@@ -290,7 +294,7 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
           if (clientRow) {
             const exists = await storage.getCrmDirectEmailByMessageId(msgId);
             if (!exists) {
-              await storage.createCrmDirectEmail({
+              const storedEmail = await storage.createCrmDirectEmail({
                 clientId: clientRow.id,
                 fromEmail: fromAddr,
                 fromName,
@@ -301,6 +305,15 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
                 direction: "inbound",
                 messageId: msgId,
                 status: "received",
+              });
+              const addresses = (header: typeof parsed.to) =>
+                (Array.isArray(header) ? header : header ? [header] : []).flatMap(group =>
+                  group.value.flatMap(person => person.address ? [person.address.toLowerCase()] : []));
+              await storeMailFiles("mail:"+storedEmail.id, parsed.attachments.map(file=>({
+                filename:file.filename || "attachment",contentType:file.contentType,content:file.content
+              })));
+              await saveMailEnvelope("mail:" + storedEmail.id, {
+                to: addresses(parsed.to), cc: addresses(parsed.cc), replyTo: addresses(parsed.replyTo)
               });
               await storage.createCrmClientActivity({
                 clientId: clientRow.id,
@@ -390,24 +403,25 @@ export function scheduleGmailSync(): void {
   console.log("[GmailSync] Dylan inbox sync scheduled (every 2 min)");
 }
 
-// ─── Full sync for the OTHER sender inboxes ────────────────────────────────────
-// franchising@ gets the frequent (2-min) sync above. With sender rotation on,
-// dylan@/info@/support@ send cold drip mail too — so their inboxes need the SAME
-// full treatment (personal replies pause campaigns + alert the team + land on
-// the CRM record, bounces suppress), just on a gentler cadence.
-
+// The primary inbox is polled more frequently above. Other credentialed CRM
+// sender profiles, including the shared franchising inbox, are polled here.
 let allInboxScheduled = false;
 
-/** Register a recurring full reply+bounce sync of the non-franchising sender inboxes. */
 export function scheduleAllInboxBounceScan(): void {
   if (allInboxScheduled) return;
   allInboxScheduled = true;
-  const others = () => ALL_SENDER_PROFILES.filter((p) => p.email !== PRIMARY_EMAIL && !!getSenderPassword(p));
   cron.schedule("*/15 * * * *", async () => {
-    for (const p of others()) {
-      const pass = getSenderPassword(p);
-      if (pass) await syncSenderInbox(p.email, pass).catch((e) => console.error("[GmailSync] all-inbox sync error:", e?.message || e));
+    for (const profile of ALL_SENDER_PROFILES) {
+      if (profile.email === PRIMARY_EMAIL) continue;
+      try {
+        const password = profile.email === FRANCHISING_MAILBOX
+          ? await getSharedMailboxPassword()
+          : getSenderPassword(profile);
+        if (password) await syncSenderInbox(profile.email, password);
+      } catch (error) {
+        console.error(`[GmailSync] all-inbox sync failed for ${profile.email}`, error instanceof Error ? error.message : "Unknown error");
+      }
     }
   });
-  console.log(`[GmailSync] all-inbox reply+bounce sync scheduled (every 15 min) for ${others().length} other sender(s)`);
+  console.log("[GmailSync] other sender inboxes scheduled for reply+bounce sync (every 15 min)");
 }

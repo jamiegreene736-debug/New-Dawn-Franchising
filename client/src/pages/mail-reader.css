@@ -1,0 +1,74 @@
+.sm-thread-toolbar, .sm-message-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.sm-thread-toolbar { margin-bottom: 12px; }
+.sm-box .sm-thread-toolbar button, .sm-box .sm-message-tools > button, .sm-box .sm-message-more > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 29px;
+  height: 29px;
+  margin: 0;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--mail-muted, #6c6e75);
+  background: transparent;
+  cursor: pointer;
+}
+.sm-box .sm-thread-toolbar button:hover, .sm-box .sm-message-tools > button:hover,
+.sm-box .sm-message-more > summary:hover, .sm-box .sm-message-more[open] > summary {
+  color: var(--mail-text, #25272a);
+  background: var(--mail-hover, #f1f2f3);
+}
+.sm-box .sm-thread-toolbar .sm-back { margin-right: auto; }
+.sm-reader .sm-message-header { align-items: center; flex-wrap: wrap; gap: 2px 10px; }
+.sm-reader .sm-message-header > details { flex: 1 1 180px; }
+.sm-message-tools { position: relative; justify-content: flex-end; }
+.sm-message-more { position: relative; }
+.sm-message-more > summary::-webkit-details-marker { display: none; }
+.sm-message-more-panel {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  top: 100%;
+  min-width: 175px;
+  width: max-content;
+  max-width: min(280px, 80vw);
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--mail-border, #e3e4e6);
+  border-radius: 8px;
+  background: var(--mail-surface, #fff);
+  color: var(--mail-text, #25272a);
+  box-shadow: 0 6px 18px #0002;
+}
+.sm-box .sm-message-more-panel > button, .sm-box .sm-message-more-panel > select {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  border: 0;
+  padding: 6px 8px;
+  color: inherit;
+  background: transparent;
+}
+.sm-box .sm-message-more-panel > button:hover { background: var(--mail-hover, #f1f2f3); }
+@media (max-width: 600px) {
+  .sm-reader .sm-message-header { gap: 4px 8px; }
+  .sm-message-tools { margin-left: auto; flex-wrap: wrap; }
+}
+.sm-reader > button, .sm-box .sm-reader > .ia-trigger {
+  border-color: transparent;
+  color: var(--mail-muted, #6c6e75);
+  background: transparent;
+}
+.sm-reader article { border-color: var(--mail-border, #e4e5e7); }
+@media (pointer: coarse) {
+  .sm-box .sm-thread-toolbar button, .sm-box .sm-message-tools > button, .sm-box .sm-message-more > summary {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}

@@ -30,16 +30,29 @@ declare module "express-session" {
     linkedinArrival?: boolean;
     brokerId?: string;
     adminId?: string;
+    staffPasswordVersion?: number;
   }
 }
 
-app.use(
-  express.json({
-    verify: (req, _res, buf) => {
-      req.rawBody = buf;
-    },
-  }),
-);
+const parseJson = express.json({
+  verify: (req, _res, buf) => { req.rawBody = buf; },
+});
+// Parser errors can carry the original input. Keep credential payloads out of rawBody and error logs.
+const parseMailboxCredential = express.json({ limit: "1kb", inflate: false });
+app.post(["/api/crm/mailboxes/google-app-password", "/api/auth/staff-password/request", "/api/auth/staff-password/reset"], (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!req.is("application/json")) return res.status(415).json({ message: "Send the request as JSON." });
+  parseMailboxCredential(req, res, (error) => {
+    if (error) return res.status(error.status || 400).json({ message: "Invalid request body." });
+    next();
+  });
+});
+app.use((req,res,next)=>{
+  if (/^\/api\/mcp\/mail\/?$/i.test(req.path)) return next();
+  // These authenticated routes parse their own upload-bearing JSON after the session check.
+  if (req.method==="POST" && (/^\/api\/crm\/inbox\/(?:send|outbox)\/?$/i.test(req.path) || /^\/api\/crm\/mailboxes\/[^/]+\/(?:drafts|offline-send)\/?$/i.test(req.path))) return next();
+  return parseJson(req,res,next);
+});
 
 app.use(express.urlencoded({ extended: false }));
 

@@ -1,3 +1,5 @@
+import {captureMailtoLaunch} from "./lib/mailto-launch";
+import "./lib/staff-recovery-link";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 // Self-hosted fonts so the site renders without Google Fonts, which is blocked in mainland China.
@@ -14,4 +16,5 @@ import "./index.css";
 import "./styles/site-theme.css";
 import "./styles/portal-theme.css";
 
+captureMailtoLaunch();
 createRoot(document.getElementById("root")!).render(<App />);

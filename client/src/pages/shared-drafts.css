@@ -1,0 +1,160 @@
+.sd-page,
+.sd-dialog {
+  color: #302c2a;
+  background: #fbfaf8;
+}
+.sd-page {
+  height: 100%;
+  overflow: auto;
+  padding: clamp(16px, 4vw, 44px);
+}
+.sd-page > h1,
+.sd-page > .sd-work {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.sd-page > h1 {
+  margin-bottom: 16px;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.sd-dialog {
+  width: min(94vw, 680px);
+  max-width: 680px;
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+.sd-work,
+.sd-form,
+.sd-comments {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.sd-work {
+  font-size: 14px;
+}
+.sd-form h2,
+.sd-form h3 {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.sd-form h2 {
+  font-size: 19px;
+}
+.sd-form small,
+.sd-list small {
+  color: #665e67;
+}
+.sd-work button,
+.sd-link {
+  border: 1px solid #cec7cd;
+  border-radius: 7px;
+  background: white;
+  color: #342e37;
+  padding: 7px 11px;
+  font-size: 13px;
+  width: fit-content;
+  text-align: start;
+}
+.sd-work button:hover,
+.sd-link:hover {
+  background: #f0ecf4;
+}
+.sd-work button:disabled {
+  opacity: 0.53;
+}
+.sd-work button.sd-primary {
+  background: #533d73;
+  color: white;
+  border-color: #533d73;
+}
+.sd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sd-actions > p {
+  flex: 1 1 250px;
+}
+.sd-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+}
+.sd-list button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.sd-form label {
+  display: grid;
+  gap: 5px;
+}
+.sd-form textarea,
+.sd-form input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #bbb1ba;
+  border-radius: 7px;
+  background: white;
+  padding: 8px 10px;
+  font: inherit;
+}
+.sd-people {
+  border: 1px solid #d8d2d7;
+  padding: 8px 12px;
+  border-radius: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.sd-people legend {
+  padding-inline: 3px;
+}
+.sd-people label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sd-conflict {
+  padding: 12px;
+  border: 1px solid #c29959;
+  border-radius: 7px;
+  background: #fffaed;
+}
+.sd-conflict pre,
+.sd-comments article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.sd-conflict pre {
+  max-height: 10rem;
+  overflow: auto;
+  margin-block: 8px;
+}
+.sd-comments {
+  border-top: 1px solid #dad5d6;
+  padding-top: 12px;
+}
+.sd-comments article {
+  border-left: 2px solid #cfc1dd;
+  padding-inline: 9px;
+}
+.sd-comments article small {
+  margin-inline-start: 8px;
+}
+.sd-work .sd-remove {
+  color: #842920;
+}
+.sd-work :focus-visible {
+  outline: 2px solid #684383;
+  outline-offset: 2px;
+}

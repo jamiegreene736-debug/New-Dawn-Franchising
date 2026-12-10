@@ -1,0 +1,223 @@
+.ia-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #ddd7eb;
+  background: #faf8ff;
+  color: #5c4988;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 5px 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ia-dialog {
+  max-height: min(82dvh, 760px);
+  overflow: auto;
+  color: #302b39;
+  font-family: inherit;
+}
+.ia-dialog h2,
+.ia-dialog h3 {
+  font-family: inherit;
+}
+.ia-dialog h3 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 8px 0 0;
+}
+.ia-dialog button {
+  cursor: pointer;
+}
+.ia-dialog button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ia-tabs,
+.ia-status,
+.ia-organize-head,
+.ia-results button > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ia-tabs {
+  border-bottom: 1px solid #e6e0ef;
+}
+.ia-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 7px 10px;
+  color: #6b6178;
+  font-size: 13px;
+}
+.ia-tabs button[aria-pressed="true"] {
+  border-color: #765fa1;
+  color: #46345f;
+  font-weight: 650;
+}
+.ia-content,
+.ia-content form {
+  display: grid;
+  gap: 12px;
+}
+.ia-content {
+  font-size: 14px;
+  line-height: 1.5;
+  min-width: 0;
+}
+.ia-content p,
+.ia-content small,
+.ia-dialog button {
+  overflow-wrap: anywhere;
+}
+.ia-content label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+.ia-content label small {
+  font-weight: 400;
+}
+.ia-content :is(input, textarea, select) {
+  width: 100%;
+  background: #fff;
+  border: 1px solid #d8d3e1;
+  border-radius: 6px;
+  padding: 7px 9px;
+  color: inherit;
+  font: inherit;
+}
+.ia-content .ia-action {
+  justify-self: start;
+  border: 1px solid #645179;
+  background: #675080;
+  color: white;
+  border-radius: 6px;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ia-label {
+  justify-self: start;
+  background: #ece7f5;
+  color: #5c487c;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.ia-content blockquote {
+  padding: 8px 12px;
+  margin: 8px 0;
+  border-left: 2px solid #bfaedb;
+  background: #f8f7fa;
+}
+.ia-content cite {
+  display: block;
+  font-size: 11px;
+}
+.ia-reply,
+.ia-results button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: 1px solid #e4dfeb;
+  background: #fcfbfe;
+  border-radius: 7px;
+  padding: 8px 10px;
+  color: inherit;
+}
+.ia-reply svg {
+  flex-shrink: 0;
+}
+.ia-preview {
+  white-space: pre-wrap;
+  padding: 12px;
+  border: 1px solid #ded7e8;
+  border-radius: 7px;
+}
+.ia-organize-head {
+  justify-content: space-between;
+  line-height: 1.35;
+  font-size: 12px;
+  color: #6e6279;
+}
+.ia-organize-head button {
+  font-weight: 650;
+  color: #665083;
+}
+.ia-results {
+  display: grid;
+  gap: 5px;
+  margin-top: 5px;
+}
+.ia-results button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+.ia-results button > div {
+  justify-content: space-between;
+}
+.ia-results small,
+.ia-results time {
+  font-size: 11px;
+  color: #6e6477;
+}
+.ia-results small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ia-prefs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border: 1px solid #e5deed;
+  border-radius: 7px;
+  padding: 5px 10px 8px;
+  font-size: 12px;
+}
+.ia-prefs legend {
+  color: #695978;
+  font-weight: 600;
+  padding: 0 4px;
+}
+.ia-prefs label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ia-prefs input {
+  accent-color: #675080;
+}
+.ia-instant {
+  font-size: 12px;
+  color: #675080;
+  margin: 4px 0;
+}
+.ia-instant summary {
+  cursor: pointer;
+}
+.ia-instant .ia-reply {
+  margin-top: 4px;
+  width: 100%;
+}
+.ia-draft-prefs { display: grid; margin: 10px 0; }
+.ia-draft-prefs label:has(textarea) { display: grid; }
+.ia-draft-prefs textarea { width: 100%; }
+.ia-draft-prefs button { justify-self: start; }
+.ia-auto-draft { background: #f6f3f9; border: 1px solid #e5deed; border-radius: 8px; padding: 12px; margin: 8px 0; }
+.ia-auto-draft small { display: block; margin-top: 2px; }
+.ia-auto-draft button + button { margin-left: 6px; }

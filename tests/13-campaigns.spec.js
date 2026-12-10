@@ -14,6 +14,8 @@ async function loginAsAdmin(page) {
 test.describe("Campaigns Hub (Email / SMS / WhatsApp)", () => {
   test.beforeEach(async ({ page }) => {
     await loginAsAdmin(page);
+    await page.getByRole("button", { name: "Open workspace navigation" }).click();
+    await page.getByRole("button", { name: "CRM tools" }).click();
     await page.locator('[data-testid="tab-crm-emails"]').click();
     await expect(page.locator('[data-testid="email-campaigns"]')).toBeVisible({ timeout: 10000 });
   });

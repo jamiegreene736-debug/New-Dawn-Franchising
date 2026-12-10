@@ -1,0 +1,284 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { TeamChatMessage, TeamChatWorkspace } from "../shared/team-chat";
+import type { Conversation, InboxFolder } from "../shared/lead-inbox";
+
+const operator = { id: "staff-fixture", name: "Case Manager", email: "staff@example.test", role: "admin" };
+const contact = {
+  key: "email:avery@example.test", name: "Avery Ellis", email: "avery@example.test", phone: "",
+  at: "2026-07-03T12:00:00Z", source: "Email", subject: "A franchise introduction", status: "needs_reply",
+  leadType: "unassigned", preview: "Can we meet?", outgoing: false,
+} as const;
+const conversation: Conversation = {
+  lead: contact, sender: operator.email, senderConfigured: true, campaigns: {}, warning: null, blocked: false,
+  events: [{ ...contact, id: "mail:first", body: "Are you available for a call on Thursday?", sender: contact.email,
+    thread: "thread-avery", campaign: "", messageId: "rfc822-fixture" }],
+};
+
+async function mockPortal(page: Page, authenticated = true) {
+  const roomId = "189b117e-34ed-442c-ad46-b91270ec7328";
+  const team: TeamChatWorkspace = {
+    me: operator.id, members: [operator, { id: "colleague", name: "Casey" }],
+    rooms: [{ id: roomId, kind: "channel", accessMode: "public", name: "general", description: "Team updates", unread: 0, lastMessageId: null }],
+  };
+  const messages: TeamChatMessage[] = [];
+  let folder: InboxFolder = "inbox";
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const threadMessage = path.match(/^\/api\/crm\/chat\/rooms\/([^/]+)\/messages\/(\d+)$/);
+    if (threadMessage && request.method() === "GET") {
+      const msg = messages.find(item => item.roomId === threadMessage[1] && item.id === Number(threadMessage[2]));
+      return msg ? route.fulfill({ json: msg }) : route.fulfill({ status: 404, json: { message: "Message not found" } });
+    }
+    switch (path) {
+      case "/api/auth/login":
+        authenticated = true;
+        return route.fulfill({ json: operator });
+      case "/api/auth/me":
+        return route.fulfill({ status: authenticated ? 200 : 401, json: authenticated ? operator : {} });
+      case "/api/crm/mailboxes":
+        return route.fulfill({json:{accounts:[],configured:{google:false,microsoft:false}}});
+      case "/api/crm/chat/lead-discussion":
+        return route.fulfill({json:{key:contact.key,owner:null,members:team.members,updates:[],before:null}});
+      case "/api/crm/inbox-assistant/preferences":
+        return route.fulfill({json:{autoLabels:false,autoReplies:false}});
+      case "/api/crm/chat":
+        return route.fulfill({ json: team });
+      case `/api/crm/chat/rooms/${roomId}/messages`: {
+        if (request.method() === "POST") {
+          const { body, parentId = null } = request.postDataJSON();
+          const message = { id: messages.length + 1, roomId, authorId: operator.id, authorName: operator.name,
+            body, parentId, replyCount: 0, createdAt: new Date().toISOString() };
+          messages.push(message);
+          const parent = messages.find(m => m.id === parentId);
+          if (parent) parent.replyCount++;
+          team.rooms[0].lastMessageId = message.id;
+          return route.fulfill({ status: 201, json: message });
+        }
+        const parent = new URL(request.url()).searchParams.get("parentId");
+        return route.fulfill({ json: { messages: messages.filter(m => m.parentId === (parent ? Number(parent) : null)), hasMore: false } });
+      }
+      case "/api/crm/inbox/triage": {
+        const change = request.postDataJSON();
+        expect(change.key).toBe(contact.key);
+        folder = change.folder;
+        return route.fulfill({ json: { folder } });
+      }
+      case "/api/crm/inbox":
+        return route.fulfill({ json: { leads: new URL(request.url()).searchParams.get("folder") === folder
+          ? [{ ...contact, folder, latestInboundId: "mail:first", snoozedUntil: null }] : [],
+          counts: { inbox: Number(folder === "inbox"), done: Number(folder === "done"), snoozed: Number(folder === "snoozed") }, more: false, next: null,
+          status: { lastSync: null, warning: null, backfilling: false } } });
+      case "/api/crm/inbox/conversation":
+        return route.fulfill({ json: { ...conversation, lead: { ...conversation.lead, folder, latestInboundId: "mail:first" } } });
+      case "/api/crm/inbox/contacts":
+        return route.fulfill({ json: { contacts: [], total: 0, syncMessage: null } });
+      case "/api/crm/inbox/sent-summary":
+        return route.fulfill({ json: { sent: 0 } });
+      case "/api/crm/inbox/sent":
+        return route.fulfill({ json: { messages: [], next: null } });
+      default:
+        return route.fulfill({ json: [] });
+    }
+  });
+}
+
+test("staff login opens the inbox and the keyboard opens workspace destinations", async ({ page }) => {
+  await mockPortal(page, false);
+  await page.goto("/login?portal=staff");
+  await page.getByTestId("input-login-email").fill(operator.email);
+  await page.getByTestId("input-login-password").fill("local-test-password");
+  await page.getByTestId("button-login").click();
+  await expect(page).toHaveURL(/\/crm\/mailboxes$/);
+  await expect(page.getByTestId("workspace-rail-logo").getByRole("img")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Command menu" });
+  await expect(palette).toBeVisible();
+  await palette.getByRole("combobox").fill("Team chat");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/crm\/team/);
+  await expect(page.getByRole("textbox", { name: "Message #general" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/crm\/mailboxes$/);
+  await page.getByRole("button", {name:"Open workspace navigation"}).click();
+  await page.getByRole("link", { name: "Lead inbox", exact: true }).click();
+  await expect(page.getByText(contact.name, {exact:true}).first()).toBeVisible();
+});
+
+test("a bookmarked inbox conversation and contact directory remain accessible", async ({ page }) => {
+  await mockPortal(page);
+  await page.goto(`/crm?contact=${encodeURIComponent(contact.key)}`);
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  await page.goto("/crm?view=contacts&role=Attorney");
+  await expect(page.getByRole("heading", { name: "Contacts", exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Role" })).toHaveValue("Attorney");
+});
+
+test("the mobile navigation opens team chat without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPortal(page);
+  await page.goto("/crm");
+  await page.getByRole("button", { name: "Open workspace navigation" }).click();
+  await page.getByRole("link", { name: "Team chat", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Message #general" })).toBeVisible();
+  await page.getByRole("button", { name: "Show conversations" }).click();
+  await page.getByRole("button", { name: "Open #general" }).click();
+  await expect(page.getByRole("textbox", { name: "Message #general" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+
+test("a team message and a threaded reply are scoped to the conversation", async ({ page }) => {
+  await mockPortal(page);
+  await page.goto("/crm/team");
+  const composer = page.getByRole("textbox", { name: "Message #general" });
+  await composer.fill("Thursday meeting confirmed.");
+  await page.getByRole("link", { name: "Lead inbox", exact: true }).click();
+  await page.getByRole("link", { name: "Team chat", exact: true }).click();
+  await expect(composer).toHaveValue("Thursday meeting confirmed.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Thursday meeting confirmed.", { exact: true })).toBeVisible();
+  await expect(composer).toHaveValue("");
+  const rootRequest = page.waitForResponse(res => res.request().method() === "GET" && /\/chat\/rooms\/[^/]+\/messages\/1$/.test(res.url()));
+  await page.getByRole("button", { name: "Reply in thread" }).click();
+  expect((await rootRequest).status()).toBe(200);
+  await expect(page.getByRole("complementary", { name: "Thread" }).getByText("Thursday meeting confirmed.", { exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Reply to thread" }).fill("I'll prepare the notes.");
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(page.getByText("I'll prepare the notes.", { exact: true })).toBeVisible();
+});
+
+
+test("triage shortcuts move a lead to Done and the team can open its shared conversation", async ({ page }) => {
+  await mockPortal(page);
+  await page.goto(`/crm?contact=${encodeURIComponent(contact.key)}`);
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(page.getByText("Marked done.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Done\b/ }).first().click();
+  await page.getByRole("button", { name: `Open conversation with ${contact.name}` }).click();
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  await page.keyboard.press("r");
+  const draft = "Thursday works. What time suits you?";
+  await page.getByRole("textbox", { name: "Email message" }).fill(draft);
+  await page.getByRole("link", { name: "Discuss with team" }).click();
+  await page.getByRole("button", { name: "Send message" }).click();
+  const leadLink = page.getByRole("link", { name: "Open lead" });
+  await expect(leadLink).toHaveAttribute("href", `/crm?lead=${encodeURIComponent(contact.key)}`);
+  await leadLink.click();
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Email message" })).toHaveValue(draft);
+});
+
+test("signed-out staff return to their bookmarked conversation after login", async ({ page }) => {
+  await mockPortal(page, false);
+  const destination = `/crm?contact=${encodeURIComponent(contact.key)}`;
+  await page.goto(destination);
+  await expect(page.getByTestId("input-login-email")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("next")).toBe(destination);
+  await page.getByTestId("input-login-email").fill(operator.email);
+  await page.getByTestId("input-login-password").fill("local-test-password");
+  await page.getByTestId("button-login").click();
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("contact")).toBe(contact.key);
+});
+
+test("AI search opens a real lead and generated replies remain editable drafts", async ({ page }) => {
+  await mockPortal(page);
+  const emailWrites: string[] = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && /\/inbox\/(?:send|outbox)/.test(req.url())) emailWrites.push(req.url());
+  });
+  await page.route("**/api/crm/inbox-assistant/**", route => {
+    const action = new URL(route.request().url()).pathname.split("/").pop();
+    if (action === "sources") return route.fulfill({json:{team:true,publicWeb:false}});
+    if (action === "preferences") return route.fulfill({json:{autoLabels:false,autoReplies:false}});
+    if (action === "search") {
+      expect(route.request().postDataJSON()).toMatchObject({query:"Who asked for a call?",answer:{calendar:false,attachments:false,team:false,publicQuery:""}});
+      return route.fulfill({ json: {
+        hits:[{id:contact.key,name:contact.name,subject:contact.subject,preview:contact.preview,date:contact.at}],
+        answer:{claims:[{text:"Avery asked about a Thursday call.",sources:[{kind:"Mail",title:contact.subject,threadId:contact.key,quote:conversation.events[0].body}]}],notices:[]},
+      }});
+    }
+    if (action === "brief") return route.fulfill({ json: {summary:"Avery wants to schedule a call.", category:"Scheduling",
+      evidence:[{quote:"Thursday",subject:contact.subject,date:contact.at}],replies:["Would Thursday afternoon work?"]} });
+    return route.fulfill({json:{text:"What time on Thursday suits you?"}});
+  });
+  await page.goto("/crm?view=inbox");
+  await page.getByRole("button", {name:"AI search and organization"}).click();
+  const search = page.getByRole("dialog", {name:"Ask your inbox"});
+  await search.getByRole("textbox", {name:"Ask a question about your inbox"}).fill("Who asked for a call?");
+  await search.getByRole("button", {name:"Ask inbox",exact:true}).click();
+  await expect(search.getByText("Avery asked about a Thursday call.")).toBeVisible();
+  await search.getByText("Sources (1)",{exact:true}).click();
+  await expect(search.getByText(conversation.events[0].body,{exact:true})).toBeVisible();
+  await search.getByRole("button",{name:"Mail · "+contact.subject,exact:true}).click();
+  await expect(page.getByText(conversation.events[0].body,{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"AI assistant",exact:true}).click();
+  const helper = page.getByRole("dialog", {name:"Conversation assistant"});
+  await expect(helper.getByText("Avery wants to schedule a call.")).toBeVisible();
+  await helper.getByRole("button",{name:"Would Thursday afternoon work?"}).click();
+  const editor = page.getByRole("textbox",{name:"Email message"});
+  await expect(editor).toHaveValue("Would Thursday afternoon work?");
+  await editor.fill("What time works?");
+  await page.getByRole("button",{name:"AI assistant",exact:true}).click();
+  await helper.getByRole("button",{name:"Write a draft"}).click();
+  await helper.getByRole("combobox",{name:"Draft type"}).selectOption("rewrite");
+  await helper.getByRole("button",{name:"Generate draft"}).click();
+  await helper.getByRole("button",{name:"Replace current draft"}).click();
+  await expect(editor).toHaveValue("What time on Thursday suits you?");
+  expect(emailWrites).toEqual([]);
+});
+
+test("automatic AI settings persist per inbox and only run after opt-in", async ({page}) => {
+  await mockPortal(page);
+  const preferences = {autoLabels:false,autoReplies:false};
+  let briefs=0,labels=0;
+  await page.route("**/api/crm/inbox-assistant/**",route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if (path.endsWith("/preferences")) {
+      if(req.method()==="POST"){const {setting,enabled}=req.postDataJSON(); preferences[setting as keyof typeof preferences]=enabled;}
+      return route.fulfill({json:preferences});
+    }
+    if(path.endsWith("/brief")){briefs++;return route.fulfill({json:{summary:"Thursday meeting",category:"Scheduling",evidence:[],replies:["When are you available?"]}});}
+    if(path.endsWith("/organize")){labels++;return route.fulfill({json:{hits:[]}});}
+    return route.fulfill({json:{}});
+  });
+  await page.goto(`/crm?contact=${encodeURIComponent(contact.key)}`);
+  await expect(page.getByText(conversation.events[0].body, {exact:true})).toBeVisible();
+  expect(briefs).toBe(0);expect(labels).toBe(0);
+  await page.getByRole("button",{name:"AI search and organization"}).click();
+  await page.getByRole("checkbox",{name:"Label new conversations"}).click();
+  await expect(page.getByRole("checkbox",{name:"Label new conversations"})).toBeChecked();
+  await page.getByRole("checkbox",{name:"Suggest replies when I open mail"}).click();
+  await expect(page.getByRole("checkbox",{name:"Suggest replies when I open mail"})).toBeChecked();
+  await expect.poll(()=>briefs).toBeGreaterThan(0);await expect.poll(()=>labels).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.getByText(/Suggested replies ·/).click();
+  await page.getByRole("button",{name:"When are you available?"}).click();
+  await expect(page.getByRole("textbox",{name:"Email message"})).toHaveValue("When are you available?");
+  await page.getByRole("button",{name:"AI search and organization"}).click();
+  await page.getByRole("checkbox",{name:"Suggest replies when I open mail"}).click();
+  await expect.poll(()=>preferences.autoReplies).toBe(false);
+});
+
+test("lead inbox shows each email once and lets staff expand quoted history", async ({ page }) => {
+  await mockPortal(page);
+  const original = conversation.events[0];
+  const reply = {
+    ...original, id: "inst:reply", source: "Cold email", outgoing: true, sender: operator.email,
+    body: "Thursday works.\n\r\rOn Wednesday, Dec 9, Avery <avery@example.test>\nwrote:\n\n> " + original.body,
+  };
+  await page.route("**/api/crm/inbox/conversation?**", route =>
+    route.fulfill({ json: { ...conversation, events: [original, reply] } }));
+  await page.goto(`/crm?lead=${encodeURIComponent(contact.key)}`);
+  const cards = page.locator(".li-history article");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().getByText(original.body, { exact: true })).toBeVisible();
+  await expect(cards.last().getByText("Thursday works.", { exact: true })).toBeVisible();
+  const quote = cards.last().getByText(original.body, { exact: false });
+  await expect(quote).toBeHidden();
+  await cards.last().getByText("Quoted history", { exact: true }).click();
+  await expect(quote).toBeVisible();
+});

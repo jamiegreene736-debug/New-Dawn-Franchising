@@ -1,4 +1,13 @@
+import { staffPasswordSchema } from "./staff-password-recovery-schema";
+import { browserNotificationSchema } from "./workspace-notification-schema";
+import { replyPresenceSchema } from "./reply-presence";
+import { workspaceCalendarSchema } from "./workspace-calendar";
+import { inboxAiSchema } from "./inbox-ai-schema";
+import { mailPersonalizationSchema } from "./mail-personalization";
 import { pool } from "./db";
+import { workspaceTextSchema } from "./workspace-text-schema";
+import { staffMailboxSchema } from "./staff-mailboxes/schema";
+import { teamChatSchema } from "./team-chat-schema";
 
 /**
  * Idempotent schema guard run at server startup.
@@ -11,6 +20,15 @@ import { pool } from "./db";
  * every boot.
  */
 const STATEMENTS: string[] = [
+  ...staffPasswordSchema,
+  workspaceCalendarSchema,
+  ...replyPresenceSchema,
+  ...workspaceTextSchema,
+  ...browserNotificationSchema,
+  ...teamChatSchema,
+  ...staffMailboxSchema,
+  mailPersonalizationSchema,
+  inboxAiSchema,
   `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS template_id text`,
   `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS template_request_key text`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_campaign_template_request ON drip_campaigns(template_request_key) WHERE template_request_key IS NOT NULL`,

@@ -1,0 +1,17 @@
+.mail-day-panel { display:flex; flex-direction:column; min-height:0; min-width:0; height:100%; background:var(--mail-surface,#fbfaf8); color:var(--mail-text,#373638); border-inline-start:1px solid var(--mail-border,#e6e5e2); font-size:13px; }
+.mail-day-panel header,.mail-day-panel footer { display:flex; align-items:center; padding:16px 12px; gap:4px; }
+.mail-day-panel header h2 { margin:0; font:inherit; font-weight:600; font-size:14px; flex:1; }
+.sm-box .mail-day-panel button,.mail-day-panel button { border:0; background:none; color:inherit; padding:5px; }
+.mail-day-zone,.mail-day-panel p { padding:0 12px 8px; font-size:11px; color:var(--mail-muted,#6b6868); }
+.mail-day-scroll { overflow:auto; flex:1; min-height:0; }
+.mail-day-hours { position:relative; margin-right:10px; }
+.mail-day-hour { height:48px; display:flex; align-items:flex-start; color:var(--mail-muted,#747575); font-size:10px; }
+.mail-day-hour time { width:47px; text-align:end; padding-inline-end:5px; }
+.mail-day-hour::after { content:""; flex:1; height:100%; border-top:1px solid var(--mail-border,#e9e8e7); background:var(--mail-surface,#fff); }
+.mail-day-events { position:absolute; inset:0 0 0 48px; }
+.mail-day-meeting,.mail-day-all { color:#47306d; background:#e8dfff; border-radius:3px; padding:1px 4px; font-size:11px; line-height:1.3; overflow:hidden; }
+.mail-day-meeting { position:absolute; box-sizing:border-box; }
+.mail-day-meeting a { color:inherit; }
+.mail-day-now { position:absolute; left:0; right:0; border-top:2px solid #e25363; pointer-events:none; }
+.mail-day-all { margin:0 10px 3px 48px; }
+.mail-day-panel footer { justify-content:space-between; border-top:1px solid var(--mail-border,#e6e5e2); padding:7px 12px; }

@@ -1,3 +1,4 @@
+import { isStaffRecoveryMail } from "../shared/staff-recovery-mail";
 import {
   createCipheriv,
   createDecipheriv,
@@ -9,11 +10,18 @@ import { prepareInbox, saveEvent } from "./lead-inbox-store";
 import { htmlToPlainText } from "./unsubscribe-service";
 import type { InboxEvent } from "../shared/lead-inbox";
 
+import { intakeInterest } from "./lead-intake-interest";
+
 type Email = {
+  i_status?: number | null;
+  is_auto_reply?: number | null;
   id: string;
   lead?: string;
   from_address_email?: string;
   to_address_email_list?: string;
+  cc_address_email_list?: string;
+  bcc_address_email_list?: string;
+  reply_to?: string;
   from_address_json?: { name?: string }[];
   to_address_json?: { name?: string }[];
   eaccount: string;
@@ -147,6 +155,7 @@ export function fromInstantly(
     ![1, 2, 3].includes(m.ue_type)
   )
     return null;
+  if (isStaffRecoveryMail(m.subject || "", (m.body?.text || "") + (m.body?.html || "") + (m.content_preview || ""))) return null;
   const outgoing = m.ue_type !== 2;
   const email = (
     m.lead ||
@@ -161,19 +170,18 @@ export function fromInstantly(
     !Number.isFinite(Date.parse(m.timestamp_email))
   )
     return null;
+  const body = m.body?.text || htmlToPlainText(m.body?.html || "") || m.content_preview || "";
   return {
+    intakeInterest: !outgoing && intakeInterest(body, m.subject || "", m.i_status, m.is_auto_reply === 1),
     id: "inst:" + m.id,
+    to: emailList(m.to_address_email_list), cc: emailList(m.cc_address_email_list), replyTo: emailList(m.reply_to),
     source: m.campaign_id ? "Cold email" : "Email",
     email,
     name: (outgoing ? m.to_address_json : m.from_address_json)?.[0]?.name || "",
     phone: "",
     at: m.timestamp_email,
     subject: m.subject || "(No subject)",
-    body:
-      m.body?.text ||
-      htmlToPlainText(m.body?.html || "") ||
-      m.content_preview ||
-      "",
+    body,
     outgoing,
     sender: m.eaccount,
     thread: m.thread_id || "",
@@ -328,21 +336,51 @@ export async function campaignName(id: string) {
   }
 }
 
+function emailList(raw?: string) {
+  return (raw || "").split(",").map(email => email.trim().toLowerCase()).filter(email => addressPattern.test(email));
+}
+// Instantly addresses a reply to the sender of reply_to_uuid. An outgoing
+// message would therefore address our own mailbox, even if To was edited.
+export async function verifyInstantlyReply(parent: InboxEvent, to: string[]) {
+  const org = await workspace();
+  const id = parent.id.slice(5);
+  const original = await request<Email>("/emails/" + encodeURIComponent(id));
+  const sender = original.from_address_email?.trim().toLowerCase();
+  if (original.id !== id || original.organization_id !== org || original.ue_type !== 2 ||
+      original.eaccount.toLowerCase() !== parent.sender.toLowerCase() ||
+      !sender || sender === original.eaccount.toLowerCase() || !to.includes(sender) ||
+      (original.reply_to && !to.includes(original.reply_to.trim().toLowerCase()))) {
+    throw new InboxError(409, "Instantly can only reply to the original sender. Use New email to choose a different recipient.");
+  }
+  return { id, account: original.eaccount, recipient: sender };
+}
+
 export async function replyInstantly(
-  parent: InboxEvent,
+  target: Awaited<ReturnType<typeof verifyInstantlyReply>>,
   subject: string,
   html: string,
   text: string,
+  recipients: {to:string[];cc:string[];bcc:string[]},
 ) {
-  await workspace();
+  const additional = recipients.to.filter(address => address !== target.recipient);
   const sent = await request<Email>("/emails/reply", {
-    reply_to_uuid: parent.id.slice(5),
-    eaccount: parent.sender,
+    reply_to_uuid: target.id,
+    eaccount: target.account,
     subject,
     body: { html, text },
-    to_address_email_list: parent.email,
+    ...(additional.length ? { additional_recipients: additional } : {}),
+    ...(recipients.cc.length ? {cc_address_email_list: recipients.cc.join(",")} : {}),
+    ...(recipients.bcc.length ? {bcc_address_email_list: recipients.bcc.join(",")} : {}),
   });
-  hydrated.delete(parent.email);
+  hydrated.delete(target.recipient);
+  const matches = (actual: string | undefined, expected: string[]) => {
+    const addresses = new Set((actual || "").split(",").map(a => a.trim().toLowerCase()).filter(Boolean));
+    return addresses.size === expected.length && expected.every(a => addresses.has(a));
+  };
+  if (!sent?.id || !matches(sent.to_address_email_list, recipients.to) ||
+      !matches(sent.cc_address_email_list, recipients.cc) || !matches(sent.bcc_address_email_list, recipients.bcc)) {
+    throw new InboxError(502, "Instantly did not confirm the requested recipients. Check the sent message before retrying.");
+  }
   return sent;
 }
 

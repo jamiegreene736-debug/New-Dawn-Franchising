@@ -10,6 +10,11 @@ export const sources = [
 ] as const;
 export type Source = (typeof sources)[number];
 export type InboxEvent = {
+  intakeInterest?: boolean;
+  files?: Array<{id:number;name:string;size:number;available:boolean}>;
+  to?: string[];
+  cc?: string[];
+  replyTo?: string[];
   id: string;
   source: Source;
   name: string;
@@ -52,17 +57,29 @@ export const statusLabels: Record<LeadStatus, string> = {
 };
 export const leadSorts = ["newest", "oldest", "name"] as const;
 export type LeadSort = (typeof leadSorts)[number];
+export const inboxFolders = ["inbox", "done", "snoozed"] as const;
+export type InboxFolder = (typeof inboxFolders)[number];
+export type InboxFolderCounts = Record<InboxFolder, number>;
 export type InboxLead = Pick<
   InboxEvent,
   "name" | "email" | "phone" | "at" | "source" | "subject"
 > & {
   key: string;
+  folder?: InboxFolder;
+  latestInboundId?: string | null;
+  snoozedUntil?: string | null;
   status: LeadStatus;
   leadType: LeadType;
   preview: string;
   outgoing: boolean;
 };
+export type InboxListLead = InboxLead & {
+  folder: InboxFolder;
+  latestInboundId: string;
+  snoozedUntil: string | null;
+};
 export type Conversation = {
+  replyTicket?: string;
   lead: InboxLead;
   events: InboxEvent[];
   sender: string;

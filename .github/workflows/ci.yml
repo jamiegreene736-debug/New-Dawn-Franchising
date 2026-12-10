@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     name: Type-check & build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       # CI only type-checks and builds — skip heavy browser binaries that the
       # e2e tooling would otherwise download on install.
@@ -78,6 +78,49 @@ jobs:
       - name: Build (client + server)
         run: npm run build
 
+      - name: Install Chromium for the staff workspace checks
+        run: npx playwright install --with-deps chromium
+
+      - name: Exercise staff workflows in the built portal
+        run: |
+          npx vite preview --port 5000 --strictPort --host 0.0.0.0 > /tmp/new-dawn-preview.log 2>&1 &
+          preview=$!
+          trap 'kill "$preview" || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null http://localhost:5000/crm
+          npx playwright test '.*-ui\.spec\.ts$' --project=chromium
+
+
+  mail-reference:
+    name: Mail reference views
+    runs-on: ubuntu-24.04
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx vite build
+      - run: npx playwright install --with-deps chromium
+      - name: Compare the desktop and phone mail layouts
+        run: |
+          npx vite preview --port 5000 --strictPort --host 127.0.0.1 > /tmp/new-dawn-mail-preview.log 2>&1 &
+          preview=$!
+          trap 'kill "$preview" || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null http://localhost:5000/crm/mailboxes
+          npx playwright test tests/mail-reference-views.spec.ts --project=chromium --reporter=list
+      - name: Publish synthetic staff mail screenshots
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: staff-mail-reference-views
+          path: test-results/**/mail-parity-*.png
+          if-no-files-found: warn
+          retention-days: 14
+
   outreach-desk:
     name: Outreach Desk integration
     runs-on: ubuntu-latest
@@ -107,7 +150,28 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run test:unit
       - name: Lead inbox integration
-        run: node --import tsx tests/lead-inbox.test.ts
+        run: |
+          node --import tsx tests/lead-inbox.test.ts
+          node --import tsx tests/workspace-notifications.test.ts
+      - name: Team chat integration
+        env:
+          TEAM_CHAT_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test
+        run: node --import tsx --test tests/team-chat.integration.test.ts
+      - name: Staff communications integration
+        env:
+          TEAM_CHAT_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test
+        run: >
+          node --import tsx --test tests/staff-mailboxes.integration.test.ts tests/staff-mailbox-imap.test.ts tests/reply-presence.test.ts
+          tests/workspace-texts.integration.test.ts tests/workspace-calendar.test.ts
+          tests/inbox-assistant.test.ts tests/inbox-assistant.integration.test.ts
+          tests/lead-collaboration.integration.test.ts tests/sales-crm.test.ts tests/mail-tracked-send.test.ts
+          tests/mail-archive-rules.test.ts tests/staff-mail-actions.test.ts tests/offline-send.integration.test.ts
+          tests/shared-drafts.integration.test.ts tests/suggest-send-time.test.ts tests/mail-list.test.ts
+          tests/inbox-auto-drafts.integration.test.ts tests/shared-conversations.integration.test.ts tests/staff-password-recovery.integration.test.ts tests/inbox-answer.test.ts tests/mail-mcp.test.ts tests/mail-mcp.integration.test.ts
+      - name: Personal inbox splits and snippets
+        env:
+          MAIL_PREFERENCES_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test
+        run: node --import tsx --test tests/mail-personalization.test.ts tests/offline-mail.test.ts
       - run: npm run test:outreach-email
       - name: Campaign templates and permission integration
         env:

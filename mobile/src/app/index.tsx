@@ -1,12 +1,12 @@
 import { ComponentProps } from 'react';
-import { Redirect, useRouter } from 'expo-router';
+import { Link, Redirect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { trackWelcomeFunnelEvent, welcomeFunnelEvents } from '@/analytics/welcome-funnel';
 import { useAuth } from '@/auth/auth-context';
-import { runtimeConfig } from '@/config/runtime';
+import { runtimeConfig, staffMailboxUrl } from '@/config/runtime';
 import { useTranslations } from '@/i18n/use-translations';
 import { usePrototype } from '@/prototype/prototype-context';
 import { BrandMark, Screen, Tag } from '@/ui/components';
@@ -144,6 +144,11 @@ export default function WelcomeScreen() {
         </View>
       </View>
 
+      <Link href={staffMailboxUrl} asChild target="_blank" rel="noopener noreferrer">
+        <Pressable accessibilityRole="link" testID="open-staff-mailbox" style={({ pressed }) => [styles.signInRow, pressed && styles.pressed]}>
+          <Text style={styles.signInAction}>{t('welcome.staffMailbox')}</Text>
+        </Pressable>
+      </Link>
       {runtimeConfig.mode === 'connected' ? (
         <Pressable accessibilityRole="button" onPress={openSignIn} style={({ pressed }) => [styles.signInRow, pressed && styles.pressed]}>
           <Text style={styles.signInPrompt}>{t('welcome.existingAccount')}</Text>

@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 const OutreachDesk = lazy(() => import("./outreach-desk"));
+import { currentWorkspaceLink, toolLinks } from "./admin-workspace-nav";
 import { formatPhone } from "@/lib/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getQueryFn } from "@/lib/queryClient";
@@ -15,45 +16,27 @@ import {
   UserPlus,
   Users,
   X,
-  Crosshair,
   Mail,
   BarChart2,
   Clock,
   MapPin,
-  TrendingUp,
-  Bot,
   Activity,
   CheckCircle,
   XCircle,
   AlertCircle,
   RefreshCw,
+  Wifi,
   WifiOff,
   Loader2,
   Bell,
   BookOpen,
   Tag,
   Phone,
-  Headphones,
   Sparkles,
-  ShieldCheck,
   ListPlus,
   ListChecks,
   Globe,
-  Inbox,
-  Kanban,
-  Target,
-  CheckSquare,
-  FlaskConical,
-  UserCheck,
 } from "lucide-react";
-import { PortalShell, type PortalNavSection } from "@/components/portal/portal-shell";
-import {
-  PortalAvatar,
-  PortalChip,
-  PortalPanel,
-  PortalStatStrip,
-  type PortalTone,
-} from "@/components/portal/portal-primitives";
 import {
   WEBSITE_LEADS_LIST_NAME,
   isWebsiteCrmClient,
@@ -70,6 +53,7 @@ import EmailDeliverabilityTab from "./email-deliverability-tab";
 import { CrmPlaybook } from "./crm-playbook";
 import { BulkEnrichDialog } from "@/components/bulk-enrich-dialog";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -99,32 +83,32 @@ function timeAgo(iso: string | null | undefined): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-const STATUS_OPTIONS: { value: string; label: string; tone: PortalTone }[] = [
-  { value: "new", label: "New Lead", tone: "grey" },
-  { value: "broker_outreach", label: "Broker Outreach", tone: "blue" },
-  { value: "broker_introduced", label: "Broker Introduced", tone: "teal" },
-  { value: "meeting_scheduled", label: "Meeting Scheduled", tone: "amber" },
-  { value: "cold_drip", label: "Cold Drip", tone: "grey" },
-  { value: "fdd_sent", label: "FDD Sent", tone: "purple" },
-  { value: "fdd_signed", label: "FDD Receipt Signed", tone: "purple" },
-  { value: "agreement_sent", label: "Agreement Sent", tone: "orange" },
-  { value: "agreement_signed", label: "Agreement Signed", tone: "amber" },
-  { value: "wire_received", label: "Wire Received", tone: "green" },
-  { value: "active", label: "Active Franchisee", tone: "green" },
-  { value: "declined", label: "Declined", tone: "red" },
+const STATUS_OPTIONS = [
+  { value: "new", label: "New Lead", color: "bg-slate-100 text-slate-700" },
+  { value: "broker_outreach", label: "Broker Outreach", color: "bg-blue-100 text-blue-700" },
+  { value: "broker_introduced", label: "Broker Introduced", color: "bg-cyan-100 text-cyan-700" },
+  { value: "meeting_scheduled", label: "Meeting Scheduled", color: "bg-yellow-100 text-yellow-700" },
+  { value: "cold_drip", label: "Cold Drip", color: "bg-gray-100 text-gray-600" },
+  { value: "fdd_sent", label: "FDD Sent", color: "bg-purple-100 text-purple-700" },
+  { value: "fdd_signed", label: "FDD Receipt Signed", color: "bg-violet-100 text-violet-700" },
+  { value: "agreement_sent", label: "Agreement Sent", color: "bg-orange-100 text-orange-700" },
+  { value: "agreement_signed", label: "Agreement Signed", color: "bg-amber-100 text-amber-700" },
+  { value: "wire_received", label: "Wire Received", color: "bg-lime-100 text-lime-700" },
+  { value: "active", label: "Active Franchisee", color: "bg-green-100 text-green-700" },
+  { value: "declined", label: "Declined", color: "bg-red-100 text-red-700" },
   // Legacy statuses (kept for backwards compatibility)
-  { value: "contacted", label: "Contacted", tone: "amber" },
-  { value: "fdd_reviewed", label: "FDD Reviewed", tone: "blue" },
-  { value: "receipt_signed", label: "Receipt Signed", tone: "teal" },
-  { value: "franchise_agreement", label: "Franchise Agreement", tone: "orange" },
+  { value: "contacted", label: "Contacted", color: "bg-yellow-100 text-yellow-700" },
+  { value: "fdd_reviewed", label: "FDD Reviewed", color: "bg-indigo-100 text-indigo-700" },
+  { value: "receipt_signed", label: "Receipt Signed", color: "bg-teal-100 text-teal-700" },
+  { value: "franchise_agreement", label: "Franchise Agreement", color: "bg-orange-100 text-orange-700" },
 ];
 
-const TEMPERATURE_OPTIONS: { value: string; label: string; tone: PortalTone }[] = [
-  { value: "cold",      label: "Cold",      tone: "blue" },
-  { value: "warm",      label: "Warm",      tone: "amber" },
-  { value: "hot",       label: "Hot",       tone: "red" },
-  { value: "qualified", label: "Qualified", tone: "green" },
-  { value: "closed",    label: "Closed",    tone: "grey" },
+const TEMPERATURE_OPTIONS = [
+  { value: "cold",      label: "Cold",      color: "bg-blue-100 text-blue-700",   icon: "🧊" },
+  { value: "warm",      label: "Warm",      color: "bg-amber-100 text-amber-700", icon: "☀️" },
+  { value: "hot",       label: "Hot",       color: "bg-red-100 text-red-700",     icon: "🔥" },
+  { value: "qualified", label: "Qualified", color: "bg-green-100 text-green-700", icon: "✅" },
+  { value: "closed",    label: "Closed",    color: "bg-gray-200 text-gray-600",   icon: "🔒" },
 ];
 
 function TemperatureBadge({ value }: { value?: string | null }) {
@@ -132,9 +116,9 @@ function TemperatureBadge({ value }: { value?: string | null }) {
   const opt = TEMPERATURE_OPTIONS.find((t) => t.value === value);
   if (!opt) return null;
   return (
-    <PortalChip tone={opt.tone} dot>
-      {opt.label}
-    </PortalChip>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${opt.color}`}>
+      {opt.icon} {opt.label}
+    </span>
   );
 }
 
@@ -183,10 +167,8 @@ interface BrokerOption {
 function StatusBadge({ status }: { status: string }) {
   const opt = STATUS_OPTIONS.find((s) => s.value === status) || STATUS_OPTIONS[0];
   return (
-    <span data-testid={`badge-status-${status}`} className="inline-flex">
-      <PortalChip tone={opt.tone} dot>
-        {opt.label}
-      </PortalChip>
+    <span data-testid={`badge-status-${status}`} className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${opt.color}`}>
+      {opt.label}
     </span>
   );
 }
@@ -196,20 +178,19 @@ function StatusBadge({ status }: { status: string }) {
 // and a subtle "unverified" until the contact has been checked.
 function EmailStatusBadge({ status, score }: { status?: string | null; score?: number | null }) {
   if (!status) return null;
-  const map: Record<string, { tone: PortalTone; label: string; Icon: typeof CheckCircle }> = {
-    valid:   { tone: "green", label: "Email valid", Icon: CheckCircle },
-    risky:   { tone: "amber", label: "Email risky", Icon: AlertCircle },
-    invalid: { tone: "red",   label: "Bad email",   Icon: XCircle },
-    unknown: { tone: "grey",  label: "Unverified",  Icon: AlertCircle },
+  const map: Record<string, { cls: string; label: string; Icon: typeof CheckCircle }> = {
+    valid:   { cls: "bg-green-100 text-green-700", label: "Email valid", Icon: CheckCircle },
+    risky:   { cls: "bg-amber-100 text-amber-700", label: "Email risky", Icon: AlertCircle },
+    invalid: { cls: "bg-red-100 text-red-700",     label: "Bad email",   Icon: XCircle },
+    unknown: { cls: "bg-gray-100 text-gray-500",   label: "Unverified",  Icon: AlertCircle },
   };
   const m = map[status];
   if (!m) return null;
+  const Icon = m.Icon;
   const showScore = typeof score === "number" && status !== "invalid" && status !== "unknown";
   return (
-    <span data-testid={`badge-email-${status}`} className="inline-flex">
-      <PortalChip tone={m.tone} icon={m.Icon}>
-        {m.label}{showScore ? ` · ${score}` : ""}
-      </PortalChip>
+    <span data-testid={`badge-email-${status}`} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${m.cls}`}>
+      <Icon className="size-3" /> {m.label}{showScore ? ` · ${score}` : ""}
     </span>
   );
 }
@@ -391,7 +372,7 @@ function ClientForm({
             >
               <option value="">— Not set —</option>
               {TEMPERATURE_OPTIONS.map((t) => (
-                <option key={t.value} value={t.value}>{t.label}</option>
+                <option key={t.value} value={t.value}>{t.icon} {t.label}</option>
               ))}
             </select>
             <ChevronDown className="pointer-events-none absolute right-3 top-2.5 size-4 text-muted-foreground" />
@@ -585,150 +566,118 @@ function FranchiseesTab() {
   });
 
   const statusBadge = (f: any) => {
-    if (!f.trainingAccess) return <PortalChip tone="grey" dot>Inactive</PortalChip>;
-    if (f.marketingAccess) return <PortalChip tone="purple" dot>Full Access</PortalChip>;
-    if (f.checklistComplete) return <PortalChip tone="blue" dot>Training</PortalChip>;
-    return <PortalChip tone="amber" dot>Onboarding</PortalChip>;
+    if (!f.trainingAccess) return <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-500">Inactive</span>;
+    if (f.marketingAccess) return <span className="px-2 py-0.5 rounded-full text-xs bg-purple-100 text-purple-700">Full Access</span>;
+    if (f.checklistComplete) return <span className="px-2 py-0.5 rounded-full text-xs bg-blue-100 text-blue-700">Training</span>;
+    return <span className="px-2 py-0.5 rounded-full text-xs bg-yellow-100 text-yellow-700">Onboarding</span>;
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[#101112]">Franchisee Accounts</h2>
-          <p className="mt-0.5 text-[13px] text-[#707277] tabular-nums">
-            {franchisees.length} franchisee{franchisees.length !== 1 ? "s" : ""} registered
-          </p>
+    <section className="py-6">
+      <div className="nh-container">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Franchisee Accounts</h2>
+            <p className="text-sm text-muted-foreground">{franchisees.length} franchisee{franchisees.length !== 1 ? "s" : ""} registered</p>
+          </div>
+          <Button onClick={() => setShowCreate(!showCreate)} className="gap-2">
+            <UserPlus className="size-4" /> Add Franchisee
+          </Button>
         </div>
-        <Button
-          onClick={() => setShowCreate(!showCreate)}
-          className="h-8 gap-1.5 rounded-lg bg-[#101112] px-3 text-[13px] font-medium text-white hover:bg-[#26282b]"
-        >
-          <UserPlus className="size-3.5" /> Add Franchisee
-        </Button>
-      </div>
 
-      {showCreate && (
-        <PortalPanel title="Create New Franchisee">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div><Label>First Name</Label><Input value={form.firstName} onChange={e => setForm(p => ({ ...p, firstName: e.target.value }))} /></div>
-            <div><Label>Last Name</Label><Input value={form.lastName} onChange={e => setForm(p => ({ ...p, lastName: e.target.value }))} /></div>
-            <div><Label>Email</Label><Input type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} /></div>
-            <div><Label>Password</Label><Input type="password" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} /></div>
-            <div className="sm:col-span-2"><Label>Territory</Label><Input value={form.territory} placeholder="e.g. El Paso, TX" onChange={e => setForm(p => ({ ...p, territory: e.target.value }))} /></div>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <Button
-              onClick={() => createMutation.mutate(form)}
-              disabled={createMutation.isPending}
-              className="h-8 rounded-lg bg-[#101112] px-3 text-[13px] font-medium text-white hover:bg-[#26282b]"
-            >
-              {createMutation.isPending ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
-              Create Account
-            </Button>
-            <Button variant="outline" className="h-8 rounded-lg border-[#dfe1e5] text-[13px]" onClick={() => setShowCreate(false)}>
-              Cancel
-            </Button>
-          </div>
-        </PortalPanel>
-      )}
+        {showCreate && (
+          <Card className="p-5 mb-6 border-2 border-dashed border-blue-200 bg-blue-50/30">
+            <h3 className="font-semibold text-gray-900 mb-4">Create New Franchisee</h3>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div><Label>First Name</Label><Input value={form.firstName} onChange={e => setForm(p => ({ ...p, firstName: e.target.value }))} /></div>
+              <div><Label>Last Name</Label><Input value={form.lastName} onChange={e => setForm(p => ({ ...p, lastName: e.target.value }))} /></div>
+              <div><Label>Email</Label><Input type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} /></div>
+              <div><Label>Password</Label><Input type="password" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} /></div>
+              <div className="sm:col-span-2"><Label>Territory</Label><Input value={form.territory} placeholder="e.g. El Paso, TX" onChange={e => setForm(p => ({ ...p, territory: e.target.value }))} /></div>
+            </div>
+            <div className="flex gap-3 mt-4">
+              <Button onClick={() => createMutation.mutate(form)} disabled={createMutation.isPending}>
+                {createMutation.isPending ? <Loader2 className="size-4 animate-spin mr-2" /> : null} Create Account
+              </Button>
+              <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+            </div>
+          </Card>
+        )}
 
-      {isLoading ? (
-        <div className="flex items-center justify-center py-12"><Loader2 className="size-5 animate-spin text-[#707277]" /></div>
-      ) : franchisees.length === 0 ? (
-        <PortalPanel className="text-center py-8">
-          <Users className="mx-auto mb-3 size-8 text-[#898a8d]" />
-          <p className="text-[14px] font-medium text-[#101112]">No franchisees yet</p>
-          <p className="mt-1 text-[13px] text-[#707277]">Add your first franchisee to get started.</p>
-        </PortalPanel>
-      ) : (
-        <PortalPanel flush>
-          <div className="divide-y divide-[#ebecee]">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+        ) : franchisees.length === 0 ? (
+          <Card className="p-10 text-center text-muted-foreground">
+            <Users className="size-10 mx-auto mb-3 opacity-40" />
+            <p className="font-medium">No franchisees yet</p>
+            <p className="text-sm mt-1">Add your first franchisee to get started.</p>
+          </Card>
+        ) : (
+          <div className="space-y-3">
             {franchisees.map((f: any) => (
-              <div key={f.id}>
+              <Card key={f.id} className="overflow-hidden">
                 <div
-                  className="flex cursor-pointer items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-[#fafafb]"
+                  className="flex items-center gap-4 p-4 cursor-pointer hover:bg-gray-50"
                   onClick={() => setExpandedId(expandedId === f.id ? null : f.id)}
                 >
-                  <PortalAvatar name={`${f.firstName || ""} ${f.lastName || ""}`.trim() || f.email} size="sm" tone="ink" />
-                  <div className="min-w-0 flex-1">
+                  <div className="size-9 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                    {f.firstName?.[0]}{f.lastName?.[0]}
+                  </div>
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-[13.5px] font-semibold text-[#101112]">{f.firstName} {f.lastName}</p>
+                      <p className="font-semibold text-gray-900">{f.firstName} {f.lastName}</p>
                       {statusBadge(f)}
                     </div>
-                    <p className="mt-0.5 truncate text-[12.5px] text-[#707277]">
-                      {f.email} {f.territory && `· ${f.territory}`}
-                    </p>
+                    <p className="text-sm text-muted-foreground truncate">{f.email} {f.territory && `· ${f.territory}`}</p>
                   </div>
-                  <div className="flex flex-shrink-0 items-center gap-3">
-                    <a
-                      href="/training"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[12px] font-medium text-[#266df0] hover:underline"
-                      onClick={e => e.stopPropagation()}
-                    >
+                  <div className="flex items-center gap-3 flex-shrink-0">
+                    <a href="/training" target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline" onClick={e => e.stopPropagation()}>
                       Portal ↗
                     </a>
-                    <ChevronDown className={`size-4 text-[#898a8d] transition-transform ${expandedId === f.id ? "rotate-180" : ""}`} />
+                    <ChevronDown className={`size-4 text-muted-foreground transition-transform ${expandedId === f.id ? "rotate-180" : ""}`} />
                   </div>
                 </div>
                 {expandedId === f.id && (
-                  <div className="grid gap-4 border-t border-[#ebecee] bg-[#fafafb] px-5 py-4 sm:grid-cols-2">
+                  <div className="border-t bg-gray-50 p-4 grid sm:grid-cols-2 gap-4">
                     <div>
-                      <p className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#898a8d]">Access Control</p>
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Access Control</p>
                       <div className="space-y-2">
-                        <label className="flex cursor-pointer items-center gap-2.5">
+                        <label className="flex items-center gap-3 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={!!f.trainingAccess}
                             onChange={e => toggleAccess.mutate({ id: f.id, field: "trainingAccess", value: e.target.checked })}
-                            className="size-4 rounded border-[#cfd2d7] accent-[#101112]"
+                            className="size-4 rounded"
                           />
-                          <span className="text-[13px] text-[#101112]">Training Academy Access</span>
+                          <span className="text-sm">Training Academy Access</span>
                         </label>
-                        <label className="flex cursor-pointer items-center gap-2.5">
+                        <label className="flex items-center gap-3 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={!!f.marketingAccess}
                             onChange={e => toggleAccess.mutate({ id: f.id, field: "marketingAccess", value: e.target.checked })}
-                            className="size-4 rounded border-[#cfd2d7] accent-[#101112]"
+                            className="size-4 rounded"
                           />
-                          <span className="text-[13px] text-[#101112]">
-                            Marketing Academy Access <span className="text-[12px] text-[#707277]">(override gate)</span>
-                          </span>
+                          <span className="text-sm">Marketing Academy Access <span className="text-xs text-muted-foreground">(override gate)</span></span>
                         </label>
                       </div>
                     </div>
                     <div>
-                      <p className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#898a8d]">Status</p>
-                      <div className="space-y-1.5 text-[13px] text-[#4c4e52] tabular-nums">
-                        <div className="flex justify-between">
-                          <span>Checklist</span>
-                          <span className={f.checklistComplete ? "font-medium text-[#06764c]" : "font-medium text-[#a44106]"}>
-                            {f.checklistComplete ? "Complete" : "Pending"}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Joined</span>
-                          <span>{f.createdAt ? new Date(f.createdAt).toLocaleDateString() : "—"}</span>
-                        </div>
-                        {f.territory && (
-                          <div className="flex justify-between">
-                            <span>Territory</span>
-                            <span className="font-medium text-[#101112]">{f.territory}</span>
-                          </div>
-                        )}
+                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Status</p>
+                      <div className="space-y-1 text-sm text-gray-700">
+                        <div className="flex justify-between"><span>Checklist</span><span className={f.checklistComplete ? "text-green-600 font-medium" : "text-orange-500"}>{f.checklistComplete ? "Complete" : "Pending"}</span></div>
+                        <div className="flex justify-between"><span>Joined</span><span>{f.createdAt ? new Date(f.createdAt).toLocaleDateString() : "—"}</span></div>
+                        {f.territory && <div className="flex justify-between"><span>Territory</span><span className="font-medium">{f.territory}</span></div>}
                       </div>
                     </div>
                   </div>
                 )}
-              </div>
+              </Card>
             ))}
           </div>
-        </PortalPanel>
-      )}
-    </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -745,173 +694,209 @@ function ReportsTab() {
   const { data: report, isLoading } = useQuery<any>({ queryKey: ["/api/crm/reports"] });
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-1 border-b border-[#ebecee] pb-3">
-        <button
-          data-testid="tab-reports-analytics"
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all ${
-            reportsSubTab === "analytics"
-              ? "bg-[#f4f5f6] text-[#101112] ring-1 ring-inset ring-black/[0.06]"
-              : "text-[#707277] hover:bg-black/[0.03] hover:text-[#101112]"
-          }`}
-          onClick={() => setReportsSubTab("analytics")}
-        >
-          <BarChart2 className="size-3.5" /> Analytics
-        </button>
-        <button
-          data-testid="tab-reports-playbook"
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-all ${
-            reportsSubTab === "playbook"
-              ? "bg-[#f4f5f6] text-[#101112] ring-1 ring-inset ring-black/[0.06]"
-              : "text-[#707277] hover:bg-black/[0.03] hover:text-[#101112]"
-          }`}
-          onClick={() => setReportsSubTab("playbook")}
-        >
-          <BookOpen className="size-3.5" /> Playbook
-        </button>
+    <>
+      <div className="border-b bg-background">
+        <div className="nh-container">
+          <div className="flex gap-1">
+            <button
+              data-testid="tab-reports-analytics"
+              className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${reportsSubTab === "analytics" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              onClick={() => setReportsSubTab("analytics")}
+            >
+              <BarChart2 className="size-4" /> Analytics
+            </button>
+            <button
+              data-testid="tab-reports-playbook"
+              className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${reportsSubTab === "playbook" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              onClick={() => setReportsSubTab("playbook")}
+            >
+              <BookOpen className="size-4" /> Playbook
+            </button>
+          </div>
+        </div>
       </div>
 
-      {reportsSubTab === "playbook" && <CrmPlaybook />}
+      {reportsSubTab === "playbook" && (
+        <section className="py-6">
+          <div className="nh-container">
+            <CrmPlaybook />
+          </div>
+        </section>
+      )}
 
       {reportsSubTab === "analytics" && <ReportsAnalytics report={report} isLoading={isLoading} />}
-    </div>
+    </>
   );
 }
 
 function ReportsAnalytics({ report, isLoading }: { report: any; isLoading: boolean }) {
   if (isLoading) return (
-    <div className="flex h-32 items-center justify-center text-[13px] text-[#707277]">Loading report…</div>
+    <section className="py-8"><div className="nh-container"><div className="flex items-center justify-center h-32 text-muted-foreground">Loading report…</div></div></section>
   );
   if (!report) return null;
 
   const statusOrder = ["new","broker_outreach","broker_introduced","meeting_scheduled","cold_drip","fdd_sent","fdd_signed","agreement_sent","agreement_signed","wire_received","active","declined"];
   const maxCount = Math.max(...Object.values(report.byStatus as Record<string,number>).map(Number), 1);
 
+  const contactMethodIcons: Record<string,string> = { email: "✉️", sms: "💬", whatsapp: "📱", voicemail: "📞", none: "—" };
+
   return (
-    <div className="space-y-6">
-      {/* Key stats */}
-      <PortalStatStrip
-        items={[
-          { label: "Total Leads", value: report.total, tone: "default" },
-          { label: "FDD Sent", value: report.fddSent, tone: "blue", hint: `${report.receiptSigned} receipts signed` },
-          { label: "Wire Received", value: report.wireReceived, tone: "amber" },
-          { label: "Active / Closed", value: report.active, tone: "green" },
-        ]}
-      />
-
-      {/* Pipeline funnel */}
-      <PortalPanel title="Pipeline by Stage" meta="Distribution across investor lifecycle">
-        <div className="space-y-2.5 pt-1">
-          {statusOrder.map(status => {
-            const count = (report.byStatus as Record<string,number>)[status] || 0;
-            const pct = Math.round((count / maxCount) * 100);
-            return (
-              <div key={status} className="flex items-center gap-3">
-                <div className="w-36 shrink-0 text-right text-[12px] text-[#707277]">{STATUS_LABEL[status] || status}</div>
-                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#f4f5f6]">
-                  <div className="h-full rounded-full bg-[#101112] transition-all" style={{ width: `${pct}%` }} />
-                </div>
-                <div className="w-8 shrink-0 text-right text-[12px] font-semibold text-[#101112] tabular-nums">{count}</div>
-              </div>
-            );
-          })}
-        </div>
-      </PortalPanel>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <PortalPanel title="Top Countries">
-          {(report.byCountry as [string,number][]).length === 0 ? (
-            <p className="text-[13px] text-[#707277]">No country data yet.</p>
-          ) : (
-            <div className="divide-y divide-[#ebecee]">
-              {(report.byCountry as [string,number][]).map(([country, count]) => (
-                <div key={country} className="flex items-center justify-between py-2 text-[13px]">
-                  <span className="text-[#4c4e52]">{country}</span>
-                  <span className="font-semibold text-[#101112] tabular-nums">{count}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </PortalPanel>
-
-        <PortalPanel title="Lead Sources">
-          {(report.byLeadSource as [string,number][]).length === 0 ? (
-            <p className="text-[13px] text-[#707277]">No lead source data yet.</p>
-          ) : (
-            <div className="divide-y divide-[#ebecee]">
-              {(report.byLeadSource as [string,number][]).map(([source, count]) => (
-                <div key={source} className="flex items-center justify-between py-2 text-[13px]">
-                  <span className="text-[#4c4e52]">{source}</span>
-                  <span className="font-semibold text-[#101112] tabular-nums">{count}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </PortalPanel>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <PortalPanel title="Last Contacted">
-          <div className="divide-y divide-[#ebecee] text-[13px]">
+    <section className="py-6">
+      <div className="nh-container space-y-8">
+        {/* Key stats */}
+        <div>
+          <h2 className="text-lg font-semibold mb-4">Overview</h2>
+          <div className="grid gap-4 sm:grid-cols-5">
             {[
-              ["Today", report.lastContactedBuckets.today, "green" as PortalTone],
-              ["This week", report.lastContactedBuckets.week, "blue" as PortalTone],
-              ["This month", report.lastContactedBuckets.month, "amber" as PortalTone],
-              ["Over a month ago", report.lastContactedBuckets.older, "orange" as PortalTone],
-              ["Never contacted", report.lastContactedBuckets.never, "red" as PortalTone],
-            ].map(([label, count, tone]) => (
-              <div key={label as string} className="flex items-center justify-between py-2">
-                <span className="text-[#4c4e52]">{label as string}</span>
-                <PortalChip tone={tone as PortalTone} dot className="tabular-nums">
-                  {count as number}
-                </PortalChip>
-              </div>
+              { label: "Total Leads", value: report.total, color: "text-[hsl(var(--primary))]" },
+              { label: "FDD Sent", value: report.fddSent, color: "text-purple-600" },
+              { label: "FDD Receipt Signed", value: report.receiptSigned, color: "text-teal-600" },
+              { label: "Wire Received", value: report.wireReceived, color: "text-lime-600" },
+              { label: "Active / Closed", value: report.active, color: "text-green-600" },
+            ].map(s => (
+              <Card key={s.label} className="p-4 text-center">
+                <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
+                <div className="text-xs text-muted-foreground mt-1">{s.label}</div>
+              </Card>
             ))}
           </div>
-        </PortalPanel>
+        </div>
 
-        <PortalPanel title="Contact Methods Used">
-          {Object.keys(report.byContactMethod).length === 0 ? (
-            <p className="text-[13px] text-[#707277]">No contact data yet.</p>
-          ) : (
-            <div className="divide-y divide-[#ebecee] text-[13px]">
-              {Object.entries(report.byContactMethod as Record<string,number>).map(([method, count]) => (
-                <div key={method} className="flex items-center justify-between py-2">
-                  <span className="capitalize text-[#4c4e52]">{method}</span>
-                  <span className="font-semibold text-[#101112] tabular-nums">{count}</span>
-                </div>
-              ))}
+        {/* Pipeline funnel */}
+        <div>
+          <h2 className="text-lg font-semibold mb-4">Pipeline by Stage</h2>
+          <Card className="p-6">
+            <div className="space-y-3">
+              {statusOrder.map(status => {
+                const count = (report.byStatus as Record<string,number>)[status] || 0;
+                const pct = Math.round((count / maxCount) * 100);
+                return (
+                  <div key={status} className="flex items-center gap-3">
+                    <div className="w-40 text-xs text-right text-muted-foreground shrink-0">{STATUS_LABEL[status] || status}</div>
+                    <div className="flex-1 bg-muted rounded-full h-4 overflow-hidden">
+                      <div className="h-full bg-[hsl(var(--primary))] rounded-full transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                    <div className="w-8 text-xs font-semibold text-right shrink-0">{count}</div>
+                  </div>
+                );
+              })}
             </div>
-          )}
-        </PortalPanel>
-      </div>
+          </Card>
+        </div>
 
-      <PortalPanel title="Lead Temperature Breakdown">
-        {Object.keys(report.byTemperature || {}).length === 0 ? (
-          <p className="text-[13px] text-[#707277]">No temperature data yet — set a temperature on client records.</p>
-        ) : (
-          <div className="flex flex-wrap gap-3 pt-1">
-            {TEMPERATURE_OPTIONS.map((t) => {
-              const count = (report.byTemperature as Record<string,number>)[t.value] || 0;
-              return (
-                <div key={t.value} className="flex min-w-[116px] flex-col items-start gap-2 rounded-xl border border-[#ebecee] bg-white px-4 py-3">
-                  <PortalChip tone={t.tone} dot>{t.label}</PortalChip>
-                  <span className="text-[22px] font-semibold tracking-[-0.02em] text-[#101112] tabular-nums">{count}</span>
+        <div className="grid gap-8 md:grid-cols-2">
+          {/* By Country */}
+          <div>
+            <h2 className="text-lg font-semibold mb-4">Top Countries</h2>
+            <Card className="p-5">
+              {(report.byCountry as [string,number][]).length === 0 ? (
+                <p className="text-sm text-muted-foreground">No country data yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {(report.byCountry as [string,number][]).map(([country, count]) => (
+                    <div key={country} className="flex items-center justify-between text-sm">
+                      <span>{country}</span>
+                      <span className="font-semibold">{count}</span>
+                    </div>
+                  ))}
                 </div>
-              );
-            })}
-            {(report.byTemperature as Record<string,number>)["unset"] > 0 && (
-              <div className="flex min-w-[116px] flex-col items-start gap-2 rounded-xl border border-[#ebecee] bg-white px-4 py-3">
-                <PortalChip tone="grey" dot>Not set</PortalChip>
-                <span className="text-[22px] font-semibold tracking-[-0.02em] text-[#101112] tabular-nums">
-                  {(report.byTemperature as Record<string,number>)["unset"]}
-                </span>
+              )}
+            </Card>
+          </div>
+
+          {/* By Lead Source */}
+          <div>
+            <h2 className="text-lg font-semibold mb-4">Lead Sources</h2>
+            <Card className="p-5">
+              {(report.byLeadSource as [string,number][]).length === 0 ? (
+                <p className="text-sm text-muted-foreground">No lead source data yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {(report.byLeadSource as [string,number][]).map(([source, count]) => (
+                    <div key={source} className="flex items-center justify-between text-sm">
+                      <span>{source}</span>
+                      <span className="font-semibold">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+
+        <div className="grid gap-8 md:grid-cols-2">
+          {/* Last Contacted */}
+          <div>
+            <h2 className="text-lg font-semibold mb-4">Last Contacted</h2>
+            <Card className="p-5">
+              <div className="space-y-2 text-sm">
+                {[
+                  ["Today", report.lastContactedBuckets.today, "text-green-600"],
+                  ["This week", report.lastContactedBuckets.week, "text-blue-600"],
+                  ["This month", report.lastContactedBuckets.month, "text-yellow-600"],
+                  ["Over a month ago", report.lastContactedBuckets.older, "text-orange-600"],
+                  ["Never contacted", report.lastContactedBuckets.never, "text-red-500"],
+                ].map(([label, count, color]) => (
+                  <div key={label as string} className="flex items-center justify-between">
+                    <span>{label as string}</span>
+                    <span className={`font-semibold ${color as string}`}>{count as number}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+
+          {/* Contact Methods */}
+          <div>
+            <h2 className="text-lg font-semibold mb-4">Contact Methods Used</h2>
+            <Card className="p-5">
+              {Object.keys(report.byContactMethod).length === 0 ? (
+                <p className="text-sm text-muted-foreground">No contact data yet.</p>
+              ) : (
+                <div className="space-y-2 text-sm">
+                  {Object.entries(report.byContactMethod as Record<string,number>).map(([method, count]) => (
+                    <div key={method} className="flex items-center justify-between">
+                      <span>{contactMethodIcons[method] || "•"} {method}</span>
+                      <span className="font-semibold">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+
+        {/* Lead Temperature */}
+        <div>
+          <h2 className="text-lg font-semibold mb-4">Lead Temperature Breakdown</h2>
+          <Card className="p-6">
+            {Object.keys(report.byTemperature || {}).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No temperature data yet — set a temperature on client records.</p>
+            ) : (
+              <div className="flex flex-wrap gap-4">
+                {TEMPERATURE_OPTIONS.map((t) => {
+                  const count = (report.byTemperature as Record<string,number>)[t.value] || 0;
+                  return (
+                    <div key={t.value} className={`flex flex-col items-center justify-center rounded-xl px-6 py-4 min-w-[100px] ${t.color}`}>
+                      <span className="text-2xl">{t.icon}</span>
+                      <span className="text-xl font-bold mt-1">{count}</span>
+                      <span className="text-xs font-medium mt-0.5">{t.label}</span>
+                    </div>
+                  );
+                })}
+                {(report.byTemperature as Record<string,number>)["unset"] > 0 && (
+                  <div className="flex flex-col items-center justify-center rounded-xl px-6 py-4 min-w-[100px] bg-gray-100 text-gray-500">
+                    <span className="text-2xl">—</span>
+                    <span className="text-xl font-bold mt-1">{(report.byTemperature as Record<string,number>)["unset"]}</span>
+                    <span className="text-xs font-medium mt-0.5">Not set</span>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
-      </PortalPanel>
-    </div>
+          </Card>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -940,35 +925,20 @@ export default function CrmPage() {
   const [addToListId, setAddToListId] = useState<string>("");
   const [newListName, setNewListName] = useState("");
 
-  const urlParams = new URLSearchParams(search);
-  const urlTab = urlParams.get("tab") as "clients" | "prospects" | "ai-insights" | "emails" | "facebook" | "reports" | "deliverability" | "api-status" | "franchisees" | "phone-calls" | "call-queue" | "outreach-desk" | null;
+  const activeTool = currentWorkspaceLink("/crm/tools", new URLSearchParams(search));
+  const crmTab = new URL(activeTool.href, window.location.origin).searchParams.get("tab");
 
-  const [crmTab, setCrmTabState] = useState<"clients" | "prospects" | "ai-insights" | "emails" | "facebook" | "reports" | "deliverability" | "api-status" | "franchisees" | "phone-calls" | "call-queue" | "outreach-desk">(
-    urlTab && ["clients","prospects","ai-insights","emails","facebook","reports","deliverability","api-status","franchisees","phone-calls","call-queue","outreach-desk"].includes(urlTab) ? urlTab : "outreach-desk"
-  );
-
-  const setCrmTab = (tab: typeof crmTab) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", tab);
-    window.history.replaceState(null, "", url);
-    setCrmTabState(tab);
-  };
-
-  const {
-    data: authData,
-    isLoading: authLoading,
-    isFetching: authFetching,
-  } = useQuery<{ role: string; name?: string; email?: string } | null>({
+  const { data: authData, isLoading: authLoading } = useQuery<{ role: string } | null>({
     queryKey: ["/api/auth/me"],
     queryFn: getQueryFn({ on401: "returnNull" }),
     retry: false,
   });
 
   useEffect(() => {
-    if (!authLoading && !authFetching && (!authData || authData.role !== "admin")) {
+    if (!authLoading && (!authData || authData.role !== "admin")) {
       setLocation("/login?portal=staff");
     }
-  }, [authData, authLoading, authFetching, setLocation]);
+  }, [authData, authLoading, setLocation]);
 
   const { data: clients = [], isLoading } = useQuery<CrmClient[]>({
     queryKey: ["/api/crm/clients"],
@@ -1146,16 +1116,6 @@ export default function CrmPage() {
     },
   });
 
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/auth/logout");
-    },
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: ["/api/auth/me"] });
-      setLocation("/login?portal=staff");
-    },
-  });
-
   const importBrokerClient = useMutation({
     mutationFn: async (bc: any) => {
       const res = await apiRequest("POST", "/api/crm/clients", {
@@ -1328,24 +1288,12 @@ export default function CrmPage() {
     return broker ? broker.fullName : null;
   };
 
-  const HOT_STATUSES = ["meeting_scheduled", "fdd_sent", "fdd_signed", "agreement_sent", "agreement_signed", "wire_received"];
   const listMemberIds = new Set(listMembers.map((c) => c.id));
   const filteredClients = clients.filter((c) => {
     const matchesSearch = !searchTerm ||
       c.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       c.email.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus =
-      filterStatus === "all"
-        ? true
-        : filterStatus === "__hot__"
-          ? HOT_STATUSES.includes(c.status)
-          : filterStatus === "__fdd__"
-            ? c.fddSent
-            : filterStatus === "__receipt__"
-              ? c.receiptSigned
-              : filterStatus === "__active__"
-                ? c.status === "active" || c.status === "wire_received"
-                : c.status === filterStatus;
+    const matchesStatus = filterStatus === "all" || c.status === filterStatus;
     const matchesTag = !filterTag || (c.tags && c.tags.includes(filterTag));
     const matchesList = !filterListId || listMemberIds.has(c.id);
     const matchesWebsite = !filterWebsite || isWebsiteLead(c);
@@ -1359,235 +1307,59 @@ export default function CrmPage() {
 
   const stats = {
     total: clients.length,
-    hotLeads: clients.filter((c) => HOT_STATUSES.includes(c.status)).length,
+    hotLeads: clients.filter((c) => ["meeting_scheduled", "fdd_sent", "fdd_signed", "agreement_sent", "agreement_signed", "wire_received"].includes(c.status)).length,
     fddSent: clients.filter((c) => c.fddSent).length,
-    receiptSigned: clients.filter((c) => c.receiptSigned).length,
     active: clients.filter((c) => c.status === "active" || c.status === "wire_received").length,
   };
 
-  const TAB_LABELS: Record<typeof crmTab, string> = {
-    "outreach-desk": "Outreach Desk",
-    clients: "Investor CRM",
-    prospects: "Lead Research",
-    "ai-insights": "AI Insights",
-    emails: "Campaigns",
-    deliverability: "Deliverability",
-    facebook: "Paid Marketing",
-    reports: "Reports & Analytics",
-    "api-status": "API Status",
-    franchisees: "Franchisees",
-    "call-queue": "Call Queue",
-    "phone-calls": "Phone Calls",
-  };
-
-  const sidebarSections: PortalNavSection[] = [
-    {
-      title: "Inbox & Pipeline",
-      items: [
-        {
-          id: "lead-inbox",
-          label: "Lead Inbox",
-          href: "/crm",
-          icon: Inbox,
-        },
-        {
-          id: "outreach-desk",
-          label: "Outreach Desk",
-          icon: Headphones,
-          active: crmTab === "outreach-desk",
-          onClick: () => setCrmTab("outreach-desk"),
-          testId: "tab-crm-outreach-desk",
-        },
-        {
-          id: "clients",
-          label: "Investor CRM",
-          icon: Users,
-          count: clients.length,
-          active: crmTab === "clients",
-          onClick: () => setCrmTab("clients"),
-          testId: "tab-crm-clients",
-        },
-        {
-          id: "prospects",
-          label: "Lead Research",
-          icon: Crosshair,
-          active: crmTab === "prospects",
-          onClick: () => setCrmTab("prospects"),
-          testId: "tab-crm-prospects",
-        },
-        {
-          id: "ai-insights",
-          label: "AI Insights",
-          icon: Sparkles,
-          active: crmTab === "ai-insights",
-          onClick: () => setCrmTab("ai-insights"),
-          testId: "tab-crm-ai-insights",
-        },
-        {
-          id: "emails",
-          label: "Campaigns",
-          icon: Mail,
-          active: crmTab === "emails",
-          onClick: () => setCrmTab("emails"),
-          testId: "tab-crm-emails",
-        },
-        {
-          id: "deliverability",
-          label: "Deliverability",
-          icon: ShieldCheck,
-          active: crmTab === "deliverability",
-          onClick: () => setCrmTab("deliverability"),
-          testId: "tab-crm-deliverability",
-        },
-        {
-          id: "facebook",
-          label: "Paid Marketing",
-          icon: TrendingUp,
-          active: crmTab === "facebook",
-          onClick: () => setCrmTab("facebook"),
-          testId: "tab-crm-facebook",
-        },
-        {
-          id: "call-queue",
-          label: "Call Queue",
-          icon: Headphones,
-          active: crmTab === "call-queue",
-          onClick: () => setCrmTab("call-queue"),
-          testId: "tab-crm-call-queue",
-        },
-        {
-          id: "phone-calls",
-          label: "Phone Calls",
-          icon: Phone,
-          active: crmTab === "phone-calls",
-          onClick: () => setCrmTab("phone-calls"),
-          testId: "tab-crm-phone-calls",
-        },
-      ],
-    },
-    {
-      title: "Attorney CRM",
-      items: [
-        { id: "attorney-contacts", label: "Contacts", href: "/crm/contacts", icon: Users },
-        { id: "attorney-pipeline", label: "Pipeline", href: "/crm/pipeline", icon: Kanban },
-        { id: "attorney-segments", label: "Segments", href: "/crm/segments", icon: Target },
-        { id: "attorney-tasks", label: "Tasks", href: "/crm/tasks", icon: CheckSquare },
-      ],
-    },
-    {
-      title: "Operations",
-      items: [
-        {
-          id: "franchisees",
-          label: "Franchisees",
-          icon: Users,
-          active: crmTab === "franchisees",
-          onClick: () => setCrmTab("franchisees"),
-          testId: "tab-crm-franchisees",
-        },
-        {
-          id: "reports",
-          label: "Reports & Analytics",
-          icon: BarChart2,
-          active: crmTab === "reports",
-          onClick: () => setCrmTab("reports"),
-          testId: "tab-crm-reports",
-        },
-        {
-          id: "seo",
-          label: "SEO Command",
-          icon: TrendingUp,
-          onClick: () => setLocation("/seo"),
-          testId: "tab-crm-seo",
-        },
-        {
-          id: "agent",
-          label: "AI Agent",
-          icon: Bot,
-          onClick: () => setLocation("/agent"),
-          testId: "tab-crm-agent",
-        },
-        {
-          id: "api-status",
-          label: "API Status",
-          icon: Activity,
-          active: crmTab === "api-status",
-          onClick: () => setCrmTab("api-status"),
-          testId: "tab-crm-api-status",
-        },
-        {
-          id: "run-tests",
-          label: "Run Tests",
-          href: "/crm/tests",
-          icon: FlaskConical,
-        },
-      ],
-    },
-  ];
-
   if (authLoading || !authData || authData.role !== "admin") {
     return (
-      <div className="nd-portal flex min-h-screen items-center justify-center bg-white">
-        <Loader2 className="size-5 animate-spin text-[#707277]" />
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
 
-  const activeTabLabel = TAB_LABELS[crmTab];
-  const staffDisplayName = authData.name || authData.email || "Staff Admin";
-  const isFullBleedTab = crmTab === "outreach-desk" || crmTab === "facebook";
-
   return (
-    <PortalShell
-      pageTestId="page-crm"
-      brandLabel="New Dawn"
-      brandSublabel="Staff Workspace"
-      sections={sidebarSections}
-      breadcrumbs={[
-        { label: "Staff Workspace", onClick: () => setCrmTab("clients") },
-        { label: activeTabLabel },
-      ]}
-      user={{
-        name: staffDisplayName,
-        subtitle: "New Dawn Franchising",
-      }}
-      onLogout={() => logoutMutation.mutate()}
-      logoutTestId="button-admin-logout"
-      fullBleed={isFullBleedTab}
-      topBarActions={
-        crmTab === "clients" ? (
-          <Button
-            data-testid="button-add-crm-client"
-            size="sm"
-            className="h-8 gap-1.5 rounded-lg bg-[#101112] px-3 text-[12.5px] font-medium text-white hover:bg-[#26282b]"
-            onClick={() => { setShowForm(true); setEditingClient(null); }}
-          >
-            <Plus className="size-3.5" /> Add Client
-          </Button>
-        ) : null
-      }
-    >
-      {crmTab !== "clients" && (
-        <h1 data-testid="crm-title" className="sr-only">
-          New Dawn Workspace — {activeTabLabel}
-        </h1>
+    <div className="ndw-tools-page">
+      <header className="ndw-tools-header">
+        <div><small>CRM tools</small><h1>{activeTool.label}</h1></div>
+        <select aria-label="Switch CRM tool" value={activeTool.href} onChange={(event) => setLocation(event.target.value)}>
+          {toolLinks.map((tool) => <option key={tool.href} value={tool.href}>{tool.label}</option>)}
+        </select>
+      </header>
+
+      <section className="py-6" style={{ display: crmTab === "prospects" ? "block" : "none" }}>
+        <div className="nh-container">
+          <ProspectFinder />
+        </div>
+      </section>
+
+      {crmTab === "outreach-desk" && <Suspense fallback={<div className="p-12 text-center">Loading Outreach Desk…</div>}><OutreachDesk /></Suspense>}
+
+      {crmTab === "ai-insights" && (
+        <section className="py-6">
+          <div className="nh-container">
+            <AiSearchInsights />
+          </div>
+        </section>
       )}
 
-      <div style={{ display: crmTab === "prospects" ? "block" : "none" }}>
-        <ProspectFinder />
-      </div>
-
-      {crmTab === "outreach-desk" && (
-        <Suspense fallback={<div className="p-12 text-center text-[13px] text-[#707277]">Loading Outreach Desk…</div>}>
-          <OutreachDesk />
-        </Suspense>
+      {crmTab === "emails" && (
+        <section className="py-6">
+          <div className="nh-container">
+            <EmailCampaigns />
+          </div>
+        </section>
       )}
 
-      {crmTab === "ai-insights" && <AiSearchInsights />}
-
-      {crmTab === "emails" && <EmailCampaigns />}
-
-      {crmTab === "deliverability" && <EmailDeliverabilityTab />}
+      {crmTab === "deliverability" && (
+        <section className="py-6">
+          <div className="nh-container">
+            <EmailDeliverabilityTab />
+          </div>
+        </section>
+      )}
 
       {crmTab === "facebook" && <FacebookTab />}
 
@@ -1597,155 +1369,162 @@ export default function CrmPage() {
 
       {crmTab === "franchisees" && <FranchiseesTab />}
 
-      {crmTab === "call-queue" && <CallQueueTab />}
+      {crmTab === "call-queue" && (
+        <section className="py-6">
+          <div className="nh-container">
+            <CallQueueTab />
+          </div>
+        </section>
+      )}
 
-      {crmTab === "phone-calls" && <PhoneCallsTab />}
+      {crmTab === "phone-calls" && (
+        <section className="py-6">
+          <div className="nh-container">
+            <PhoneCallsTab />
+          </div>
+        </section>
+      )}
 
-      {crmTab === "clients" && (
-        <div className="mx-auto max-w-6xl space-y-6">
-          {/* Page Header */}
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 data-testid="crm-title" className="text-[22px] font-semibold tracking-[-0.025em] text-[#101112]">
-                Investor CRM
-              </h1>
-              <p className="mt-0.5 text-[13px] text-[#707277]">
-                New Dawn Franchising — Investor pipeline, FDD milestones & broker referrals
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {seamlessSync?.configured !== false && (
-                <div className="flex flex-col items-end">
-                  <Button
-                    data-testid="button-sync-seamless"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 rounded-lg border-[#dfe1e5] bg-white px-3 text-[12.5px] font-medium text-[#101112] hover:bg-[#f4f5f6]"
-                    onClick={() => syncSeamlessMutation.mutate()}
-                    disabled={syncSeamlessMutation.isPending || seamlessSync?.running}
-                    title="Pull your Seamless.AI contacts into the CRM. Then use 'Add to list' to build a campaign audience."
-                  >
-                    {syncSeamlessMutation.isPending || seamlessSync?.running ? (
-                      <><Loader2 className="size-3.5 animate-spin" /> Syncing…</>
-                    ) : (
-                      <><RefreshCw className="size-3.5 text-[#707277]" /> Sync Seamless</>
-                    )}
-                  </Button>
-                  {seamlessSync?.last?.lastRunAt && (
-                    <span className="mt-0.5 text-[11px] text-[#898a8d] tabular-nums">
-                      Synced {timeAgo(seamlessSync.last.lastRunAt)}
-                      {seamlessSync.last.error ? " · errored" : ""}
-                    </span>
-                  )}
-                </div>
+      {crmTab === "clients" && (<>
+      <section className="border-b">
+        <div className="nh-container py-6">
+          <div className="grid gap-4 sm:grid-cols-4">
+            <Card className="p-4 text-center">
+              <div data-testid="stat-total" className="text-2xl font-bold text-[hsl(var(--primary))]">{stats.total}</div>
+              <div className="text-xs text-muted-foreground">Total Leads</div>
+            </Card>
+            <Card className="p-4 text-center">
+              <div data-testid="stat-hot" className="text-2xl font-bold text-orange-500">{stats.hotLeads}</div>
+              <div className="text-xs text-muted-foreground">Hot Leads</div>
+            </Card>
+            <Card className="p-4 text-center">
+              <div data-testid="stat-fdd" className="text-2xl font-bold text-purple-600">{stats.fddSent}</div>
+              <div className="text-xs text-muted-foreground">FDD Sent</div>
+            </Card>
+            <Card className="p-4 text-center">
+              <div data-testid="stat-active" className="text-2xl font-bold text-green-600">{stats.active}</div>
+              <div className="text-xs text-muted-foreground">Active / Closed</div>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Prospect Lists Quick Access */}
+      {crmTags.length > 0 && (
+        <section className="py-2.5 border-b bg-gray-50">
+          <div className="nh-container">
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-tab pb-1">
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                <Tag className="size-3.5" /> Tags
+              </span>
+              {filterTag && (
+                <button
+                  onClick={() => setFilterTag(null)}
+                  className="flex items-center gap-1 shrink-0 text-xs px-2.5 py-1 rounded-full bg-primary text-white border border-primary"
+                >
+                  {filterTag} <X className="size-3" />
+                </button>
               )}
-              {apolloSync?.configured !== false && (
-                <div className="flex flex-col items-end">
-                  <Button
-                    data-testid="button-sync-apollo"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 rounded-lg border-[#dfe1e5] bg-white px-3 text-[12.5px] font-medium text-[#101112] hover:bg-[#f4f5f6]"
-                    onClick={() => syncApolloMutation.mutate()}
-                    disabled={syncApolloMutation.isPending || apolloSync?.running}
-                    title="Pull your Apollo.io saved contacts into the CRM and mirror Apollo lists into CRM lists for campaigns."
+              {crmTags.filter(t => t !== filterTag).map(tag => {
+                const count = clients.filter(c => c.tags && c.tags.includes(tag)).length;
+                return (
+                  <button
+                    key={tag}
+                    onClick={() => setFilterTag(tag)}
+                    className="flex items-center gap-1.5 shrink-0 text-xs px-3 py-1 rounded-full bg-white border border-gray-200 hover:border-primary/40 hover:bg-primary/5 text-gray-700 hover:text-primary transition-colors"
                   >
-                    {syncApolloMutation.isPending || apolloSync?.running ? (
-                      <><Loader2 className="size-3.5 animate-spin" /> Syncing…</>
-                    ) : (
-                      <><RefreshCw className="size-3.5 text-[#707277]" /> Sync Apollo</>
-                    )}
-                  </Button>
-                  {apolloSync?.last?.lastRunAt && (
-                    <span className="mt-0.5 text-[11px] text-[#898a8d] tabular-nums">
-                      Synced {timeAgo(apolloSync.last.lastRunAt)}
-                      {apolloSync.last.error ? " · errored" : ""}
-                    </span>
-                  )}
-                </div>
-              )}
+                    <span className="font-medium">{tag}</span>
+                    <span className="bg-gray-100 text-gray-500 rounded-full px-1.5 py-0.5 text-[10px] font-medium">{count}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
+        </section>
+      )}
 
-          {/* KPI Metric Strip — Ramp / Attio hairline-divided tabular-nums */}
-          <span data-testid="stat-hot" className="sr-only">{stats.hotLeads}</span>
-          <PortalStatStrip
-            items={[
-              {
-                label: "Total Leads",
-                value: stats.total,
-                testId: "stat-total",
-                tone: "default",
-                hint: `${stats.hotLeads} active in pipeline`,
-                active: filterStatus === "all" && !filterWebsite && !filterTag && !filterListId && emailFilter === "all",
-                onClick: () => {
-                  setFilterStatus("all");
-                  setFilterWebsite(false);
-                  setFilterTag(null);
-                  setFilterListId(null);
-                  setEmailFilter("all");
-                },
-              },
-              {
-                label: "FDD Sent",
-                value: stats.fddSent,
-                testId: "stat-fdd",
-                tone: "blue",
-                hint: "Disclosure delivered",
-                active: filterStatus === "__fdd__",
-                onClick: () => setFilterStatus(filterStatus === "__fdd__" ? "all" : "__fdd__"),
-              },
-              {
-                label: "Receipts Signed",
-                value: stats.receiptSigned,
-                testId: "stat-receipt",
-                tone: "amber",
-                hint: "Item 23 acknowledged",
-                active: filterStatus === "__receipt__",
-                onClick: () => setFilterStatus(filterStatus === "__receipt__" ? "all" : "__receipt__"),
-              },
-              {
-                label: "Active / Closed",
-                value: stats.active,
-                testId: "stat-active",
-                tone: "green",
-                hint: "Wire received or active",
-                active: filterStatus === "__active__",
-                onClick: () => setFilterStatus(filterStatus === "__active__" ? "all" : "__active__"),
-              },
-            ]}
-          />
-
-          {/* Broker Referrals Pending Import — Crisp PortalPanel */}
-          {unimportedBrokerClients.length > 0 && (
-            <PortalPanel
-              flush
-              title="Broker referrals pending import"
-              meta={
-                <PortalChip tone="amber" dot className="tabular-nums">
-                  {unimportedBrokerClients.length} pending
-                </PortalChip>
-              }
+      {/* Website-inbound sources — always visible so form submissions are one click away */}
+      <section className="py-2.5 border-b bg-gray-50">
+        <div className="nh-container">
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-tab pb-1">
+            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap shrink-0 flex items-center gap-1.5">
+              <Globe className="size-3.5" /> Sources
+            </span>
+            <button
+              data-testid="filter-source-website"
+              onClick={() => setFilterWebsite((on) => !on)}
+              className={`flex items-center gap-1.5 shrink-0 text-xs px-3 py-1 rounded-full border transition-colors ${
+                filterWebsite
+                  ? "bg-primary text-white border-primary"
+                  : "bg-white border-gray-200 hover:border-primary/40 hover:bg-primary/5 text-gray-700 hover:text-primary"
+              }`}
             >
-              <div className="divide-y divide-[#ebecee]">
+              <span className="font-medium">Website Leads</span>
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${filterWebsite ? "bg-white/20 text-white" : "bg-gray-100 text-gray-500"}`}>
+                {websiteLeadCount}
+              </span>
+              {filterWebsite && <X className="size-3" />}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* CRM Lists Quick Access */}
+      {crmLists.length > 0 && (
+        <section className="py-2.5 border-b bg-gray-50">
+          <div className="nh-container">
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-tab pb-1">
+              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                <ListChecks className="size-3.5" /> Lists
+              </span>
+              {filterListId && (
+                <button
+                  onClick={() => setFilterListId(null)}
+                  className="flex items-center gap-1 shrink-0 text-xs px-2.5 py-1 rounded-full bg-primary text-white border border-primary"
+                >
+                  {crmLists.find(l => l.id === filterListId)?.name ?? "List"} <X className="size-3" />
+                </button>
+              )}
+              {[...crmLists]
+                .sort((a, b) => (a.name === WEBSITE_LEADS_LIST_NAME ? -1 : b.name === WEBSITE_LEADS_LIST_NAME ? 1 : 0))
+                .filter(l => l.id !== filterListId)
+                .map(list => (
+                <button
+                  key={list.id}
+                  onClick={() => setFilterListId(list.id)}
+                  className="flex items-center gap-1.5 shrink-0 text-xs px-3 py-1 rounded-full bg-white border border-gray-200 hover:border-primary/40 hover:bg-primary/5 text-gray-700 hover:text-primary transition-colors"
+                >
+                  <span className="font-medium">{list.name}</span>
+                  <span className="bg-gray-100 text-gray-500 rounded-full px-1.5 py-0.5 text-[10px] font-medium">{list.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="py-6">
+        <div className="nh-container">
+          {unimportedBrokerClients.length > 0 && (
+            <Card className="mb-6 border-amber-200 bg-amber-50 p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <UserPlus className="size-5 text-amber-600" />
+                <h3 className="font-semibold text-amber-800">
+                  {unimportedBrokerClients.length} broker referral{unimportedBrokerClients.length > 1 ? "s" : ""} pending import
+                </h3>
+              </div>
+              <div className="space-y-2">
                 {unimportedBrokerClients.map((bc: any) => (
-                  <div key={bc.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-[#fafafb]">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <PortalAvatar name={`${bc.firstName || ""} ${bc.lastName || ""}`.trim() || bc.email} size="sm" tone="subtle" />
-                      <div className="min-w-0">
-                        <div className="truncate text-[13.5px] font-medium text-[#101112]">
-                          {bc.firstName} {bc.lastName}
-                        </div>
-                        <div className="truncate text-[12px] text-[#707277]">
-                          {bc.email} &middot; Referred by <span className="font-medium text-[#4c4e52]">{bc.brokerName}</span>
-                        </div>
-                      </div>
+                  <div key={bc.id} className="flex items-center justify-between rounded-lg bg-white p-3 border">
+                    <div>
+                      <div className="text-sm font-medium">{bc.firstName} {bc.lastName}</div>
+                      <div className="text-xs text-muted-foreground">{bc.email} &middot; Referred by {bc.brokerName}</div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex items-center gap-2">
                       <Button
                         data-testid={`button-import-${bc.id}`}
                         size="sm"
-                        className="h-7 rounded-md bg-[#101112] px-2.5 text-[12px] font-medium text-white hover:bg-[#26282b]"
+                        variant="outline"
                         onClick={() => importBrokerClient.mutate(bc)}
                         disabled={importBrokerClient.isPending}
                       >
@@ -1755,7 +1534,7 @@ export default function CrmPage() {
                         data-testid={`button-dismiss-${bc.id}`}
                         size="sm"
                         variant="ghost"
-                        className="h-7 rounded-md px-2.5 text-[12px] text-[#707277] hover:bg-[#ffefef] hover:text-[#b42323]"
+                        className="text-muted-foreground hover:text-destructive"
                         onClick={() => dismissBrokerClient.mutate(bc.id)}
                         disabled={dismissBrokerClient.isPending}
                       >
@@ -1765,165 +1544,110 @@ export default function CrmPage() {
                   </div>
                 ))}
               </div>
-            </PortalPanel>
+            </Card>
           )}
 
-          {/* Compact Filter & Facets Strip (Sources, Lists, Tags) */}
-          <div className="rounded-xl border border-[#ebecee] bg-[#fafafb] px-4 py-3 space-y-2.5">
-            {/* Search & Primary Dropdowns */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[220px] max-w-sm">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-[#898a8d]" />
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
+            <div className="flex gap-3 flex-1">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
                 <Input
                   data-testid="input-crm-search"
-                  placeholder="Search clients by name or email..."
+                  placeholder="Search clients..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="h-8 rounded-lg border-[#dfe1e5] bg-white pl-8 text-[13px] placeholder:text-[#898a8d] focus-visible:ring-1 focus-visible:ring-[#101112]"
+                  className="pl-9"
                 />
               </div>
               <div className="relative">
                 <select
                   data-testid="select-filter-status"
-                  value={filterStatus.startsWith("__") ? "all" : filterStatus}
+                  value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
-                  className="flex h-8 appearance-none bg-none rounded-lg border border-[#dfe1e5] bg-white pl-3 pr-8 text-[12.5px] font-medium text-[#101112] transition-colors hover:border-[#cfd2d7] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#101112]"
-                  style={{ appearance: "none", WebkitAppearance: "none", backgroundImage: "none" }}
+                  className="flex h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring appearance-none pr-8"
                 >
                   <option value="all">All statuses</option>
                   {STATUS_OPTIONS.map((s) => (
                     <option key={s.value} value={s.value}>{s.label}</option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-2 size-3.5 text-[#898a8d]" />
+                <ChevronDown className="pointer-events-none absolute right-2 top-2.5 size-4 text-muted-foreground" />
               </div>
               {(badEmailCount > 0 || emailFilter === "bad") && (
                 <button
-                  type="button"
                   data-testid="button-filter-bad-emails"
                   onClick={() => setEmailFilter(emailFilter === "bad" ? "all" : "bad")}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors tabular-nums ${
-                    emailFilter === "bad"
-                      ? "border-[#ffd9d9] bg-[#ffefef] text-[#b42323]"
-                      : "border-[#dfe1e5] bg-white text-[#b42323] hover:bg-[#ffefef]"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 h-9 rounded-md border px-3 text-sm font-medium transition-colors ${emailFilter === "bad" ? "border-red-400 bg-red-100 text-red-700" : "border-red-200 bg-red-50 text-red-600 hover:bg-red-100"}`}
                   title="Show only contacts flagged with a bad email"
                 >
-                  <XCircle className="size-3.5" /> Bad emails ({badEmailCount})
-                </button>
-              )}
-              {(filterStatus !== "all" || filterTag || filterListId || filterWebsite || emailFilter === "bad" || searchTerm) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilterStatus("all");
-                    setFilterTag(null);
-                    setFilterListId(null);
-                    setFilterWebsite(false);
-                    setEmailFilter("all");
-                    setSearchTerm("");
-                  }}
-                  className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[#707277] hover:bg-black/[0.04] hover:text-[#101112]"
-                >
-                  <X className="size-3" /> Reset filters
+                  <XCircle className="size-4" /> Bad emails ({badEmailCount})
                 </button>
               )}
             </div>
-
-            {/* Sources + Lists + Tags inline facet rows */}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#ebecee] pt-2.5">
-              {/* Sources */}
-              <div className="flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#898a8d]">
-                  <Globe className="size-3" /> Sources
-                </span>
-                <button
-                  type="button"
-                  data-testid="filter-source-website"
-                  onClick={() => setFilterWebsite((on) => !on)}
-                  className={`inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[12px] font-medium transition-colors tabular-nums ${
-                    filterWebsite
-                      ? "border-[#101112] bg-[#101112] text-white"
-                      : "border-[#dfe1e5] bg-white text-[#4c4e52] hover:border-[#cfd2d7] hover:text-[#101112]"
-                  }`}
-                >
-                  <span>Website Leads</span>
-                  <span className={`text-[11px] ${filterWebsite ? "text-white/75" : "text-[#898a8d]"}`}>
-                    {websiteLeadCount}
-                  </span>
-                  {filterWebsite && <X className="size-3" />}
-                </button>
-              </div>
-
-              {/* Lists */}
-              {crmLists.length > 0 && (
-                <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-tab">
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#898a8d]">
-                    <ListChecks className="size-3" /> Lists
-                  </span>
-                  {filterListId && (
-                    <button
-                      type="button"
-                      onClick={() => setFilterListId(null)}
-                      className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-[#101112] bg-[#101112] px-2 text-[12px] font-medium text-white"
-                    >
-                      {crmLists.find(l => l.id === filterListId)?.name ?? "List"} <X className="size-3" />
-                    </button>
+            <div className="flex items-center gap-2">
+              {seamlessSync?.configured !== false && (
+                <div className="flex flex-col items-end">
+                  <Button
+                    data-testid="button-sync-seamless"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => syncSeamlessMutation.mutate()}
+                    disabled={syncSeamlessMutation.isPending || seamlessSync?.running}
+                    title="Pull your Seamless.AI contacts into the CRM. Then use 'Add to list' to build a campaign audience."
+                  >
+                    {syncSeamlessMutation.isPending || seamlessSync?.running ? (
+                      <><Loader2 className="size-4 animate-spin" /> Syncing…</>
+                    ) : (
+                      <><RefreshCw className="size-4" /> Sync from Seamless</>
+                    )}
+                  </Button>
+                  {seamlessSync?.last?.lastRunAt && (
+                    <span className="text-[11px] text-muted-foreground mt-0.5">
+                      Synced {timeAgo(seamlessSync.last.lastRunAt)}
+                      {seamlessSync.last.error ? " · last run errored" : ""}
+                    </span>
                   )}
-                  {[...crmLists]
-                    .sort((a, b) => (a.name === WEBSITE_LEADS_LIST_NAME ? -1 : b.name === WEBSITE_LEADS_LIST_NAME ? 1 : 0))
-                    .filter(l => l.id !== filterListId)
-                    .map(list => (
-                      <button
-                        type="button"
-                        key={list.id}
-                        onClick={() => setFilterListId(list.id)}
-                        className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-[#dfe1e5] bg-white px-2 text-[12px] font-medium text-[#4c4e52] transition-colors hover:border-[#cfd2d7] hover:text-[#101112] tabular-nums"
-                      >
-                        <span>{list.name}</span>
-                        <span className="text-[11px] text-[#898a8d]">{list.count}</span>
-                      </button>
-                    ))}
                 </div>
               )}
-
-              {/* Tags */}
-              {crmTags.length > 0 && (
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#898a8d]">
-                    <Tag className="size-3" /> Tags
-                  </span>
-                  {filterTag && (
-                    <button
-                      type="button"
-                      onClick={() => setFilterTag(null)}
-                      className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-[#101112] bg-[#101112] px-2 text-[12px] font-medium text-white"
-                    >
-                      {filterTag} <X className="size-3" />
-                    </button>
+              {apolloSync?.configured !== false && (
+                <div className="flex flex-col items-end">
+                  <Button
+                    data-testid="button-sync-apollo"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => syncApolloMutation.mutate()}
+                    disabled={syncApolloMutation.isPending || apolloSync?.running}
+                    title="Pull your Apollo.io saved contacts into the CRM and mirror Apollo lists into CRM lists for campaigns."
+                  >
+                    {syncApolloMutation.isPending || apolloSync?.running ? (
+                      <><Loader2 className="size-4 animate-spin" /> Syncing…</>
+                    ) : (
+                      <><RefreshCw className="size-4" /> Sync from Apollo</>
+                    )}
+                  </Button>
+                  {apolloSync?.last?.lastRunAt && (
+                    <span className="text-[11px] text-muted-foreground mt-0.5">
+                      Synced {timeAgo(apolloSync.last.lastRunAt)}
+                      {apolloSync.last.error ? " · last run errored" : ""}
+                    </span>
                   )}
-                  {crmTags.filter(t => t !== filterTag).map(tag => {
-                    const count = clients.filter(c => c.tags && c.tags.includes(tag)).length;
-                    return (
-                      <button
-                        type="button"
-                        key={tag}
-                        onClick={() => setFilterTag(tag)}
-                        className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-[#dfe1e5] bg-white px-2 text-[12px] font-medium text-[#4c4e52] transition-colors hover:border-[#cfd2d7] hover:text-[#101112] tabular-nums"
-                      >
-                        <span>{tag}</span>
-                        <span className="text-[11px] text-[#898a8d]">{count}</span>
-                      </button>
-                    );
-                  })}
                 </div>
               )}
+              <Button
+                data-testid="button-add-crm-client"
+                className="gap-2"
+                onClick={() => { setShowForm(true); setEditingClient(null); }}
+              >
+                <Plus className="size-4" /> Add client
+              </Button>
             </div>
           </div>
 
-          {/* Add / Edit Client Form */}
           {(showForm || editingClient) && (
-            <PortalPanel title={editingClient ? "Edit Client" : "Add New Client"}>
+            <Card className="mb-6 p-6">
+              <h3 className="text-lg font-semibold mb-4">
+                {editingClient ? "Edit Client" : "Add New Client"}
+              </h3>
               <ClientForm
                 client={editingClient || undefined}
                 brokers={brokers}
@@ -1938,451 +1662,396 @@ export default function CrmPage() {
                 onBrokerCreated={() => queryClient.invalidateQueries({ queryKey: ["/api/crm/brokers"] })}
                 isPending={createMutation.isPending || updateMutation.isPending}
               />
-            </PortalPanel>
+            </Card>
           )}
 
-          {/* Bulk Action Bar */}
-          {selectedIds.size > 0 && (
-            <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2.5 rounded-xl border border-[#dfe1e5] bg-[#f7f7f8] px-4 py-2.5 shadow-sm">
-              <span className="text-[13px] font-semibold text-[#101112] tabular-nums">
-                {selectedIds.size} selected
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedIds(new Set())}
-                className="text-[12px] font-medium text-[#707277] underline underline-offset-2 hover:text-[#101112]"
-              >
-                Clear
-              </button>
-              <span className="h-4 w-px bg-[#dfe1e5]" />
-              <Button
-                size="sm"
-                data-testid="button-bulk-enrich"
-                className="h-7 gap-1.5 rounded-md bg-[#101112] px-2.5 text-[12px] font-medium text-white hover:bg-[#26282b]"
-                onClick={() => setBulkEnrichOpen(true)}
-                title="Find email, phone & LinkedIn for the selected clients"
-              >
-                <Sparkles className="size-3" /> Enrich
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                data-testid="button-bulk-verify-emails"
-                className="h-7 gap-1.5 rounded-md border-[#dfe1e5] bg-white px-2.5 text-[12px] font-medium text-[#101112] hover:bg-[#f4f5f6]"
-                disabled={bulkVerifyMutation.isPending}
-                onClick={() => bulkVerifyMutation.mutate(Array.from(selectedIds))}
-                title="Verify the selected emails with Hunter.io and flag bad ones"
-              >
-                {bulkVerifyMutation.isPending ? <Loader2 className="size-3 animate-spin" /> : <Mail className="size-3 text-[#707277]" />}
-                Verify emails
-              </Button>
-              {/* Add selected to a list (existing or new) */}
-              <div className="flex items-center gap-1.5">
-                <select
-                  data-testid="select-add-to-list"
-                  value={addToListId}
-                  onChange={(e) => setAddToListId(e.target.value)}
-                  className="h-7 rounded-md border border-[#dfe1e5] bg-white px-2 text-[12px] text-[#101112] focus:outline-none"
-                >
-                  <option value="">Add to list…</option>
-                  {crmLists.map((l) => (
-                    <option key={l.id} value={l.id}>{l.name} ({l.count})</option>
-                  ))}
-                  <option value="__new__">+ New list…</option>
-                </select>
-                {addToListId === "__new__" && (
-                  <input
-                    data-testid="input-new-list-name"
-                    value={newListName}
-                    onChange={(e) => setNewListName(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") submitAddToList(); }}
-                    placeholder="New list name"
-                    className="h-7 w-32 rounded-md border border-[#dfe1e5] bg-white px-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-[#101112]"
-                  />
-                )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  data-testid="button-add-to-list"
-                  className="h-7 gap-1 rounded-md border-[#dfe1e5] bg-white px-2.5 text-[12px] font-medium text-[#101112] hover:bg-[#f4f5f6]"
-                  disabled={addToListMutation.isPending || !addToListId || (addToListId === "__new__" && !newListName.trim())}
-                  onClick={submitAddToList}
-                >
-                  <ListPlus className="size-3" /> Add
-                </Button>
-                {filterListId && (
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="animate-pulse rounded-xl border bg-white/60 p-5">
+                  <div className="h-4 w-1/3 rounded bg-muted" />
+                  <div className="mt-2 h-3 w-1/2 rounded bg-muted" />
+                </div>
+              ))}
+            </div>
+          ) : filteredClients.length === 0 ? (
+            <Card className="p-8 text-center">
+              <Users className="mx-auto size-10 text-muted-foreground/30" />
+              <p className="mt-3 text-sm text-muted-foreground">
+                {clients.length === 0
+                  ? "No clients yet. Click \"Add client\" to add your first client."
+                  : filterWebsite
+                    ? "No website form submissions match your other filters."
+                    : "No clients match your search or filter."}
+              </p>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {/* ── Bulk action bar ───────────────────────────────────────── */}
+              {selectedIds.size > 0 && (
+                <div className="sticky top-0 z-10 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 flex flex-wrap items-center gap-3">
+                  <span className="text-sm font-semibold text-blue-800">{selectedIds.size} selected</span>
+                  <button
+                    onClick={() => setSelectedIds(new Set())}
+                    className="text-xs text-blue-600 underline hover:text-blue-800"
+                  >
+                    Deselect all
+                  </button>
                   <Button
                     size="sm"
-                    variant="outline"
-                    className="h-7 rounded-md border-[#ffd9d9] bg-white px-2.5 text-[12px] text-[#b42323] hover:bg-[#ffefef]"
-                    disabled={removeFromListMutation.isPending}
-                    onClick={() => removeFromListMutation.mutate({ ids: Array.from(selectedIds), listId: filterListId })}
-                    title={`Remove selected from "${crmLists.find(l => l.id === filterListId)?.name ?? "list"}"`}
+                    data-testid="button-bulk-enrich"
+                    className="h-8 gap-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs"
+                    onClick={() => setBulkEnrichOpen(true)}
+                    title="Find email, phone & LinkedIn for the selected clients"
                   >
-                    Remove from list
+                    <Sparkles className="size-3.5" /> Enrich
                   </Button>
-                )}
-              </div>
-              <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                <select
-                  value={bulkTagMode}
-                  onChange={(e) => setBulkTagMode(e.target.value as "merge" | "replace")}
-                  className="h-7 rounded-md border border-[#dfe1e5] bg-white px-2 text-[12px] text-[#101112] focus:outline-none"
-                >
-                  <option value="merge">Add tags</option>
-                  <option value="replace">Replace tags</option>
-                </select>
-                <input
-                  data-testid="input-bulk-tag"
-                  value={bulkTagInput}
-                  onChange={(e) => setBulkTagInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && bulkTagInput.trim()) {
-                      bulkTagsMutation.mutate({
+                  <Button
+                    size="sm"
+                    data-testid="button-bulk-verify-emails"
+                    className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                    disabled={bulkVerifyMutation.isPending}
+                    onClick={() => bulkVerifyMutation.mutate(Array.from(selectedIds))}
+                    title="Verify the selected emails with Hunter.io and flag bad ones"
+                  >
+                    {bulkVerifyMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Mail className="size-3.5" />}
+                    Verify emails
+                  </Button>
+                  {/* Add selected to a list (existing or new) */}
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      data-testid="select-add-to-list"
+                      value={addToListId}
+                      onChange={(e) => setAddToListId(e.target.value)}
+                      className="h-8 rounded border border-blue-300 bg-white px-2 text-xs text-blue-900 focus:outline-none"
+                    >
+                      <option value="">Add to list…</option>
+                      {crmLists.map((l) => (
+                        <option key={l.id} value={l.id}>{l.name} ({l.count})</option>
+                      ))}
+                      <option value="__new__">＋ New list…</option>
+                    </select>
+                    {addToListId === "__new__" && (
+                      <input
+                        data-testid="input-new-list-name"
+                        value={newListName}
+                        onChange={(e) => setNewListName(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") submitAddToList(); }}
+                        placeholder="New list name"
+                        className="h-8 rounded border border-blue-300 bg-white px-2 text-xs w-32 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                      />
+                    )}
+                    <Button
+                      size="sm"
+                      data-testid="button-add-to-list"
+                      className="h-8 gap-1 bg-teal-600 hover:bg-teal-700 text-white text-xs"
+                      disabled={addToListMutation.isPending || !addToListId || (addToListId === "__new__" && !newListName.trim())}
+                      onClick={submitAddToList}
+                    >
+                      <ListPlus className="size-3.5" /> Add
+                    </Button>
+                    {filterListId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs border-rose-300 text-rose-700 hover:bg-rose-50"
+                        disabled={removeFromListMutation.isPending}
+                        onClick={() => removeFromListMutation.mutate({ ids: Array.from(selectedIds), listId: filterListId })}
+                        title={`Remove selected from "${crmLists.find(l => l.id === filterListId)?.name ?? "list"}"`}
+                      >
+                        Remove from list
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 ml-auto flex-wrap">
+                    <select
+                      value={bulkTagMode}
+                      onChange={(e) => setBulkTagMode(e.target.value as "merge" | "replace")}
+                      className="h-8 rounded border border-blue-300 bg-white px-2 text-xs text-blue-900 focus:outline-none"
+                    >
+                      <option value="merge">Add tags</option>
+                      <option value="replace">Replace tags</option>
+                    </select>
+                    <input
+                      data-testid="input-bulk-tag"
+                      value={bulkTagInput}
+                      onChange={(e) => setBulkTagInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && bulkTagInput.trim()) {
+                          bulkTagsMutation.mutate({
+                            ids: Array.from(selectedIds),
+                            tags: bulkTagInput.split(",").map(t => t.trim()).filter(Boolean),
+                            mode: bulkTagMode,
+                          });
+                        }
+                      }}
+                      placeholder="tag1, tag2…"
+                      className="h-8 rounded border border-blue-300 bg-white px-3 text-xs w-36 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                    />
+                    <Button
+                      size="sm"
+                      className="h-8 gap-1 bg-blue-600 hover:bg-blue-700 text-white text-xs"
+                      disabled={!bulkTagInput.trim() || bulkTagsMutation.isPending}
+                      onClick={() => bulkTagsMutation.mutate({
                         ids: Array.from(selectedIds),
                         tags: bulkTagInput.split(",").map(t => t.trim()).filter(Boolean),
                         mode: bulkTagMode,
-                      });
-                    }
-                  }}
-                  placeholder="tag1, tag2…"
-                  className="h-7 w-32 rounded-md border border-[#dfe1e5] bg-white px-2.5 text-[12px] focus:outline-none focus:ring-1 focus:ring-[#101112]"
-                />
-                <Button
-                  size="sm"
-                  className="h-7 rounded-md bg-[#101112] px-2.5 text-[12px] font-medium text-white hover:bg-[#26282b]"
-                  disabled={!bulkTagInput.trim() || bulkTagsMutation.isPending}
-                  onClick={() => bulkTagsMutation.mutate({
-                    ids: Array.from(selectedIds),
-                    tags: bulkTagInput.split(",").map(t => t.trim()).filter(Boolean),
-                    mode: bulkTagMode,
-                  })}
-                >
-                  Apply
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 rounded-md px-2 text-[12px] text-[#707277] hover:bg-black/[0.04] hover:text-[#101112]"
-                  disabled={bulkTagsMutation.isPending}
-                  onClick={() => { if (confirm(`Remove ALL tags from ${selectedIds.size} client(s)?`)) bulkTagsMutation.mutate({ ids: Array.from(selectedIds), tags: [], mode: "replace" }); }}
-                >
-                  Clear tags
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Client Directory Panel — High-Density Attio / Clay Hairline Rows */}
-          {isLoading ? (
-            <PortalPanel flush>
-              <div className="divide-y divide-[#ebecee]">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="animate-pulse px-5 py-4">
-                    <div className="h-4 w-1/3 rounded bg-[#f4f5f6]" />
-                    <div className="mt-2 h-3 w-1/2 rounded bg-[#f4f5f6]" />
+                      })}
+                    >
+                      Apply
+                    </Button>
+                    {/* Quick: remove all tags from selection */}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs border-blue-300 text-blue-700 hover:bg-blue-100"
+                      disabled={bulkTagsMutation.isPending}
+                      onClick={() => { if (confirm(`Remove ALL tags from ${selectedIds.size} client(s)?`)) bulkTagsMutation.mutate({ ids: Array.from(selectedIds), tags: [], mode: "replace" }); }}
+                    >
+                      Clear tags
+                    </Button>
                   </div>
-                ))}
-              </div>
-            </PortalPanel>
-          ) : filteredClients.length === 0 ? (
-            <PortalPanel className="py-10 text-center">
-              <Users className="mx-auto size-8 text-[#cfd2d7]" />
-              <p className="mt-3 text-[13.5px] font-medium text-[#101112]">
-                {clients.length === 0
-                  ? "No clients yet"
-                  : filterWebsite
-                    ? "No website form submissions match your filters"
-                    : "No clients match your search or filter"}
-              </p>
-              <p className="mt-1 text-[12.5px] text-[#707277]">
-                {clients.length === 0
-                  ? 'Click "Add Client" in the top bar to create your first investor record.'
-                  : "Try adjusting or resetting your active filters."}
-              </p>
-            </PortalPanel>
-          ) : (
-            <PortalPanel flush>
-              {/* Select-all header strip */}
-              <div className="flex items-center justify-between border-b border-[#ebecee] bg-[#f7f7f8] px-5 py-2.5">
-                <label className="flex cursor-pointer items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    data-testid="checkbox-select-all"
-                    checked={filteredClients.length > 0 && filteredClients.every(c => selectedIds.has(c.id))}
-                    onChange={(e) => {
-                      if (e.target.checked) setSelectedIds(new Set(filteredClients.map(c => c.id)));
-                      else setSelectedIds(new Set());
-                    }}
-                    className="size-3.5 cursor-pointer rounded border-[#cfd2d7] accent-[#101112]"
-                  />
-                  <span className="text-[11.5px] font-semibold uppercase tracking-[0.05em] text-[#707277] tabular-nums">
-                    {selectedIds.size > 0
-                      ? `${selectedIds.size} of ${filteredClients.length} selected`
-                      : `${filteredClients.length} client${filteredClients.length !== 1 ? "s" : ""}`}
-                  </span>
-                </label>
-                <span className="hidden text-[11px] font-medium uppercase tracking-[0.05em] text-[#898a8d] sm:inline">
-                  Actions
+                </div>
+              )}
+
+              {/* ── Select-all row ────────────────────────────────────────── */}
+              <div className="flex items-center gap-2 px-1">
+                <input
+                  type="checkbox"
+                  data-testid="checkbox-select-all"
+                  checked={filteredClients.length > 0 && filteredClients.every(c => selectedIds.has(c.id))}
+                  onChange={(e) => {
+                    if (e.target.checked) setSelectedIds(new Set(filteredClients.map(c => c.id)));
+                    else setSelectedIds(new Set());
+                  }}
+                  className="size-4 rounded border-gray-300 accent-primary cursor-pointer"
+                />
+                <span className="text-xs text-muted-foreground">
+                  {selectedIds.size > 0
+                    ? `${selectedIds.size} of ${filteredClients.length} selected`
+                    : `${filteredClients.length} client${filteredClients.length !== 1 ? "s" : ""}`}
                 </span>
               </div>
 
-              {/* Client Rows */}
-              <div className="divide-y divide-[#ebecee]">
-                {filteredClients.map((client) => {
-                  const isSelected = selectedIds.has(client.id);
-                  return (
-                    <div
-                      key={client.id}
-                      data-testid={`crm-client-${client.id}`}
-                      className={`px-5 py-3.5 transition-colors ${
-                        isSelected ? "bg-[#f4f5f6]" : "bg-white hover:bg-[#fafafb]"
-                      }`}
-                    >
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="flex min-w-0 flex-1 items-start gap-3">
-                          {/* Checkbox */}
-                          <div className="shrink-0 pt-1">
-                            <input
-                              type="checkbox"
-                              data-testid={`checkbox-client-${client.id}`}
-                              checked={isSelected}
-                              onChange={(e) => {
-                                const next = new Set(selectedIds);
-                                if (e.target.checked) next.add(client.id); else next.delete(client.id);
-                                setSelectedIds(next);
+              {filteredClients.map((client) => (
+                <Card key={client.id} data-testid={`crm-client-${client.id}`} className={`p-4 transition-colors ${selectedIds.has(client.id) ? "border-blue-400 bg-blue-50/40" : ""}`}>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    {/* Checkbox */}
+                    <div className="shrink-0 pt-0.5">
+                      <input
+                        type="checkbox"
+                        data-testid={`checkbox-client-${client.id}`}
+                        checked={selectedIds.has(client.id)}
+                        onChange={(e) => {
+                          const next = new Set(selectedIds);
+                          if (e.target.checked) next.add(client.id); else next.delete(client.id);
+                          setSelectedIds(next);
+                        }}
+                        className="size-4 rounded border-gray-300 accent-primary cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      {/* Row 1: name + status + temperature + doc badges */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold">{client.fullName}</span>
+                        <StatusBadge status={client.status} />
+                        {client.leadTemperature
+                          ? <TemperatureBadge value={client.leadTemperature} />
+                          : <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs bg-gray-100 text-gray-400">No warmness</span>
+                        }
+                        {client.fddSent && (
+                          <span className="inline-flex items-center gap-1 text-xs text-purple-600">
+                            <FileText className="size-3" /> FDD
+                          </span>
+                        )}
+                        {client.receiptSigned && (
+                          <span className="inline-flex items-center gap-1 text-xs text-teal-600">
+                            <CheckCircle2 className="size-3" /> Receipt
+                          </span>
+                        )}
+                        <EmailStatusBadge status={client.emailStatus} score={client.emailScore} />
+                        {client.unsubscribedAt && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs bg-orange-100 text-orange-700"
+                            title={`Unsubscribed ${new Date(client.unsubscribedAt).toLocaleDateString()} — suppressed from all campaigns`}
+                            data-testid="badge-unsubscribed"
+                          >
+                            Unsubscribed
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Row 2: contact info */}
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {client.email}
+                        {client.phone && ` · ${formatPhone(client.phone)}`}
+                        {client.country && ` · ${client.country}`}
+                      </div>
+
+                      {/* Suggested replacement email when the current one is bad */}
+                      {client.emailStatus === "invalid" && client.suggestedEmail && (
+                        <div className="mt-1 flex items-center gap-2 text-xs">
+                          <span className="text-muted-foreground">
+                            Suggested: <span className="font-medium text-foreground">{client.suggestedEmail}</span>
+                          </span>
+                          <button
+                            data-testid={`button-apply-email-${client.id}`}
+                            disabled={applySuggestedEmailMutation.isPending && applySuggestedEmailMutation.variables?.id === client.id}
+                            onClick={() => applySuggestedEmailMutation.mutate({ id: client.id, email: client.suggestedEmail! })}
+                            className="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Row 3: referral party + date */}
+                      <div className="mt-1 text-xs flex items-center gap-1 flex-wrap">
+                        {getBrokerName(client.brokerId)
+                          ? <span className="text-[hsl(var(--primary))] font-medium">🤝 Referred by {getBrokerName(client.brokerId)}</span>
+                          : websiteLeadSourceLabel(client.leadSource)
+                            ? <span className="text-[hsl(var(--primary))] font-medium">{websiteLeadSourceLabel(client.leadSource)}</span>
+                            : isWebsiteCrmClient(client)
+                              ? <span className="text-[hsl(var(--primary))] font-medium">Website</span>
+                              : <span className="text-muted-foreground">Direct client</span>}
+                        <span className="text-muted-foreground">· Added {new Date(client.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                      </div>
+
+                      {client.address && (
+                        <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                          <MapPin className="size-3 shrink-0" />
+                          {client.address}
+                        </div>
+                      )}
+                      {client.lastContactedAt && (
+                        <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                          <Clock className="size-3 shrink-0" />
+                          Last contacted {new Date(client.lastContactedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                          {client.lastContactMethod && ` via ${client.lastContactMethod}`}
+                        </div>
+                      )}
+                      {client.notes && (
+                        <div className="mt-1 text-xs text-muted-foreground italic line-clamp-1">
+                          {client.notes}
+                        </div>
+                      )}
+
+                      {/* Row: Tags */}
+                      <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                        {(client.tags || []).map(tag => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1 rounded-full bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 font-medium group cursor-pointer"
+                            onClick={() => setFilterTag(tag)}
+                            title="Click to filter by this tag"
+                          >
+                            🏷 {tag}
+                            <button
+                              className="ml-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-indigo-400 hover:text-red-500"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const newTags = (client.tags || []).filter(t => t !== tag);
+                                updateTagsMutation.mutate({ id: client.id, tags: newTags });
                               }}
-                              className="size-3.5 cursor-pointer rounded border-[#cfd2d7] accent-[#101112]"
+                              title="Remove tag"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+
+                        {editingTagsId === client.id ? (
+                          <span className="inline-flex items-center gap-1">
+                            <input
+                              autoFocus
+                              value={inlineTagInput}
+                              onChange={(e) => setInlineTagInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" && inlineTagInput.trim()) {
+                                  const newTags = [...new Set([...(client.tags || []), ...inlineTagInput.split(",").map(t => t.trim()).filter(Boolean)])];
+                                  updateTagsMutation.mutate({ id: client.id, tags: newTags });
+                                }
+                                if (e.key === "Escape") { setEditingTagsId(null); setInlineTagInput(""); }
+                              }}
+                              placeholder="tag1, tag2…"
+                              className="h-6 rounded border border-indigo-300 bg-white px-2 text-xs w-28 focus:outline-none focus:ring-1 focus:ring-indigo-400"
                             />
-                          </div>
-
-                          <PortalAvatar name={client.fullName || client.email} size="sm" tone="subtle" className="mt-0.5 hidden sm:inline-flex" />
-
-                          <div className="min-w-0 flex-1">
-                            {/* Row 1: name + semantic Exude chips */}
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => { setSelectedClient(client); setShowForm(false); setEditingClient(null); }}
-                                className="text-left text-[13.5px] font-semibold text-[#101112] hover:underline underline-offset-2"
-                              >
-                                {client.fullName}
-                              </button>
-                              <StatusBadge status={client.status} />
-                              {client.leadTemperature ? (
-                                <TemperatureBadge value={client.leadTemperature} />
-                              ) : (
-                                <PortalChip tone="grey">No temp</PortalChip>
-                              )}
-                              {client.fddSent && (
-                                <PortalChip tone="purple" icon={FileText}>FDD</PortalChip>
-                              )}
-                              {client.receiptSigned && (
-                                <PortalChip tone="teal" icon={CheckCircle2}>Receipt</PortalChip>
-                              )}
-                              <EmailStatusBadge status={client.emailStatus} score={client.emailScore} />
-                              {client.unsubscribedAt && (
-                                <span
-                                  title={`Unsubscribed ${new Date(client.unsubscribedAt).toLocaleDateString()} — suppressed from all campaigns`}
-                                  data-testid="badge-unsubscribed"
-                                  className="inline-flex"
-                                >
-                                  <PortalChip tone="orange" dot>Unsubscribed</PortalChip>
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Row 2: contact metadata */}
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-[#707277] tabular-nums">
-                              <span className="text-[#4c4e52]">{client.email}</span>
-                              {client.phone && <span>· {formatPhone(client.phone)}</span>}
-                              {client.country && <span>· {client.country}</span>}
-                            </div>
-
-                            {/* Suggested replacement email when bad */}
-                            {client.emailStatus === "invalid" && client.suggestedEmail && (
-                              <div className="mt-1.5 flex items-center gap-2 text-[12px]">
-                                <span className="text-[#707277]">
-                                  Suggested: <span className="font-medium text-[#101112]">{client.suggestedEmail}</span>
-                                </span>
-                                <button
-                                  type="button"
-                                  data-testid={`button-apply-email-${client.id}`}
-                                  disabled={applySuggestedEmailMutation.isPending && applySuggestedEmailMutation.variables?.id === client.id}
-                                  onClick={() => applySuggestedEmailMutation.mutate({ id: client.id, email: client.suggestedEmail! })}
-                                  className="inline-flex h-5 items-center rounded-md bg-[#e7f9f0] px-2 text-[11.5px] font-medium text-[#06764c] ring-1 ring-inset ring-[#c8f2dd] hover:bg-[#d5f5e5] disabled:opacity-50"
-                                >
-                                  Apply
-                                </button>
-                              </div>
-                            )}
-
-                            {/* Row 3: referral source + timestamps */}
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[#898a8d] tabular-nums">
-                              {getBrokerName(client.brokerId) ? (
-                                <span className="inline-flex items-center gap-1 font-medium text-[#101112]">
-                                  <UserCheck className="size-3 text-[#266df0]" />
-                                  Referred by {getBrokerName(client.brokerId)}
-                                </span>
-                              ) : websiteLeadSourceLabel(client.leadSource) ? (
-                                <span className="font-medium text-[#266df0]">{websiteLeadSourceLabel(client.leadSource)}</span>
-                              ) : isWebsiteCrmClient(client) ? (
-                                <span className="font-medium text-[#266df0]">Website</span>
-                              ) : (
-                                <span>Direct client</span>
-                              )}
-                              <span>
-                                · Added {new Date(client.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                              </span>
-                              {client.lastContactedAt && (
-                                <span className="inline-flex items-center gap-1">
-                                  · <Clock className="size-3 shrink-0" />
-                                  Last contacted {new Date(client.lastContactedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                                  {client.lastContactMethod && ` via ${client.lastContactMethod}`}
-                                </span>
-                              )}
-                            </div>
-
-                            {client.address && (
-                              <div className="mt-1 flex items-center gap-1 text-[12px] text-[#707277]">
-                                <MapPin className="size-3 shrink-0 text-[#898a8d]" />
-                                {client.address}
-                              </div>
-                            )}
-                            {client.notes && (
-                              <div className="mt-1 line-clamp-1 text-[12px] text-[#707277]">
-                                {client.notes}
-                              </div>
-                            )}
-
-                            {/* Row: Tags */}
-                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                              {(client.tags || []).map(tag => (
-                                <span
-                                  key={tag}
-                                  className="group inline-flex h-[21px] cursor-pointer items-center gap-1 rounded-md bg-[#f4f5f6] px-2 text-[11.5px] font-medium text-[#4c4e52] ring-1 ring-inset ring-[#e8e9ec] transition-colors hover:bg-[#ebecee] hover:text-[#101112]"
-                                  onClick={() => setFilterTag(tag)}
-                                  title="Click to filter by this tag"
-                                >
-                                  <Tag className="size-2.5 text-[#898a8d]" />
-                                  {tag}
-                                  <button
-                                    type="button"
-                                    className="ml-0.5 opacity-0 transition-opacity group-hover:opacity-100 text-[#898a8d] hover:text-[#b42323]"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      const newTags = (client.tags || []).filter(t => t !== tag);
-                                      updateTagsMutation.mutate({ id: client.id, tags: newTags });
-                                    }}
-                                    title="Remove tag"
-                                  >
-                                    ×
-                                  </button>
-                                </span>
-                              ))}
-
-                              {editingTagsId === client.id ? (
-                                <span className="inline-flex items-center gap-1">
-                                  <input
-                                    autoFocus
-                                    value={inlineTagInput}
-                                    onChange={(e) => setInlineTagInput(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter" && inlineTagInput.trim()) {
-                                        const newTags = [...new Set([...(client.tags || []), ...inlineTagInput.split(",").map(t => t.trim()).filter(Boolean)])];
-                                        updateTagsMutation.mutate({ id: client.id, tags: newTags });
-                                      }
-                                      if (e.key === "Escape") { setEditingTagsId(null); setInlineTagInput(""); }
-                                    }}
-                                    placeholder="tag1, tag2…"
-                                    className="h-6 w-28 rounded-md border border-[#cfd2d7] bg-white px-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-[#101112]"
-                                  />
-                                  <button
-                                    type="button"
-                                    className="text-[12px] font-medium text-[#101112] underline underline-offset-2"
-                                    onClick={() => {
-                                      if (inlineTagInput.trim()) {
-                                        const newTags = [...new Set([...(client.tags || []), ...inlineTagInput.split(",").map(t => t.trim()).filter(Boolean)])];
-                                        updateTagsMutation.mutate({ id: client.id, tags: newTags });
-                                      } else { setEditingTagsId(null); }
-                                    }}
-                                  >Save</button>
-                                  <button
-                                    type="button"
-                                    className="text-[12px] text-[#898a8d] hover:text-[#101112]"
-                                    onClick={() => { setEditingTagsId(null); setInlineTagInput(""); }}
-                                  >
-                                    <X className="size-3" />
-                                  </button>
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  data-testid={`button-add-tag-${client.id}`}
-                                  onClick={() => { setEditingTagsId(client.id); setInlineTagInput(""); }}
-                                  className="inline-flex h-[21px] items-center gap-0.5 rounded-md border border-dashed border-[#cfd2d7] px-2 text-[11.5px] text-[#898a8d] transition-colors hover:border-[#898a8d] hover:text-[#101112]"
-                                  title="Add tag"
-                                >
-                                  + tag
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Row Actions */}
-                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                          <Button
-                            data-testid={`button-follow-up-${client.id}`}
-                            size="sm"
-                            variant="outline"
-                            className="h-7 gap-1.5 rounded-md border-[#dfe1e5] bg-white px-2.5 text-[12px] font-medium text-[#3b3d41] hover:bg-[#f4f5f6] hover:text-[#101112]"
-                            disabled={!client.email || !!client.unsubscribedAt || (followUpMutation.isPending && followUpMutation.variables?.id === client.id)}
-                            title={!client.email ? "No email on file" : client.unsubscribedAt ? "Client unsubscribed" : "Send Dylan's introduction email from the card"}
-                            onClick={() => setFollowUpClient(client)}
+                            <button
+                              className="text-xs text-indigo-600 underline hover:text-indigo-800"
+                              onClick={() => {
+                                if (inlineTagInput.trim()) {
+                                  const newTags = [...new Set([...(client.tags || []), ...inlineTagInput.split(",").map(t => t.trim()).filter(Boolean)])];
+                                  updateTagsMutation.mutate({ id: client.id, tags: newTags });
+                                } else { setEditingTagsId(null); }
+                              }}
+                            >Save</button>
+                            <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => { setEditingTagsId(null); setInlineTagInput(""); }}>✕</button>
+                          </span>
+                        ) : (
+                          <button
+                            data-testid={`button-add-tag-${client.id}`}
+                            onClick={() => { setEditingTagsId(client.id); setInlineTagInput(""); }}
+                            className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-indigo-300 text-indigo-400 hover:border-indigo-500 hover:text-indigo-600 text-xs px-2 py-0.5 transition-colors"
+                            title="Add tag"
                           >
-                            {followUpMutation.isPending && followUpMutation.variables?.id === client.id
-                              ? <Loader2 className="size-3 animate-spin" />
-                              : <Mail className="size-3 text-[#707277]" />}
-                            Follow up
-                          </Button>
-                          <Button
-                            data-testid={`button-view-${client.id}`}
-                            size="sm"
-                            variant="outline"
-                            className="h-7 gap-1 rounded-md border-[#dfe1e5] bg-white px-2.5 text-[12px] font-medium text-[#3b3d41] hover:bg-[#f4f5f6] hover:text-[#101112]"
-                            onClick={() => { setSelectedClient(client); setShowForm(false); setEditingClient(null); }}
-                          >
-                            <Eye className="size-3 text-[#707277]" /> View
-                          </Button>
-                          <Button
-                            data-testid={`button-edit-${client.id}`}
-                            size="sm"
-                            variant="outline"
-                            className="h-7 gap-1 rounded-md border-[#dfe1e5] bg-white px-2.5 text-[12px] font-medium text-[#3b3d41] hover:bg-[#f4f5f6] hover:text-[#101112]"
-                            onClick={() => { setEditingClient(client); setShowForm(false); setSelectedClient(null); }}
-                          >
-                            <Edit2 className="size-3 text-[#707277]" /> Edit
-                          </Button>
-                          <Button
-                            data-testid={`button-delete-${client.id}`}
-                            size="sm"
-                            variant="outline"
-                            className="h-7 w-7 rounded-md border-[#dfe1e5] bg-white p-0 text-[#898a8d] hover:border-[#ffd9d9] hover:bg-[#ffefef] hover:text-[#b42323]"
-                            onClick={() => setDeleteClientId(client.id)}
-                          >
-                            <Trash2 className="size-3" />
-                          </Button>
-                        </div>
+                            + tag
+                          </button>
+                        )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </PortalPanel>
+
+                    <div className="flex gap-2 shrink-0 flex-wrap justify-end">
+                      <Button
+                        data-testid={`button-follow-up-${client.id}`}
+                        size="sm"
+                        variant="outline"
+                        className="gap-1"
+                        disabled={!client.email || !!client.unsubscribedAt || (followUpMutation.isPending && followUpMutation.variables?.id === client.id)}
+                        title={!client.email ? "No email on file" : client.unsubscribedAt ? "Client unsubscribed" : "Send Dylan's introduction email from the card"}
+                        onClick={() => setFollowUpClient(client)}
+                      >
+                        {followUpMutation.isPending && followUpMutation.variables?.id === client.id
+                          ? <Loader2 className="size-3 animate-spin" />
+                          : <Mail className="size-3" />}
+                        Send follow up email
+                      </Button>
+                      <Button
+                        data-testid={`button-view-${client.id}`}
+                        size="sm"
+                        variant="outline"
+                        className="gap-1"
+                        onClick={() => { setSelectedClient(client); setShowForm(false); setEditingClient(null); }}
+                      >
+                        <Eye className="size-3" /> View
+                      </Button>
+                      <Button
+                        data-testid={`button-edit-${client.id}`}
+                        size="sm"
+                        variant="outline"
+                        className="gap-1"
+                        onClick={() => { setEditingClient(client); setShowForm(false); setSelectedClient(null); }}
+                      >
+                        <Edit2 className="size-3" /> Edit
+                      </Button>
+                      <Button
+                        data-testid={`button-delete-${client.id}`}
+                        size="sm"
+                        variant="outline"
+                        className="gap-1 text-red-600 hover:bg-red-50 hover:text-red-700"
+                        onClick={() => setDeleteClientId(client.id)}
+                      >
+                        <Trash2 className="size-3" />
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
           )}
         </div>
-      )}
+      </section>
+      </>)}
 
       {selectedClient && (
         <CrmClientDetail
@@ -2452,7 +2121,7 @@ export default function CrmPage() {
           setSelectedIds(new Set());
         }}
       />
-    </PortalShell>
+    </div>
   );
 }
 
@@ -2469,12 +2138,12 @@ interface ApiHealthResult {
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
-  ai: "Artificial Intelligence",
-  email: "Email",
-  comms: "Communications",
-  data: "Data & Enrichment",
-  analytics: "Analytics",
-  platform: "Platform",
+  ai: "🤖 Artificial Intelligence",
+  email: "📧 Email",
+  comms: "💬 Communications",
+  data: "📊 Data & Enrichment",
+  analytics: "📈 Analytics",
+  platform: "⚙️ Platform",
 };
 
 const CATEGORY_ORDER = ["ai", "email", "comms", "data", "analytics", "platform"];
@@ -2528,143 +2197,176 @@ function ApiStatusTab() {
   const lastChecked = dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" }) : null;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[#101112]">
-            API Status Monitor
-          </h2>
-          <p className="mt-0.5 text-[13px] text-[#707277]">
-            Live health checks every hour · Alerts sent to <span className="font-medium text-[#101112]">jamie.greene736@gmail.com</span>
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {lastChecked && (
-            <span className="inline-flex items-center gap-1 text-[12px] text-[#898a8d] tabular-nums">
-              <Clock className="size-3" /> Last checked {lastChecked}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={runCheckNow}
-            disabled={running || isLoading}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#101112] px-3 text-[12.5px] font-medium text-white transition-colors hover:bg-[#26282b] disabled:opacity-50"
-          >
-            {running ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-            {running ? "Checking…" : "Run check now"}
-          </button>
-        </div>
-      </div>
+    <section className="py-6">
+      <div className="nh-container max-w-4xl">
 
-      {/* Alert banner if errors */}
-      {!isLoading && errorCount > 0 && (
-        <div className="flex items-start gap-3 rounded-xl border border-[#ffd9d9] bg-[#ffefef] p-4">
-          <WifiOff className="mt-0.5 size-4 shrink-0 text-[#b42323]" />
+        {/* Header */}
+        <div className="flex items-start justify-between mb-6">
           <div>
-            <p className="text-[13.5px] font-semibold text-[#b42323]">
-              {errorCount} service{errorCount > 1 ? "s are" : " is"} currently offline or erroring
-            </p>
-            <p className="mt-0.5 text-[12.5px] text-[#b42323]/85">
-              An alert email has been sent to jamie.greene736@gmail.com. You will also be notified when the service recovers.
+            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+              <Activity className="w-5 h-5 text-blue-600" /> API Status Monitor
+            </h2>
+            <p className="text-sm text-gray-500 mt-1">
+              Live health check for all connected services · Checks run automatically every hour
+              · Alerts sent to <span className="font-medium">jamie.greene736@gmail.com</span>
             </p>
           </div>
+          <div className="flex items-center gap-3 shrink-0">
+            {lastChecked && (
+              <span className="text-xs text-gray-400 flex items-center gap-1">
+                <Clock className="w-3 h-3" /> Last checked {lastChecked}
+              </span>
+            )}
+            <button
+              onClick={runCheckNow}
+              disabled={running || isLoading}
+              className="flex items-center gap-2 bg-[hsl(var(--primary))] text-white px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
+            >
+              {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              {running ? "Checking…" : "Run check now"}
+            </button>
+          </div>
         </div>
-      )}
 
-      {/* All OK banner */}
-      {!isLoading && errorCount === 0 && okCount > 0 && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-[#c8f2dd] bg-[#e7f9f0] px-4 py-3">
-          <CheckCircle className="size-4 shrink-0 text-[#06764c]" />
-          <p className="text-[13px] font-medium text-[#06764c]">
-            All {okCount} active API{okCount > 1 ? "s" : ""} are operational
-            {unconfiguredCount > 0 && ` · ${unconfiguredCount} optional service${unconfiguredCount > 1 ? "s" : ""} not configured`}
-          </p>
-        </div>
-      )}
+        {/* Alert banner if errors */}
+        {!isLoading && errorCount > 0 && (
+          <div className="mb-6 bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3">
+            <WifiOff className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-red-800">
+                {errorCount} service{errorCount > 1 ? "s are" : " is"} currently offline or erroring
+              </p>
+              <p className="text-sm text-red-600 mt-0.5">
+                An alert email has been sent to jamie.greene736@gmail.com. You will also be notified when the service recovers.
+              </p>
+            </div>
+          </div>
+        )}
 
-      {/* Summary strip */}
-      {!isLoading && results.length > 0 && (
-        <PortalStatStrip
-          items={[
-            { label: "Operational", value: okCount, tone: "green" },
-            { label: "Errors", value: errorCount, tone: errorCount > 0 ? "orange" : "default" },
-            { label: "Not configured", value: unconfiguredCount, tone: "default" },
-          ]}
-        />
-      )}
+        {/* All OK banner */}
+        {!isLoading && errorCount === 0 && okCount > 0 && (
+          <div className="mb-6 bg-green-50 border border-green-200 rounded-xl p-3 flex items-center gap-3">
+            <CheckCircle className="w-5 h-5 text-green-500 shrink-0" />
+            <p className="text-sm font-medium text-green-800">
+              All {okCount} active API{okCount > 1 ? "s" : ""} are operational
+              {unconfiguredCount > 0 && ` · ${unconfiguredCount} optional service${unconfiguredCount > 1 ? "s" : ""} not configured`}
+            </p>
+          </div>
+        )}
 
-      {/* Loading state */}
-      {(isLoading || running) && results.length === 0 && (
-        <PortalPanel flush>
-          <div className="divide-y divide-[#ebecee]">
+        {/* Summary row */}
+        {!isLoading && results.length > 0 && (
+          <div className="grid grid-cols-3 gap-4 mb-6">
+            <div className="bg-white border border-gray-200 rounded-xl p-4 text-center">
+              <div className="text-2xl font-bold text-green-600">{okCount}</div>
+              <div className="text-xs text-gray-500 mt-1 flex items-center justify-center gap-1"><Wifi className="w-3 h-3" /> Operational</div>
+            </div>
+            <div className={`bg-white border rounded-xl p-4 text-center ${errorCount > 0 ? "border-red-300 bg-red-50" : "border-gray-200"}`}>
+              <div className={`text-2xl font-bold ${errorCount > 0 ? "text-red-600" : "text-gray-300"}`}>{errorCount}</div>
+              <div className="text-xs text-gray-500 mt-1 flex items-center justify-center gap-1"><WifiOff className="w-3 h-3" /> Errors</div>
+            </div>
+            <div className="bg-white border border-gray-200 rounded-xl p-4 text-center">
+              <div className="text-2xl font-bold text-gray-400">{unconfiguredCount}</div>
+              <div className="text-xs text-gray-500 mt-1 flex items-center justify-center gap-1"><AlertCircle className="w-3 h-3" /> Not configured</div>
+            </div>
+          </div>
+        )}
+
+        {/* Loading state */}
+        {(isLoading || running) && results.length === 0 && (
+          <div className="space-y-3">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="animate-pulse px-5 py-4">
-                <div className="mb-2 h-4 w-1/3 rounded bg-[#f4f5f6]" />
-                <div className="h-3 w-2/3 rounded bg-[#f4f5f6]" />
+              <div key={i} className="bg-white border border-gray-100 rounded-xl p-5 animate-pulse">
+                <div className="h-4 bg-gray-100 rounded w-1/3 mb-2" />
+                <div className="h-3 bg-gray-100 rounded w-2/3" />
               </div>
             ))}
           </div>
-        </PortalPanel>
-      )}
+        )}
 
-      {/* API panels by category */}
-      {!isLoading && CATEGORY_ORDER.map(cat => {
-        const items = grouped[cat];
-        if (!items?.length) return null;
-        return (
-          <PortalPanel key={cat} flush title={CATEGORY_LABELS[cat]} meta={`${items.length} service${items.length !== 1 ? "s" : ""}`}>
-            <div className="divide-y divide-[#ebecee]">
-              {items.map(api => (
-                <ApiStatusCard key={api.key} api={api} />
-              ))}
+        {/* API cards by category */}
+        {!isLoading && CATEGORY_ORDER.map(cat => {
+          const items = grouped[cat];
+          if (!items?.length) return null;
+          return (
+            <div key={cat} className="mb-6">
+              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 pl-1">
+                {CATEGORY_LABELS[cat]}
+              </h3>
+              <div className="space-y-2">
+                {items.map(api => (
+                  <ApiStatusCard key={api.key} api={api} />
+                ))}
+              </div>
             </div>
-          </PortalPanel>
-        );
-      })}
+          );
+        })}
 
-      {/* Info footer */}
-      <div className="flex items-start gap-3 rounded-xl border border-[#ebecee] bg-[#f7f7f8] p-4">
-        <Bell className="mt-0.5 size-4 shrink-0 text-[#707277]" />
-        <div className="text-[12.5px] leading-relaxed text-[#4c4e52]">
-          <strong className="font-semibold text-[#101112]">Automatic monitoring:</strong> Health checks run every hour. Alerts are emailed to{" "}
-          <span className="font-medium text-[#101112]">jamie.greene736@gmail.com</span> when a service goes down and again upon recovery.
+        {/* Info footer */}
+        <div className="mt-6 bg-blue-50 border border-blue-100 rounded-xl p-4 flex items-start gap-3">
+          <Bell className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+          <div className="text-sm text-blue-700">
+            <strong>Automatic monitoring:</strong> Health checks run every hour. You'll receive an email at{" "}
+            <span className="font-medium">jamie.greene736@gmail.com</span> the moment any API goes down, and another email when it recovers.
+            No alerts are sent for services that are simply not configured (white status).
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
 function ApiStatusCard({ api }: { api: ApiHealthResult }) {
   const isOk = api.status === "ok";
   const isError = api.status === "error";
+  const isUnconfigured = api.status === "unconfigured";
 
   return (
-    <div className={`flex items-center gap-4 px-5 py-3.5 transition-colors ${isError ? "bg-[#ffefef]/50" : "bg-white hover:bg-[#fafafb]"}`}>
-      <div className="min-w-0 flex-1">
+    <div className={`bg-white border rounded-xl px-5 py-4 flex items-center gap-4 transition-all ${
+      isError ? "border-red-300 bg-red-50 shadow-sm" :
+      isOk ? "border-gray-200" :
+      "border-gray-100 opacity-60"
+    }`}>
+      {/* Status icon */}
+      <div className="shrink-0">
+        {isOk && <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center"><CheckCircle className="w-4 h-4 text-green-600" /></div>}
+        {isError && <div className="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center"><XCircle className="w-4 h-4 text-red-600" /></div>}
+        {isUnconfigured && <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center"><AlertCircle className="w-4 h-4 text-gray-400" /></div>}
+      </div>
+
+      {/* Name + message */}
+      <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-[13.5px] font-medium text-[#101112]">{api.name}</span>
-          <PortalChip tone={isOk ? "green" : isError ? "red" : "grey"} dot>
+          <span className="font-semibold text-gray-900 text-sm">{api.name}</span>
+          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+            isOk ? "bg-green-100 text-green-700" :
+            isError ? "bg-red-100 text-red-700" :
+            "bg-gray-100 text-gray-500"
+          }`}>
             {isOk ? "Operational" : isError ? "Error" : "Not configured"}
-          </PortalChip>
+          </span>
         </div>
-        <p className={`mt-0.5 truncate text-[12px] ${isError ? "text-[#b42323]" : "text-[#707277]"}`}>
+        <p className={`text-xs mt-0.5 truncate ${isError ? "text-red-600" : "text-gray-500"}`}>
           {api.message}
         </p>
       </div>
 
+      {/* Latency */}
       {api.latencyMs !== undefined && isOk && (
-        <div className="shrink-0 text-right tabular-nums">
-          <div className={`text-[12px] font-medium ${api.latencyMs < 500 ? "text-[#06764c]" : api.latencyMs < 2000 ? "text-[#8a5300]" : "text-[#b42323]"}`}>
+        <div className="shrink-0 text-right">
+          <div className={`text-xs font-medium ${api.latencyMs < 500 ? "text-green-600" : api.latencyMs < 2000 ? "text-yellow-600" : "text-red-600"}`}>
             {api.latencyMs}ms
           </div>
-          <div className="text-[11px] text-[#898a8d]">latency</div>
+          <div className="text-xs text-gray-400">latency</div>
         </div>
       )}
 
+      {/* Checked at */}
       {api.checkedAt && (
-        <div className="shrink-0 text-right text-[11.5px] text-[#898a8d] tabular-nums">
-          {new Date(api.checkedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+        <div className="shrink-0 text-right">
+          <div className="text-xs text-gray-400">
+            {new Date(api.checkedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+          </div>
         </div>
       )}
     </div>

@@ -1,0 +1,24 @@
+.wc-page{padding:clamp(18px,3.5vw,46px);max-width:1400px;margin:0 auto;color:#2e2937}
+.wc-page header,.wc-toolbar,.wc-page button,.wc-form button,.wc-page article a{display:flex;align-items:center;gap:8px}
+.wc-page header{justify-content:space-between;margin-bottom:25px}
+.wc-page h1{font-size:30px;font-weight:650;letter-spacing:-.035em}
+.wc-page p,.wc-page small,.wc-form small{color:#686176}
+.wc-page h2{font-size:19px;font-weight:650;margin-bottom:14px}
+.wc-page button,.wc-page input,.wc-page select,.wc-form input,.wc-form select,.wc-form button,.wc-page textarea{padding:8px 12px;border:1px solid #dcd9e4;border-radius:7px;background:white;font-size:14px;min-width:0}
+.wc-page button:disabled{opacity:.5}.wc-page .wc-primary,.wc-form .wc-primary,.wc-slots button[aria-pressed=true]{background:#6252a8;color:white}
+.wc-toolbar{flex-wrap:wrap}.wc-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr);gap:20px;margin-top:20px}
+.wc-grid>section,.wc-empty{background:white;border:1px solid #dedbe5;border-radius:12px;padding:clamp(14px,2vw,26px)}
+.wc-page article{display:grid;gap:3px;padding:14px 0;border-top:1px solid #ebe9ef}
+.wc-page time{font-size:13px;color:#6252a8}.wc-page a{color:#55438e;text-decoration:underline}
+.wc-slots{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 18px}.wc-grid p{margin:12px 0}
+.wc-form,.wc-form fieldset,.wc-form label{display:grid;gap:7px}.wc-form,.wc-form fieldset{gap:14px}
+.wc-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wc-form button{justify-content:center}
+.wc-form [role=alert],.wc-page [role=alert]{color:#a03840}.wc-empty{display:grid;gap:8px;justify-items:start}
+@media(max-width:760px){.wc-grid{grid-template-columns:1fr}.wc-pair{grid-template-columns:1fr}.wc-page h1{font-size:24px}}
+.wc-connect{margin-bottom:18px}.wc-page article button{justify-self:start;font-size:12px}
+.wc-team {grid-column:1/-1}
+.wc-team fieldset {display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0}
+.wc-team legend {font-weight:600;margin-bottom:6px}
+.wc-team .wc-check {display:flex;align-items:center;gap:8px;margin-bottom:8px}
+
+.wc-booking,.wc-booking fieldset,.wc-booking label{display:grid;gap:6px}.wc-booking,.wc-booking fieldset{gap:12px}.wc-booking .wc-toolbar label{display:block}.wc-page h3{font-weight:600;margin-top:16px}

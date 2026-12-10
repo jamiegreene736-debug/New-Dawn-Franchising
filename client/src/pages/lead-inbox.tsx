@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { SalesCrmPanel } from "./sales-crm-panel";
+import { Link, useLocation, useSearch } from "wouter";
+import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -12,7 +14,10 @@ import {
   ChevronDown,
   Globe2,
   Inbox,
-  Kanban,
+  Clock3,
+  CheckCheck,
+  MessagesSquare,
+  Undo2,
   Linkedin,
   Mail,
   MessageSquare,
@@ -22,7 +27,10 @@ import {
   Reply,
   Search,
   Send,
-  Settings2,
+  SlidersHorizontal,
+  SquarePen,
+  Keyboard,
+  PanelRightOpen,
   Users,
   X,
 } from "lucide-react";
@@ -39,6 +47,9 @@ import {
   type LeadType,
   type LeadStatus,
   type LeadSort,
+  type InboxFolder as Folder,
+  type InboxFolderCounts,
+  type InboxListLead,
   type LeadCard,
   type SentPage,
   type Source,
@@ -52,7 +63,14 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { leadEmailTemplates, templateBody } from "./lead-email-templates";
+import { MailComposer, canReply, type ComposeTarget } from "./mail-composer";
+import { InboxAiSearch } from "./inbox-assistant";
+import LeadCollaboration from "./lead-collaboration";
+import { defaultSplit, type PersonalSetting, type SavedSplit, type SplitRule } from "@shared/mail-personalization";
+import { SettingEditor, newSplit, useMailPreferences } from "./mail-personalization";
+import { splitEmailHistory } from "@/lib/email-quoted-history";
+import { rememberOpenedThread } from "@/lib/offline-mail";
+import { MailCommandsContext } from "./mail-commands";
 import "./lead-inbox.css";
 
 const icons = {
@@ -66,8 +84,15 @@ const icons = {
   Other: BriefcaseBusiness,
 };
 const base = "/api/crm/inbox";
+type TriageChange = {
+  key: string;
+  folder: Folder;
+  snoozedUntil?: string;
+  latestInboundId?: string;
+};
 type Feed = {
-  leads: InboxLead[];
+  leads: InboxListLead[];
+  counts: InboxFolderCounts;
   more: boolean;
   next: { at: string; key: string; name: string } | null;
   status: {
@@ -125,10 +150,12 @@ function StatusBadge({ lead }: { lead: InboxLead }) {
   );
 }
 function ContactCard({
+  userId,
   lead,
   close,
   compose,
 }: {
+  userId: string;
   lead: InboxLead | DirectoryContact;
   close: () => void;
   compose: () => void;
@@ -303,6 +330,7 @@ function ContactCard({
             </button>
           </div>
         </form>
+        {person.email && <SalesCrmPanel userId={userId} context={{leadKey:lead.key}}/>}
         {!("origins" in lead) && (
           <a
             className="li-directory-link"
@@ -493,24 +521,48 @@ function ContactForm({
     </dialog>
   );
 }
-const canReply = (e: InboxEvent) =>
-  e.id.startsWith("inst:") ||
-  e.id.startsWith("mail:") ||
-  (e.id.startsWith("activity:") && e.source === "Email");
+function senderName(lead: InboxLead) {
+  return lead.name || lead.email || lead.phone || "Website visitor";
+}
+function initials(name: string) {
+  const words = name
+    .split("@")[0]
+    .trim()
+    .split(/[.\s_-]+/)
+    .filter(Boolean);
+  return (
+    [words[0]?.[0], words.length > 1 ? words[words.length - 1][0] : ""]
+      .join("")
+      .toUpperCase() || "?"
+  );
+}
+function avatarColor(name: string) {
+  const shades = ["lilac", "mint", "sand", "rose", "sky", "sage"];
+  return shades[
+    Array.from(name).reduce(
+      (total, letter) => total + letter.charCodeAt(0),
+      0,
+    ) % shades.length
+  ];
+}
 function Reader({
   conv,
-  goBack,
   changed,
   onLink,
   showCard,
   composeRequest,
+  replyRequest,
+  commandTarget,
+  userId,
 }: {
   conv: Conversation;
-  goBack: () => void;
   changed: () => void;
   onLink: (id: string) => void;
   showCard: (lead: InboxLead) => void;
   composeRequest: number;
+  replyRequest: number;
+  commandTarget?: ComposeTarget;
+  userId: string;
 }) {
   const { lead, events } = conv;
   const history = useRef<HTMLDivElement>(null);
@@ -518,106 +570,32 @@ function Reader({
     if (history.current)
       history.current.scrollTop = history.current.scrollHeight;
   }, [lead.key, events.length]);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [body, setBody] = useState("");
-  const defaultSubject = "Your New Dawn Franchising inquiry";
-  const [subject, setSubject] = useState(defaultSubject);
-  const [templateLabel, setTemplateLabel] = useState("");
-  const [id, setId] = useState(() => crypto.randomUUID());
-  const [notice, setNotice] = useState("");
-  const [addr, setAddr] = useState("");
-  const parent = events.find((event) => event.id === chosen);
-  const instantlyReply = parent?.id.startsWith("inst:");
-  const senderUnavailable = !instantlyReply && conv.senderConfigured === false;
-  const messageInput = useRef<HTMLTextAreaElement>(null);
+  const intakeParams = new URLSearchParams(useSearch());
+  const [target,setTarget] = useState<ComposeTarget | null>(() => {
+    const anchor = intakeParams.get("intakeReply");
+    if (!anchor || intakeParams.get("lead") !== lead.key) return null;
+    const event = events.find(item => item.id === anchor && !item.outgoing && canReply(item));
+    return event ? { mode: "reply", event, origin:"lead-intake" } : { mode: "new", origin:"lead-intake" };
+  });
+  const latestReply = [...events].reverse().find(event => !event.outgoing && canReply(event));
+  useEffect(() => { if (commandTarget) setTarget(commandTarget); }, [commandTarget]);
+  const requested = useRef({compose:0,reply:0});
   useEffect(() => {
-    if (composeRequest) {
-      setChosen(null);
-      setNotice("");
-      messageInput.current?.focus();
-    }
-  }, [composeRequest]);
-  const send = useMutation({
-    mutationFn: () =>
-      api(base + "/send", {
-        key: lead.key,
-        parent: parent?.id || null,
-        subject: parent?.subject || subject,
-        text: body,
-        hasTemplateSignature: !!templateLabel,
-        requestId: id,
-      }),
-    onSuccess: () => {
-      setBody("");
-      setId(crypto.randomUUID());
-      setNotice("Email sent.");
-      setTemplateLabel("");
-      setSubject(defaultSubject);
-      setChosen(null);
-      changed();
-    },
-  });
-  const link = useMutation({
-    mutationFn: () =>
-      api<{ key: string }>(base + "/address", { key: lead.key, email: addr }),
-    onSuccess: (r) => onLink(r.key),
-  });
-  function applyTemplate(label: string) {
-    const next = leadEmailTemplates.find((t) => t.label === label);
-    const previous = leadEmailTemplates.find((t) => t.label === templateLabel);
-    const editedBody =
-      body.trim() &&
-      (!previous || body !== templateBody(previous.message, lead.name));
-    const editedSubject =
-      !parent && subject !== (previous?.subject ?? defaultSubject);
-    if (
-      (editedBody || editedSubject) &&
-      !window.confirm(
-        next
-          ? "Replace your draft with the selected template?"
-          : "Clear your draft and start a new message?",
-      )
-    )
-      return;
-    setTemplateLabel(label);
-    setBody(next ? templateBody(next.message, lead.name) : "");
-    if (!parent) setSubject(next?.subject ?? defaultSubject);
-    setNotice("");
-    messageInput.current?.focus();
-  }
-  function target(e: InboxEvent) {
-    setChosen(e.id);
-    setNotice("");
-    messageInput.current?.focus();
-  }
+    if (composeRequest > requested.current.compose) setTarget({mode:"new"});
+    else if (replyRequest > requested.current.reply) setTarget({mode:latestReply?"reply":"new",event:latestReply});
+    requested.current={compose:composeRequest,reply:replyRequest};
+  },[composeRequest,replyRequest,latestReply?.id]);
   return (
     <>
       <header className="li-reader-head" data-status={lead.status}>
-        <button className="li-back" onClick={goBack} aria-label="Back to leads">
-          <ArrowLeft />
-        </button>
-        <div>
-          <h2>
-            <button className="li-name" onClick={() => showCard(lead)}>
-              {lead.name || lead.email || lead.phone || "Website visitor"}
-            </button>
-          </h2>
-          {(lead.email || lead.phone) && (
-            <div className="li-meta-pills">
-              {lead.email && (
-                <span className="li-meta-pill">
-                  <Mail size={12} />
-                  {lead.email}
-                </span>
-              )}
-              {lead.phone && (
-                <span className="li-meta-pill">
-                  <Phone size={12} />
-                  {lead.phone}
-                </span>
-              )}
-            </div>
-          )}
+        <div className="li-reader-title">
+          <div className="li-reader-kicker">
+            <Mail size={13} /> Conversation
+          </div>
+          <h2>{lead.subject || senderName(lead)}</h2>
+          <button className="li-person-link" onClick={() => showCard(lead)}>
+            {senderName(lead)} <PanelRightOpen size={13} />
+          </button>
         </div>
         <div className="li-tags">
           <StatusBadge lead={lead} />
@@ -631,16 +609,26 @@ function Reader({
       )}
       <div className="li-history" ref={history} key={lead.key}>
         {events.map((m, i) => {
-          const Icon = icons[m.source];
+          const { current, quoted } = m.source === "Email" || m.source === "Cold email"
+            ? splitEmailHistory(m.body)
+            : { current: m.body, quoted: "" };
           return (
             <article key={m.id} className="li-message">
               <div className="li-message-head">
-                <span className={m.outgoing ? "li-avatar li-out" : "li-avatar"}>
-                  {m.outgoing ? <Send size={15} /> : <Icon size={15} />}
+                <span
+                  aria-hidden="true"
+                  data-tone={avatarColor(
+                    m.outgoing ? m.sender || "New Dawn" : senderName(lead),
+                  )}
+                  className="li-avatar"
+                >
+                  {initials(
+                    m.outgoing ? m.sender || "New Dawn" : senderName(lead),
+                  )}
                 </span>
                 <div>
                   <strong>
-                    {m.outgoing
+                    {m.id.startsWith("reminder:") ? "Follow-up reminder" : m.outgoing
                       ? m.sender || "New Dawn"
                       : m.name || m.email || m.phone || "Website visitor"}
                   </strong>
@@ -657,155 +645,154 @@ function Reader({
               </div>
               <details open={i === events.length - 1 || events.length < 5}>
                 <summary>{m.subject || m.source}</summary>
-                <div className="li-body">{m.body || "No message text."}</div>
+                <div className="li-body">{current || "No message text."}</div>
+                {quoted && <details className="li-quoted-history">
+                  <summary>Quoted history</summary>
+                  <div className="li-body">{quoted}</div>
+                </details>}
               </details>
-              {canReply(m) && lead.email && !conv.blocked && (
-                <button
-                  className="li-reply-link"
-                  disabled={send.isPending}
-                  onClick={() => target(m)}
-                >
-                  <Reply size={14} />{" "}
-                  {m.id.startsWith("inst:")
-                    ? "Reply via Instantly"
-                    : "Reply to this email"}
-                </button>
-              )}
+              {m.files?.length ? <ul className="li-files">{m.files.map(file=><li key={file.id}>{file.available ?
+                <a href={base+"/attachment?"+new URLSearchParams({event:m.id,id:String(file.id)})} download>{file.name}</a> : file.name+" · original mailbox"}</li>)}</ul> : null}
+              {canReply(m) && lead.email && !conv.blocked && <div className="li-message-actions">
+                <button className="li-reply-link" onClick={()=>setTarget({mode:"reply",event:m})}><Reply size={14}/>{m.id.startsWith("inst:")?"Reply via Instantly":"Reply to this email"}</button>
+                <button className="li-reply-link" onClick={()=>setTarget({mode:"replyAll",event:m})}>Reply all</button>
+                <button className="li-reply-link" onClick={()=>setTarget({mode:"forward",event:m})}>Forward</button>
+              </div>}
             </article>
           );
         })}
       </div>
-      <div className="li-compose">
-        {conv.blocked ? (
-          <p>This lead is on the do-not-contact list.</p>
-        ) : !lead.email ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              link.mutate();
-            }}
-          >
-            <label>
-              Add an email to contact this lead
-              <input
-                type="email"
-                required
-                value={addr}
-                onChange={(e) => setAddr(e.target.value)}
-              />
-            </label>
-            <button className="li-primary" disabled={link.isPending}>
-              Save email
-            </button>
-            {link.error && <p role="alert">{link.error.message}</p>}
-          </form>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!send.isPending && !senderUnavailable) send.mutate();
-            }}
-          >
-            <div className="li-composetitle">
-              <Reply size={17} />
-              <b>{parent ? "Reply" : "New email"}</b>
-              <span>to {lead.email}</span>
-              {parent && (
-                <button
-                  type="button"
-                  className="li-reply-link"
-                  disabled={send.isPending}
-                  onClick={() => {
-                    setChosen(null);
-                    setNotice("");
-                    messageInput.current?.focus();
-                  }}
-                >
-                  New email
-                </button>
-              )}
-            </div>
-            <div className="li-meta">
-              From {parent && instantlyReply ? parent.sender : conv.sender}
-            </div>
-            <label className="li-template">
-              Email template
-              <select
-                value={templateLabel}
-                disabled={send.isPending}
-                onChange={(e) => applyTemplate(e.target.value)}
-              >
-                <option value="">Write your own</option>
-                {leadEmailTemplates.map((t) => (
-                  <option key={t.label}>{t.label}</option>
-                ))}
-              </select>
-            </label>
-            {senderUnavailable && (
-              <p role="status">
-                Connect the franchising mailbox before sending.
-              </p>
-            )}
-            {parent ? (
-              <div className="li-re">{parent.subject}</div>
-            ) : (
-              <label>
-                Subject
-                <input
-                  required
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                />
-              </label>
-            )}
-            <textarea
-              ref={messageInput}
-              id="inbox-reply"
-              aria-label="Email message"
-              placeholder="Write your email…"
-              value={body}
-              disabled={send.isPending}
-              onChange={(e) => {
-                setBody(e.target.value);
-                setNotice("");
-              }}
-              required
-              maxLength={50000}
-            />
-            <div className="li-sendrow">
-              <span role="status">{send.error?.message || notice}</span>
-              <button
-                className="li-primary"
-                disabled={send.isPending || senderUnavailable || !body.trim()}
-              >
-                <Send size={15} />
-                {send.isPending ? "Sending…" : "Send email"}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
+      <MailComposer conv={conv} userId={userId} target={target} changed={changed} onLink={onLink} />
     </>
   );
 }
 
-function IncomingLeads() {
-  const qc = useQueryClient();
-  const [source, setSource] = useState<Source | "">(() =>
-    new URLSearchParams(location.search).get("source") === "website"
-      ? "Website"
-      : "",
+function SnoozeDialog({
+  close,
+  snooze,
+}: {
+  close: () => void;
+  snooze: (until: Date) => void;
+}) {
+  const [custom, setCustom] = useState("");
+  const now = new Date();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(9, 0, 0, 0);
+  const nextWeek = new Date(now);
+  nextWeek.setDate(nextWeek.getDate() + ((8 - nextWeek.getDay()) % 7 || 7));
+  nextWeek.setHours(9, 0, 0, 0);
+  const choices: Array<[string, Date]> = [
+    ["In two hours", new Date(now.getTime() + 2 * 60 * 60 * 1000)],
+    ["Tomorrow morning", tomorrow],
+    ...(nextWeek.getTime() === tomorrow.getTime()
+      ? []
+      : [["Next Monday", nextWeek] as [string, Date]]),
+  ];
+  const customTime = new Date(custom);
+  const valid = customTime.getTime() > now.getTime();
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent className="li-snooze-dialog">
+        <DialogTitle>Snooze conversation</DialogTitle>
+        <DialogDescription>
+          Bring this conversation back to your inbox at a time you choose.
+        </DialogDescription>
+        <div className="li-snooze-options">
+          {choices.map(([label, date]) => (
+            <button key={label} onClick={() => snooze(date)}>
+              <span>{label}</span>
+              <small>{stamp(date.toISOString(), true)}</small>
+            </button>
+          ))}
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid) snooze(customTime);
+          }}
+        >
+          <label htmlFor="li-custom-time">Custom date and time</label>
+          <input
+            id="li-custom-time"
+            type="datetime-local"
+            required
+            value={custom}
+            onChange={(event) => setCustom(event.target.value)}
+          />
+          <button className="li-primary" disabled={!valid}>
+            Snooze
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
-  const [statusFilter, setStatusFilter] = useState<LeadStatus | "">("");
-  const [typeFilter, setTypeFilter] = useState<LeadType | "">("");
-  const [sort, setSort] = useState<LeadSort>("newest");
+}
+function InboxView({ userId }: { userId: string }) {
+  const splitId = new URLSearchParams(useSearch()).get("split");
+  const preferences = useMailPreferences(userId);
+  if (!splitId) return <IncomingLeads key={userId} userId={userId} />;
+  if (preferences.isPending) return <div className="ndw-loading" role="status">Loading inbox split…</div>;
+  if (preferences.isError) return <div className="ndw-loading" role="alert">Couldn’t load this split. <button onClick={() => preferences.refetch()}>Retry</button></div>;
+  const split = preferences.data.find((item): item is SavedSplit => item.id === splitId && item.kind === "split");
+  if (!split) return <div className="ndw-loading" role="status">This split is unavailable. <Link href="/crm?view=inbox">Open inbox</Link></div>;
+  return <IncomingLeads key={JSON.stringify([userId, split])} userId={userId} activeSplit={split} />;
+}
+
+function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: SavedSplit }) {
+  const qc = useQueryClient();
+  const rule = activeSplit?.rule ?? defaultSplit;
+  const [source, setSource] = useState<Source | "">(
+    !activeSplit && new URLSearchParams(location.search).get("source") === "website" ? "Website" : rule.source
+  );
+  const [statusFilter, setStatusFilter] = useState(rule.status);
+  const [typeFilter, setTypeFilter] = useState(rule.leadType);
+  const [sort, setSort] = useState(rule.sort);
   const [profile, setProfile] = useState<InboxLead | null>(null);
   const [connecting, setConnecting] = useState(false);
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
-  const [selected, setSelected] = useState(
-    () => new URLSearchParams(location.search).get("contact") || "",
-  );
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [folder, setFolder] = useState<Folder>(rule.folder);
+  const [snoozing, setSnoozing] = useState(false);
+  const [triageNotice, setTriageNotice] = useState("");
+  const params = new URLSearchParams(useSearch());
+  const [, go] = useLocation();
+  const commands = useContext(MailCommandsContext);
+  const [editingSplit, setEditingSplit] = useState<PersonalSetting|null>(null);
+  const composeParam=params.get("compose");
+  const [composing,setComposing]=useState(composeParam==="1");
+  useEffect(()=>{if(composeParam==="1")setComposing(true);},[composeParam]);
+  function closeComposer() {
+    setComposing(false);
+    const url=new URL(location.href);
+    if (url.searchParams.has("compose")) {
+      url.searchParams.delete("compose");
+      if (!url.search) url.searchParams.set("view", "inbox");
+      history.replaceState(history.state, "", url);
+    }
+  }
+  const linkedLead = params.get("lead") || params.get("contact") || "";
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [replyRequest, setReplyRequest] = useState(0);
+  const didChoose = useRef(false);
+  const [search, setSearch] = useState(rule.q);
+  const [q, setQ] = useState(rule.q);
+  const [selected, setSelected] = useState(linkedLead);
+  const [messageCommand, setMessageCommand] = useState<{key:string;target:ComposeTarget} | null>(null);
+  const selectedUrl = useRef(linkedLead);
+  useEffect(() => {
+    if (selectedUrl.current === linkedLead) return;
+    selectedUrl.current = linkedLead;
+    setSelected(linkedLead);
+    didChoose.current = !!linkedLead;
+    setComposeRequest(0);
+    setReplyRequest(0);
+  }, [linkedLead]);
   const [composeRequest, setComposeRequest] = useState(0);
   const [adding, setAdding] = useState(false);
   useEffect(() => {
@@ -813,13 +800,14 @@ function IncomingLeads() {
     return () => clearTimeout(t);
   }, [search]);
   const feed = useInfiniteQuery({
-    queryKey: ["lead-inbox", source, q, statusFilter, typeFilter, sort],
+    queryKey: ["lead-inbox", folder, source, q, statusFilter, typeFilter, sort],
     initialPageParam: null as { at: string; key: string; name: string } | null,
     queryFn: ({ pageParam }) =>
       api<Feed>(
         base +
           "?" +
           new URLSearchParams({
+            folder,
             source,
             q,
             status: statusFilter,
@@ -846,6 +834,9 @@ function IncomingLeads() {
     refetchInterval: 45000,
     retry: false,
   });
+  useEffect(() => {
+    if (conv.data && conv.data.lead.key === selected) rememberOpenedThread(userId, conv.data);
+  }, [userId, selected, conv.data]);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["lead-inbox"] });
     void qc.invalidateQueries({ queryKey: ["lead-conversation"] });
@@ -861,78 +852,222 @@ function IncomingLeads() {
     mutationFn: () => api(base + "/refresh", {}),
     onSuccess: refresh,
   });
+  const currentRow = leads.find((row) => row.key === selected);
+  const selectedFolder = currentRow
+    ? folder
+    : (conv.data?.lead.folder ?? folder);
+  const triage = useMutation({
+    mutationFn: (change: TriageChange) => api(base + "/triage", change),
+    onSuccess: (_, change) => {
+      setTriageNotice(
+        change.folder === "done"
+          ? "Marked done."
+          : change.folder === "inbox"
+            ? "Moved to inbox."
+            : "Conversation snoozed.",
+      );
+      if (selected === change.key) {
+        const index = leads.findIndex((lead) => lead.key === change.key);
+        const next = index < 0 ? null : (leads[index + 1] ?? leads[index - 1]);
+        choose(next?.key ?? "");
+      }
+      refresh();
+    },
+    onError: (err) => {
+      setTriageNotice(err.message);
+      refresh();
+    },
+  });
+  function move(destination: Folder, until?: Date) {
+    if (
+      !selected ||
+      !conv.data ||
+      conv.data.lead.latestInboundId === null ||
+      triage.isPending
+    )
+      return;
+    setSnoozing(false);
+    setTriageNotice("");
+    triage.mutate({
+      key: selected,
+      folder: destination,
+      latestInboundId:
+        currentRow?.latestInboundId ??
+        conv.data.lead.latestInboundId ??
+        undefined,
+      snoozedUntil: until?.toISOString(),
+    });
+  }
   const status = feed.data?.pages[0]?.status;
   function open(key: string) {
-    setComposeRequest(0);
-    setSelected(key);
+    choose(key);
     setAdding(false);
     refresh();
   }
   function filter(s: Source | "") {
     setSource(s);
-    setSelected("");
+    choose("");
   }
+  const firstKey = leads[0]?.key;
+  useEffect(() => {
+    if (
+      !didChoose.current &&
+      firstKey &&
+      !selected &&
+      window.matchMedia("(min-width: 960px)").matches
+    ) {
+      choose(firstKey, false);
+    }
+  }, [firstKey, selected]);
+  function choose(key: string, updateUrl = true) {
+    setMessageCommand(null);
+    didChoose.current = true;
+    setSnoozing(false);
+    setComposeRequest(0);
+    setReplyRequest(0);
+    setSelected(key);
+    if (!updateUrl) return;
+    selectedUrl.current = key;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("contact");
+    if (key) url.searchParams.set("lead", key);
+    else url.searchParams.delete("lead");
+    if (!url.search) url.searchParams.set("view", "inbox");
+    history.replaceState(history.state, "", url);
+  }
+  function navigate(delta: number) {
+    if (!leads.length) return;
+    const at = leads.findIndex((lead) => lead.key === selected);
+    const next =
+      leads[Math.max(0, Math.min(leads.length - 1, at < 0 ? 0 : at + delta))];
+    choose(next.key);
+    requestAnimationFrame(() =>
+      document
+        .querySelector(".li-row.chosen")
+        ?.scrollIntoView({ block: "nearest" }),
+    );
+  }
+  const latestEmail = conv.data?.lead.email && !conv.data.blocked
+    ? [...conv.data.events].reverse().find(canReply)
+    : undefined;
+  function actOnMessage(mode: "replyAll" | "forward") {
+    if (selected && latestEmail) setMessageCommand({key:selected,target:{mode,event:latestEmail}});
+  }
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.metaKey ||
+        event.ctrlKey ||
+        document.querySelector('[role="dialog"], dialog[open]') ||
+        (event.target instanceof Element &&
+          event.target.closest(
+            'input, textarea, select, [contenteditable="true"]',
+          ))
+      )
+        return;
+      switch (event.key) {
+        case "j":
+          navigate(1);
+          break;
+        case "k":
+          navigate(-1);
+          break;
+        case "/":
+          searchInput.current?.focus();
+          break;
+        case "e":
+          if (
+            !selected ||
+            !conv.data ||
+            conv.data.lead.latestInboundId === null ||
+            triage.isPending ||
+            event.repeat
+          )
+            return;
+          move(selectedFolder === "inbox" ? "done" : "inbox");
+          break;
+        case "z":
+          if (
+            !selected ||
+            !conv.data ||
+            conv.data.lead.latestInboundId === null ||
+            triage.isPending
+          )
+            return;
+          setSnoozing(true);
+          break;
+        case "r":
+          if (!selected || !conv.data?.lead.email || conv.data.blocked) return;
+          setReplyRequest(performance.now());
+          break;
+        case "a":
+        case "f":
+          if (!latestEmail || event.repeat) return;
+          actOnMessage(event.key === "a" ? "replyAll" : "forward");
+          break;
+        case "?":
+          setShortcutsOpen(true);
+          break;
+        case "Escape":
+          choose("");
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
+  const currentRule: SplitRule = { folder, source, status:statusFilter, leadType:typeFilter, sort, q:search.trim() };
+  useEffect(()=>{
+    if(!commands)return;
+    const canTriage=!!selected && !!conv.data && conv.data.lead.latestInboundId!==null && !triage.isPending;
+    commands.current=[
+      {label:"Search inbox",shortcut:"/",execute:()=>searchInput.current?.focus()},
+      {label:"Add lead",execute:()=>setAdding(true)},
+      {label:"Save current filters as inbox split",execute:()=>setEditingSplit(newSplit(currentRule))},
+      {label:"Show inbox shortcuts",shortcut:"?",execute:()=>setShortcutsOpen(true)},
+      ...(leads.length?[
+        {label:"Next conversation",shortcut:"J",execute:()=>navigate(1)},
+        {label:"Previous conversation",shortcut:"K",execute:()=>navigate(-1)},
+      ]:[]),
+      ...(selected && conv.data?.lead.email && !conv.data.blocked?[
+        {label:"Reply to conversation",shortcut:"R",execute:()=>setReplyRequest(performance.now())},
+      ]:[]),
+      ...(latestEmail ? [
+        {label:"Reply all",shortcut:"A",execute:()=>actOnMessage("replyAll")},
+        {label:"Forward email",shortcut:"F",execute:()=>actOnMessage("forward")},
+      ]:[]),
+      ...(conv.data && selected ? [
+        {label:"Discuss conversation with team",execute:()=>go("/crm/team?"+new URLSearchParams({lead:selected,name:senderName(conv.data!.lead)}))},
+      ]:[]),
+      ...(canTriage?[
+        {label:selectedFolder==="inbox"?"Mark conversation done":"Move conversation to inbox",shortcut:"E",execute:()=>move(selectedFolder==="inbox"?"done":"inbox")},
+        {label:"Snooze conversation",shortcut:"Z",execute:()=>setSnoozing(true)},
+      ]:[]),
+    ];
+    return ()=>{commands.current=[];};
+  });
+  const activeFilterCount =
+    Number(!!source) +
+    Number(!!statusFilter) +
+    Number(!!typeFilter) +
+    Number(sort !== "newest");
   return (
     <main className={"li-app " + (selected ? "li-selected" : "")}>
-      <aside className="li-side">
-        <div className="li-brand">
-          <span className="li-brand-mark" aria-hidden="true">
-            ND
-          </span>
-          <div>
-            New Dawn<small>Staff Inbox</small>
-          </div>
-        </div>
-        <nav aria-label="Lead sources">
-          <button
-            className={!source ? "active" : ""}
-            onClick={() => filter("")}
-          >
-            <Inbox />
-            All leads
-          </button>
-          <h3>Sources</h3>
-          {sources.map((s) => {
-            const Icon = icons[s];
-            return (
-              <button
-                className={source === s ? "active" : ""}
-                onClick={() => filter(s)}
-                key={s}
-              >
-                <Icon />
-                {s}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="li-side-footer">
-          <h3>Workspace</h3>
-          <a href="/crm/tools?tab=clients">
-            <Settings2 size={15} />
-            CRM Workspace
-          </a>
-          <a href="/crm/contacts">
-            <Users size={15} />
-            Attorney CRM
-          </a>
-          <a href="/crm/pipeline">
-            <Kanban size={15} />
-            Pipeline
-          </a>
-        </div>
-      </aside>
-      <section className="li-list">
+      <section className="li-list" aria-label="Lead inbox">
         <header>
-          <div className="li-kicker">New Dawn Franchising</div>
           <div className="li-heading">
-            <h1>{source || "Lead inbox"}</h1>
+            <h1>{activeSplit?.name ?? "Inbox"}</h1>
             <button
-              className="li-primary li-new-lead"
+              className="li-add-lead-icon" title="New lead" aria-label="New lead"
               onClick={() => setAdding(true)}
             >
               <Plus size={16} />
-              New lead
             </button>
             <button
               aria-label="Refresh inbox"
@@ -940,76 +1075,130 @@ function IncomingLeads() {
               disabled={sync.isPending}
               onClick={() => sync.mutate()}
             >
-              <RefreshCw size={17} />
+              <RefreshCw size={15} />
             </button>
           </div>
-          <div className="li-search">
-            <Search size={16} />
-            <input
-              aria-label="Search leads"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search leads"
-            />
-          </div>
-          <div className="li-filters">
-            <label>
-              Status
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as LeadStatus | "");
-                  setSelected("");
-                }}
-              >
-                <option value="">All statuses</option>
-                {leadStatuses.map((v) => (
-                  <option key={v} value={v}>
-                    {statusLabels[v]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Sort by
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as LeadSort)}
-              >
-                <option value="newest">Newest activity</option>
-                <option value="oldest">Oldest activity</option>
-                <option value="name">Name A–Z</option>
-              </select>
-            </label>
-            <label className="li-type-filter">
-              Lead type
-              <select
-                value={typeFilter}
-                onChange={(e) => {
-                  setTypeFilter(e.target.value as LeadType | "");
-                  setSelected("");
-                }}
-              >
-                <option value="">All lead types</option>
-                {leadTypes.map((t) => (
-                  <option key={t} value={t}>
-                    {leadTypeLabels[t]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="li-mobile-tools">
-            <select
-              aria-label="Filter source"
-              value={source}
-              onChange={(e) => filter(e.target.value as Source | "")}
+          <div className="li-search-line">
+            <div className="li-search">
+              <Search size={15} />
+              <input
+                ref={searchInput}
+                aria-label="Search leads"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search conversations"
+              />
+              <kbd>/</kbd>
+            </div>
+            <button
+              className={
+                "li-filter-trigger" + (activeFilterCount ? " active" : "")
+              }
+              aria-label="Filter conversations"
+              aria-expanded={filtersOpen}
+              aria-controls="li-filter-panel"
+              title="Filter conversations"
+              onClick={() => setFiltersOpen(!filtersOpen)}
             >
-              <option value="">All sources</option>
-              {sources.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+              <SlidersHorizontal size={16} />
+              {activeFilterCount > 0 && activeFilterCount}
+            </button>
+          </div>
+          <InboxAiSearch onOpen={open}/>
+          {filtersOpen && (
+            <div id="li-filter-panel" className="li-filters">
+              <label>
+                Source
+                <select
+                  aria-label="Filter source"
+                  value={source}
+                  onChange={(e) => filter(e.target.value as Source | "")}
+                >
+                  <option value="">All sources</option>
+                  {sources.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Status
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value as LeadStatus | "");
+                    choose("");
+                  }}
+                >
+                  <option value="">All statuses</option>
+                  {leadStatuses.map((v) => (
+                    <option key={v} value={v}>
+                      {statusLabels[v]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Sort by
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as LeadSort)}
+                >
+                  <option value="newest">Newest activity</option>
+                  <option value="oldest">Oldest activity</option>
+                  <option value="name">Name A–Z</option>
+                </select>
+              </label>
+              <label className="li-type-filter">
+                Lead type
+                <select
+                  value={typeFilter}
+                  onChange={(e) => {
+                    setTypeFilter(e.target.value as LeadType | "");
+                    choose("");
+                  }}
+                >
+                  <option value="">All lead types</option>
+                  {leadTypes.map((t) => (
+                    <option key={t} value={t}>
+                      {leadTypeLabels[t]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {filtersOpen && <div className="mp-splitcontrols">
+            <button onClick={()=>setEditingSplit(newSplit(currentRule))}>Save as split</button>
+            {activeSplit && <button onClick={()=>go("/crm?view=inbox")}>Clear split</button>}
+          </div>}
+          <div className="li-splits" aria-label="Inbox views">
+            {(
+              [
+                ["inbox", "Inbox"],
+                ["snoozed", "Snoozed"],
+                ["done", "Done"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={folder === value}
+                onClick={() => {
+                  if (folder === value) return;
+                  choose("");
+                  didChoose.current = false;
+                  setFolder(value);
+                  setTriageNotice("");
+                }}
+              >
+                {label}
+                {feed.data?.pages[0]?.counts && (
+                  <small>
+                    {feed.data.pages[0].counts[value].toLocaleString()}
+                  </small>
+                )}
+              </button>
+            ))}
           </div>
         </header>
         {status?.warning && (
@@ -1024,6 +1213,11 @@ function IncomingLeads() {
           </div>
         )}
         <div className="li-rows">
+          {sync.error && (
+            <div className="li-alert" role="alert">
+              {sync.error.message}
+            </div>
+          )}
           {feed.isPending ? (
             <p className="li-pad">Loading leads…</p>
           ) : feed.error ? (
@@ -1034,7 +1228,11 @@ function IncomingLeads() {
             <p className="li-pad">
               {q || statusFilter || typeFilter
                 ? "No leads match these filters."
-                : "No incoming leads for this source yet."}
+                : folder === "done"
+                  ? "No completed conversations."
+                  : folder === "snoozed"
+                    ? "No snoozed conversations."
+                    : "Your inbox is clear."}
             </p>
           ) : (
             leads.map((l) => (
@@ -1043,6 +1241,13 @@ function IncomingLeads() {
                 data-status={l.status}
                 className={"li-row " + (selected === l.key ? "chosen" : "")}
               >
+                <span
+                  className="li-list-avatar"
+                  aria-hidden="true"
+                  data-tone={avatarColor(senderName(l))}
+                >
+                  {initials(senderName(l))}
+                </span>
                 <span className="li-rowtop">
                   <button
                     className="li-name"
@@ -1054,7 +1259,9 @@ function IncomingLeads() {
                   >
                     {l.name || l.email || l.phone || "Website visitor"}
                   </button>
-                  <time>{stamp(l.at)}</time>
+                  <time dateTime={l.at} title={stamp(l.at, true)}>
+                    {stamp(l.at)}
+                  </time>
                 </span>
                 <button
                   className="li-open-thread"
@@ -1062,7 +1269,8 @@ function IncomingLeads() {
                     "Open conversation with " +
                     (l.name || l.email || l.phone || "Website visitor")
                   }
-                  onClick={() => setSelected(l.key)}
+                  aria-current={selected === l.key ? "true" : undefined}
+                  onClick={() => choose(l.key)}
                 >
                   <span className="li-subject">
                     {l.subject || "Conversation"}
@@ -1075,6 +1283,12 @@ function IncomingLeads() {
                 <span className="li-tags">
                   <StatusBadge lead={l} />
                   <Badge source={l.source} />
+                  {folder === "snoozed" && l.snoozedUntil && (
+                    <span className="li-badge">
+                      <Clock3 size={12} />
+                      {stamp(l.snoozedUntil, true)}
+                    </span>
+                  )}
                   {l.leadType && l.leadType !== "unassigned" && (
                     <span className="li-badge">
                       {leadTypeLabels[l.leadType]}
@@ -1106,26 +1320,94 @@ function IncomingLeads() {
           ) : (
             "Checking Instantly…"
           )}
+          <button
+            className="li-key-button"
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+            onClick={() => setShortcutsOpen(true)}
+          >
+            <Keyboard size={16} />
+          </button>
         </footer>
       </section>
       <section className="li-reader" aria-label="Conversation">
+        {selected && conv.data && (
+          <div className="li-reader-actions">
+            <button
+              className="li-back"
+              onClick={() => choose("")}
+              aria-label="Back to leads"
+            >
+              <ArrowLeft size={16} />
+            </button>
+            {conv.data.lead.latestInboundId !== null && (
+              <>
+                <button
+                  onClick={() =>
+                    move(selectedFolder === "inbox" ? "done" : "inbox")
+                  }
+                  disabled={triage.isPending}
+                  title={
+                    selectedFolder === "inbox"
+                      ? "Mark done (E)"
+                      : "Move to inbox (E)"
+                  }
+                >
+                  {selectedFolder === "inbox" ? (
+                    <CheckCheck size={16} />
+                  ) : (
+                    <Undo2 size={16} />
+                  )}
+                  {selectedFolder === "inbox" ? "Done" : "Move to inbox"}
+                </button>
+                <button
+                  title="Snooze (Z)"
+                  disabled={triage.isPending}
+                  onClick={() => setSnoozing(true)}
+                >
+                  <Clock3 size={15} /> Snooze
+                </button>
+              </>
+            )}
+            <LeadCollaboration leadKey={selected} userId={userId} />
+            {conv.data.lead.phone && <Link className="li-reader-text" href={"/crm/texts?"+new URLSearchParams({phone:conv.data.lead.phone,name:senderName(conv.data.lead),lead:selected})}><MessageSquare size={15}/> Text</Link>}
+            <Link
+              className="li-discuss"
+              href={
+                "/crm/team?" +
+                new URLSearchParams({
+                  lead: selected,
+                  name: senderName(conv.data.lead),
+                })
+              }
+            >
+              <MessagesSquare size={16} /> Discuss with team
+            </Link>
+          </div>
+        )}
         {!selected ? (
           <div className="li-empty">
             <span>
               <Mail size={29} />
             </span>
             <h2>Select a conversation</h2>
-            <p>Open a lead to see its source, read the thread, and reply.</p>
+            <p>Pick a lead to read the thread and reply.</p>
+            <div className="li-empty-keys">
+              <kbd>J</kbd>
+              <kbd>K</kbd> Navigate conversations
+            </div>
           </div>
         ) : conv.data ? (
           <Reader
             key={selected}
             conv={conv.data}
             composeRequest={composeRequest}
+            replyRequest={replyRequest}
+            commandTarget={messageCommand?.key===selected ? messageCommand.target : undefined}
+            userId={userId}
             changed={refresh}
             onLink={open}
             showCard={setProfile}
-            goBack={() => setSelected("")}
           />
         ) : (
           <div className="li-pad">
@@ -1134,8 +1416,65 @@ function IncomingLeads() {
           </div>
         )}
       </section>
+      {composing && <Dialog open onOpenChange={value=>{if(!value)closeComposer();}}>
+        <DialogContent className="li-mail-dialog">
+          <DialogTitle>Compose email</DialogTitle>
+          <DialogDescription className="sr-only">Write an email from the shared franchising mailbox.</DialogDescription>
+          <MailComposer userId={userId} target={null} changed={refresh}/>
+        </DialogContent>
+      </Dialog>}
+      {triageNotice && (
+        <div className="li-feedback">
+          <span role="status">{triageNotice}</span>
+          <button
+            aria-label="Dismiss status"
+            onClick={() => setTriageNotice("")}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+      {snoozing && (
+        <SnoozeDialog
+          close={() => setSnoozing(false)}
+          snooze={(date) => move("snoozed", date)}
+        />
+      )}
+      {editingSplit && <SettingEditor initial={editingSplit} userId={userId} close={()=>setEditingSplit(null)} saved={item=>go("/crm?split="+item.id)}/>}
+      {shortcutsOpen && (
+        <Dialog open onOpenChange={setShortcutsOpen}>
+          <DialogContent className="li-shortcuts">
+            <DialogTitle>Inbox shortcuts</DialogTitle>
+            <DialogDescription className="sr-only">
+              Keyboard commands for the lead inbox
+            </DialogDescription>
+            <dl>
+              {[
+                ["Next conversation", "J"],
+                ["Previous conversation", "K"],
+                ["Search conversations", "/"],
+                ["Compose email", "C"],
+                ["Reply", "R"],
+                ["Reply all", "A"],
+                ["Forward email", "F"],
+                ["Mark done or move to inbox", "E"],
+                ["Snooze", "Z"],
+                ["Back to inbox list", "Esc"],
+                ["Send from the composer", "⌘ / Ctrl + Enter"],
+              ].map(([name, key]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>
+                    <kbd>{key}</kbd>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </DialogContent>
+        </Dialog>
+      )}
       {profile && (
-        <ContactCard
+        <ContactCard userId={userId}
           key={profile.key}
           lead={profile}
           compose={() => {
@@ -1221,6 +1560,11 @@ function SentMessageDialog({
   close: () => void;
   opener: HTMLButtonElement | null;
 }) {
+  const receipt = useQuery({
+    queryKey:["shared-mail-read-status",message.id],
+    queryFn:()=>api<{receipt:null|{firstOpen:string|null;lastOpen:string|null;loads:number}}>(base+"/read-status?"+new URLSearchParams({source:"shared",messageKey:message.id})),
+    refetchInterval:30000,retry:false,
+  });
   const detail = useQuery({
     queryKey: ["sent-message", message.id],
     queryFn: () =>
@@ -1262,6 +1606,12 @@ function SentMessageDialog({
             </div>
           )}
         </dl>
+        {receipt.data?.receipt && <div className="li-receipt"><h3>Read status</h3>
+          {receipt.data.receipt.firstOpen && receipt.data.receipt.lastOpen ?
+            <p>{receipt.data.receipt.loads} image loads · First {stamp(receipt.data.receipt.firstOpen,true)} · Latest {stamp(receipt.data.receipt.lastOpen,true)}</p> :
+            <p>No image loads recorded.</p>}
+          <small>Mail apps can preload or block images. These times record image requests.</small>
+        </div>}
         {detail.isPending ? (
           <p role="status">Loading message…</p>
         ) : detail.isError ? (
@@ -1272,7 +1622,7 @@ function SentMessageDialog({
         ) : (
           <div className="li-sent-body">
             {detail.data.body ||
-              "Instantly returned no message text for this email."}
+              "No message text is available."}
           </div>
         )}
       </DialogContent>
@@ -1282,7 +1632,7 @@ function SentMessageDialog({
 function SentEmails() {
   const [selected, setSelected] = useState<SentMessage | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const [kind, setKind] = useState("sent");
+  const [kind, setKind] = useState("shared");
   const [input, setInput] = useState("");
   const [recipient, setRecipient] = useState("");
   const summary = useQuery({
@@ -1344,8 +1694,9 @@ function SentEmails() {
         <label>
           Show
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="sent">Campaign emails</option>
-            <option value="manual">Manual emails</option>
+            <option value="shared">Franchising mailbox</option>
+            <option value="sent">Instantly campaign emails</option>
+            <option value="manual">Instantly manual emails</option>
           </select>
         </label>
         <form
@@ -1511,7 +1862,7 @@ function ContactActivityDialog({
     </Dialog>
   );
 }
-function Contacts() {
+function Contacts({userId}: {userId:string}) {
   const [adding, setAdding] = useState(false);
   const [savedKey, setSavedKey] = useState("");
   const [search, setSearch] = useState(
@@ -1734,7 +2085,7 @@ function Contacts() {
         />
       )}
       {selected && (
-        <ContactCard
+        <ContactCard userId={userId}
           key={selected.key}
           lead={selected}
           close={() => setSelected(null)}
@@ -1748,36 +2099,23 @@ function Contacts() {
     </main>
   );
 }
-export default function LeadInbox() {
-  const view = new URLSearchParams(location.search).get("view");
-  const sent = view === "sent";
-  const contacts = view === "contacts";
+export default function LeadInbox({
+  view,
+  userId,
+}: {
+  view?: "inbox" | "sent" | "contacts";
+  userId: string;
+}) {
+  const active = view ?? new URLSearchParams(location.search).get("view");
   return (
-    <div className="li-workspace nd-portal">
-      <nav aria-label="Inbox views" className="li-views">
-        <a aria-current={!sent && !contacts ? "page" : undefined} href="/crm">
-          <Inbox size={15} />
-          Lead inbox
-        </a>
-        <a
-          aria-current={contacts ? "page" : undefined}
-          href="/crm?view=contacts"
-        >
-          <Users size={15} />
-          Contacts
-        </a>
-        <a aria-current={sent ? "page" : undefined} href="/crm?view=sent">
-          <Send size={15} />
-          Sent emails
-        </a>
-        <div className="li-views-right">
-          <a href="/crm/tools?tab=clients">
-            <Settings2 size={14} />
-            CRM Workspace
-          </a>
-        </div>
-      </nav>
-      {sent ? <SentEmails /> : contacts ? <Contacts /> : <IncomingLeads />}
+    <div className="li-workspace">
+      {active === "sent" ? (
+        <SentEmails />
+      ) : active === "contacts" ? (
+        <Contacts userId={userId} />
+      ) : (
+        <InboxView userId={userId} />
+      )}
     </div>
   );
 }

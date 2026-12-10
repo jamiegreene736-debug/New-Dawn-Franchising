@@ -20,7 +20,7 @@ const personal: StaffAccount = {
 };
 const syntheticPassword = "abcd efgh ijkl mnop";
 
-async function portal(page: Page, withOauth = false) {
+async function portal(page: Page, withOauth = false, googleConfigured = false) {
   const oauth: StaffAccount[] = withOauth
     ? [
         {
@@ -47,7 +47,7 @@ async function portal(page: Page, withOauth = false) {
       return route.fulfill({
         json: {
           accounts: connected ? [shared, ...oauth, personal] : [shared, ...oauth],
-          configured: { google: false, microsoft: false },
+          configured: { google: googleConfigured, microsoft: false },
           appPassword: { available: true, personalEmail, sharedEmail: shared.email },
         },
       });
@@ -167,4 +167,31 @@ test("a shared repair link opens directly with the password field focused", asyn
   await field.press("Enter");
   await expect(scope.getByRole("alert")).toContainText("16 characters");
   expect(api.targets).toEqual([]);
+});
+
+test("unconnected staff can start personal Google consent from their landing page", async ({ page }) => {
+  await portal(page, false, true);
+  await page.route("**/api/crm/mailboxes/connect", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ provider: "google", target: "personal" });
+    await route.fulfill({ json: { url: "https://accounts.google.test/consent" } });
+  });
+  await page.route("https://accounts.google.test/consent", (route) => route.fulfill({ body: "Consent" }));
+  await page.goto("/crm");
+  const setup = page.getByRole("region", { name: "Connect your work email" });
+  await expect(setup).toContainText(personalEmail);
+  await setup.getByRole("button", { name: "Connect with Google" }).click();
+  await expect(page).toHaveURL("https://accounts.google.test/consent");
+});
+
+test("when provider sign-in is unavailable the landing page opens personal app password setup", async ({ page }) => {
+  await portal(page);
+  await page.goto("/crm/mailboxes");
+  const setup = page.getByRole("region", { name: "Connect your work email" });
+  await setup.getByRole("button", { name: "Connect with a Google app password" }).click();
+  const personalForm = page.getByRole("region", { name: "Your Gmail mailbox" });
+  await expect(personalForm.getByLabel("Google app password")).toBeFocused();
+  await personalForm.getByLabel("Google app password").fill(syntheticPassword);
+  await personalForm.getByRole("button", { name: "Verify and connect" }).click();
+  await expect(page.getByLabel("Select mailbox")).toHaveValue(personal.id);
+  await expect(setup).toHaveCount(0);
 });

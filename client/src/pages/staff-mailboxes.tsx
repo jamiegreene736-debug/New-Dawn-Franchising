@@ -167,8 +167,13 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
   useEffect(() => {
     if (externalDraft && selected && id !== selected.id) setId(selected.id);
   }, [externalDraft, selected, id]);
+  const personalEmail = accounts.data?.appPassword?.personalEmail || userId;
+  const needsPersonalGmail = !choices.some(
+    (account) => account.provider === "google" && account.email.toLowerCase() === personalEmail.toLowerCase(),
+  );
   const authorize = useMutation({
-    mutationFn: (provider: MailProvider) => call<{ url: string }>("/connect", { provider }),
+    mutationFn: (request: { provider: MailProvider; target?: "personal" }) =>
+      call<{ url: string }>("/connect", request),
     onSuccess: (data) => window.location.assign(data.url),
   });
   const disconnect = useMutation({
@@ -232,6 +237,7 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
                 connected: "Mailbox connected.",
                 failed: "Connection failed. Check provider permissions and try again.",
                 expired: "This connection request expired. Connect again.",
+                "wrong-account": "Google returned a different mailbox. Choose " + personalEmail + " and try again.",
                 cancelled: "Connection cancelled.",
               } as Record<string, string>
             )[result]
@@ -249,6 +255,37 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
           {errorText(accounts.error)} <button onClick={() => accounts.refetch()}>Retry</button>
         </p>
       )}
+      {accounts.data && needsPersonalGmail && !repair && (
+        <section className="sm-notice sm-personal-connect" aria-label="Connect your work email">
+          <div>
+            <strong>Connect your work email</strong>
+            <p>{personalEmail}</p>
+          </div>
+          {accounts.data.configured.google ? (
+            <button
+              type="button"
+              className="sm-primary"
+              disabled={authorize.isPending}
+              onClick={() => authorize.mutate({ provider: "google", target: "personal" })}
+            >
+              Connect with Google
+            </button>
+          ) : accounts.data.appPassword?.available ? (
+            <button
+              type="button"
+              onClick={() => {
+                setRepair(personalEmail === accounts.data?.appPassword?.sharedEmail ? "shared" : "personal");
+                setManage(true);
+              }}
+            >
+              Connect with a Google app password
+            </button>
+          ) : (
+            <p>Ask your administrator to enable Google sign-in for mailboxes.</p>
+          )}
+        </section>
+      )}
+      {authorize.isError && <p role="alert" className="sm-notice">{errorText(authorize.error)}</p>}
       {accounts.data && !selected && externalDraft &&
         <p className="sm-notice" role="status">Connect your personal mailbox, then open the email link again to draft your message.</p>}
       {accounts.data && !selected && new URLSearchParams(location.search).has("sharedDraft") &&
@@ -294,15 +331,15 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
               </div>
               <button
                 disabled={!accounts.data.configured[p] || authorize.isPending}
-                onClick={() => authorize.mutate(p)}
+                onClick={() => authorize.mutate({ provider: p })}
               >
                 <Plus size={15} />
                 Connect
               </button>
             </div>
           ))}
-          {(authorize.isError || disconnect.isError) && (
-            <p role="alert">{errorText(authorize.error || disconnect.error)}</p>
+          {disconnect.isError && (
+            <p role="alert">{errorText(disconnect.error)}</p>
           )}
           {accounts.data.accounts
             .filter((a) => !accounts.data?.appPassword || a.transport !== "imap")

@@ -111,6 +111,7 @@ test(
       },
     };
     const gm = "https://gmail.googleapis.com/gmail/v1/users/me";
+    let googleProfileEmail = "private@example.test";
     let rawDraft = "";
     globalThis.fetch = async (input, init) => {
       const u = new URL(String(input));
@@ -134,7 +135,7 @@ test(
       }
       if (u.href.startsWith(gm)) {
         const path = u.pathname.replace("/gmail/v1/users/me", "");
-        if (path === "/profile") return json({ emailAddress: "private@example.test" });
+        if (path === "/profile") return json({ emailAddress: googleProfileEmail });
         if (path === "/messages") return json({ messages: [{ id: "m1" }], nextPageToken: "next-opaque" });
         if (path === "/messages/m1") return json(googleMsg);
         if (path === "/threads/t1") return json({ messages: [googleMsg] });
@@ -200,6 +201,26 @@ test(
     };
     await connect("google");
     await connect("microsoft");
+    const startPersonal = async () => {
+      const response = await api(other, "/connect", { provider: "google", target: "personal" });
+      const auth = new URL((await response.json()).url);
+      assert.equal(auth.searchParams.get("login_hint"), "other@example.test");
+      assert.equal(auth.searchParams.get("prompt"), "consent");
+      return "/oauth/google?state=" + auth.searchParams.get("state") + "&code=test";
+    };
+    const wrongAccount = await startPersonal();
+    assert.equal((await api(other, wrongAccount)).headers.get("location"), "/crm/mailboxes?connection=wrong-account");
+    assert.equal((await api(other, wrongAccount)).headers.get("location"), "/crm/mailboxes?connection=expired");
+    const otherAccounts = async () => (await (await api(other, "")).json()).accounts;
+    assert.ok(!(await otherAccounts()).some((a: any) => a.email === googleProfileEmail));
+    googleProfileEmail = "Other@Example.Test";
+    const personalCallback = await startPersonal();
+    assert.equal((await api(owner, personalCallback)).headers.get("location"), "/crm/mailboxes?connection=expired");
+    const personalResult = await api(other, personalCallback);
+    const personalAccount = (await otherAccounts()).find((a: any) => a.email === "other@example.test");
+    assert.ok(personalAccount?.id);
+    assert.equal(personalResult.headers.get("location"), "/crm/mailboxes?connection=connected&account=" + personalAccount.id);
+    googleProfileEmail = "private@example.test";
     const accountRows = await api(owner, "").then((r) => r.json());
     const account = accountRows.accounts.find((a: any) => a.email === "private@example.test"),
       ms = accountRows.accounts.find((a: any) => a.provider === "microsoft");

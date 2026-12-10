@@ -44,6 +44,10 @@ import {
 import type { MailProvider } from "../../shared/staff-mailboxes";
 
 const provider = z.enum(["google", "microsoft"]);
+const connectRequest = z.discriminatedUnion("provider", [
+  z.object({ provider: z.literal("google"), target: z.literal("personal").optional() }),
+  z.object({ provider: z.literal("microsoft"), target: z.never().optional() }),
+]);
 const resource = z
   .string()
   .min(1)
@@ -113,15 +117,16 @@ export function createStaffMailboxRouter(): Router {
     res.json({ account: configuredImapAccounts(owner, [email]).find((a) => a.email === email) });
   });
   r.post("/connect", async (req, res) => {
-    const p = provider.parse(req.body.provider),
-      cfg = providerConfig(p);
+    const { provider: p, target } = connectRequest.parse(req.body);
+    const expectedEmail = target === "personal" ? address.parse(res.locals.owner) : null;
+    const cfg = providerConfig(p);
     const state = randomBytes(32).toString("base64url"),
       verifier = randomBytes(48).toString("base64url");
     await pool.query("DELETE FROM staff_mailbox_oauth WHERE expires_at < now()");
     await pool.query(
-      `INSERT INTO staff_mailbox_oauth(state_hash,session_hash,owner_id,provider,verifier,expires_at)
-      VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes')`,
-      [hash(state), hash(req.sessionID), res.locals.owner, p, seal(verifier, state)],
+      `INSERT INTO staff_mailbox_oauth(state_hash,session_hash,owner_id,provider,verifier,expected_email,expires_at)
+      VALUES($1,$2,$3,$4,$5,$6,now()+interval '10 minutes')`,
+      [hash(state), hash(req.sessionID), res.locals.owner, p, seal(verifier, state), expectedEmail],
     );
     const query = new URLSearchParams({
       client_id: cfg.clientId,
@@ -134,16 +139,24 @@ export function createStaffMailboxRouter(): Router {
       prompt: p === "google" ? "consent select_account" : "select_account",
     });
     if (p === "google") query.set("access_type", "offline");
+    if (expectedEmail) {
+      query.set("login_hint", expectedEmail);
+      query.set("prompt", "consent");
+    }
     res.json({ url: cfg.auth + "?" + query });
   });
   r.get("/oauth/:provider", async (req, res) => {
     const p = provider.parse(req.params.provider);
-    const redirect = (status: string) => res.redirect(303, "/crm/mailboxes?connection=" + status);
+    const redirect = (status: string, account?: string) => {
+      const search = new URLSearchParams({ connection: status });
+      if (account) search.set("account", account);
+      return res.redirect(303, "/crm/mailboxes?" + search);
+    };
     const state = typeof req.query.state === "string" ? req.query.state : "";
     if (!state || state.length > 128) return redirect("expired");
     const { rows } = await pool.query(
       `DELETE FROM staff_mailbox_oauth WHERE state_hash=$1 AND session_hash=$2
-      AND owner_id=$3 AND provider=$4 AND expires_at>now() RETURNING verifier`,
+      AND owner_id=$3 AND provider=$4 AND expires_at>now() RETURNING verifier,expected_email`,
       [hash(state), hash(req.sessionID), res.locals.owner, p],
     );
     if (!rows.length) return redirect("expired");
@@ -160,12 +173,13 @@ export function createStaffMailboxRouter(): Router {
         p === "google" ? "/profile" : "?$select=id,mail,userPrincipalName",
       );
       const email = address.parse(info.emailAddress || info.mail || info.userPrincipalName).toLowerCase();
-      await pool.query(
+      if (rows[0].expected_email && email !== rows[0].expected_email) return redirect("wrong-account");
+      const account = await pool.query(
         `INSERT INTO staff_mailboxes(owner_id,provider,email,tokens) VALUES($1,$2,$3,$4)
-        ON CONFLICT(owner_id,provider,email) DO UPDATE SET tokens=EXCLUDED.tokens`,
+        ON CONFLICT(owner_id,provider,email) DO UPDATE SET tokens=EXCLUDED.tokens RETURNING id`,
         [res.locals.owner, p, email, seal(JSON.stringify(tokens), tokenBinding(res.locals.owner, p, email))],
       );
-      return redirect("connected");
+      return redirect("connected", rows[0].expected_email ? account.rows[0].id : undefined);
     } catch {
       return redirect("failed");
     }

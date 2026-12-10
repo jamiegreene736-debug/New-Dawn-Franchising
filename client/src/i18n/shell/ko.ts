@@ -109,6 +109,7 @@ const ko: ShellCopy = {
     emailPlaceholder: "이메일 주소 *",
     phonePlaceholder: "전화번호(선택)",
     briefMessagePlaceholder: "간단한 메시지… *",
+    leaveError: "메시지를 보내지 못했습니다. 다시 시도해 주세요.",
     sendMessage: "메시지 보내기",
     thanks: "감사합니다! Dylan이 곧 다시 연락드리겠습니다. 😊",
     chatWithUs: "채팅 상담",

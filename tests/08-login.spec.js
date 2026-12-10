@@ -50,6 +50,8 @@ test.describe("Login Page", () => {
     // Switching portal clears the error; brokers and staff sign in through the shared endpoint.
     await choosePortal(page, "broker");
     await expect(page.getByTestId("text-login-error")).toHaveCount(0);
+    await expect(page.getByTestId("input-login-password")).toHaveValue("");
+    await page.getByTestId("input-login-password").fill("wrongpass");
     const accountCheck = page.waitForResponse((res) => res.url().endsWith("/api/auth/login"));
     await page.locator('[data-testid="button-login"]').click();
     expect((await accountCheck).status()).toBe(401);

@@ -130,6 +130,8 @@ export interface IStorage {
   completeSignature(token: string, signerName: string, signerIp: string, signatureData: string): Promise<SignatureRequest | undefined>;
 }
 
+type ContactDatabase = Pick<typeof db, "select" | "insert" | "update">;
+
 export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
@@ -947,8 +949,8 @@ export class DatabaseStorage implements IStorage {
     return { contacts: allRows.slice(offset, offset + limit), total };
   }
 
-  async getContact(id: string): Promise<Contact | undefined> {
-    const [c] = await db.select().from(contacts).where(eq(contacts.id, id));
+  async getContact(id: string, database: ContactDatabase = db): Promise<Contact | undefined> {
+    const [c] = await database.select().from(contacts).where(eq(contacts.id, id));
     return c;
   }
 
@@ -1001,10 +1003,10 @@ export class DatabaseStorage implements IStorage {
     } as InsertProspect);
   }
 
-  async getContactByEmail(email: string): Promise<Contact | undefined> {
+  async getContactByEmail(email: string, database: ContactDatabase = db): Promise<Contact | undefined> {
     // Case-insensitive: emails are matched lower-cased everywhere (inbox sync
     // lowercases the sender), so a verbatim-cased stored address still resolves.
-    const [c] = await db.select().from(contacts)
+    const [c] = await database.select().from(contacts)
       .where(sql`lower(${contacts.email}) = ${(email || "").toLowerCase()}`).limit(1);
     return c;
   }
@@ -1055,13 +1057,13 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async createContact(data: InsertContact & { leadScore?: number }): Promise<Contact> {
-    const [c] = await db.insert(contacts).values(data).returning();
+  async createContact(data: InsertContact & { leadScore?: number }, database: ContactDatabase = db): Promise<Contact> {
+    const [c] = await database.insert(contacts).values(data).returning();
     return c;
   }
 
-  async updateContact(id: string, data: Partial<InsertContact> & { leadScore?: number }): Promise<Contact> {
-    const [c] = await db
+  async updateContact(id: string, data: Partial<InsertContact> & { leadScore?: number }, database: ContactDatabase = db): Promise<Contact> {
+    const [c] = await database
       .update(contacts)
       .set({ ...data, updatedAt: new Date() })
       .where(eq(contacts.id, id))
@@ -1069,8 +1071,8 @@ export class DatabaseStorage implements IStorage {
     return c;
   }
 
-  async deleteContact(id: string): Promise<void> {
-    await db.update(contacts).set({ status: "archived" as string, updatedAt: new Date() }).where(eq(contacts.id, id));
+  async deleteContact(id: string, database: ContactDatabase = db): Promise<void> {
+    await database.update(contacts).set({ status: "archived" as string, updatedAt: new Date() }).where(eq(contacts.id, id));
   }
 
   async getAllContactsRaw(): Promise<Contact[]> {
@@ -1095,16 +1097,16 @@ export class DatabaseStorage implements IStorage {
 
   // ─── Contact Activities ──────────────────────────────────────────────────
 
-  async getContactActivities(contactId: string): Promise<ContactActivity[]> {
-    return db
+  async getContactActivities(contactId: string, database: ContactDatabase = db): Promise<ContactActivity[]> {
+    return database
       .select()
       .from(contactActivities)
       .where(eq(contactActivities.contactId, contactId))
       .orderBy(desc(contactActivities.createdAt));
   }
 
-  async createContactActivity(data: InsertContactActivity): Promise<ContactActivity> {
-    const [a] = await db.insert(contactActivities).values(data).returning();
+  async createContactActivity(data: InsertContactActivity, database: ContactDatabase = db): Promise<ContactActivity> {
+    const [a] = await database.insert(contactActivities).values(data).returning();
     return a;
   }
 

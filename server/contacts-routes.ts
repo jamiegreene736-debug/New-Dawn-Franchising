@@ -1,4 +1,7 @@
 import type { Express, Request, Response } from "express";
+import { TransactionRollbackError } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { db } from "./db";
 import { storage } from "./storage";
 import { insertContactSchema, insertContactActivitySchema, insertContactTaskSchema, insertPipelineDealSchema, insertSavedSegmentSchema } from "@shared/schema";
 import { ZodError } from "zod";
@@ -590,57 +593,65 @@ export function registerContactRoutes(app: Express) {
       if (!status.configured) throw new Error("SEAMLESS_API_KEY not set");
     });
 
-    // Contact CRUD tests
-    const testEmail = `test-${Date.now()}@crm-test.example.com`;
-    let testId = "";
+    // Roll back every diagnostic write, including activity rows, on this connection.
+    try {
+      await db.transaction(async tx => {
+        // Contact CRUD tests
+        const testEmail = `test-${randomUUID()}@crm-test.example.com`;
+        let testId = "";
 
-    await run("POST /api/contacts creates contact (storage)", async () => {
-      const score = calculateLeadScore({ country: "Mexico", personaType: "immigration_attorney", email: testEmail, status: "new" }, false);
-      const c = await storage.createContact({
-        firstName: "CRM",
-        lastName: "Test",
-        email: testEmail,
-        status: "new",
-        tags: [],
-        leadScore: score,
+        await run("POST /api/contacts creates contact (storage)", async () => {
+          const score = calculateLeadScore({ country: "Mexico", personaType: "immigration_attorney", email: testEmail, status: "new" }, false);
+          const c = await storage.createContact({
+            firstName: "CRM",
+            lastName: "Test",
+            email: testEmail,
+            status: "new",
+            tags: [],
+            leadScore: score,
+          }, tx);
+          testId = c.id;
+          if (!c.id) throw new Error("No ID returned");
+        });
+
+        await run("GET contact by ID (storage)", async () => {
+          if (!testId) throw new Error("No test contact created");
+          const c = await storage.getContact(testId, tx);
+          if (!c) throw new Error("Contact not found");
+        });
+
+        await run("PATCH contact updates status + logs activity", async () => {
+          if (!testId) throw new Error("No test contact");
+          await storage.updateContact(testId, { status: "contacted" }, tx);
+          await storage.createContactActivity({
+            contactId: testId,
+            activityType: "status_changed",
+            metadata: { oldStatus: "new", newStatus: "contacted" },
+          }, tx);
+          const acts = await storage.getContactActivities(testId, tx);
+          const found = acts.some((a) => a.activityType === "status_changed");
+          if (!found) throw new Error("Activity not logged");
+        });
+
+        await run("Soft delete sets status = archived", async () => {
+          if (!testId) throw new Error("No test contact");
+          await storage.deleteContact(testId, tx);
+          const c = await storage.getContact(testId, tx);
+          if (c?.status !== "archived") throw new Error(`Status is ${c?.status}, expected archived`);
+        });
+
+        // Duplicate tests
+        await run("Exact email duplicate is detected", async () => {
+          const email2 = `dup-${randomUUID()}@example.com`;
+          await storage.createContact({ firstName: "John", lastName: "Smith", email: email2, status: "new", tags: [], leadScore: 0 }, tx);
+          const existing = await storage.getContactByEmail(email2, tx);
+          if (!existing) throw new Error("Duplicate not detected via email lookup");
+        });
+        tx.rollback();
       });
-      testId = c.id;
-      if (!c.id) throw new Error("No ID returned");
-    });
-
-    await run("GET contact by ID (storage)", async () => {
-      if (!testId) throw new Error("No test contact created");
-      const c = await storage.getContact(testId);
-      if (!c) throw new Error("Contact not found");
-    });
-
-    await run("PATCH contact updates status + logs activity", async () => {
-      if (!testId) throw new Error("No test contact");
-      await storage.updateContact(testId, { status: "contacted" });
-      await storage.createContactActivity({
-        contactId: testId,
-        activityType: "status_changed",
-        metadata: { oldStatus: "new", newStatus: "contacted" },
-      });
-      const acts = await storage.getContactActivities(testId);
-      const found = acts.some((a) => a.activityType === "status_changed");
-      if (!found) throw new Error("Activity not logged");
-    });
-
-    await run("Soft delete sets status = archived", async () => {
-      if (!testId) throw new Error("No test contact");
-      await storage.deleteContact(testId);
-      const c = await storage.getContact(testId);
-      if (c?.status !== "archived") throw new Error(`Status is ${c?.status}, expected archived`);
-    });
-
-    // Duplicate tests
-    await run("Exact email duplicate is detected", async () => {
-      const email2 = `dup-${Date.now()}@example.com`;
-      await storage.createContact({ firstName: "John", lastName: "Smith", email: email2, status: "new", tags: [], leadScore: 0 });
-      const existing = await storage.getContactByEmail(email2);
-      if (!existing) throw new Error("Duplicate not detected via email lookup");
-    });
+    } catch (error) {
+      if (!(error instanceof TransactionRollbackError)) throw error;
+    }
 
     // Pipeline tests
     await run("Pipeline deals table queryable", async () => {

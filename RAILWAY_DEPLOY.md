@@ -97,3 +97,7 @@ To resume live activity, enable fanout on each replica. Open tabs reconnect auto
 ### Team files
 
 Team files have a 2 MiB upload limit and a 64 MiB room quota. The server checks room membership for uploads and downloads. By default, staff can attach validated UTF-8 text and supported PNG images. To enable PDFs and JPEGs, set `TEAM_CHAT_CLAMD_HOST` to a reachable private ClamAV daemon and, if needed, change `TEAM_CHAT_CLAMD_PORT` from 3310. With a scanner configured, a scanner outage pauses all new uploads. Apply signature updates to the scanning service.
+
+## Invite a personal staff administrator
+
+Add the approved email address to the comma-separated `CRM_INVITED_STAFF_EMAILS` service variable and deploy. The staff member sets their first password through **Forgot password?** on the Staff sign-in page. Configure a private recovery SMTP relay for staff without a connected personal mailbox. Membership grants CRM administrative access.

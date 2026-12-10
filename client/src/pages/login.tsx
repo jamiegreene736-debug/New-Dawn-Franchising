@@ -139,10 +139,17 @@ export default function LoginPage() {
       } catch {
         // Not remembering the portal is harmless.
       }
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/brokers/me"] });
+      // Session-bound inboxes, drafts, and chat must refetch under the new account.
+      queryClient.clear();
+      const next = new URLSearchParams(window.location.search).get("next");
+      const target = destination === "/crm" && next && /^\/crm(?:[/?#]|$)/.test(next)
+        ? new URL(next, window.location.origin)
+        : null;
+      const returnTo = target?.origin === window.location.origin && /^\/crm(?:\/|$)/.test(target.pathname)
+        ? target.pathname + target.search + target.hash
+        : destination;
       // "~" makes it absolute: inside /es the portals would otherwise resolve to /es/crm, a 404.
-      setLocation(`~${destination}`);
+      setLocation(`~${returnTo}`);
     },
     onError: (err: Error) => setError(err.message),
   });

@@ -21,14 +21,17 @@ test.describe("Admin CRM", () => {
     await expect(page.locator('[data-testid="button-admin-logout"]')).toBeVisible();
   });
 
-  test("CRM shows pipeline stat cards", async ({ page }) => {
+  test("Investor CRM shows pipeline stat cards", async ({ page }) => {
+    await page.getByRole("button", { name: "CRM tools" }).click();
+    await page.getByTestId("tab-crm-clients").click();
     await expect(page.locator('[data-testid="stat-total"]')).toBeVisible();
     await expect(page.locator('[data-testid="stat-fdd"]')).toBeVisible();
-    await expect(page.locator('[data-testid="stat-receipt"]')).toBeVisible();
+    await expect(page.locator('[data-testid="stat-hot"]')).toBeVisible();
     await expect(page.locator('[data-testid="stat-active"]')).toBeVisible();
   });
 
-  test("all main CRM tabs are visible", async ({ page }) => {
+  test("the CRM tools menu exposes all main CRM destinations", async ({ page }) => {
+    await page.getByRole("button", { name: "CRM tools" }).click();
     await expect(page.locator('[data-testid="tab-crm-clients"]')).toBeVisible();
     await expect(page.locator('[data-testid="tab-crm-prospects"]')).toBeVisible();
     await expect(page.locator('[data-testid="tab-crm-reports"]')).toBeVisible();
@@ -37,12 +40,14 @@ test.describe("Admin CRM", () => {
   });
 
   test("Clients tab shows search input and Add Client button", async ({ page }) => {
+    await page.getByRole("button", { name: "CRM tools" }).click();
     await page.locator('[data-testid="tab-crm-clients"]').click();
     await expect(page.locator('[data-testid="input-crm-search"]')).toBeVisible();
     await expect(page.locator('[data-testid="button-add-crm-client"]')).toBeVisible();
   });
 
   test("Add Client button opens the client form", async ({ page }) => {
+    await page.getByRole("button", { name: "CRM tools" }).click();
     await page.locator('[data-testid="tab-crm-clients"]').click();
     await page.locator('[data-testid="button-add-crm-client"]').click();
     await expect(page.locator('[data-testid="input-crm-name"]')).toBeVisible();
@@ -52,6 +57,7 @@ test.describe("Admin CRM", () => {
   });
 
   test("cancel button closes the client form", async ({ page }) => {
+    await page.getByRole("button", { name: "CRM tools" }).click();
     await page.locator('[data-testid="tab-crm-clients"]').click();
     await page.locator('[data-testid="button-add-crm-client"]').click();
     await expect(page.locator('[data-testid="input-crm-name"]')).toBeVisible();
@@ -60,13 +66,15 @@ test.describe("Admin CRM", () => {
   });
 
   test("Prospects tab is clickable and renders content", async ({ page }) => {
+    await page.getByRole("button", { name: "CRM tools" }).click();
     await page.locator('[data-testid="tab-crm-prospects"]').click();
-    await expect(page).toHaveURL(/\/crm/, { timeout: 5000 });
+    await expect(page).toHaveURL(/\/crm\/tools\?tab=prospects/);
     // Prospects tab content area should render
     await expect(page.locator('[data-testid="page-crm"]')).toBeVisible();
   });
 
   test("Reports tab renders analytics sub-tabs", async ({ page }) => {
+    await page.getByRole("button", { name: "CRM tools" }).click();
     await page.locator('[data-testid="tab-crm-reports"]').click();
     await expect(page.locator('[data-testid="tab-reports-analytics"]')).toBeVisible({ timeout: 8000 });
   });

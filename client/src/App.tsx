@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation, useSearch } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -40,7 +40,7 @@ import TermsPage from "@/pages/terms";
 // download them, which keeps the homepage bundle small.
 const BrokerPortalPage = lazy(() => import("@/pages/broker-portal"));
 const LoginPage = lazy(() => import("@/pages/login"));
-const LeadInbox = lazy(() => import("@/pages/lead-inbox"));
+const AdminWorkspace = lazy(() => import("@/pages/admin-workspace"));
 const CrmPage = lazy(() => import("@/pages/crm"));
 const CrmContactsPage = lazy(() => import("@/pages/crm-contacts"));
 const CrmContactProfilePage = lazy(() => import("@/pages/crm-contact-profile"));
@@ -93,13 +93,40 @@ function PageFallback() {
   return <div className="min-h-[70vh]" />;
 }
 
+function CrmRoutes() {
+  const [location] = useLocation();
+  const path = location.replace(/\/$/, "");
+  const search = useSearch();
+  const legacyTab = path === "/crm" && new URLSearchParams(search).has("tab");
+  const workspaceHome = (path === "/crm" && !legacyTab) || path === "/crm/team";
+
+  return (
+    <LocaleProvider locale="en">
+      <AdminWorkspace>
+        {workspaceHome ? undefined : (
+          <Switch>
+            <Route path="/crm" component={CrmPage} />
+            <Route path="/crm/tools" component={CrmPage} />
+            <Route path="/crm/contacts/:id" component={CrmContactProfilePage} />
+            <Route path="/crm/contacts" component={CrmContactsPage} />
+            <Route path="/crm/pipeline" component={CrmPipelinePage} />
+            <Route path="/crm/segments" component={CrmSegmentsPage} />
+            <Route path="/crm/tasks" component={CrmTasksPage} />
+            <Route path="/crm/tests" component={CrmTestsPage} />
+            <Route component={NotFound} />
+          </Switch>
+        )}
+      </AdminWorkspace>
+    </LocaleProvider>
+  );
+}
+
 function Router() {
   return (
     <Suspense fallback={<div className="min-h-screen" />}>
       <Switch>
         {/* Standalone pages — no nav/footer */}
-        <Route path="/crm/tools" component={CrmPage} />
-        <Route path="/crm">{() => new URLSearchParams(window.location.search).has("tab") ? <CrmPage /> : <LeadInbox />}</Route>
+        <Route path={/^\/crm(?:\/.*)?$/} component={CrmRoutes} />
         <Route path="/approve/seo/:token" component={ApprovePage} />
         <Route path="/approve/outreach/:token" component={ApprovePage} />
         <Route path="/approve/outreach-plan/:token" component={ApprovePage} />
@@ -140,12 +167,6 @@ function Router() {
                 <Switch>
                   {localizedRoutes}
                   <Route path="/brokers" component={BrokerPortalPage} />
-                  <Route path="/crm/contacts/:id" component={CrmContactProfilePage} />
-                  <Route path="/crm/contacts" component={CrmContactsPage} />
-                  <Route path="/crm/pipeline" component={CrmPipelinePage} />
-                  <Route path="/crm/segments" component={CrmSegmentsPage} />
-                  <Route path="/crm/tasks" component={CrmTasksPage} />
-                  <Route path="/crm/tests" component={CrmTestsPage} />
                   <Route component={NotFound} />
                 </Switch>
               </Suspense>

@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 const OutreachDesk = lazy(() => import("./outreach-desk"));
+import { currentWorkspaceLink, toolLinks } from "./admin-workspace-nav";
 import { formatPhone } from "@/lib/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getQueryFn } from "@/lib/queryClient";
@@ -9,21 +10,16 @@ import {
   Edit2,
   Eye,
   FileText,
-  LogOut,
   Plus,
   Search,
   Trash2,
   UserPlus,
   Users,
   X,
-  Crosshair,
-  Facebook,
   Mail,
   BarChart2,
   Clock,
   MapPin,
-  TrendingUp,
-  Bot,
   Activity,
   CheckCircle,
   XCircle,
@@ -33,13 +29,10 @@ import {
   WifiOff,
   Loader2,
   Bell,
-  Zap,
   BookOpen,
   Tag,
   Phone,
-  Headphones,
   Sparkles,
-  ShieldCheck,
   ListPlus,
   ListChecks,
   Globe,
@@ -932,19 +925,8 @@ export default function CrmPage() {
   const [addToListId, setAddToListId] = useState<string>("");
   const [newListName, setNewListName] = useState("");
 
-  const urlParams = new URLSearchParams(search);
-  const urlTab = urlParams.get("tab") as "clients" | "prospects" | "emails" | "facebook" | "reports" | "deliverability" | "api-status" | "franchisees" | "phone-calls" | "call-queue" | "outreach-desk" | null;
-
-  const [crmTab, setCrmTabState] = useState<"clients" | "prospects" | "ai-insights" | "emails" | "facebook" | "reports" | "deliverability" | "api-status" | "franchisees" | "phone-calls" | "call-queue" | "outreach-desk">(
-    urlTab && ["clients","prospects","ai-insights","emails","facebook","reports","deliverability","api-status","franchisees","phone-calls","call-queue","outreach-desk"].includes(urlTab) ? urlTab : "outreach-desk"
-  );
-
-  const setCrmTab = (tab: typeof crmTab) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", tab);
-    window.history.replaceState(null, "", url);
-    setCrmTabState(tab);
-  };
+  const activeTool = currentWorkspaceLink("/crm/tools", new URLSearchParams(search));
+  const crmTab = new URL(activeTool.href, window.location.origin).searchParams.get("tab");
 
   const { data: authData, isLoading: authLoading } = useQuery<{ role: string } | null>({
     queryKey: ["/api/auth/me"],
@@ -1131,16 +1113,6 @@ export default function CrmPage() {
     },
     onError: (err: Error) => {
       toast({ title: "Send failed", description: err.message, variant: "destructive" });
-    },
-  });
-
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/auth/logout");
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
-      setLocation("/login?portal=staff");
     },
   });
 
@@ -1349,131 +1321,13 @@ export default function CrmPage() {
   }
 
   return (
-    <div data-testid="page-crm" className="min-h-screen">
-      <section className="border-b bg-[hsl(var(--primary))]">
-        <div className="nh-container py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 data-testid="crm-title" className="text-2xl font-semibold text-white">
-                New Dawn Workspace
-              </h1>
-              <p className="mt-1 text-sm text-white/70">New Dawn Franchising — Investor Sales & Pipeline</p>
-            </div>
-            <Button
-              data-testid="button-admin-logout"
-              variant="outline"
-              size="sm"
-              className="gap-2 border-white/20 bg-white/10 text-white hover:bg-white/20"
-              onClick={() => logoutMutation.mutate()}
-            >
-              <LogOut className="size-4" /> Sign out
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      <section className="border-b">
-        <div className="nh-container">
-          <div className="flex gap-0 overflow-x-auto scrollbar-tab -mb-px pb-0.5">
-            <button data-testid="tab-crm-outreach-desk"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "outreach-desk" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("outreach-desk")}>
-              <Headphones className="size-4" /> Outreach Desk
-            </button>
-            <button
-              data-testid="tab-crm-clients"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "clients" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("clients")}
-            >
-              <Users className="size-4" /> CRM
-            </button>
-            <button
-              data-testid="tab-crm-prospects"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "prospects" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("prospects")}
-            >
-              <Crosshair className="size-4" /> Lead Research
-            </button>
-            <button
-              data-testid="tab-crm-ai-insights"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "ai-insights" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("ai-insights")}
-            >
-              <Sparkles className="size-4" /> AI Insights
-            </button>
-            <button
-              data-testid="tab-crm-emails"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "emails" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("emails")}
-            >
-              <Mail className="size-4" /> Campaigns
-            </button>
-            <button
-              data-testid="tab-crm-deliverability"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "deliverability" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("deliverability")}
-            >
-              <ShieldCheck className="size-4" /> Deliverability
-            </button>
-            <button
-              data-testid="tab-crm-facebook"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "facebook" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("facebook")}
-            >
-              <TrendingUp className="size-4" /> Paid Marketing
-            </button>
-            <button
-              data-testid="tab-crm-reports"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "reports" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("reports")}
-            >
-              <BarChart2 className="size-4" /> Reports
-            </button>
-            <button
-              data-testid="tab-crm-api-status"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "api-status" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("api-status")}
-            >
-              <Activity className="size-4" /> API Status
-            </button>
-            <button
-              data-testid="tab-crm-franchisees"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "franchisees" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("franchisees")}
-            >
-              <Users className="size-4" /> Franchisees
-            </button>
-            <button
-              data-testid="tab-crm-call-queue"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "call-queue" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("call-queue")}
-            >
-              <Headphones className="size-4" /> Call Queue
-            </button>
-            <button
-              data-testid="tab-crm-phone-calls"
-              className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${crmTab === "phone-calls" ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-              onClick={() => setCrmTab("phone-calls")}
-            >
-              <Phone className="size-4" /> Phone Calls
-            </button>
-            <button
-              data-testid="tab-crm-seo"
-              className="shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2"
-              onClick={() => setLocation("/seo")}
-            >
-              <TrendingUp className="size-4" /> SEO
-            </button>
-            <button
-              data-testid="tab-crm-agent"
-              className="shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 border-transparent text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2"
-              onClick={() => setLocation("/agent")}
-            >
-              <Bot className="size-4" /> AI Agent
-            </button>
-          </div>
-        </div>
-      </section>
+    <div className="ndw-tools-page">
+      <header className="ndw-tools-header">
+        <div><small>CRM tools</small><h1>{activeTool.label}</h1></div>
+        <select aria-label="Switch CRM tool" value={activeTool.href} onChange={(event) => setLocation(event.target.value)}>
+          {toolLinks.map((tool) => <option key={tool.href} value={tool.href}>{tool.label}</option>)}
+        </select>
+      </header>
 
       <section className="py-6" style={{ display: crmTab === "prospects" ? "block" : "none" }}>
         <div className="nh-container">

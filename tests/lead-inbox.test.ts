@@ -140,7 +140,7 @@ try {
     } as any,
     () => {},
   );
-  const invoke = async (method: string, path: string, data: any) => {
+  const invoke = async (method: string, path: string, data: any, adminId = "admin-a") => {
     const output: any = { status: 200 };
     const res: any = {
       set: () => res,
@@ -153,7 +153,7 @@ try {
       },
     };
     await routes.get(method + " /api/crm/inbox" + path)!(
-      { body: data, query: data },
+      { body: data, query: data, session: { adminId } },
       res,
       () => {},
     );
@@ -800,6 +800,45 @@ try {
   console.log(
     "PASS: card mailing address, exact campaign, direct email, text and call links, inbound exclusion and empty history.",
   );
+
+  const fresh = {
+    ...ev,
+    id: "triage:first",
+    email: "triage-fixture@example.net",
+    at: "2034-01-01T10:00:00Z",
+    outgoing: false,
+  };
+  await saveEvent(fresh);
+  const triageKey = "email:" + fresh.email;
+  const move = (folder: string, fields: Record<string, string> = {}) =>
+    invoke("POST", "/triage", { key: triageKey, folder, latestInboundId: fresh.id, ...fields });
+  const page = (folder: "inbox" | "done" | "snoozed", adminId = "admin-a") =>
+    listLeads(fresh.email, "", undefined, "", "newest", "", adminId, folder);
+  assert.equal((await move("done")).status, 200);
+  assert.deepEqual((await page("inbox")).counts, { inbox: 0, done: 1, snoozed: 0 });
+  assert.equal((await page("inbox")).leads.length, 0);
+  assert.equal((await page("done")).leads[0].latestInboundId, fresh.id);
+  assert.equal((await page("inbox", "admin-b")).leads.length, 1);
+  assert.equal((await readLead(triageKey, "admin-a"))?.lead.folder, "done");
+  assert.equal((await readLead(triageKey, "admin-b"))?.lead.folder, "inbox");
+  assert.equal((await move("snoozed", { snoozedUntil: "2000-01-01T00:00:00Z" })).status, 400);
+  const until = new Date(Date.now() + 86_400_000).toISOString();
+  assert.equal((await move("snoozed", { snoozedUntil: until })).status, 200);
+  assert.equal(new Date((await page("snoozed")).leads[0].snoozedUntil!).toISOString(), until);
+  await sql("UPDATE lead_inbox_triage SET snoozed_until=now()-interval '1 minute' WHERE inbound_id=$1", [fresh.id]);
+  assert.equal((await page("inbox")).leads.length, 1);
+  assert.equal((await move("done")).status, 200);
+  assert.equal((await move("inbox")).status, 200);
+  assert.equal((await page("done")).leads.length, 0);
+  assert.equal((await move("done")).status, 200);
+  await saveEvent({ ...fresh, id: "triage:out", at: "2034-01-02T10:00:00Z", outgoing: true });
+  assert.equal((await page("done")).leads.length, 1);
+  await saveEvent({ ...fresh, id: "triage:next", at: "2034-01-03T10:00:00Z" });
+  assert.equal((await page("inbox")).leads[0].latestInboundId, "triage:next");
+  assert.equal((await move("done")).status, 409);
+  assert.equal((await page("inbox")).leads.length, 1);
+  assert.equal((await invoke("POST", "/triage", { key: "email:missing@example.net", folder: "done" })).status, 404);
+  console.log("PASS: personal inbox triage, filtered counts, snooze expiry, restoration and concurrent new replies.");
 } finally {
   await conn.query("ROLLBACK");
   conn.release();

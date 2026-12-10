@@ -1,5 +1,6 @@
 import { saveEvent as saveInboxEvent } from "./lead-inbox-store";
 import { LOCALES, localizePath, type LocaleCode } from "../client/src/i18n/locales";
+import { createTeamChatRouter } from "./team-chat";
 import { registerLeadInbox, recordIncomingText } from "./lead-inbox-routes";
 import { registerCampaignPlacementRoutes } from "./campaign-placement-routes";
 import { registerCampaignTemplateRoutes } from "./campaign-template-routes";
@@ -5758,6 +5759,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
     }
   });
 
+  app.use("/api/crm/chat", requireAdminAuth, createTeamChatRouter(ADMIN_EMAIL, namedAdminHashes.keys()));
   registerLeadInbox(app, requireAdminAuth);
   registerContactRoutes(app);
   registerCallQueueRoutes(app);

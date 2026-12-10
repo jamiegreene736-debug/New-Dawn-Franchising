@@ -98,7 +98,7 @@ function CrmRoutes() {
   const path = location.replace(/\/$/, "");
   const search = useSearch();
   const legacyTab = path === "/crm" && new URLSearchParams(search).has("tab");
-  const workspaceHome = (path === "/crm" && !legacyTab) || ["/crm/team", "/crm/outbox", "/crm/texts", "/crm/mailboxes", "/crm/calendar", "/crm/mail-preferences"].includes(path);
+  const workspaceHome = (path === "/crm" && !legacyTab) || ["/crm/team", "/crm/shared-drafts", "/crm/outbox", "/crm/texts", "/crm/mailboxes", "/crm/calendar", "/crm/mail-preferences"].includes(path);
 
   return (
     <LocaleProvider locale="en">

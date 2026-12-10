@@ -169,6 +169,22 @@
   font-style: normal;
   color: #736c70;
 }
+.sm-list-entry { position: relative; }
+.sm-list-entry .sm-row strong, .sm-list-entry .sm-row em { padding-right: 26px; }
+.sm-box button.sm-row-star {
+  position: absolute;
+  right: 10px;
+  bottom: 7px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: #716b70;
+}
+.sm-box button.sm-row-star:hover, .sm-box button.sm-row-star[aria-pressed="true"] {
+  background: #f5eedf;
+  color: #795d25;
+}
 .sm-row.is-unread strong {
   font-weight: 760;
 }
@@ -345,4 +361,65 @@
 }
 .sm-sendopts label input[type="checkbox"] {
   flex: 0 0 auto;
+}
+
+.sm-gmail {
+  margin: 18px 0 24px;
+}
+.sm-gmail > p,
+.sm-password-form p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sm-gmail-account .sm-account-row {
+  flex-wrap: wrap;
+}
+.sm-connect .sm-account-row > div,
+.sm-password-form strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sm-password-form {
+  display: grid;
+  gap: 6px;
+  padding: 0 0 18px;
+}
+.sm-password-form label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sm-password-form input {
+  width: 100%;
+  max-width: 30rem;
+  padding: 9px;
+  border: 1px solid #ada6aa;
+  border-radius: 7px;
+  background: white;
+}
+.sm-password-form a {
+  color: #533d73;
+  text-decoration: underline;
+}
+.sm-password-form small {
+  font-size: 13px;
+  color: #605861;
+}
+.sm-password-form p[role="alert"] {
+  color: #8d2926;
+}
+.sm-password-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.sm-account-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sm-gmail-account .sm-check-result {
+  margin: 0 0 12px;
+  font-size: 13px;
 }

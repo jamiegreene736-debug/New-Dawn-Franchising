@@ -1,5 +1,6 @@
 import { registerMailReceipts } from "./mail-read-status";
 import { registerMailOutbox } from "./mail-outbox";
+import { sharedLeadReplyTicket } from "./reply-presence";
 import { deliverMail, mailSendSchema, parseMailBody } from "./mail-compose";
 import { randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
@@ -7,8 +8,7 @@ import { z } from "zod";
 import { pool } from "./db";
 import {
   FRANCHISING_MAILBOX,
-  getSenderPassword,
-  getSenderProfile,
+  getSharedMailboxPassword,
 } from "./email-service";
 
 import {
@@ -45,11 +45,6 @@ import {
   InboxError,
   refreshFeed,
 } from "./lead-inbox-instantly";
-
-const mailboxConfigured = () => {
-  const profile = getSenderProfile(FRANCHISING_MAILBOX);
-  return Boolean(profile && getSenderPassword(profile));
-};
 
 const emailField = z
   .string()
@@ -361,10 +356,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       res.json({
         lead: conv.lead,
         events: conv.events,
+        replyTicket: sharedLeadReplyTicket(req, conv),
         warning,
         campaigns,
         sender: FRANCHISING_MAILBOX,
-        senderConfigured: mailboxConfigured(),
+        senderConfigured: Boolean(await getSharedMailboxPassword().catch(() => undefined)),
         blocked,
       });
     }),

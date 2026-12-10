@@ -19,7 +19,7 @@ export interface MeetingRequest {
 }
 
 /** Intervals use a half-open range: a meeting ending at 10 allows another to begin at 10. */
-export function availableTimes(day: Date, events: AgendaEvent[], minutes: number, now = new Date()) {
+export function availableTimes(day: Date, events: Pick<AgendaEvent, "busy" | "allDay" | "start" | "end">[], minutes: number, now = new Date()) {
   const slots: Date[] = [];
   const endOfDay = new Date(day);
   endOfDay.setHours(17, 0, 0, 0);
@@ -35,3 +35,10 @@ export function availableTimes(day: Date, events: AgendaEvent[], minutes: number
   }
   return slots;
 }
+
+export interface BusyRange { start: string; end: string }
+export interface TeamAvailability {
+  busy: BusyRange[];
+  unavailable: string[];
+}
+export interface CalendarDirectory { members: string[]; sharing: boolean }

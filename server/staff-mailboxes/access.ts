@@ -1,19 +1,14 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { Request } from "express";
 import type { MailProvider } from "../../shared/staff-mailboxes";
 import { pool } from "../db";
-import { configuredImapAccounts } from "./imap-access";
+import { environmentImapPassword, permittedImapAccounts } from "./imap-access";
+import { readManagedGmailPassword } from "./app-password-store";
+import { MailError, encryptionKey, seal, unseal } from "./crypto";
+export { MailError, seal, unseal } from "./crypto";
 
-export class MailError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 export interface MailAccess {
   accessToken: string;
+  imapPassword?: string;
   provider: MailProvider;
   email: string;
   transport?: "imap" | "oauth";
@@ -28,25 +23,6 @@ export function staffMailboxOwner(req: Request): string {
   const owner = id === "admin" ? process.env.ADMIN_EMAIL : id;
   if (!owner) throw new MailError(401, "Staff login required");
   return owner.trim().toLowerCase();
-}
-function encryptionKey() {
-  const key = Buffer.from(process.env.STAFF_MAILBOX_ENCRYPTION_KEY || "", "base64");
-  if (key.length !== 32) throw new MailError(503, "Staff mailbox encryption is not configured");
-  return key;
-}
-export function seal(text: string, binding: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
-  cipher.setAAD(Buffer.from(binding));
-  const data = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
-  return [iv, cipher.getAuthTag(), data].map((b) => b.toString("base64url")).join(".");
-}
-export function unseal(text: string, binding: string): string {
-  const [iv, tag, data] = text.split(".").map((part) => Buffer.from(part, "base64url"));
-  const cipher = createDecipheriv("aes-256-gcm", encryptionKey(), iv);
-  cipher.setAAD(Buffer.from(binding));
-  cipher.setAuthTag(tag);
-  return Buffer.concat([cipher.update(data), cipher.final()]).toString();
 }
 export function providerConfig(provider: MailProvider) {
   encryptionKey();
@@ -71,7 +47,7 @@ export function providerConfig(provider: MailProvider) {
     token: provider === "google" ? "https://oauth2.googleapis.com/token" : microsoft + "/token",
     scope:
       provider === "google"
-        ? "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.events"
+        ? "https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.events.freebusy"
         : "offline_access User.Read Mail.ReadWrite Mail.Send Calendars.ReadWrite",
   };
 }
@@ -109,8 +85,12 @@ export function tokenBinding(owner: string, provider: MailProvider, email: strin
 export async function getStaffMailboxAccess(ownerId: string, mailboxId: string): Promise<MailAccess> {
   if (!/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(mailboxId))
     throw new MailError(404, "Mailbox not found");
-  const legacy = configuredImapAccounts(ownerId).find((a) => a.id === mailboxId);
-  if (legacy) return { accessToken: "", provider: "google", email: legacy.email, transport: "imap" };
+  const native = permittedImapAccounts(ownerId).find((a) => a.id === mailboxId);
+  if (native) {
+    const pass = (await readManagedGmailPassword(native.email)) ?? environmentImapPassword(native.email);
+    if (!pass) throw new MailError(404, "Mailbox not found");
+    return { accessToken: "", imapPassword: pass, provider: "google", email: native.email, transport: "imap" };
+  }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

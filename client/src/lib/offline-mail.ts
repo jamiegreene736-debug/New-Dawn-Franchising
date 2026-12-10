@@ -12,6 +12,7 @@ export type RecentThread = {
     threadId: string;
     messageId: string;
     accountEmail: string;
+    hasDraft?: boolean;
   };
   key: string;
   name: string;
@@ -37,7 +38,15 @@ export type OfflineMove = {
   latestInboundId: string;
   snoozedUntil?: string;
 };
+export type OfflineSend = {
+  requestId: string; accountId: string; accountEmail: string; to: string; subject: string; body: string;
+  sendAt?: string; threadId?: string; replyId?: string; state: "waiting" | "checking" | "review"; reason?: string;
+};
+export type OfflineMailbox = { id: string; email: string };
 type Cache = {
+  locked?: boolean;
+  accounts?: OfflineMailbox[];
+  sends?: OfflineSend[];
   email: string;
   epoch: string;
   verifiedAt: number;
@@ -60,23 +69,40 @@ function write(cache: Cache) {
     return false;
   }
 }
+function removePrivateStorage() {
+  sessionStorage.removeItem(cacheKey);
+  for (const key of Object.keys(sessionStorage))
+    if (key.startsWith(draftPrefix)) sessionStorage.removeItem(key);
+}
 export function clearPrivateMail() {
-  try {
-    sessionStorage.removeItem(cacheKey);
-    for (const key of Object.keys(sessionStorage))
-      if (key.startsWith(draftPrefix)) sessionStorage.removeItem(key);
-  } catch {
-    /* Private storage may be unavailable. */
-  }
+  try { removePrivateStorage(); } catch { /* Private storage may be unavailable. */ }
   window.dispatchEvent(new Event(privateSessionChanged));
 }
-export function rotateStaffSession() {
+export function lockPrivateMail() {
+  const previous = raw();
+  if (previous?.locked) return;
   try {
-    localStorage.setItem(epochKey, crypto.randomUUID());
-  } catch {
-    /* Storage blocked. */
-  }
-  clearPrivateMail();
+    removePrivateStorage();
+    // Keep only explicitly queued requests. The offline reader and all replay
+    // paths remain locked until the server verifies this exact staff identity.
+    if (previous?.sends?.length && previous.epoch === localStorage.getItem(epochKey))
+      write({ email: previous.email, epoch: previous.epoch, verifiedAt: 0, locked: true,
+        threads: [], moves: [], sends: previous.sends });
+  } catch { /* Private storage may be unavailable. */ }
+  window.dispatchEvent(new Event(privateSessionChanged));
+}
+export function rotateStaffSession(reauthenticatedEmail?: string) {
+  try {
+    const previous = raw();
+    const epoch = crypto.randomUUID();
+    const carry = previous?.locked && previous.epoch === localStorage.getItem(epochKey)
+      && reauthenticatedEmail && normalized(reauthenticatedEmail) === previous.email;
+    localStorage.setItem(epochKey, epoch);
+    removePrivateStorage();
+    // Successful same-account login alone does not unlock the queue. /auth/me must confirm the account.
+    if (carry) write({...previous, epoch});
+  } catch { clearPrivateMail(); return; }
+  window.dispatchEvent(new Event(privateSessionChanged));
 }
 export function onOtherStaffSession(callback: () => void) {
   const changed = (e: StorageEvent) => {
@@ -92,11 +118,13 @@ export function offlineMail(): Cache | null {
   const current = raw();
   if (!current) return null;
   try {
-    if (
-      current.epoch !== localStorage.getItem(epochKey) ||
-      Date.now() - current.verifiedAt > lifetime
-    ) {
+    if (current.epoch !== localStorage.getItem(epochKey)) {
       clearPrivateMail();
+      return null;
+    }
+    if (current.locked) return null;
+    if (Date.now() - current.verifiedAt > lifetime) {
+      lockPrivateMail();
       return null;
     }
   } catch {
@@ -115,6 +143,11 @@ export function rememberVerifiedStaff(email: string) {
     const previous = offlineMail();
     if (previous?.email === normalized(email)) {
       write({ ...previous, verifiedAt: Date.now() });
+      return;
+    }
+    const locked = raw();
+    if (locked?.locked && locked.email === normalized(email) && locked.epoch === epoch) {
+      write({...locked, locked: false, verifiedAt: Date.now()});
       return;
     }
     clearPrivateMail();
@@ -179,8 +212,14 @@ export function rememberMailboxThread(
   folder: InboxFolder = "inbox",
 ) {
   const cache = offlineMail();
-  const last = messages[messages.length - 1];
-  if (cache?.email !== normalized(owner) || !last) return;
+  if (cache?.email !== normalized(owner)) return;
+  const visible = messages.filter((message) => !message.trashed);
+  const last = visible.at(-1);
+  if (!last) {
+    const key = mailboxThreadKey(account.id, threadId);
+    write({ ...cache, threads: cache.threads.filter((thread) => thread.key !== key) });
+    return;
+  }
   const sender = (last.from.match(/<([^>]+)>/)?.[1] || last.from).trim();
   const to =
     sender.toLowerCase() === account.email.toLowerCase()
@@ -201,8 +240,9 @@ export function rememberMailboxThread(
       accountEmail: account.email,
       threadId,
       messageId: last.id,
+      hasDraft: visible.some(m => m.isDraft || m.draftId),
     },
-    events: messages
+    events: visible
       .slice(-6)
       .map((m) => ({
         id: m.id,
@@ -278,6 +318,7 @@ export function queueOfflineMove(
   });
 }
 export function offlineDraft(email: string, thread: RecentThread) {
+  if (offlineMail()?.email !== normalized(email)) return "";
   try {
     return (
       JSON.parse(
@@ -350,7 +391,7 @@ async function performReplay(email: string) {
     credentials: "same-origin",
   });
   if (me.status === 401 || me.status === 403) {
-    clearPrivateMail();
+    lockPrivateMail();
     return result;
   }
   if (!me.ok) throw new Error("Couldn’t verify your session.");
@@ -390,7 +431,7 @@ async function performReplay(email: string) {
       body: JSON.stringify({ ...payload, forAccount: cache.email }),
     });
     if (response.status === 401 || response.status === 403) {
-      clearPrivateMail();
+      lockPrivateMail();
       break;
     }
     if (!response.ok && ![400, 404, 409].includes(response.status))
@@ -400,6 +441,103 @@ async function performReplay(email: string) {
     const updated = offlineMail();
     if (updated?.email === cache.email)
       write({ ...updated, moves: updated.moves.filter((m) => m.id !== id) });
+  }
+  return result;
+}
+
+export const offlineSendsChanged = "new-dawn-offline-sends-changed";
+export function rememberMailboxList(owner: string, accounts: StaffAccount[]) {
+  const cache = offlineMail();
+  if (cache?.email === normalized(owner)) write({...cache, accounts: accounts.map(({id,email}) => ({id,email}))});
+}
+export function offlineMailboxes() {
+  const cache = offlineMail();
+  return cache?.accounts ?? Array.from(new Map((cache?.threads ?? []).flatMap(t => t.mailbox ?
+    [[t.mailbox.accountId, {id:t.mailbox.accountId,email:t.mailbox.accountEmail}] as const] : [])).values());
+}
+function changeSends(email: string, epoch: string, change: (sends: OfflineSend[]) => OfflineSend[]) {
+  const cache = offlineMail();
+  if (!cache || cache.email !== normalized(email) || cache.epoch !== epoch) return false;
+  const saved = write({...cache, sends: change(cache.sends ?? [])});
+  if (saved) window.dispatchEvent(new Event(offlineSendsChanged));
+  return saved;
+}
+export function queueOfflineSend(email: string, input: Omit<OfflineSend, "requestId" | "state" | "reason">) {
+  const cache = offlineMail();
+  if (cache?.email !== normalized(email) || (cache.sends?.length ?? 0) >= 25 ||
+    !offlineMailboxes().some(a => a.id === input.accountId && a.email === input.accountEmail) ||
+    !input.body.trim() || input.body.length > 50000 || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(input.to) ||
+    (input.sendAt && !(Date.parse(input.sendAt) > Date.now()))) return false;
+  return changeSends(email, cache.epoch, sends => [...sends, {...input, requestId: crypto.randomUUID(), state:"waiting"}]);
+}
+export function discardOfflineSend(email: string, id: string) {
+  const cache = offlineMail();
+  if (!cache || cache.email !== normalized(email) || !cache.sends?.some(s => s.requestId === id && s.state !== "checking")) return false;
+  return changeSends(email, cache.epoch, sends => sends.filter(s => s.requestId !== id));
+}
+let replaySends: Promise<{queued:number; review:number; waiting:number}> | null = null;
+export function replayOfflineSends(email: string) {
+  replaySends ??= replaySendsForOwner(email).finally(() => { replaySends = null; });
+  return replaySends;
+}
+async function replaySendsForOwner(email: string) {
+  const result = {queued:0, review:0, waiting:0};
+  const cache = offlineMail();
+  const list = cache?.sends?.filter(s => s.state !== "review");
+  if (!cache || cache.email !== normalized(email) || !list?.length) return result;
+  const stillCurrent = () => {
+    const current = offlineMail();
+    return current?.email === cache.email && current.epoch === cache.epoch;
+  };
+  const auth = await fetch("/api/auth/me", {cache:"no-store", credentials:"same-origin"});
+  if (!stillCurrent()) return result;
+  if (auth.status === 401 || auth.status === 403) { lockPrivateMail(); return result; }
+  if (!auth.ok) throw new Error("Waiting to verify your session.");
+  const identity = await auth.json();
+  if (!stillCurrent()) return result;
+  if (identity.role !== "admin" || String(identity.email).trim().toLowerCase() !== cache.email) {
+    clearPrivateMail(); return result;
+  }
+  for (const item of list) {
+    const current = offlineMail();
+    if (current?.email !== cache.email || current.epoch !== cache.epoch ||
+      !current.sends?.some(s => s.requestId === item.requestId && s.state !== "review")) continue;
+    const patch = (state: OfflineSend["state"], reason?: string) => changeSends(cache.email,cache.epoch,sends =>
+      sends.map(s => s.requestId === item.requestId ? {...s,state,reason} : s));
+    if (item.state === "waiting" && item.sendAt && Date.parse(item.sendAt) <= Date.now()) {
+      patch("review", "The scheduled time passed. Review and queue it for a new time.");
+      result.review++;
+      continue;
+    }
+    // Commit uncertainty before crossing the network so a reload always reuses this request ID.
+    if (!patch("checking")) continue;
+    const {accountId,state,reason,...data} = item;
+    try {
+      const response = await fetch("/api/crm/mailboxes/" + encodeURIComponent(accountId) + "/offline-send", {
+        cache:"no-store", credentials:"same-origin", method:"POST", headers:{"Content-Type":"application/json"},
+        signal: AbortSignal.timeout(60000),
+        body: JSON.stringify({...data,forAccount:cache.email}),
+      });
+      if (!stillCurrent()) break;
+      if (response.status === 401) { lockPrivateMail(); break; }
+      if (response.ok) {
+        const receipt = await response.json();
+        if (receipt.id !== item.requestId) throw new Error("Unconfirmed outbox receipt");
+        changeSends(cache.email,cache.epoch,sends => sends.filter(s => s.requestId !== item.requestId));
+        result.queued++;
+      } else if ([400,403,404,409,413].includes(response.status)) {
+        const details = await response.json().catch(() => ({}));
+        if (!stillCurrent()) break;
+        if (details.code === "offline_owner_changed") { clearPrivateMail(); break; }
+        patch("review", details.message || "Open your mailbox and review this email.");
+        result.review++;
+      } else {
+        result.waiting++;
+      }
+    } catch {
+      // The server may have accepted this item. Retry its original ID; other emails can still proceed.
+      result.waiting++;
+    }
   }
   return result;
 }

@@ -118,10 +118,13 @@ jobs:
         env:
           TEAM_CHAT_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test
         run: >
-          node --import tsx --test tests/staff-mailboxes.integration.test.ts tests/staff-mailbox-imap.test.ts
+          node --import tsx --test tests/staff-mailboxes.integration.test.ts tests/staff-mailbox-imap.test.ts tests/reply-presence.test.ts
           tests/workspace-texts.integration.test.ts tests/workspace-calendar.test.ts
           tests/inbox-assistant.test.ts tests/inbox-assistant.integration.test.ts
           tests/lead-collaboration.integration.test.ts tests/mail-tracked-send.test.ts
+          tests/mail-archive-rules.test.ts tests/staff-mail-actions.test.ts tests/offline-send.integration.test.ts
+          tests/shared-drafts.integration.test.ts tests/suggest-send-time.test.ts tests/mail-list.test.ts
+          tests/inbox-auto-drafts.integration.test.ts
       - name: Personal inbox splits and snippets
         env:
           MAIL_PREFERENCES_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test

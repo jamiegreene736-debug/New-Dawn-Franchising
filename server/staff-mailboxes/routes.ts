@@ -1,4 +1,6 @@
 import { changeFolder, changeFolderInput, folderMessages, personalInboxPage } from "./triage";
+import { replayOfflineSend } from "./offline-send";
+import { archiveRuleRouter } from "./archive-rules";
 import { queuePrivateDraft, scheduleFields } from "../mail-outbox";
 import { prepareInbox } from "../lead-inbox-store";
 import { InboxError } from "../lead-inbox-instantly";
@@ -6,7 +8,12 @@ import express, { Router, type ErrorRequestHandler } from "express";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { pool } from "../db";
-import { configuredImapAccounts } from "./imap-access";
+import { configuredImapAccounts, environmentImapPassword, listStaffAccounts, permittedImapAccounts } from "./imap-access";
+import { FRANCHISING_MAILBOX } from "../email-service";
+import { encryptionKey } from "./crypto";
+import { limitGmailVerification, saveVerifiedGmailPassword } from "./app-password-store";
+import { sharedMailReplyTicket } from "../reply-presence";
+import { verifyGoogleAppPassword } from "./verify-google";
 import {
   getStaffMailboxAccess,
   MailError,
@@ -25,6 +32,8 @@ import {
   mailFolders,
   listMail,
   markMailRead,
+  starMail,
+  trashMail,
   providerRequest,
   readMailThread,
   saveMailDraft,
@@ -38,6 +47,10 @@ const resource = z
   .max(4096)
   .refine((v) => v !== "." && v !== ".." && !/[\u0000-\u001f]/.test(v));
 const address = z.string().email().max(320);
+const gmailCredential = z.object({
+  target: z.enum(["personal", "shared"]),
+  appPassword: z.string().max(128).transform((value) => value.replace(/\s/g, "")).pipe(z.string().regex(/^[a-zA-Z0-9]{16}$/)),
+}).strict();
 const compose = z.object({
   to: z.array(address).max(100),
   cc: z.array(address).max(100).default([]),
@@ -71,17 +84,25 @@ export function createStaffMailboxRouter(): Router {
     next();
   });
   r.get("/", async (_req, res) => {
-    const { rows } = await pool.query(
-      "SELECT id,provider,email FROM staff_mailboxes WHERE owner_id=$1 ORDER BY email",
-      [res.locals.owner],
-    );
-    const native = configuredImapAccounts(res.locals.owner).filter(
-      (a) => !rows.some((row) => row.provider === a.provider && row.email === a.email),
-    );
     res.json({
-      accounts: [...rows.map((row) => ({ ...row, transport: "oauth" })), ...native],
+      accounts: await listStaffAccounts(res.locals.owner),
+      appPassword: {
+        available: Buffer.from(process.env.STAFF_MAILBOX_ENCRYPTION_KEY || "", "base64").length === 32,
+        personalEmail: res.locals.owner,
+        sharedEmail: FRANCHISING_MAILBOX,
+      },
       configured: { google: configured("google"), microsoft: configured("microsoft") },
     });
+  });
+  r.post("/google-app-password", async (req, res) => {
+    const { target, appPassword } = gmailCredential.parse(req.body);
+    const owner: string = res.locals.owner;
+    const email = target === "shared" ? FRANCHISING_MAILBOX : address.parse(owner);
+    encryptionKey();
+    await limitGmailVerification(owner, email);
+    await verifyGoogleAppPassword(email, appPassword);
+    await saveVerifiedGmailPassword(email, appPassword, owner);
+    res.json({ account: configuredImapAccounts(owner, [email]).find((a) => a.email === email) });
   });
   r.post("/connect", async (req, res) => {
     const p = provider.parse(req.body.provider),
@@ -143,6 +164,16 @@ export function createStaffMailboxRouter(): Router {
   });
   r.post("/:account/disconnect", async (req, res) => {
     const id = z.string().uuid().parse(req.params.account);
+    const owner: string = res.locals.owner;
+    const native = permittedImapAccounts(owner).find((a) => a.id === id);
+    if (native) {
+      if (native.shared) throw new MailError(403, "The shared mailbox is managed by the workspace.");
+      const result = await pool.query("DELETE FROM staff_gmail_passwords WHERE email=$1", [owner]);
+      const environmentFallback = Boolean(environmentImapPassword(owner));
+      if (!result.rowCount) throw new MailError(environmentFallback ? 409 : 404,
+        environmentFallback ? "This mailbox uses a workspace-configured credential." : "Mailbox not found");
+      return res.json({ ok: true, environmentFallback });
+    }
     const result = await pool.query("DELETE FROM staff_mailboxes WHERE id=$1 AND owner_id=$2", [
       id,
       res.locals.owner,
@@ -157,6 +188,11 @@ export function createStaffMailboxRouter(): Router {
   r.get("/:account/folders", async (_req, res) =>
     res.json({ folders: await mailFolders(res.locals.access) }),
   );
+  r.post("/:account/offline-send", async (req, res) => {
+    const item = await replayOfflineSend(req.session.adminId!, res.locals.owner, req.params.account, res.locals.access, req.body);
+    res.status(202).json(item);
+  });
+  r.use("/:account/archive-rules", archiveRuleRouter());
   r.post("/:account/file", async (req, res) => {
     const data = z.object({ id: resource, folder: resource }).parse(req.body);
     await fileMail(res.locals.access, data.id, data.folder);
@@ -185,7 +221,7 @@ export function createStaffMailboxRouter(): Router {
     }
     const params = z
       .object({
-        folder: z.enum(["inbox", "sent", "drafts", "all"]).default("inbox"),
+        folder: z.enum(["inbox", "sent", "drafts", "all", "starred", "trash"]).default("inbox"),
         nativeFolder: resource.optional(),
         q: z.string().trim().max(250).optional(),
         cursor: z.string().max(16000).optional(),
@@ -204,11 +240,22 @@ export function createStaffMailboxRouter(): Router {
     res.json(page);
   });
   r.get("/:account/threads/:thread", async (req, res) => {
-    res.json({ messages: await readMailThread(res.locals.access, resource.parse(req.params.thread)) });
+    const messages = await readMailThread(res.locals.access, resource.parse(req.params.thread));
+    res.json({ messages, replyTicket: sharedMailReplyTicket(req, res.locals.access, messages[0]?.threadId) });
   });
   r.post("/:account/read", async (req, res) => {
     const data = z.object({ messageId: resource, read: z.boolean() }).parse(req.body);
     await markMailRead(res.locals.access, data.messageId, data.read);
+    res.json({ ok: true });
+  });
+  r.post("/:account/star", async (req, res) => {
+    const { messageId, starred } = z.object({ messageId: resource, starred: z.boolean() }).parse(req.body);
+    await starMail(res.locals.access, messageId, starred);
+    res.json({ ok: true });
+  });
+  r.post("/:account/trash", async (req, res) => {
+    const { messageId, trashed } = z.object({ messageId: resource, trashed: z.boolean() }).parse(req.body);
+    await trashMail(res.locals.access, messageId, trashed);
     res.json({ ok: true });
   });
   r.post("/:account/drafts", async (req, res) => {
@@ -276,8 +323,8 @@ export function createStaffMailboxRouter(): Router {
     if (err?.type === "entity.too.large")
       return res.status(413).json({ message: "Choose an attachment up to 3 MB" });
     if (err instanceof z.ZodError) return res.status(400).json({ message: "Invalid mailbox request" });
-    if (err instanceof MailError || err instanceof InboxError)
-      return res.status(err.status).json({ message: err.message });
+    if (err instanceof MailError) return res.status(err.status).json({ message: err.message, code: err.code });
+    if (err instanceof InboxError) return res.status(err.status).json({ message: err.message });
     res.status(502).json({ message: "Mailbox request failed. Refresh your mailbox before retrying a send." });
   };
   r.use(errorHandler);

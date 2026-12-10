@@ -1,3 +1,4 @@
+import { simpleParser } from "mailparser";
 import addressparser from "nodemailer/lib/addressparser";
 import { pool } from "../db";
 import { prepareInbox, readLead } from "../lead-inbox-store";
@@ -15,6 +16,8 @@ export interface DraftSnapshot {
   threadId: string;
   subject: string;
   recipients: string[];
+  plainBody?: string;
+  extraContent?: boolean;
 }
 const enc = encodeURIComponent;
 const addresses = (raw: string) =>
@@ -25,12 +28,22 @@ const addresses = (raw: string) =>
 export async function inspectPrivateDraft(
   access: MailAccess,
   draft: PrivateDraft,
+  includeBody = false,
 ): Promise<DraftSnapshot> {
   const path = enc(draft.draftId);
   let snapshot: DraftSnapshot;
   if (access.transport === "imap") {
     const { getImapOutboxDraft } = await import("./imap");
-    snapshot = await getImapOutboxDraft(access, draft.draftId);
+    snapshot = await getImapOutboxDraft(access, draft.draftId, includeBody);
+  } else if (access.provider === "google" && includeBody) {
+    const {message} = await providerRequest(access, "/drafts/" + path + "?format=raw");
+    const parsed = await simpleParser(Buffer.from(message.raw, "base64url"));
+    const people = [parsed.to, parsed.cc, parsed.bcc].flat().flatMap(field => field?.value ?? []);
+    snapshot = {
+      version: message.id, threadId: message.threadId, subject: parsed.subject || "",
+      recipients: people.map(person => person.address?.toLowerCase() || "").filter(Boolean),
+      plainBody: parsed.text, extraContent: !!parsed.html || parsed.attachments.length > 0,
+    };
   } else if (access.provider === "google") {
     const { message } = await providerRequest(
       access,
@@ -57,7 +70,8 @@ export async function inspectPrivateDraft(
       access,
       "/messages/" +
         path +
-        "?$select=id,isDraft,changeKey,conversationId,subject,toRecipients,ccRecipients,bccRecipients",
+        "?$select=id,isDraft,changeKey,conversationId,subject,toRecipients,ccRecipients,bccRecipients" +
+        (includeBody ? ",body,hasAttachments" : ""),
     );
     if (!m.isDraft)
       throw new MailError(409, "This message is no longer a draft.");
@@ -67,6 +81,7 @@ export async function inspectPrivateDraft(
       ...(m.bccRecipients ?? []),
     ];
     snapshot = {
+      ...(includeBody && {plainBody:m.body?.content, extraContent:!!m.hasAttachments}),
       version: m.changeKey,
       threadId: m.conversationId,
       subject: m.subject,

@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { pool } from "./db";
 import { z } from "zod";
-import type { AgendaEvent, MeetingRequest } from "../shared/workspace-calendar";
+import type { AgendaEvent, BusyRange, MeetingRequest, TeamAvailability } from "../shared/workspace-calendar";
 import { getStaffMailboxAccess, MailError, staffMailboxOwner, type MailAccess } from "./staff-mailboxes/access";
 
 export const workspaceCalendarSchema = `CREATE TABLE IF NOT EXISTS staff_calendar_events (
   owner_id text NOT NULL, id uuid NOT NULL, title text NOT NULL, starts_at timestamptz NOT NULL,
   ends_at timestamptz NOT NULL, location text NOT NULL DEFAULT '', PRIMARY KEY(owner_id,id),
   CHECK (ends_at > starts_at)
-)`;
+); CREATE TABLE IF NOT EXISTS staff_calendar_sharing (owner_id text PRIMARY KEY)`;
 
 const google = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const graph = "https://graph.microsoft.com/v1.0/me";
@@ -83,9 +83,103 @@ export async function createMeeting(access: MailAccess, input: MeetingRequest) {
   }
 }
 
-export function workspaceCalendarRouter() {
+function mergedBusy(ranges: BusyRange[], start: string, end: string): BusyRange[] {
+  const from = Date.parse(start), until = Date.parse(end);
+  const sorted = ranges.map(range => [Math.max(from, Date.parse(range.start)), Math.min(until, Date.parse(range.end))])
+    .filter(([a,b]) => a < b).sort((a,b) => a[0] - b[0]);
+  const merged: number[][] = [];
+  for (const [a,b] of sorted) {
+    const last = merged.at(-1);
+    if (last && last[1] >= a) last[1] = Math.max(last[1], b);
+    else merged.push([a,b]);
+  }
+  return merged.map(([a,b]) => ({start:new Date(a).toISOString(), end:new Date(b).toISOString()}));
+}
+
+export async function providerAvailability(access: MailAccess, people: string[], start: string, end: string): Promise<TeamAvailability> {
+  const busy: BusyRange[] = [], unavailable: string[] = [];
+  if (access.transport === "imap") throw new MailError(409, "Connect Google or Microsoft with calendar access to find a meeting time.");
+  if (access.provider === "google") {
+    const data = await call(access, "https://www.googleapis.com/calendar/v3/freeBusy", {
+      timeMin:start, timeMax:end, items:people.map(id => ({id})),
+    });
+    for (const email of people) {
+      const cal = data.calendars?.[email];
+      if (cal?.errors?.length || !Array.isArray(cal?.busy) || !cal.busy.every((r: BusyRange) =>
+        r && Number.isFinite(Date.parse(r.start)) && Date.parse(r.end) > Date.parse(r.start))) {
+        unavailable.push(email);
+      } else busy.push(...cal.busy);
+    }
+  } else {
+    const from = Date.parse(start), until = Date.parse(end), interval = 5 * 60000;
+    const instant = (iso: string) => ({dateTime:new Date(iso).toISOString().replace(/Z$/, ""), timeZone:"UTC"});
+    const data = await call(access, graph + "/calendar/getSchedule", {
+      schedules:people, startTime:instant(start), endTime:instant(end), availabilityViewInterval:5,
+    });
+    for (const email of people) {
+      const row = Array.isArray(data.value) ? data.value.find((r: {scheduleId?:string}) => r?.scheduleId?.toLowerCase() === email) : undefined;
+      const view = row?.availabilityView;
+      if (row?.error || typeof view !== "string" || !/^[0-4]+$/.test(view) || view.length !== Math.ceil((until-from)/interval)) {
+        unavailable.push(email);
+        continue;
+      }
+      for (let i=0; i<view.length; i++) {
+        if (view[i] !== "0") busy.push({start:new Date(from+i*interval).toISOString(), end:new Date(from+(i+1)*interval).toISOString()});
+      }
+    }
+  }
+  return { busy:mergedBusy(busy,start,end), unavailable };
+}
+
+async function workspaceAvailability(owner: string, people: string[], start: string, end: string): Promise<TeamAvailability> {
+  // Check consent and fetch anonymized ranges in one snapshot, including when consent is revoked.
+  const { rows } = await pool.query<{email:string; visible:boolean; start:Date|null; end:Date|null}>(`
+    WITH members AS (
+      SELECT email, email=$1 OR EXISTS (SELECT 1 FROM staff_calendar_sharing s WHERE s.owner_id=email) AS visible
+      FROM unnest($2::text[]) AS p(email)
+    )
+    SELECT m.email, m.visible, e.starts_at AS start, e.ends_at AS end FROM members m
+    LEFT JOIN staff_calendar_events e ON m.visible AND e.owner_id=m.email AND e.starts_at<$4 AND e.ends_at>$3`, [owner,people,start,end]);
+  const unavailable = rows.filter(r => !r.visible).map(r => r.email).sort();
+  const busy = rows.flatMap(r => r.start && r.end ? [{start:r.start.toISOString(),end:r.end.toISOString()}] : []);
+  return {busy:mergedBusy(busy,start,end), unavailable};
+}
+
+export function workspaceCalendarRouter(members: Iterable<string> = []) {
   const router = Router();
   router.use((_req,res,next)=>{ res.set("Cache-Control","private, no-store"); next(); });
+  const directory = new Set(Array.from(members, email => email.trim().toLowerCase()));
+  function teamOwner(req: import("express").Request) {
+    const owner = staffMailboxOwner(req);
+    if (!directory.has(owner)) throw new MailError(403, "Staff calendar access required.");
+    return owner;
+  }
+  router.get("/team/settings", async (req,res) => {
+    const owner = teamOwner(req);
+    const pref = await pool.query("SELECT 1 FROM staff_calendar_sharing WHERE owner_id=$1", [owner]);
+    res.json({members:[...directory].filter(email => email !== owner).sort(), sharing:!!pref.rowCount});
+  });
+  router.post("/team/settings", async (req,res) => {
+    if (!req.is("application/json")) return res.sendStatus(415);
+    const owner = teamOwner(req);
+    const {sharing} = z.object({sharing:z.boolean()}).strict().parse(req.body);
+    if (sharing) await pool.query("INSERT INTO staff_calendar_sharing(owner_id) VALUES($1) ON CONFLICT DO NOTHING", [owner]);
+    else await pool.query("DELETE FROM staff_calendar_sharing WHERE owner_id=$1", [owner]);
+    res.json({sharing});
+  });
+  router.post("/:accountId/availability", async (req,res) => {
+    if (!req.is("application/json")) return res.sendStatus(415);
+    const owner = teamOwner(req);
+    const {members,start,end} = z.object({
+      start:stamp, end:stamp, members:z.array(z.string().trim().email().max(254).toLowerCase()).min(1).max(19),
+    }).strict().refine(x => Date.parse(x.end) > Date.parse(x.start) && Date.parse(x.end)-Date.parse(x.start) <= 26*3600000).parse(req.body);
+    if (members.some(email => !directory.has(email))) throw new MailError(400,"Choose teammates from the staff directory.");
+    if (req.params.accountId === "workspace") {
+      return res.json(await workspaceAvailability(owner,[...new Set([owner,...members])],start,end));
+    }
+    const access = await getStaffMailboxAccess(owner,req.params.accountId);
+    res.json(await providerAvailability(access,[...new Set([access.email.toLowerCase(),...members])],start,end));
+  });
   router.get("/:accountId", async (req,res) => {
     const {start,end} = windowRange.parse(req.query);
     const owner=staffMailboxOwner(req);

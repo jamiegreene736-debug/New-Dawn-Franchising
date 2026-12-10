@@ -78,6 +78,7 @@ export type InboxListLead = InboxLead & {
   snoozedUntil: string | null;
 };
 export type Conversation = {
+  replyTicket?: string;
   lead: InboxLead;
   events: InboxEvent[];
   sender: string;

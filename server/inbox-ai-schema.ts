@@ -5,4 +5,15 @@ export const inboxAiSchema = `CREATE TABLE IF NOT EXISTS staff_mail_ai_categorie
 CREATE TABLE IF NOT EXISTS staff_mail_ai_settings (
   owner_id text NOT NULL, scope text NOT NULL, auto_labels boolean NOT NULL DEFAULT false,
   auto_replies boolean NOT NULL DEFAULT false, PRIMARY KEY(owner_id,scope)
+ );
+ALTER TABLE staff_mail_ai_settings ADD COLUMN IF NOT EXISTS auto_drafts boolean NOT NULL DEFAULT false;
+ALTER TABLE staff_mail_ai_settings ADD COLUMN IF NOT EXISTS writing_style text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS staff_mail_auto_drafts (
+  owner_id text NOT NULL, scope text NOT NULL, thread_id text NOT NULL, version text NOT NULL,
+  state text NOT NULL, body text, lease uuid, attempted_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(owner_id,scope,thread_id)
+);
+CREATE INDEX IF NOT EXISTS staff_mail_auto_draft_lease ON staff_mail_auto_drafts(owner_id,attempted_at) WHERE state='pending';
+CREATE TABLE IF NOT EXISTS staff_mail_auto_draft_budget (
+  owner_id text PRIMARY KEY, hour timestamptz NOT NULL, attempts integer NOT NULL
 )`;

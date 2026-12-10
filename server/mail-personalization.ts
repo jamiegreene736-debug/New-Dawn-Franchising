@@ -19,10 +19,14 @@ export function personalMailRouter(primaryEmail: string) {
   });
   router.get("/", async (_req, res) => {
     const result = await pool.query(
-      "SELECT id, setting FROM staff_mail_preferences WHERE owner=$1 ORDER BY lower(setting->>'name'),id",
+      `SELECT owner,id,setting FROM staff_mail_preferences WHERE owner=$1
+       OR (setting->>'kind'='snippet' AND setting->>'visibility'='team')
+       ORDER BY lower(setting->>'name'),owner,id`,
       [res.locals.owner],
     );
-    res.json(result.rows.map((row) => ({ ...row.setting, id: row.id })));
+    res.json(result.rows.map((row) => ({ ...row.setting, id: row.id,
+      ...(row.owner !== res.locals.owner ? { sharedBy: row.owner } : {}),
+    })));
   });
   router.param("id", (_req, res, next, id) => {
     if (!z.string().uuid().safeParse(id).success)

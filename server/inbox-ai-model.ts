@@ -127,6 +127,14 @@ export async function brief(
   };
 }
 
+export async function personalizedReply(messages: AiMessage[], writingStyle: string, run: Completion = complete) {
+  const result = await run(
+    "Decide whether the most recent incoming message calls for a personal reply. For newsletters, automatic notices, delivery updates, promotions, closed conversations, or mail needing no response, return {text:null}. Otherwise write one plain-text reply in the staff member's stated writing style, responding to the sender's actual question. Never invent details or offer an unverified commitment. Return only {text:string|null}.",
+    { evidence: context(messages), writingStyle },
+  );
+  return z.object({ text: line.max(5000).nullable() }).parse(result).text;
+}
+
 export async function draftMail(
   mode: AiDraftMode,
   messages: AiMessage[],

@@ -37,3 +37,11 @@ export interface AiPreferences {
   autoLabels: boolean;
   autoReplies: boolean;
 }
+
+export interface AutoDraftSettings {
+  enabled: boolean;
+  writingStyle: string;
+}
+export type AutoDraftResult =
+  | { state: "ready"; sourceId: string; version: string; text: string }
+  | { state: "pending" | "none" };

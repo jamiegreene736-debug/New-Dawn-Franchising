@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import {
   clearPrivateMail,
+  lockPrivateMail,
+  rememberVerifiedStaff,
   offlineDraft,
   offlineMail,
   onOtherStaffSession,
   queueOfflineMove,
+  queueOfflineSend,
+  storedMailboxEditor,
+  storeMailboxEditor,
   saveOfflineDraft,
   type RecentThread,
 } from "@/lib/offline-mail";
+import { OfflineCompose, OfflineSendQueue } from "./offline-send";
 import "./offline-mail.css";
 
 export default function OfflineMail() {
@@ -56,17 +62,14 @@ export default function OfflineMail() {
         cache: "no-store",
       });
       if (res.status === 401 || res.status === 403) {
-        clearPrivateMail();
+        lockPrivateMail();
         location.replace("/login?portal=staff");
         return;
       }
       if (!res.ok) throw new Error();
       const session = await res.json();
-      if (
-        session.role !== "admin" ||
-        session.email?.toLowerCase() !== cache?.email
-      )
-        clearPrivateMail();
+      if (session.role === "admin" && typeof session.email === "string") rememberVerifiedStaff(session.email);
+      else clearPrivateMail();
       location.reload();
     } catch {
       setConnection("Still offline. Try again when connected.");
@@ -100,6 +103,8 @@ export default function OfflineMail() {
               Clear offline data
             </button>
           </div>
+          <OfflineSendQueue email={cache.email} />
+          <OfflineCompose email={cache.email} />
           {cache.threads.length ? (
             <div className="of-panes">
               <nav aria-label="Recent conversations">
@@ -148,6 +153,22 @@ function OfflineThread({
   const [body, setBody] = useState<string>(() => offlineDraft(email, thread));
   const [notice, setNotice] = useState("");
   const [snooze, setSnooze] = useState("");
+  const [schedule,setSchedule] = useState("");
+  const editor = storedMailboxEditor<{draftId?: string; cc?: string; bcc?: string; forwardId?: string; to?: string; replyId?: string}>(email,thread.key);
+  const needsOnline = !!(thread.mailbox?.hasDraft || editor?.draftId || editor?.forwardId || editor?.cc || editor?.bcc ||
+    (editor?.to && editor.to.toLowerCase() !== thread.email.toLowerCase()) ||
+    (editor?.replyId && editor.replyId !== thread.replyId));
+  function queueReply() {
+    const mail = thread.mailbox, sendAt = schedule ? new Date(schedule) : undefined;
+    if (sendAt && !(sendAt.getTime() > Date.now())) { setNotice("Choose a future delivery time."); return; }
+    if (!mail || needsOnline || !queueOfflineSend(email, {
+      accountId: mail.accountId, accountEmail: mail.accountEmail, threadId: mail.threadId, replyId: mail.messageId,
+      to: thread.email, subject: /^re:/i.test(thread.subject) ? thread.subject : "Re: " + thread.subject,
+      body, sendAt: sendAt?.toISOString(),
+    })) { setNotice("Could not queue this reply. Review it when connected."); return; }
+    storeMailboxEditor(email, thread.key, null);
+    setBody(""); setSchedule(""); setNotice("Queued in this tab."); updated();
+  }
   function move(folder: "done" | "inbox" | "snoozed") {
     const date = snooze ? new Date(snooze) : null;
     if (
@@ -227,6 +248,14 @@ function OfflineThread({
             }}
           />
         </label>
+      )}
+      {thread.mailbox && !thread.blocked && thread.email && (
+        needsOnline ? <p>Review this existing draft in your online mailbox before sending.</p> :
+        <div className="of-triage">
+          <span>Reply to {thread.email}</span>
+          <label>Send later<input type="datetime-local" value={schedule} onChange={e => setSchedule(e.target.value)} /></label>
+          <button type="button" disabled={!body.trim()} onClick={queueReply}>Queue reply</button>
+        </div>
       )}
       <p role="status">{notice}</p>
     </article>

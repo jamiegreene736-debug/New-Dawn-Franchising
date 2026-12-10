@@ -59,6 +59,7 @@ export const settingInput = z.discriminatedUnion("kind", [
     .object({
       kind: z.literal("snippet"),
       name,
+      visibility: z.enum(["private", "team"]).optional(),
       body: z
         .string()
         .trim()
@@ -74,6 +75,6 @@ export const settingInput = z.discriminatedUnion("kind", [
     })
     .strict(),
 ]);
-export type PersonalSetting = z.infer<typeof settingInput> & { id: string };
+export type PersonalSetting = z.infer<typeof settingInput> & { id: string; sharedBy?: string };
 export type SavedSplit = Extract<PersonalSetting, { kind: "split" }>;
 export type SavedSnippet = Extract<PersonalSetting, { kind: "snippet" }>;

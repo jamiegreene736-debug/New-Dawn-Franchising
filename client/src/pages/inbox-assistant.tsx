@@ -18,19 +18,8 @@ import {
 } from "@shared/inbox-assistant";
 import "./inbox-assistant.css";
 
-async function ask<T>(action: string, input?: unknown): Promise<T> {
-  const response = await fetch("/api/crm/inbox-assistant/" + action, {
-    method: input === undefined ? "GET" : "POST",
-    credentials: "same-origin",
-    headers:
-      input === undefined ? undefined : { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw new Error(result.message || "The inbox assistant is unavailable.");
-  return result;
-}
+import { ask } from "./inbox-assistant-request";
+import { AutoReplySettings } from "./auto-reply-draft";
 function useAiPreferences(accountId?: string) {
   const cache = useQueryClient();
   const owner =
@@ -293,11 +282,11 @@ function AssistantPanel({
     </>
   );
 }
-type SearchProps = { accountId?: string; onOpen: (id: string) => void };
+type SearchProps = { ownerId?: string; accountId?: string; onOpen: (id: string) => void };
 export function InboxAiSearch(props: SearchProps) {
   return <SearchPanel key={props.accountId ?? "crm"} {...props} />;
 }
-function SearchPanel({ accountId, onOpen }: SearchProps) {
+function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"search" | "organize">("search");
   const [query, setQuery] = useState("");
@@ -399,6 +388,7 @@ function SearchPanel({ accountId, onOpen }: SearchProps) {
                 <p role="alert">{prefs.save.error.message}</p>
               )}
             </fieldset>
+            {accountId && <AutoReplySettings owner={ownerId ?? prefs.owner} accountId={accountId}/>}
             <div className="ia-tabs">
               <button
                 type="button"

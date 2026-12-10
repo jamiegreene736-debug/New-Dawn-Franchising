@@ -1,4 +1,5 @@
 import { browserNotificationSchema } from "./workspace-notification-schema";
+import { replyPresenceSchema } from "./reply-presence";
 import { workspaceCalendarSchema } from "./workspace-calendar";
 import { inboxAiSchema } from "./inbox-ai-schema";
 import { mailPersonalizationSchema } from "./mail-personalization";
@@ -19,6 +20,7 @@ import { teamChatSchema } from "./team-chat-schema";
  */
 const STATEMENTS: string[] = [
   workspaceCalendarSchema,
+  ...replyPresenceSchema,
   ...workspaceTextSchema,
   ...browserNotificationSchema,
   ...teamChatSchema,

@@ -8,6 +8,8 @@ export const directoryProfiles = `all_profiles(id,name,email,phone,company,title
  UNION ALL SELECT 'dir:partner:'||id,full_name,email,phone,company,title,concat_ws(' ',title,audience_type,array_to_string(tags,' ')),'CRM',opted_out,created_at,notes,mailing_address FROM partner_leads
  UNION ALL SELECT 'dir:outreach:'||id,full_name,email,phone,company,title,concat_ws(' ',title,category,array_to_string(tags,' ')),'CRM',opted_out,created_at,notes,mailing_address FROM outreach_leads
  UNION ALL SELECT 'dir:inst:'||id,name,email,phone,company,title,title,'Instantly',blocked,created_at,'',address FROM directory_instantly_leads
+ UNION ALL SELECT 'dir:inst:alert:'||a.email,a.name,a.email,'',a.company,'','','Instantly',false,a.received_at,'',NULL
+ FROM instantly_interest_alerts a WHERE NOT EXISTS (SELECT 1 FROM directory_instantly_leads d WHERE d.email=a.email)
 )`;
 export const inferredRole = `CASE
  WHEN evidence ~* '\\m(attorneys?|lawyers?|solicitors?|barristers?|abogad[oa]s?|avocats?|legal counsel)\\M' THEN 'Attorney'

@@ -61,7 +61,7 @@ function Discussion({ leadKey, userId }: Props) {
     },
     getNextPageParam: (page) => page.before ?? undefined,
     staleTime: 10000,
-    refetchInterval: open ? 12000 : false,
+    refetchInterval: open ? 12000 : 30000,
   });
   const page = history.data?.pages[0];
   const all =
@@ -141,7 +141,7 @@ function Discussion({ leadKey, userId }: Props) {
         className="lc-trigger"
         type="button"
         title="Team discussion and owner"
-        aria-label="Team discussion"
+        aria-label={owner ? "Team discussion, assigned to " + name(owner) : "Team discussion"}
         onClick={() => setOpen(true)}
       >
         <MessagesSquare size={15} />
@@ -149,7 +149,7 @@ function Discussion({ leadKey, userId }: Props) {
         {owner && (
           <span>
             <UserRound size={12} />
-            {name(owner)}
+            Assigned to {name(owner)}
           </span>
         )}
       </button>

@@ -1261,52 +1261,36 @@ function Mailbox({
       {activeSplit && <span aria-current="page">{activeSplit.name}</span>}
     </nav>
   );
-  return (
-    <>
-      {introSettings && <InstantIntroSettings userId={userId} close={() => showIntroSettings(false)} />}
-      {sharedDraft && <SharedDraftDialog userId={userId} initial={sharedDraft} onClose={closeSharedDraft}
-        needsCopyConfirmation={text => {
-          const current = editor || savedEditor;
-          return !!current && (current.subject !== text.subject || current.body !== text.body);
-        }}
-        onCopy={(text) => {
-          if (action.isPending) return false;
-          if (editor) edit({...editor,...text,format:undefined,preserveBody:false});
-          else openEditor({...empty(), ...savedEditor, ...text,format:undefined,preserveBody:false});
-          setNotice("Copied into your private composer. Review recipients and content before sending.");
-          closeSharedDraft();
-          requestAnimationFrame(() => bodyInput.current?.focus());
-          return true;
-        }} />}
-      <MailHeader>
-        <h1 className="sr-only">Mailboxes</h1>
-        {mobile ? <button className="sm-mobile-folder-title" onClick={() => changeFolder(folder)}>{activeSplit?.name || folderTitle}</button> : viewTabs}
-        <div className="sm-header-actions">
-        <button className="sm-icon" aria-label="Compose" title="Compose (C)" onClick={() => openEditor(empty())}>
-          <Pencil size={17} />
-        </button>
-        <form className="sm-search" role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            returnToList(); setPriority(null); setActiveSplit(null);setSearch(term.trim());
-            setPages([""]);
-          }}
-        >
-          <Search size={15} />
-          <input
-            ref={input}
-            placeholder="Search mail…"
-            aria-label="Search mail"
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-          />
-        </form>
-        <button className="sm-icon" title="Day calendar (0)" aria-label="Day calendar" aria-pressed={dayOpen} onClick={() => setDayOpen(!dayOpen)}><CalendarDays size={17} /></button>
-        <MailMenu label="Mailbox options" icon={<MoreHorizontal size={19} />}>
-          <button onClick={() => void refresh()} aria-label="Refresh mailbox"><RefreshCw size={15} /> Refresh mailbox</button>
-          <button onClick={() => setSharedDraft({kind:"list"})}>Shared drafts</button>
-          <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
-          {accountControls}
+  const mobileDock = mobile && !selection && !editor && !dayOpen;
+  const mailSearch = (
+    <form className="sm-search" role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        returnToList(); setPriority(null); setActiveSplit(null);setSearch(term.trim());
+        setPages([""]);
+        if (mobileDock) input.current?.blur();
+      }}
+    >
+      <Search size={15} />
+      <input
+        ref={input}
+        placeholder="Search mail…"
+        aria-label="Search mail"
+        onKeyDown={e => { if (mobileDock && e.key === "Escape") e.currentTarget.blur(); }}
+        value={term}
+        onChange={(e) => setTerm(e.target.value)}
+      />
+    </form>
+  );
+  const dayToggle = (
+    <button className="sm-icon" title="Day calendar (0)" aria-label="Day calendar" aria-pressed={dayOpen} onClick={() => setDayOpen(!dayOpen)}><CalendarDays size={17} /></button>
+  );
+  const mailMenu = (
+    <MailMenu label="Mailbox options" icon={mobileDock ? <span className="sm-mobile-avatar">{account.email[0]?.toUpperCase()}</span> : <MoreHorizontal size={19} />}>
+      <button onClick={() => void refresh()} aria-label="Refresh mailbox"><RefreshCw size={15} /> Refresh mailbox</button>
+      <button onClick={() => setSharedDraft({kind:"list"})}>Shared drafts</button>
+      <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
+      {accountControls}
       <label className="sm-offline-setting">
         <input type="checkbox" checked={extended || enablingOffline} disabled={enablingOffline} aria-busy={enablingOffline} onChange={async e=>{
           if(!e.target.checked){forgetExtendedOffline();setExtended(false);return;}
@@ -1358,7 +1342,33 @@ function Mailbox({
       }}/>
       {folder==="inbox" && !native && list.data && <MailBulkCleanup key={account.id} account={account} messages={list.data.messages} refresh={refresh}/>}
       <MailArchiveRules accountId={account.id} userId={userId} sender={latest?.from} />
-        </MailMenu>
+    </MailMenu>
+  );
+  return (
+    <>
+      {introSettings && <InstantIntroSettings userId={userId} close={() => showIntroSettings(false)} />}
+      {sharedDraft && <SharedDraftDialog userId={userId} initial={sharedDraft} onClose={closeSharedDraft}
+        needsCopyConfirmation={text => {
+          const current = editor || savedEditor;
+          return !!current && (current.subject !== text.subject || current.body !== text.body);
+        }}
+        onCopy={(text) => {
+          if (action.isPending) return false;
+          if (editor) edit({...editor,...text,format:undefined,preserveBody:false});
+          else openEditor({...empty(), ...savedEditor, ...text,format:undefined,preserveBody:false});
+          setNotice("Copied into your private composer. Review recipients and content before sending.");
+          closeSharedDraft();
+          requestAnimationFrame(() => bodyInput.current?.focus());
+          return true;
+        }} />}
+      <MailHeader>
+        <h1 className="sr-only">Mailboxes</h1>
+        {mobile ? <button className="sm-mobile-folder-title" onClick={() => changeFolder(folder)}>{activeSplit?.name || folderTitle}</button> : viewTabs}
+        <div className="sm-header-actions">
+        <button className="sm-icon" aria-label="Compose" title="Compose (C)" onClick={() => openEditor(empty())}>
+          <Pencil size={17} />
+        </button>
+        {!mobileDock && <>{mailSearch}{dayToggle}{mailMenu}</>}
         </div>
       </MailHeader>
       {savedEditor?.body && <div className="sm-notice">
@@ -1823,7 +1833,17 @@ function Mailbox({
             message={highlightedMessage!}
             outgoing={folder === "sent" || folder === "drafts"} messages={list.data.messages} open={open} /> : null}</MailContextColumn>
       </div>
-      {mobile && !selection && !editor && !dayOpen && (activeSplit || (folder === "inbox" && !native && !search)) && viewTabs}
+      {mobileDock && <footer className="sm-mobile-dock">
+        {(activeSplit || (folder === "inbox" && !native && !search)) && viewTabs}
+        <nav className="sm-mobile-navigation" aria-label="Mail navigation">
+          <div className="sm-mobile-main-actions">
+            <button className="sm-home-action" aria-label="Mail home" onClick={() => changeFolder("inbox")}><Mail size={19} /></button>
+            {dayToggle}
+            {mailSearch}
+          </div>
+          {mailMenu}
+        </nav>
+      </footer>}
     </>
   );
 }

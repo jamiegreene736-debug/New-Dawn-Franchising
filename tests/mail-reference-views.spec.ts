@@ -96,10 +96,28 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
       await expect(page.locator(".sm-date-group").first()).toHaveCSS("font-family", font);
       const tabs = page.getByRole("navigation", { name: "Mailbox views" });
       if (phone) {
-        const footer = await bounds(tabs);
+        const footer = await bounds(page.locator(".sm-mobile-dock"));
+        const nav = page.getByRole("navigation", {name:"Mail navigation"});
+        const search = nav.getByRole("textbox", {name:"Search mail"});
+        const slots = await bounds(tabs);
+        const dock = await bounds(nav);
+        expect.soft(slots.y + slots.height).toBeLessThanOrEqual(dock.y);
+        await expect(page.getByRole("textbox", {name:"Search mail"})).toHaveCount(1);
+        await search.click();
+        await search.fill("Site plans");
+        await expect(search).toBeFocused();
+        await search.press("Enter");
+        await expect(page.getByRole("button", {name:"Search results",exact:true})).toBeVisible();
+        await nav.getByRole("button", {name:"Mail home"}).click();
+        await expect(tabs).toBeVisible();
         const list = await bounds(page.locator(".sm-list"));
         expect.soft(footer.y + footer.height).toBeCloseTo(height, 0);
         expect.soft(list.y + list.height).toBeLessThanOrEqual(footer.y + 1);
+        const lastRow = page.locator(".sm-list .sm-row").last();
+        await lastRow.scrollIntoViewIfNeeded();
+        const last = await bounds(lastRow);
+        expect.soft(last.y + last.height).toBeLessThanOrEqual(footer.y + 1);
+        await row.scrollIntoViewIfNeeded();
         for (const name of ["Inbox", "Important", "Other"]) {
           const tab = tabs.getByRole("button", {name, exact:true});
           const box = await bounds(tab);
@@ -124,14 +142,6 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
       if (phone) await expect(tabs).toBeHidden();
       await capture(page,info,device,"thread");
       await inbox();
-      await page.getByRole("button",{name:"Compose",exact:true}).click();
-      await page.getByRole("textbox",{name:"Subject",exact:true}).fill("Revised site plans");
-      await page.getByRole("textbox",{name:"Message body",exact:true}).fill("Here are the points we should cover on Thursday.");
-      if (phone) await expect(tabs).toBeHidden();
-      await expect(page.getByRole("heading", {name:"New message"})).toHaveCSS("font-family", font);
-      await expect(page.getByRole("textbox", {name:"Message body"})).toHaveCSS("border-top-width", "0px");
-      await capture(page,info,device,"composer");
-      await inbox();
       await page.keyboard.press("Control+k");
       await expect(page.getByRole("dialog",{name:"Command menu"}).getByRole("combobox")).toBeVisible();
       await capture(page,info,device,"command");
@@ -152,6 +162,15 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
         expect.soft(list.x + list.width).toBeLessThanOrEqual(sidebar.x + 1);
       }
       await capture(page,info,device,"day");
+      // Compose last so the saved-draft banner does not shift the reference inbox.
+      await inbox();
+      await page.getByRole("button",{name:"Compose",exact:true}).click();
+      await page.getByRole("textbox",{name:"Subject",exact:true}).fill("Revised site plans");
+      await page.getByRole("textbox",{name:"Message body",exact:true}).fill("Here are the points we should cover on Thursday.");
+      if (phone) await expect(tabs).toBeHidden();
+      await expect(page.getByRole("heading", {name:"New message"})).toHaveCSS("font-family", font);
+      await expect(page.getByRole("textbox", {name:"Message body"})).toHaveCSS("border-top-width", "0px");
+      await capture(page,info,device,"composer");
     });
   });
 }

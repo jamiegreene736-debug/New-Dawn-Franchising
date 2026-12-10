@@ -4,7 +4,7 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import { simpleParser } from "mailparser";
 import { sendTrackedPrivateDraft } from "../server/staff-mailboxes/tracked-send";
 import { trackedMime } from "../server/staff-mailboxes/tracked-mime";
-import { stripBlindCopyHeader } from "../server/staff-mailboxes/imap";
+import { smtpWireMessage } from "../server/staff-mailboxes/imap";
 
 const pixel =
   "https://example.test/l/mail/815d604d-62cd-49b7-8ce6-004cd25d9d71.gif";
@@ -117,13 +117,13 @@ test("Graph tracking preserves native HTML and attachments by updating only the 
     global.fetch = originalFetch;
   }
 });
-test("SMTP strips only the Bcc header and its continuation", () => {
+test("SMTP replaces the draft ID and removes Bcc including folded headers, preserving body bytes", () => {
   const raw = Buffer.from(
-    "To: team@example.test\r\nBcc: hidden@example.test,\r\n more@example.test\r\nSubject: Header example\r\n\r\nBcc: leave this body text intact.\r\n",
+    "To: team@example.test\r\nMessage-ID:\r\n <draft@example.test>\r\nBcc: hidden@example.test,\r\n more@example.test\r\nSubject: Header example\r\n\r\nBcc: leave this body text intact.\r\n",
   );
   assert.equal(
-    stripBlindCopyHeader(raw).toString(),
-    "To: team@example.test\r\nSubject: Header example\r\n\r\nBcc: leave this body text intact.\r\n",
+    smtpWireMessage(raw, "<wire@example.test>").toString(),
+    "To: team@example.test\r\nSubject: Header example\r\nMessage-ID: <wire@example.test>\r\n\r\nBcc: leave this body text intact.\r\n",
   );
 });
 

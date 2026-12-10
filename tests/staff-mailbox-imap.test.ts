@@ -13,6 +13,7 @@ import {
   saveImapDraft,
   sendImapDraft,
 } from "../server/staff-mailboxes/imap";
+import { sendTrackedPrivateDraft } from "../server/staff-mailboxes/tracked-send";
 import { configuredImapAccounts } from "../server/staff-mailboxes/imap-access";
 
 test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits, attachment, SMTP envelope and cleanup", async (t) => {
@@ -70,6 +71,7 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
   let uid = 10,
     smtpRaw: Buffer | null = null,
     envelope: any;
+  let rejectAddress: string | undefined;
   t.mock.method(proto, "connect", async () => {});
   t.mock.method(proto, "close", () => {});
   t.mock.method(proto, "list", async () => boxes);
@@ -111,7 +113,18 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
         sendMail: async (m: any) => {
           smtpRaw = m.raw;
           envelope = m.envelope;
-          return { accepted: envelope.to };
+          const accepted = (envelope.to as string[]).filter(address => address !== rejectAddress);
+          const sent = await row(++uid, m.raw);
+          // A distinct SMTP message can coexist with its Gmail draft until cleanup.
+          const knownDraft = [...mailboxes.get("Drafts")!.values()].some(
+            draft => draft.envelope.messageId === sent.envelope.messageId,
+          );
+          if (accepted.length && !knownDraft) {
+            mailboxes.get("Sent")!.set(uid, sent);
+            mailboxes.get("All Mail")!.set(uid, sent);
+            if (accepted.includes(email)) mailboxes.get("INBOX")!.set(uid, sent);
+          }
+          return { accepted };
         },
       }) as any,
   );
@@ -135,10 +148,14 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
   assert.equal(draftList.messages[0].draftId, id);
   assert.equal((await imapAttachment(a, draftList.messages[0].id, "0")).toString(), "report");
   const result = await sendImapDraft(a, id);
-  assert.equal(result.threadId, "mid:" + id);
+  assert.notEqual(result.messageKey, id);
+  assert.equal(result.threadId, "mid:" + result.messageKey);
+  assert.ok((await imapThread(a, result.threadId)).some(message => message.messageId === result.messageKey));
   assert.equal(mailboxes.get("Drafts")!.size, 0);
   assert.deepEqual(envelope, { from: email, to: ["peer@example.test", "blind@example.test"] });
   const actual = await simpleParser(smtpRaw!);
+  assert.equal(actual.messageId, result.messageKey);
+  assert.equal(actual.inReplyTo, "<root@example.test>");
   assert.equal(actual.bcc, undefined);
   assert.equal(actual.text?.trim(), "Reply body");
   assert.equal(actual.attachments[0].content.toString(), "report");
@@ -152,12 +169,27 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
   const revision=await getImapOutboxDraft(a,rich,true);
   assert.equal(revision.extraContent,true);
   await assert.rejects(sendImapDraft(a,rich,{pixel:"https://example.test/pixel",expectedVersion:stale}),/draft changed/);
-  await sendImapDraft(a,rich,{pixel:"https://example.test/pixel",expectedVersion:revision.version});
+  const tracked = await sendTrackedPrivateDraft(a, rich, "https://example.test/pixel", "mid:" + rich, revision.version);
   const delivered=await simpleParser(smtpRaw!);
+  assert.notEqual(tracked.messageKey, rich);
+  assert.equal(tracked.messageKey, delivered.messageId);
+  assert.equal(tracked.threadId, "mid:" + tracked.messageKey);
   assert.equal(delivered.text?.trim(),"Rich revision");assert.match(String(delivered.html),/<em>revision<\/em>/);
   assert.match(String(delivered.html),/href="https:\/\/example.test\/details"/);
   assert.match(String(delivered.html),/<img/);
   assert.deepEqual(delivered.attachments.map(f=>f.content.toString()),["first file","second file"]);
+
+  const selfDraft = await saveImapDraft(a, { to: [email], cc: [], bcc: [], subject: "Self-test", body: "Hello" });
+  const self = await sendImapDraft(a, selfDraft);
+  const received = (await listImap(a, { folder: "inbox" })).messages.find(message => message.subject === "Self-test");
+  assert.equal(received?.messageId, self.messageKey);
+  assert.notEqual(self.messageKey, selfDraft);
+  assert.equal(mailboxes.get("Drafts")!.size, 0);
+
+  const partial = await saveImapDraft(a, data);
+  rejectAddress = "blind@example.test";
+  await assert.rejects(sendImapDraft(a, partial), /did not confirm acceptance for every recipient/);
+  assert.equal(mailboxes.get("Drafts")!.size, 1, "retain the draft when delivery is uncertain");
 });
 
 test("a rejected Gmail app password gives staff an actionable account-specific error", async t=>{

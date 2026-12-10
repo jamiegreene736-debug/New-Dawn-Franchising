@@ -119,12 +119,13 @@ export async function listImap(
     q = "",
     cursor,
     nativeFolder,
-    imapCriteria,
+    imapCriteria, field="text", unread=false,
   }: {
     folder: MailFolder;
     q?: string;
     cursor?: string;
     nativeFolder?: string;
+    field?:import("../../shared/provider-splits").SplitField; unread?:boolean;
     imapCriteria?: { terms: string[]; since?: Date; before?: Date };
   },
 ) {
@@ -137,19 +138,20 @@ export async function listImap(
       throw new MailError(400, "Invalid mailbox page");
     let rows: FetchMessageObject[], next: string | null;
     const starred = !nativeFolder && folder === "starred";
-    if (q || imapCriteria || starred) {
+    if (q || imapCriteria || starred || unread) {
       const terms = imapCriteria?.terms ?? (q ? [q] : []);
       // IMAP combines top-level criteria with AND. For multiple TEXT clauses,
       // NOT (NOT term1 OR NOT term2 ...) preserves the same semantics.
       const text =
         terms.length === 1
-          ? { text: terms[0] }
+          ? { [field]: terms[0] }
           : terms.length
             ? { not: { or: terms.map((term) => ({ not: { text: term } })) } }
             : { all: true };
       const uids = await c.search(
         {
           ...text,
+          ...(unread ? {seen:false} : {}),
           ...(starred ? { flagged: true } : {}),
           ...(imapCriteria?.since ? { since: imapCriteria.since } : {}),
           ...(imapCriteria?.before ? { before: imapCriteria.before } : {}),

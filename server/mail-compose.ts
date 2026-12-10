@@ -1,3 +1,4 @@
+import { intakeExternalActionsEnabled,intakePausedMessage } from "./team-rollout";
 import express from "express";
 import { filesForForward, storeMailFiles } from "./shared-mail-files";
 import {
@@ -56,6 +57,7 @@ export const parseMailBody = express.json({ limit: "8mb" });
 export const mailSendSchema = z
   .object({
     key: z.string().min(3).max(400),
+    origin: z.literal("lead-intake").optional(),
     parent: z.string().max(300).nullable(),
     mode: z.enum(["new", "reply", "replyAll", "forward"]).optional(),
     to: addresses,
@@ -130,6 +132,7 @@ async function ensureClient(
 }
 
 export async function validateMailDelivery(input: MailSendInput) {
+  if (input.origin === "lead-intake" && !intakeExternalActionsEnabled()) throw new InboxError(409,intakePausedMessage);
   const conv = await readLead(input.key);
   if (conv && ["opt_out", "dnc"].includes(conv.lead.status))
     throw new InboxError(409, "Email is disabled for this contact.");

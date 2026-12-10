@@ -1,3 +1,4 @@
+import { chatToolsSchema } from "./team-chat-tools-schema";
 import { teamChatActivitySchema } from "./team-chat-activity-schema";
 import { LEAD_INTAKE_ROOM_ID } from "../shared/lead-intake";
 import { sharedConversationSchema } from "./shared-conversations-schema";
@@ -62,4 +63,5 @@ export const teamChatSchema = [
   `INSERT INTO team_chat_rooms(id,kind,name,description) VALUES('${LEAD_INTAKE_ROOM_ID}','channel','lead-intake','Incoming lead conversations and team handoffs.') ON CONFLICT DO NOTHING`,
   `INSERT INTO team_chat_rooms(kind,name,description) VALUES('channel','general','Team-wide conversations and announcements.') ON CONFLICT(name) DO NOTHING`,
   ...teamChatActivitySchema,
+  ...chatToolsSchema,
 ];

@@ -1,3 +1,4 @@
+import type { ChatFile, ChatReaction } from "./team-chat-tools";
 export interface TeamChatMember {
   id: string;
   name: string;
@@ -18,6 +19,7 @@ export interface TeamChatRoom {
 }
 
 export interface TeamChatWorkspace {
+  liveUpdates?: boolean;
   me: string;
   members: TeamChatMember[];
   rooms: TeamChatRoom[];
@@ -32,6 +34,9 @@ export interface TeamChatMessage {
   createdAt: string;
   parentId: number | null;
   replyCount: number;
+  pinned?:boolean;
+  reactions?:ChatReaction[];
+  file?:ChatFile | null;
 }
 
 export interface TeamChatPage {

@@ -1,5 +1,7 @@
+import {providerSplitsRouter} from "./provider-splits";
 import { changeFolder, changeFolderInput, folderMessages, personalInboxPage } from "./triage";
 import { replayOfflineSend } from "./offline-send";
+import { cleanupStillMatches } from "../../shared/mail-cleanup";
 import { archiveRuleRouter } from "./archive-rules";
 import { queuePrivateDraft, scheduleFields } from "../mail-outbox";
 import { prepareInbox } from "../lead-inbox-store";
@@ -185,6 +187,7 @@ export function createStaffMailboxRouter(): Router {
     res.locals.access = await getStaffMailboxAccess(res.locals.owner, req.params.account);
     next();
   });
+  r.use("/:account/splits",providerSplitsRouter());
   r.get("/:account/folders", async (_req, res) =>
     res.json({ folders: await mailFolders(res.locals.access) }),
   );
@@ -208,7 +211,12 @@ export function createStaffMailboxRouter(): Router {
     res.json({ ok: true });
   });
   r.post("/:account/archive", async (req, res) => {
-    await archiveMailThread(res.locals.access, resource.parse(req.body.threadId));
+    const {threadId,expected}=z.object({threadId:resource,expected:z.object({latestId:resource,sender:address}).optional()}).parse(req.body);
+    if(expected){
+      const latest=(await readMailThread(res.locals.access,threadId)).at(-1);
+      if(!cleanupStillMatches(latest,expected))throw new MailError(409,"A conversation changed. Reopen the preview to review its latest message.");
+    }
+    await archiveMailThread(res.locals.access, threadId);
     res.json({ ok: true });
   });
   r.get("/:account/messages", async (req, res) => {
@@ -223,6 +231,8 @@ export function createStaffMailboxRouter(): Router {
       .object({
         folder: z.enum(["inbox", "sent", "drafts", "all", "starred", "trash"]).default("inbox"),
         nativeFolder: resource.optional(),
+        field:z.enum(["text","from","to","subject"]).optional(),
+        unread:z.literal("true").optional().transform(v=>v==="true"),
         q: z.string().trim().max(250).optional(),
         cursor: z.string().max(16000).optional(),
       })
@@ -234,7 +244,7 @@ export function createStaffMailboxRouter(): Router {
         req.params.account,
         res.locals.access.email,
         page.messages,
-        !params.cursor && !params.q,
+        !params.cursor && !params.q && !params.unread,
       );
     }
     res.json(page);

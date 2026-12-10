@@ -5,8 +5,8 @@ import type { TeamChatMember } from "@shared/team-chat";
 import { chatRequest } from "./team-workspace-data";
 import "./lead-intake.css";
 
-function Card({ card, me, members, refresh }: {
-  card: LeadIntakeCard; me: string; members: TeamChatMember[]; refresh: () => void;
+function Card({ card, me, members, refresh, externalActionsEnabled }: {
+  card: LeadIntakeCard; me: string; members: TeamChatMember[]; refresh: () => void; externalActionsEnabled:boolean;
 }) {
   const client = useQueryClient();
   const [note, setNote] = useState("");
@@ -49,10 +49,10 @@ function Card({ card, me, members, refresh }: {
       <button disabled={!note.trim() || save.isPending}>Save note</button>
     </form>}
     {save.isError && <p role="alert">{save.error.message}</p>}
-    <div className="intake-actions intake-external">
+    {externalActionsEnabled && <div className="intake-actions intake-external">
       {card.email && <a href={"/crm?" + email}>Compose external email</a>}
-      {card.phone && <a href={"/crm/texts?" + new URLSearchParams({ phone: card.phone, name: person, lead: card.key })}>Compose external SMS</a>}
-    </div>
+      {card.phone && <a href={"/crm/texts?" + new URLSearchParams({ phone: card.phone, name: person, lead: card.key, origin: "lead-intake" })}>Compose external SMS</a>}
+    </div>}
   </article>;
 }
 
@@ -70,7 +70,8 @@ export default function LeadIntake({ me, members }: { me: string; members: TeamC
     {feed.isPending && <p role="status">Loading lead handoffs…</p>}
     {feed.isError && <p role="alert">{feed.error.message} <button onClick={() => void feed.refetch()}>Retry</button></p>}
     {feed.isSuccess && !cards.length && <p>No incoming lead handoffs yet.</p>}
-    {cards.map(card => <Card key={card.key} card={card} me={me} members={members} refresh={() => void feed.refetch()} />)}
+    {feed.data?.pages[0].externalActionsEnabled === false && <p role="status">External email and SMS from lead intake are paused. You can still claim leads and add notes.</p>}
+    {cards.map(card => <Card externalActionsEnabled={feed.data?.pages[0].externalActionsEnabled !== false} key={card.key} card={card} me={me} members={members} refresh={() => void feed.refetch()} />)}
     {feed.hasNextPage && <button disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>Load earlier handoffs</button>}
   </section>;
 }

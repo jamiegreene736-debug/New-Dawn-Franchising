@@ -126,6 +126,7 @@ app.use((req, res, next) => {
 });
 let snapshot: Snapshot = {};
 let gone = false;
+let offline = false;
 const sent: unknown[] = [];
 const clock = registerBrowserAlerts(
   app,
@@ -135,6 +136,7 @@ const clock = registerBrowserAlerts(
   {
     snapshot: async () => snapshot,
     send: async (_sub, payload) => {
+      if (offline) throw Object.assign(Error("temporarily offline"), { statusCode: 503 });
       if (gone) throw Object.assign(Error("expired"), { statusCode: 410 });
       sent.push(JSON.parse(String(payload)));
       return { statusCode: 201, body: "", headers: {} };
@@ -197,6 +199,20 @@ try {
   await conn.query("UPDATE staff_browser_alert_devices SET next_check=now()");
   await clock.sweep();
   assert.equal(sent.length, 1);
+  offline=true;
+  snapshot.dm={kind:"dm",id:"activity-during-outage",stamp:Date.now()+1750};
+  await conn.query("UPDATE staff_browser_alert_devices SET next_check=now()");
+  await clock.sweep();
+  assert.equal(sent.length,1);
+  offline=false;
+  for (let i=0;i<2;i++) {
+    await conn.query("UPDATE staff_browser_alert_devices SET next_check=now()");
+    await clock.sweep();
+  }
+  assert.equal(sent.length,2);
+  process.env.TEAM_CHAT_EVENT_FANOUT_ENABLED="false";
+  try { assert.deepEqual((await (await request("/status?id="+id)).json()).kinds,["text"]); }
+  finally { delete process.env.TEAM_CHAT_EVENT_FANOUT_ENABLED; }
   gone = true;
   snapshot.text = { id: "new-text", stamp: Date.now() + 2000, kind: "text" };
   await conn.query("UPDATE staff_browser_alert_devices SET next_check=now()");

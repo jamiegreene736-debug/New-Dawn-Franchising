@@ -86,6 +86,9 @@ function AssistantPanel({
     mutationFn: () =>
       ask<{ text: string }>("draft", { target, mode, draft, instruction }),
   });
+  const continuation = useMutation({
+    mutationFn: async (base: string) => ({ base, ...(await ask<{text:string}>("draft",{target,mode:"continue",draft:base})) }),
+  });
   function useText(text: string) {
     onDraft(text);
     setOpen(false);
@@ -128,6 +131,15 @@ function AssistantPanel({
             ))}
           </details>
         )}
+      {allowDraft && draft.trim() && <span className="ia-inline">
+        <button type="button" className="ia-trigger" disabled={continuation.isPending} onClick={()=>continuation.mutate(draft)}>
+          {continuation.isPending ? "Writing…" : "Suggest next sentence"}
+        </button>
+        {continuation.data?.base === draft && <span role="status">{continuation.data.text}{" "}
+          <button type="button" onClick={()=>{onDraft(draft+(/\s$/.test(draft)?"":" ")+continuation.data!.text);continuation.reset();}}>Insert</button>
+          <button type="button" onClick={()=>continuation.reset()}>Dismiss</button></span>}
+        {continuation.isError && <span role="alert">{continuation.error.message}</span>}
+      </span>}
       {open && (
         <Dialog open onOpenChange={setOpen}>
           <DialogContent className="ia-dialog">

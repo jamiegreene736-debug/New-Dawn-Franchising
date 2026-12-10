@@ -7,7 +7,7 @@ export interface LeadIntakeCard {
   preview: string;
   email: string;
   phone: string | null;
-  phoneEvidence: "Inbound Quo text" | "CRM contact record" | null;
+  phoneEvidence: "Inbound Quo text" | "Provided in email reply" | "CRM contact record" | null;
   sources: string[];
   owner: string | null;
   note: string | null;
@@ -17,6 +17,7 @@ export interface LeadIntakeCard {
   smsStatus: string | null;
 }
 export interface LeadIntakePage {
+  externalActionsEnabled: boolean;
   cards: LeadIntakeCard[];
   next: { before: string; key: string } | null;
 }

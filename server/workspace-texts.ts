@@ -1,3 +1,4 @@
+import { intakeExternalActionsEnabled,intakePausedMessage } from "./team-rollout";
 import { Router } from "express";
 import { z } from "zod";
 import { pool } from "./db";
@@ -224,9 +225,10 @@ export function createWorkspaceTextRouter(
     res.json({ ok: true });
   });
   router.post("/send", async (req, res) => {
-    const { id, body } = z
-      .object({ id: z.uuid(), body: z.string().trim().min(1).max(1600) })
+    const { id, body, origin } = z
+      .object({ origin:z.literal("lead-intake").optional(), id: z.uuid(), body: z.string().trim().min(1).max(1600) })
       .parse(req.body);
+    if (origin === "lead-intake" && !intakeExternalActionsEnabled()) throw new TextError(409,intakePausedMessage);
     const phone = phoneValue(req.body.phone),
       staff = req.session.adminId!;
     if (!provider.configured)

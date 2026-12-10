@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUpRight, ChevronRight, Hash, Link2, LoaderCircle, LockK
 import type { TeamChatMessage, TeamChatRoom, TeamChatSearchHit, TeamChatWorkspace } from "@shared/team-chat";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { chatRequest, roomMessagesKey, teamWorkspaceKey, useRoomMessages, useTeamWorkspace } from "./team-workspace-data";
+import { MessageTools, ShareRoomFile, RoomPins, SearchFilters } from "./team-message-tools";
 import { StartConversation, RoomMembersDialog } from "./team-room-settings";
 import LeadWorkQueue from "./lead-work-queue";
 import "./team-workspace.css";
@@ -83,13 +84,14 @@ function MessageBody({ body }: { body: string }) {
   })}</p>;
 }
 
-function Message({ message, openThread }: { message: TeamChatMessage; openThread?: () => void }) {
+function Message({ message, openThread, userId }: { userId:string; message: TeamChatMessage; openThread?: () => void }) {
   const date = new Date(message.createdAt);
   return <article className="tw-message">
     <Avatar name={message.authorName}/>
     <div className="tw-message-content">
       <header><strong>{message.authorName}</strong><time dateTime={message.createdAt} title={date.toLocaleString()}>{clock.format(date)}</time></header>
       <MessageBody body={message.body}/>
+      <MessageTools message={message} userId={userId}/>
       {openThread && message.replyCount > 0 && <button className="tw-replies" onClick={openThread}><MessagesSquare size={13}/>{message.replyCount} {message.replyCount === 1 ? "reply" : "replies"}<ChevronRight size={12}/></button>}
     </div>
     {openThread && <button type="button" className="tw-icon tw-thread-action" onClick={openThread} aria-label="Reply in thread" title="Reply in thread"><MessageSquare size={15}/></button>}
@@ -142,8 +144,8 @@ function Transcript({ userId, room, parent, match, onThread, markRead }: {
         stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 70;
         setNearBottom(stickToBottom.current);
       }}>
-      {parent && <div className="tw-parent"><Message message={parent}/><div className="tw-rule"><span>Replies</span></div></div>}
-      {match && history.data && !matchInPage && <div className="tw-match" ref={matchedNode}><div className="tw-rule"><span>Matching reply</span></div><Message message={match}/></div>}
+      {parent && <div className="tw-parent"><Message userId={userId} message={parent}/><div className="tw-rule"><span>Replies</span></div></div>}
+      {match && history.data && !matchInPage && <div className="tw-match" ref={matchedNode}><div className="tw-rule"><span>Matching reply</span></div><Message userId={userId} message={match}/></div>}
       {history.isPending && <p className="tw-status" role="status">Loading messages…</p>}
       {history.isError && <ErrorNote retry={() => void history.refetch()}>Couldn’t load messages.</ErrorNote>}
       {history.hasNextPage && <button className="tw-older" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>{history.isFetchingNextPage ? "Loading…" : "Load earlier messages"}</button>}
@@ -156,7 +158,7 @@ function Transcript({ userId, room, parent, match, onThread, markRead }: {
         const date = new Date(msg.createdAt);
         const showDate = i === 0 || date.toDateString() !== new Date(messages[i - 1].createdAt).toDateString();
         return <div key={msg.id} className={match?.id === msg.id ? "tw-match" : undefined} ref={match?.id === msg.id ? matchedNode : undefined}>{showDate && <div className="tw-rule"><span>{date.toDateString() === new Date().toDateString() ? "Today" : calendar.format(date)}</span></div>}
-          <Message message={msg} openThread={onThread ? () => onThread(msg) : undefined}/>
+          <Message userId={userId} message={msg} openThread={onThread ? () => onThread(msg) : undefined}/>
         </div>;
       })}
     </div>
@@ -213,7 +215,7 @@ function Composer({ room, parentId, onSent, userId, lead, removeLead }: {
             event.preventDefault(); submit();
           }
         }}/>
-      <div className="tw-compose-footer"><MentionPicker room={room} userId={userId} insert={mention=>{
+      <div className="tw-compose-footer"><ShareRoomFile roomId={room.id} userId={userId} parentId={parentId}/><MentionPicker room={room} userId={userId} insert={mention=>{
         const element=field.current, start=element?.selectionStart ?? draft.text.length, end=element?.selectionEnd ?? start;
         const prefix=start && !/\s/.test(draft.text[start-1]) ? " " : "";
         writeDraft(draftKey,{text:draft.text.slice(0,start)+prefix+mention+draft.text.slice(end),lead:attachment});
@@ -226,6 +228,9 @@ function Composer({ room, parentId, onSent, userId, lead, removeLead }: {
 }
 
 function SearchMessages({ userId, pick, close }: { userId: string; pick: (hit: TeamChatSearchHit) => void; close: () => void }) {
+  const overview = useTeamWorkspace(userId);
+  const [filters,setFilters]=useState<Record<string,string>>({});
+  const searchParams=new URLSearchParams(Object.entries(filters).filter(([,value])=>!!value));
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -233,8 +238,8 @@ function SearchMessages({ userId, pick, close }: { userId: string; pick: (hit: T
     return () => window.clearTimeout(timer);
   }, [text]);
   const search = useQuery({
-    queryKey: ["team-workspace", userId, "search", query],
-    queryFn: ({ signal }) => chatRequest<{ results: TeamChatSearchHit[] }>("/search?q=" + encodeURIComponent(query), undefined, signal),
+    queryKey: ["team-workspace", userId, "search", query,searchParams.toString()],
+    queryFn: ({ signal }) => chatRequest<{ results: TeamChatSearchHit[] }>("/search?q=" + encodeURIComponent(query) + "&" + searchParams.toString(), undefined, signal),
     enabled: query.length >= 2,
     staleTime: 0,
   });
@@ -242,6 +247,7 @@ function SearchMessages({ userId, pick, close }: { userId: string; pick: (hit: T
     <DialogContent className="tw-dialog tw-search-dialog">
       <DialogHeader><DialogTitle>Search messages</DialogTitle><DialogDescription>Search your channels and direct messages.</DialogDescription></DialogHeader>
       <div className="tw-member-search"><Search size={16}/><input autoFocus aria-label="Search team messages" placeholder="Search team messages…" maxLength={120} value={text} onChange={event => setText(event.target.value)}/></div>
+      {overview.data && <SearchFilters rooms={overview.data.rooms} members={overview.data.members} filters={filters} change={setFilters}/>}
       {text.trim().length < 2 ? <p className="tw-search-note">Enter at least two characters.</p> : query !== text.trim() || search.isPending ? <p className="tw-search-note" role="status">Searching…</p> :
         search.isError ? <ErrorNote retry={() => void search.refetch()}>Couldn’t search messages.</ErrorNote> :
         search.data.results.length === 0 ? <p className="tw-search-note">No matching messages.</p> :
@@ -377,9 +383,11 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
           <div className="tw-heading-icon">{room?.accessMode === "group" ? <Users size={20}/> : room?.accessMode === "private" || room?.kind === "dm" ? <LockKeyhole size={20}/> : <Hash size={22}/>}</div>
           <div className="tw-heading-text"><h2>{room?.name || "Team chat"}</h2>{room && <p>{room.description || (room.accessMode === "group" ? "Group direct message" : room.accessMode === "private" ? "Private channel" : room.kind === "dm" ? "Direct message" : "Team channel")}</p>}</div>
           {room && <RoomMute key={room.id} room={room} userId={userId}/>}
+          {room && <RoomPins key={room.id} roomId={room.id} userId={userId} openMessage={id=>openRoom(room.id,id)}/>}
           <button className="tw-icon" aria-label="Search messages" title="Search messages" onClick={() => setSearchOpen(true)}><Search size={18}/></button>
         </header>
         {matchId && (match.isError || matchParent.isError) && <ErrorNote retry={() => void (match.isError ? match.refetch() : matchParent.refetch())}>Couldn’t open the matching message.</ErrorNote>}
+        {overview.data?.liveUpdates === false && <p className="tw-status" role="status">Live chat updates are paused. Conversations refresh periodically.</p>}
         {overview.isPending && <p className="tw-status" role="status">Loading team chat…</p>}
         {overview.isError && <ErrorNote retry={() => void overview.refetch()}>Couldn’t load team conversations.</ErrorNote>}
         {room && readError === room.id && <ErrorNote retry={() => setReadError(null)}>Couldn’t update your read status.</ErrorNote>}

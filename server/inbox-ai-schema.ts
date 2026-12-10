@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS staff_mail_auto_drafts (
   state text NOT NULL, body text, lease uuid, attempted_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(owner_id,scope,thread_id)
 );
+ALTER TABLE staff_mail_auto_drafts ADD COLUMN IF NOT EXISTS source_at timestamptz;
 ALTER TABLE staff_mail_auto_drafts ADD COLUMN IF NOT EXISTS subject text;
 ALTER TABLE staff_mail_auto_drafts ADD COLUMN IF NOT EXISTS purpose text;
 CREATE INDEX IF NOT EXISTS staff_mail_auto_draft_lease ON staff_mail_auto_drafts(owner_id,attempted_at) WHERE state='pending';

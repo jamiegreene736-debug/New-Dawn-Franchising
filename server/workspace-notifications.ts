@@ -1,3 +1,4 @@
+import { teamEventFanoutEnabled } from "./team-rollout";
 import {
   createCipheriv,
   createDecipheriv,
@@ -202,6 +203,7 @@ export function registerBrowserAlerts(
       "SELECT kinds,(subscription IS NOT NULL) AS push FROM staff_browser_alert_devices WHERE id=$1 AND owner=$2 AND session_hash=$3",
       [id, req.session.adminId, digest(req.sessionID)],
     );
+    if (rows.length && !teamEventFanoutEnabled()) rows[0].kinds = rows[0].kinds.filter((kind:AlertKind)=>kind!=="dm" && kind!=="activity");
     res.json(rows.length ? { enabled: true, ...rows[0] } : { enabled: false });
   });
   async function advance(d: Device) {

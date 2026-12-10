@@ -1,3 +1,6 @@
+import { SalesCrmPanel } from "./sales-crm-panel";
+import {instantCommands, MailboxSplits, MessageShortcuts, quoteExcerpt, quoteSelection} from "./mailbox-shortcuts";
+import type {ProviderSplit} from "@shared/provider-splits";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,6 +17,7 @@ import {
   Send,
   Star,
 } from "lucide-react";
+import { eventDraftFromMail } from "@shared/workspace-calendar";
 import type {
   MailCompose,
   MailFolder,
@@ -29,6 +33,7 @@ import { SnippetPicker } from "./mail-personalization";
 import { MailCommandsContext } from "./mail-commands";
 import { SendTimeSuggestion } from "./send-time-suggestion";
 import { SharedDraftDialog, type SharedView } from "./shared-drafts";
+import { MailBulkCleanup } from "./mail-bulk-cleanup";
 import { MailArchiveRules } from "./mail-archive-rules";
 import {
   mailboxThreadKey,
@@ -561,6 +566,7 @@ function Mailbox({
   const [folder, setFolder] = useState<LocalFolder>("inbox"),
     [term, setTerm] = useState(""),
     [search, setSearch] = useState("");
+  const [activeSplit,setActiveSplit]=useState<ProviderSplit|null>(null);
   const [native, setNative] = useState("");
   const extra = useQuery({
     queryKey: [...key, "folders"],
@@ -614,7 +620,7 @@ function Mailbox({
   const [extended,setExtended]=useState(()=>extendedOfflineEnabled(userId));
   const input = useRef<HTMLInputElement>(null);
   const list = useQuery({
-    queryKey: [...key, "list", folder, native, search, cursor],
+    queryKey: [...key, "list", folder, native, search, cursor, activeSplit?.field, activeSplit?.unread],
     queryFn: () =>
       call<{ messages: MailMessage[]; next: string | null }>(
         base +
@@ -622,6 +628,7 @@ function Mailbox({
           new URLSearchParams({
             folder,
             q: search,
+            ...(activeSplit && {field:activeSplit.field}), ...(activeSplit?.unread && {unread:"true"}),
             ...(native ? { nativeFolder: native } : {}),
             ...(cursor ? { cursor } : {}),
           }),
@@ -875,7 +882,7 @@ function Mailbox({
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
   }, [list.data, selection, editor, folder, triage.isPending]);
-  const reply = (m: MailMessage, mode: "reply" | "all" | "forward" | "draft") => {
+  const reply = (m: MailMessage, mode: "reply" | "all" | "forward" | "draft", overrides:Partial<Pick<Editor,"to"|"cc"|"bcc"|"body">>={}) => {
     const forwarded = mode === "forward",
       draft = mode === "draft";
     const sender = addresses(m.from).map((s) => s.toLowerCase());
@@ -916,6 +923,8 @@ function Mailbox({
       draftId: draft ? selection?.draftId || m.draftId : undefined,
       replyId: !draft && !forwarded ? m.id : undefined,
       forwardId: forwarded ? m.id : undefined,
+      ...(!draft && !forwarded && {body:quoteExcerpt(quoteSelection(m.id))}),
+      ...overrides,
     });
   };
   const latest = thread.data?.messages.at(-1);
@@ -932,6 +941,7 @@ function Mailbox({
     commands.current = [
       { label: "Compose email", shortcut: "C", execute: () => openEditor(empty()) },
       { label: "Search mailbox", shortcut: "/", execute: () => input.current?.focus() },
+      ...(actionableMessage ? instantCommands(actionableMessage,account.id,account.email,setNotice) : []),
       { label: "Refresh mailbox", execute: () => void refresh() },
       ...(actionableMessage && !messageAction.isPending
         ? [
@@ -1039,7 +1049,7 @@ function Mailbox({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setSearch(term.trim());
+            setActiveSplit(null);setSearch(term.trim());
             setPages([""]);
           }}
         >
@@ -1074,7 +1084,7 @@ function Mailbox({
             aria-pressed={!native && folder === value}
             onClick={() => {
               setNative("");
-              setFolder(value);
+              setActiveSplit(null);setFolder(value);
               setPages([""]);
               select(null);
             }}
@@ -1087,7 +1097,7 @@ function Mailbox({
             aria-label="Browse provider folder or label"
             value={native}
             onChange={(e) => {
-              setNative(e.target.value);
+              setActiveSplit(null);setNative(e.target.value);
               setFolder("all");
               setPages([""]);
               select(null);
@@ -1102,6 +1112,11 @@ function Mailbox({
           </select>
         )}
       </div>
+      <MailboxSplits account={account.id} owner={userId} active={activeSplit} apply={rule=>{
+        setActiveSplit(rule);setFolder(rule?.folder || "inbox");setSearch(rule?.query || "");setTerm(rule?.query || "");
+        setNative("");setPages([""]);select(null);
+      }}/>
+      {folder==="inbox" && !native && list.data && <MailBulkCleanup key={account.id} account={account} messages={list.data.messages} refresh={refresh}/>}
       <MailArchiveRules accountId={account.id} userId={userId} sender={latest?.from} />
       {messageAction.error && (
         <p className="sm-notice" role="alert">{errorText(messageAction.error)} {repairButton(messageAction.error)}</p>
@@ -1388,8 +1403,9 @@ function Mailbox({
               {thread.data && (
                 <>
                   <h2>{thread.data.messages[0]?.subject || "(No subject)"}</h2>
+                  {actionableMessage && <SalesCrmPanel userId={userId} context={{account:account.id,thread:selection.threadId,message:actionableMessage.id}}/>}
                   {latest && <button onClick={()=>{
-                    sessionStorage.setItem("calendar-event-draft:"+userId,JSON.stringify({title:latest.subject?.slice(0,250) || "Meeting",accountId:account.id,attendees:[]}));
+                    sessionStorage.setItem("calendar-event-draft:"+userId,JSON.stringify({...eventDraftFromMail(latest,account.email),accountId:account.id}));
                     window.location.assign("/crm/calendar#new-event");
                   }}>Create calendar event</button>}
                   {thread.data.messages.map((m) => (
@@ -1406,7 +1422,10 @@ function Mailbox({
                           messageId={account.transport === "imap" ? m.messageId || m.id : m.id}
                         />
                       )}
-                      <p className="sm-body">{m.body}</p>
+                      <p className="sm-body" data-mail-body={m.id}>{m.body}</p>
+                      {!m.isDraft && !m.draftId && <MessageShortcuts message={m} account={account.id} email={account.email} notice={setNotice}
+                        quote={value=>reply(m,"reply",{body:quoteExcerpt(value)})}
+                        intro={(to,bcc)=>reply(m,"all",{to,bcc,cc:"",body:""})}/>}
                       {m.mailingList?.kind === "website" && (
                         <a href={m.mailingList.href} target="_blank" rel="noopener noreferrer">
                           Manage subscription at {m.mailingList.host}

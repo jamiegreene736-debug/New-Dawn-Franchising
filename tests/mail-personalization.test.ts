@@ -79,6 +79,11 @@ test(
       req.session.adminId = req.body.id;
       res.json({ ok: true });
     });
+    const {providerSplitsRouter}=await import("../server/staff-mailboxes/provider-splits");
+    app.use("/settings/mailbox/:account/splits",(req,res,next)=>{
+      if(!req.session.adminId)return res.sendStatus(401);
+      res.locals.owner=req.session.adminId;next();
+    },providerSplitsRouter());
     app.use("/settings", personalMailRouter("owner@example.test"));
     const server = app.listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -104,6 +109,16 @@ test(
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     assert.equal((await call("")).status, 401);
+    const account=randomUUID(),second=randomUUID(),path="/mailbox/"+account+"/splits";
+    const rule={name:"Partnerships",field:"subject",query:"Partner",folder:"inbox",unread:true};
+    assert.equal((await call(owner,"PUT",path+"/"+id,rule)).status,200);
+    assert.deepEqual((await (await call(owner,"GET",path)).json()).items,[{id,...rule}]);
+    assert.deepEqual((await (await call(another,"GET",path)).json()).items,[]);
+    assert.deepEqual((await (await call(owner,"GET","/mailbox/"+second+"/splits")).json()).items,[]);
+    await call(another,"DELETE",path+"/"+id);
+    assert.deepEqual((await (await call(owner,"GET",path)).json()).items,[{id,...rule}]);
+    await call(owner,"DELETE",path+"/"+id);
+    assert.deepEqual((await (await call(owner,"GET",path)).json()).items,[]);
     const entry = {
       kind: "split",
       name: "Website leads",

@@ -7,7 +7,7 @@ const accountId = "52e841b7-dce3-4309-8fcf-2ecb5ad4f65b";
 const subject = "Follow-up on the tour";
 const correspondent = "contact@example.test";
 
-async function fixture(page: Page, extended=false) {
+async function fixture(page: Page, extended=false, disconnect=true) {
   const state = {
     identity: owner,
     loseFirstReceipt: false,
@@ -29,12 +29,12 @@ async function fixture(page: Page, extended=false) {
     threadId: "thread-1",
     subject,
     from: correspondent,
-    to: owner,
+    to: disconnect ? owner : owner+", partner@example.test",
     cc: "",
     bcc: "",
     replyTo: "",
     date: new Date().toISOString(),
-    body: "Can you send the availability?",
+    body: "Can you send the availability?"+(disconnect?"":" See https://example.test/booking"),
     attachments: extended ? [{id:"file1",name:"contract.txt",size:8}] : [],
     unread: false,
   };
@@ -86,8 +86,10 @@ async function fixture(page: Page, extended=false) {
     await page.getByRole("button",{name:"Save offline",exact:true}).click();
     await expect(page.getByText("contract.txt is available offline in this tab.")).toBeVisible();
   }
-  await page.context().setOffline(true);
-  await expect(page.getByRole("heading", { name: "Offline inbox" })).toBeVisible();
+  if(disconnect){
+    await page.context().setOffline(true);
+    await expect(page.getByRole("heading", { name: "Offline inbox" })).toBeVisible();
+  }
   return state;
 }
 
@@ -218,4 +220,27 @@ test("offline compose keeps recipient roles and attachment contents through repl
   await page.context().setOffline(false);
   await expect.poll(()=>state.calls.length).toBe(1);
   expect(state.calls[0]).toMatchObject({cc:"copy@example.test",bcc:"blind@example.test",attachments:[{name:"contract.txt",data:"Y29udHJhY3Q="}]});
+});
+
+test("reply quotes only the highlighted passage from the selected message",async({page})=>{
+  await fixture(page,false,false);
+  await page.locator("[data-mail-body]").evaluate(body=>{
+    const range=document.createRange();range.setStart(body.firstChild!,0);range.setEnd(body.firstChild!,7);
+    const selection=window.getSelection()!;selection.removeAllRanges();selection.addRange(range);
+  });
+  await page.getByRole("button",{name:"Reply to selected text"}).click();
+  await expect(page.getByLabel("Message body")).toHaveValue("\n\n> Can you");
+});
+test("introduction replies review To and Bcc before creating the editable draft",async({page})=>{
+  const state=await fixture(page,false,false);
+  await page.getByText("Message actions",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Open link · https://example.test/booking"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Copy email body"})).toBeVisible();
+  await page.getByRole("button",{name:"Reply to introduction"}).click();
+  await expect(page.getByLabel("Move introducer to Bcc")).toHaveValue(correspondent);
+  await expect(page.getByLabel("Message body")).toHaveCount(0);
+  await page.getByRole("button",{name:"Create reply draft"}).click();
+  await expect(page.getByLabel("To",{exact:true})).toHaveValue("partner@example.test");
+  await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue(correspondent);
+  expect(state.calls).toHaveLength(0);
 });

@@ -10,10 +10,12 @@ async function request(path="",method="GET",data?:unknown) {
   if(!res.ok)throw new Error((await res.json().catch(()=>({}))).message || "Booking settings unavailable.");
   return res.status===204?null:(await res.json()).link as Settings|null;
 }
-const hhmm=(minute:number)=>String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
+const hhmm=(minute:number)=>String(Math.floor(minute/60)%24).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
 const asMinutes=(time:string)=>{const [h,m]=time.split(":").map(Number);return h*60+m;};
 function Form({initial,accounts,refresh}:{initial:Settings|null;accounts:Account[];refresh:()=>Promise<unknown>}) {
-  const [hours,setHours]=useState<BookingHours & {account:string}>(initial || {
+  const [hours,setHours]=useState<BookingHours & {account:string}>(initial ? {
+    account:initial.account,timezone:initial.timezone,minutes:initial.minutes,weekdays:initial.weekdays,startMinute:initial.startMinute,endMinute:initial.endMinute,
+  } : {
     timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,weekdays:[1,2,3,4,5],minutes:30,startMinute:540,endMinute:1020,account:"workspace",
   });
   const [pending,setPending]=useState(false),[notice,setNotice]=useState("");
@@ -29,7 +31,7 @@ function Form({initial,accounts,refresh}:{initial:Settings|null;accounts:Account
       <label>Working time zone<input required value={hours.timezone} onChange={e=>setHours({...hours,timezone:e.target.value})} list="wc-zones"/><datalist id="wc-zones">
         {["America/New_York","America/Chicago","America/Denver","America/Los_Angeles","Europe/London","Asia/Kolkata","Australia/Sydney","UTC"].map(z=><option key={z}>{z}</option>)}</datalist></label>
       <div className="wc-toolbar">{["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map((name,i)=><label key={name}><input type="checkbox" checked={hours.weekdays.includes(i)} onChange={e=>setHours({...hours,weekdays:e.target.checked?[...hours.weekdays,i]:hours.weekdays.filter(x=>x!==i)})}/> {name}</label>)}</div>
-      <div className="wc-pair">{(["startMinute","endMinute"] as const).map((key,i)=><label key={key}>{i?"Until":"From"}<input type="time" required step="900" value={hhmm(hours[key])} onChange={e=>setHours({...hours,[key]:asMinutes(e.target.value)})}/></label>)}</div>
+      <div className="wc-pair">{(["startMinute","endMinute"] as const).map((key,i)=><label key={key}>{i?"Until":"From"}<input type="time" required step="900" value={hhmm(hours[key])} onChange={e=>setHours({...hours,[key]:key==="endMinute" && e.target.value==="00:00"?1440:asMinutes(e.target.value)})}/></label>)}</div>
       <label>Duration<select value={hours.minutes} onChange={e=>setHours({...hours,minutes:Number(e.target.value)})}>{[15,30,45,60].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label>
       <button disabled={!hours.weekdays.length || hours.endMinute-hours.startMinute<hours.minutes}>{initial?"Save booking hours":"Create booking link"}</button>
     </fieldset>

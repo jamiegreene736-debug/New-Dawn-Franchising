@@ -1,3 +1,4 @@
+import { teamEventFanoutEnabled } from "./team-rollout";
 import type { SessionData } from "express-session";
 import type { Request, Response } from "express";
 import { pool } from "./db";
@@ -9,6 +10,11 @@ export function createChatEvents() {
   const subscribers = new Map<string, Set<() => void>>();
 
   async function connect(req: Request, res: Response, member: string) {
+    if (!teamEventFanoutEnabled()) {
+      res.set({"Content-Type":"text/event-stream","Cache-Control":"private, no-store","X-Accel-Buffering":"no"});
+      res.end("retry: 30000\nevent: paused\ndata: {}\n\n");
+      return;
+    }
     const sessionId = req.session.adminId;
     const supplied = req.get("last-event-id");
     const initial = await pool.query("SELECT version FROM team_chat_event_counter WHERE singleton");

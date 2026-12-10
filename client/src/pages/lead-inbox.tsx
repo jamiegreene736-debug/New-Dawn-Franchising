@@ -1,3 +1,4 @@
+import { SalesCrmPanel } from "./sales-crm-panel";
 import { Link, useLocation, useSearch } from "wouter";
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -148,10 +149,12 @@ function StatusBadge({ lead }: { lead: InboxLead }) {
   );
 }
 function ContactCard({
+  userId,
   lead,
   close,
   compose,
 }: {
+  userId: string;
   lead: InboxLead | DirectoryContact;
   close: () => void;
   compose: () => void;
@@ -326,6 +329,7 @@ function ContactCard({
             </button>
           </div>
         </form>
+        {person.email && <SalesCrmPanel userId={userId} context={{leadKey:lead.key}}/>}
         {!("origins" in lead) && (
           <a
             className="li-directory-link"
@@ -570,7 +574,7 @@ function Reader({
     const anchor = intakeParams.get("intakeReply");
     if (!anchor || intakeParams.get("lead") !== lead.key) return null;
     const event = events.find(item => item.id === anchor && !item.outgoing && canReply(item));
-    return event ? { mode: "reply", event } : { mode: "new" };
+    return event ? { mode: "reply", event, origin:"lead-intake" } : { mode: "new", origin:"lead-intake" };
   });
   const latestReply = [...events].reverse().find(event => !event.outgoing && canReply(event));
   useEffect(() => { if (commandTarget) setTarget(commandTarget); }, [commandTarget]);
@@ -1457,7 +1461,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
         </Dialog>
       )}
       {profile && (
-        <ContactCard
+        <ContactCard userId={userId}
           key={profile.key}
           lead={profile}
           compose={() => {
@@ -1845,7 +1849,7 @@ function ContactActivityDialog({
     </Dialog>
   );
 }
-function Contacts() {
+function Contacts({userId}: {userId:string}) {
   const [adding, setAdding] = useState(false);
   const [savedKey, setSavedKey] = useState("");
   const [search, setSearch] = useState(
@@ -2068,7 +2072,7 @@ function Contacts() {
         />
       )}
       {selected && (
-        <ContactCard
+        <ContactCard userId={userId}
           key={selected.key}
           lead={selected}
           close={() => setSelected(null)}
@@ -2095,7 +2099,7 @@ export default function LeadInbox({
       {active === "sent" ? (
         <SentEmails />
       ) : active === "contacts" ? (
-        <Contacts />
+        <Contacts userId={userId} />
       ) : (
         <InboxView userId={userId} />
       )}

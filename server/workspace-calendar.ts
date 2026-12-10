@@ -38,8 +38,8 @@ async function call(access: MailAccess, url: string, body?: unknown, allowDuplic
     result.status === 403 || result.status === 401 ? "Reconnect this mailbox with calendar access." : "The calendar provider could not complete the request.");
   return result.json();
 }
-type GoogleEvent = {id:string; summary?:string; start:{date?:string;dateTime?:string}; end:{date?:string;dateTime?:string}; status?:string; transparency?:string; location?:string; htmlLink?:string; attendees?:{self?:boolean;responseStatus?:string}[]};
-type GraphEvent = {id:string;subject?:string;start:{dateTime:string};end:{dateTime:string};isAllDay:boolean;showAs:string;isCancelled:boolean;location?:{displayName?:string};webLink?:string;responseStatus?:{response?:string}};
+type GoogleEvent = {id:string; summary?:string; start:{date?:string;dateTime?:string}; end:{date?:string;dateTime?:string}; status?:string; transparency?:string; location?:string; htmlLink?:string; hangoutLink?:string; attendees?:{self?:boolean;responseStatus?:string}[]};
+type GraphEvent = {id:string;subject?:string;start:{dateTime:string};end:{dateTime:string};isAllDay:boolean;showAs:string;isCancelled:boolean;location?:{displayName?:string};webLink?:string;onlineMeeting?:{joinUrl?:string};responseStatus?:{response?:string}};
 const utc = (s: string) => /Z$|[+-]\d\d:\d\d$/.test(s) ? s : s + "Z";
 
 export async function readAgenda(access: MailAccess, start: string, end: string): Promise<AgendaEvent[]> {
@@ -51,19 +51,19 @@ export async function readAgenda(access: MailAccess, start: string, end: string)
       for (const event of data.items as GoogleEvent[]) {
         if (event.status === "cancelled") continue;
         items.push({id:event.id,title:event.summary || "Busy",start:(event.start.dateTime || event.start.date)!,end:(event.end.dateTime || event.end.date)!,
-          allDay:!!event.start.date,busy:event.transparency !== "transparent" && !event.attendees?.some(a => a.self && a.responseStatus === "declined"),location:event.location || "",link:event.htmlLink});
+          allDay:!!event.start.date,busy:event.transparency !== "transparent" && !event.attendees?.some(a => a.self && a.responseStatus === "declined"),location:event.location || "",link:event.htmlLink,joinUrl:event.hangoutLink});
       }
       if (!data.nextPageToken) return items;
       params.set("pageToken",data.nextPageToken);
     }
   } else {
-    let url = graph + "/calendarView?" + new URLSearchParams({startDateTime:start,endDateTime:end,"$top":"200","$select":"id,subject,start,end,isAllDay,showAs,isCancelled,location,webLink,responseStatus"});
+    let url = graph + "/calendarView?" + new URLSearchParams({startDateTime:start,endDateTime:end,"$top":"200","$select":"id,subject,start,end,isAllDay,showAs,isCancelled,location,webLink,responseStatus,onlineMeeting"});
     for (let page=0;page<40;page++) {
       const data = await call(access, url);
       for (const event of data.value as GraphEvent[]) {
         if (event.isCancelled) continue;
         items.push({id:event.id,title:event.subject || "Busy",start:event.isAllDay ? event.start.dateTime.slice(0,10) : utc(event.start.dateTime),end:event.isAllDay ? event.end.dateTime.slice(0,10) : utc(event.end.dateTime),
-          allDay:event.isAllDay,busy:event.showAs !== "free" && event.responseStatus?.response !== "declined",location:event.location?.displayName || "",link:event.webLink});
+          allDay:event.isAllDay,busy:event.showAs !== "free" && event.responseStatus?.response !== "declined",location:event.location?.displayName || "",link:event.webLink,joinUrl:event.onlineMeeting?.joinUrl});
       }
       if (!data["@odata.nextLink"]) return items;
       const next = new URL(data["@odata.nextLink"]);
@@ -86,14 +86,15 @@ export async function createMeeting(access: MailAccess, input: MeetingRequest) {
       ...(input.conference === "meet" ? {conferenceData:{createRequest:{requestId:input.requestId,conferenceSolutionKey:{type:"hangoutsMeet"}}}} : {}),
       attendees:input.attendees.map(email => ({email})),start:{dateTime:input.start},end:{dateTime:input.end}}, true);
     if (response.duplicate) response = await call(access, google + "/" + id);
-    return {joinUrl: zoom || response.hangoutLink || response.conferenceData?.entryPoints?.find((p:{entryPointType:string})=>p.entryPointType==="video")?.uri,
-      conferenceStatus: response.conferenceData?.createRequest?.status?.statusCode};
+    const joinUrl=zoom || response.hangoutLink || response.conferenceData?.entryPoints?.find((p:{entryPointType:string})=>p.entryPointType==="video")?.uri;
+    return {joinUrl,conferenceStatus:response.conferenceData?.createRequest?.status?.statusCode || (input.conference && !joinUrl ? "unavailable" : undefined)};
   } else {
     const instant = (value: string) => ({dateTime:new Date(value).toISOString().replace(/Z$/, ""),timeZone:"UTC"});
     const response = await call(access, graph + "/events", {transactionId:input.requestId,subject:input.title,start:instant(input.start),end:instant(input.end),
       ...(input.conference === "teams" ? {isOnlineMeeting:true,onlineMeetingProvider:"teamsForBusiness"} : {}),
       location:{displayName:location},attendees:input.attendees.map(address => ({emailAddress:{address},type:"required"}))});
-    return {joinUrl:zoom || response.onlineMeeting?.joinUrl};
+    const joinUrl=zoom || response.onlineMeeting?.joinUrl;
+    return {joinUrl,conferenceStatus:input.conference && !joinUrl ? "unavailable" : undefined};
   }
 }
 
@@ -245,9 +246,9 @@ export function workspaceCalendarRouter(members: Iterable<string> = []) {
   return router;
 }
 
-export const publicCalendarBookings = () => publicBookingRouter(async(owner,account,start,end)=>{
+export const publicCalendarBookings = (eligible:(owner:string)=>boolean) => publicBookingRouter(async(owner,account,start,end)=>{
   const access=await getStaffMailboxAccess(owner,account);
   const {busy,unavailable}=await providerAvailability(access,[access.email.toLowerCase()],start,end);
   if(unavailable.length) throw new MailError(503,"Calendar availability is unknown.");
   return busy;
-});
+},eligible);

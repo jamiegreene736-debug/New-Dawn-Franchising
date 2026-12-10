@@ -1,3 +1,4 @@
+import { teamEventFanoutEnabled } from "./team-rollout";
 import { chatActivityRouter, readChatMessage, unreadMessage } from "./team-chat-activity";
 import { chatMentions } from "../shared/team-chat-activity";
 import { Router, type ErrorRequestHandler } from "express";
@@ -10,6 +11,7 @@ import { leadCollaborationRouter } from "./lead-collaboration";
 import { sharedDraftRouter } from "./shared-drafts";
 import { createChatEvents } from "./team-chat-events";
 
+import { richMessageFields, teamChatToolsRouter } from "./team-chat-tools";
 import { ChatError, teamRoomVisible, teamRoomAudience } from "./team-room-access";
 import { createRestrictedRoom, memberList, roomMembershipRouter } from "./team-room-membership";
 
@@ -52,7 +54,7 @@ async function listRooms(me: string, roomId?: string): Promise<TeamChatRoom[]> {
       CASE WHEN r.kind='dm' THEN 'pair' ELSE r.access_mode END AS "accessMode",
       CASE WHEN r.member_a=$1 THEN r.member_b ELSE r.member_a END AS peer,
       (SELECT max(id) FROM team_chat_messages WHERE room_id=r.id) AS "lastMessageId",
-      CASE WHEN r.kind='dm' THEN ARRAY[r.member_a,r.member_b] END AS "participantIds",
+      ${teamRoomAudience("r")} AS "participantIds",
       coalesce(pref.muted,false) AS muted,
       (SELECT count(*)::int FROM team_chat_messages m
          LEFT JOIN team_chat_thread_state thread ON thread.root_id=m.parent_id AND thread.member_id=$1
@@ -78,7 +80,8 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
     if (!me || !directory.has(me)) return res.status(401).json({ message: "Admin login required" });
     res.locals.memberId = me;
     res.set("Cache-Control", "private, no-store");
-    if (req.method === "POST" && !req.is("application/json")) {
+    const fileUpload = /^\/rooms\/[a-f0-9-]{36}\/files\/?$/i.test(req.path) && req.is("application/octet-stream");
+    if (req.method === "POST" && !fileUpload && !req.is("application/json")) {
       return res.status(415).json({ message: "Send a JSON request" });
     }
     next();
@@ -86,7 +89,7 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
 
   router.get("/", async (_req, res) => {
     const me = res.locals.memberId;
-    res.json({ me, members, rooms: (await listRooms(me)).filter(room => intakeEnabled() || room.id !== LEAD_INTAKE_ROOM_ID) });
+    res.json({ me, members, liveUpdates:teamEventFanoutEnabled(), rooms: (await listRooms(me)).filter(room => intakeEnabled() || room.id !== LEAD_INTAKE_ROOM_ID) });
   });
 
   router.use(chatActivityRouter());
@@ -96,13 +99,20 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
   router.get("/events", (req, res) => events.connect(req, res, res.locals.memberId));
 
   router.get("/search", async (req, res) => {
-    const { q } = z.object({ q: z.string().trim().min(2).max(120) }).parse(req.query);
+    const date = z.string().date().optional();
+    const { q,room,author,from,to } = z.object({q:z.string().trim().min(2).max(120),room:z.string().uuid().optional(),
+      author:z.string().max(320).optional(),from:date,to:date}).parse(req.query);
+    if (from && to && from>to) throw new ChatError(400,"Choose an end date on or after the start date");
     const { rows } = await pool.query(
-      `SELECT ${messageFields}, ${roomKind} AS "roomKind", coalesce(r.display_name,r.name) AS "roomName",
+      `SELECT ${messageFields}, ${richMessageFields("$1")}, ${roomKind} AS "roomKind", coalesce(r.display_name,r.name) AS "roomName",
          CASE WHEN r.member_a=$1 THEN r.member_b ELSE r.member_a END AS peer
        FROM team_chat_messages m JOIN team_chat_rooms r ON r.id=m.room_id
-       WHERE ${visibleRoom} AND strpos(lower(m.body),lower($2)) > 0
-       ORDER BY m.id DESC LIMIT 30`, [res.locals.memberId, q]);
+       WHERE ${visibleRoom} AND ($3::uuid IS NULL OR r.id=$3) AND ($4::text IS NULL OR m.author_id=$4)
+         AND ($5::date IS NULL OR m.created_at >= ($5::date::timestamp AT TIME ZONE 'UTC'))
+         AND ($6::date IS NULL OR m.created_at < (($6::date+1)::timestamp AT TIME ZONE 'UTC'))
+         AND (to_tsvector('simple',m.body) @@ websearch_to_tsquery('simple',$2) OR strpos(lower(m.body),lower($2))>0)
+       ORDER BY ts_rank(to_tsvector('simple',m.body),websearch_to_tsquery('simple',$2)) DESC,m.id DESC LIMIT 30`,
+      [res.locals.memberId,q,room ?? null,author ?? null,from ?? null,to ?? null]);
     const results = rows.map(({ peer, roomKind, roomName, ...row }) => ({
       ...message(row), roomKind, roomName: peer ? displayName(peer) : roomName,
     }));
@@ -156,6 +166,7 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
     next();
   });
 
+  router.use("/rooms/:roomId", teamChatToolsRouter());
   router.use("/rooms/:roomId/members", roomMembershipRouter(members, events.publish));
 
   router.get("/rooms/:roomId/intake", readLeadIntake);
@@ -169,7 +180,7 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
          WHERE m.room_id=$1 AND m.id=$2 AND m.parent_id IS NULL AND ${teamRoomVisible("r","$3")}`, [roomId, parentId, res.locals.memberId]);
       if (!parent.rowCount) throw new ChatError(404, "Thread not found");
     }
-    const { rows } = await pool.query(`SELECT ${messageFields} FROM team_chat_messages m JOIN team_chat_rooms r ON r.id=m.room_id
+    const { rows } = await pool.query(`SELECT ${messageFields}, ${richMessageFields("$4")} FROM team_chat_messages m JOIN team_chat_rooms r ON r.id=m.room_id
       WHERE ${teamRoomVisible("r","$4")} AND m.room_id=$1 AND m.parent_id IS NOT DISTINCT FROM $2::int AND ($3::int IS NULL OR m.id<$3)
       ORDER BY m.id DESC LIMIT 51`, [roomId, parentId ?? null, before ?? null, res.locals.memberId]);
     res.json({ messages: rows.slice(0, 50).reverse().map(message), hasMore: rows.length > 50 });
@@ -178,7 +189,7 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
   router.get("/rooms/:roomId/messages/:messageId", async (req, res) => {
     const messageId = z.coerce.number().pipe(id).parse(req.params.messageId);
     const { rows } = await pool.query(
-      `SELECT ${messageFields} FROM team_chat_messages m JOIN team_chat_rooms r ON m.room_id=r.id
+      `SELECT ${messageFields}, ${richMessageFields("$3")} FROM team_chat_messages m JOIN team_chat_rooms r ON m.room_id=r.id
        WHERE m.room_id=$1 AND m.id=$2 AND ${teamRoomVisible("r","$3")}`,
       [req.params.roomId, messageId, res.locals.memberId]);
     if (!rows.length) throw new ChatError(404, "Message not found");
@@ -208,10 +219,10 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
          VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(room_id,author_id,client_id) DO NOTHING`,
         [roomId, me, body, parentId ?? null, clientId, chatMentions(body, access.rows[0].audience ?? directory)]);
       const { rows } = await client.query(
-        `SELECT ${messageFields} FROM team_chat_messages m WHERE room_id=$1 AND author_id=$2 AND client_id=$3`,
+        `SELECT ${messageFields}, ${richMessageFields("$2")} FROM team_chat_messages m WHERE room_id=$1 AND author_id=$2 AND client_id=$3`,
         [roomId, me, clientId]);
       const result = message(rows[0]);
-      if (result.body !== body || result.parentId !== (parentId ?? null)) {
+      if (rows[0].file || result.body !== body || result.parentId !== (parentId ?? null)) {
         throw new ChatError(409, "This message ID was already used for a different message");
       }
       await client.query("COMMIT");

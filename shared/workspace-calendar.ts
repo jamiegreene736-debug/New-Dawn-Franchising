@@ -7,6 +7,7 @@ export interface AgendaEvent {
   busy: boolean;
   location: string;
   link?: string;
+  joinUrl?: string;
 }
 
 export interface MeetingRequest {
@@ -71,4 +72,16 @@ export function bookingSlots(hours: BookingHours, from: Date, until: Date, busy:
     if (!ranges.some(([a,b]) => a < start + duration && b > start)) slots.push(new Date(start).toISOString());
   }
   return slots;
+}
+
+/** A dated proposal without an offset uses the staff member's local time. */
+export function eventDraftFromMail(message: {subject:string;body:string;from:string;replyTo:string;to:string}, mailbox:string, now=Date.now()) {
+  const source=(message.subject+"\n"+message.body.slice(0,4000)).split(/^\s*(?:>|On .+ wrote:|-----Original Message-----)/mi)[0];
+  const stamps=source.match(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?\b/g) || [];
+  const proposed=stamps.map(s=>Date.parse(s.replace(" ","T"))).find(t=>t>=now);
+  const email=(s:string)=>s.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase();
+  const sender=email(message.replyTo) || email(message.from);
+  const attendee=sender===mailbox.toLowerCase()?email(message.to):sender;
+  return {title:message.subject.replace(/^(?:(?:re|fw|fwd):\s*)+/i,"").trim().slice(0,250) || "Meeting",
+    start:proposed ? new Date(proposed).toISOString() : undefined,attendees:attendee && attendee!==mailbox.toLowerCase()?[attendee]:[]};
 }

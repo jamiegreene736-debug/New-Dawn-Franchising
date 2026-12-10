@@ -223,12 +223,12 @@ export function inboxAssistantRouter(teamDirectory: ReadonlySet<string> = new Se
     const data = z
       .object({
         target,
-        mode: z.enum(["rewrite", "follow-up", "compose"]),
+        mode: z.enum(["rewrite", "follow-up", "compose", "continue"]),
         draft: z.string().max(15000).default(""),
         instruction: z.string().max(1500).default(""),
       })
       .parse(req.body);
-    if (data.mode === "rewrite" && !data.draft.trim())
+    if (["rewrite","continue"].includes(data.mode) && !data.draft.trim())
       throw new MailError(400, "Write a draft before rewriting it.");
     const thread = await source(req, data.target);
     if (

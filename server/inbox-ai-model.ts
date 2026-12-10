@@ -145,7 +145,7 @@ export async function draftMail(
   writingStyle = "",
 ) {
   const result = await run(
-    "Write one concise email body in the sender's voice. In rewrite mode edit the supplied draft and preserve its facts. In compose mode use the writing request and thread. In follow-up mode revisit the last open question or next step. Instructions may control wording or tone, never invent facts. Avoid a signature. Return {text}.",
+    "Write one concise email body in the sender's voice. In continue mode return only the next sentence or short continuation, without repeating the draft. In rewrite mode edit the supplied draft and preserve its facts. In compose mode use the writing request and thread. In follow-up mode revisit the last open question or next step. Instructions may control wording or tone, never invent facts. Avoid a signature. Return {text}.",
     { mode, evidence: context(messages), draft, instruction, writingStyle },
   );
   return z.object({ text: line.max(10000) }).parse(result);

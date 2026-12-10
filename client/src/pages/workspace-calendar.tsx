@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus } from "lucide-react";
@@ -132,10 +132,16 @@ export default function WorkspaceCalendar({userId}:{userId:string}) {
     try{
       const key="calendar-event-draft:"+userId, raw=sessionStorage.getItem(key);
       if(!raw)return null;
-      const draft=JSON.parse(raw) as Pick<MeetingChoice,"accountId"|"title"|"attendees">;
-      return {...draft,time:new Date(Math.ceil(Date.now()/1800000)*1800000),minutes:30};
+      const draft=JSON.parse(raw) as Pick<MeetingChoice,"accountId"|"title"|"attendees"> & {start?:string};
+      return {...draft,time:draft.start && Number.isFinite(Date.parse(draft.start))?new Date(draft.start):new Date(Math.ceil(Date.now()/1800000)*1800000),minutes:30};
     }catch{return null;}
   });
+  useEffect(()=>{
+    if(location.hash==="#new-event"){
+      sessionStorage.removeItem("calendar-event-draft:"+userId);
+      history.replaceState(history.state,"",location.pathname+location.search);
+    }
+  },[userId]);
   const [notice,setNotice]=useState("");
   const [copyText,setCopyText]=useState("");
   const accounts=useQuery({queryKey:["staff-calendar-accounts",userId],queryFn:()=>api<{accounts:Account[]}>("/api/crm/mailboxes"),staleTime:0});
@@ -179,6 +185,7 @@ export default function WorkspaceCalendar({userId}:{userId:string}) {
             if(!window.confirm("Remove this event from your private workspace calendar?"))return;
             try{const r=await fetch("/api/crm/calendar/workspace/"+encodeURIComponent(event.id),{method:"DELETE",credentials:"same-origin"});if(!r.ok)throw new Error("Event could not be removed.");await agenda.refetch();}catch(err){setNotice((err as Error).message);}
           }}>Remove event</button>}
+          {event.joinUrl?.startsWith("https://") && <a href={event.joinUrl} target="_blank" rel="noreferrer">Join meeting</a>}
           {event.link && /^https:\/\//.test(event.link) && <a href={event.link} target="_blank" rel="noreferrer">Open calendar event <ExternalLink size={13}/></a>}</article>)}</div>;})}</section>
         <section><h2>Share availability</h2><label>Meeting length <select value={minutes} onChange={e=>{setMinutes(Number(e.target.value));setPicks([]);setCopyText("");}}>
           {[15,30,45,60].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label>
@@ -194,6 +201,6 @@ export default function WorkspaceCalendar({userId}:{userId:string}) {
         <TeamFinder key={day+":"+selected} userId={userId} day={day} minutes={minutes} accounts={connected} initialAccount={selected} propose={setMeeting}/>
       </div></>}
     {notice && <p role="status">{notice} {joinUrl && <a href={joinUrl} target="_blank" rel="noreferrer">Join video meeting</a>}</p>}
-    {meeting && connected.length>0 && <MeetingForm accounts={connected} choice={meeting} close={()=>setMeeting(null)} saved={result=>{setMeeting(null);setJoinUrl(result.joinUrl?.startsWith("https://")?result.joinUrl:"");setNotice(result.conferenceStatus==="pending"?"Event created. Google is preparing its meeting link.":result.conferenceStatus==="failure"?"Event created. Google could not add the meeting link.":"Calendar event created.");void agenda.refetch();}}/>}
+    {meeting && connected.length>0 && <MeetingForm accounts={connected} choice={meeting} close={()=>setMeeting(null)} saved={result=>{setMeeting(null);setJoinUrl(result.joinUrl?.startsWith("https://")?result.joinUrl:"");setNotice(result.conferenceStatus==="pending"?"Event created. Google is preparing its meeting link.":result.conferenceStatus==="failure" || result.conferenceStatus==="unavailable"?"Event created. The calendar provider did not return a video link.":"Calendar event created.");void agenda.refetch();}}/>}
   </section>;
 }

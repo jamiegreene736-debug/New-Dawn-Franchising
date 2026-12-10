@@ -10,7 +10,7 @@ export type AiTarget =
   | { compose: true; accountId?: string }
   | { leadKey: string }
   | { accountId: string; threadId: string };
-export type AiDraftMode = "compose" | "rewrite" | "follow-up";
+export type AiDraftMode = "compose" | "rewrite" | "follow-up" | "continue";
 export interface AiEvidence {
   subject: string;
   date: string;

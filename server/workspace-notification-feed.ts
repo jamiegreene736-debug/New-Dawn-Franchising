@@ -1,3 +1,4 @@
+import { teamEventFanoutEnabled } from "./team-rollout";
 import { activityFrom, activityVisible, unreadMessage } from "./team-chat-activity";
 import { createHash } from "node:crypto";
 import { pool } from "./db";
@@ -36,7 +37,7 @@ export async function notificationSnapshot(
   kinds: AlertKind[],
 ): Promise<Snapshot> {
   const pending: Promise<Snapshot>[] = [];
-  if (kinds.includes("dm") || kinds.includes("activity")) {
+  if (teamEventFanoutEnabled() && (kinds.includes("dm") || kinds.includes("activity"))) {
     // Query current room access and mute settings on each notification sweep.
     pending.push(pool.query(`SELECT DISTINCT ON (category.kind) category.kind,m.id,m.created_at ${activityFrom}
       CROSS JOIN LATERAL (SELECT CASE WHEN r.kind='dm' OR r.access_mode='group' THEN 'dm' ELSE 'activity' END AS kind) category

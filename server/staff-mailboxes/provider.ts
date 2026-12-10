@@ -165,17 +165,18 @@ export async function listMail(
     q = "",
     cursor,
     nativeFolder,
-    imapCriteria,
+    imapCriteria, field="text", unread=false,
   }: {
     folder: MailFolder;
     q?: string;
     cursor?: string;
     nativeFolder?: string;
+    field?:import("../../shared/provider-splits").SplitField; unread?:boolean;
     imapCriteria?: { terms: string[]; since?: Date; before?: Date };
   },
 ) {
-  if (a.transport === "imap") return listImap(a, { folder, q, cursor, nativeFolder, imapCriteria });
-  const binding = cursorBinding(a, nativeFolder || folder, q);
+  if (a.transport === "imap") return listImap(a, { folder, q, cursor, nativeFolder, imapCriteria, field, unread });
+  const binding = cursorBinding(a, nativeFolder || folder, field==="text" && !unread ? q : JSON.stringify([field,unread,q]));
   let page = "";
   if (cursor) {
     try {
@@ -188,10 +189,12 @@ export async function listMail(
     next: string | undefined;
   if (a.provider === "google") {
     const drafts = folder === "drafts";
+    const normalizedQ=field==="text" || !q ? q : field+':"'+q.replace(/["\\]/g," ")+'"';
+    const gmailQ=[normalizedQ,unread?"is:unread":""].filter(Boolean).join(" ");
     const query = new URLSearchParams({
       maxResults: "16",
       ...(page ? { pageToken: page } : {}),
-      ...(q ? { q } : {}),
+      ...(gmailQ ? { q:gmailQ } : {}),
     });
     if (nativeFolder) query.set("labelIds", nativeFolder);
     else if (!drafts && folder !== "all") query.set("labelIds", folder.toUpperCase());
@@ -219,8 +222,8 @@ export async function listMail(
   } else {
     const query = new URLSearchParams({ $top: "25", $select: graphFields });
     const starred = !nativeFolder && folder === "starred";
-    if (q) query.set("$search", '"' + q.replace(/["\\]/g, " ") + '"');
-    else if (starred) query.set("$filter", "flag/flagStatus eq 'flagged'");
+    if (q) query.set("$search", '"' + (field==="text"?"":field+":") + q.replace(/["\\]/g, " ") + '"');
+    else if (starred || unread) query.set("$filter", [starred?"flag/flagStatus eq 'flagged'":"", unread?"isRead eq false":""].filter(Boolean).join(" and "));
     else query.set("$orderby", "receivedDateTime desc");
     const folderPath = nativeFolder
       ? "/mailFolders/" + enc(nativeFolder)
@@ -237,7 +240,7 @@ export async function listMail(
       const result = summarizeMicrosoft(m, trashId);
       if (!nativeFolder && folder === "trash") result.trashed = true;
       return result;
-    }).filter((m) => !starred || !m.trashed);
+    }).filter((m) => (!starred || !m.trashed) && (!unread || m.unread));
     next = data["@odata.nextLink"];
   }
   return { messages, next: next ? seal(next, binding) : null };

@@ -6,12 +6,16 @@ import express from "express";
 import pg from "pg";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import * as schema from "../shared/schema";
-import { intakeInterest } from "../server/lead-intake-interest";
+import { authoredPhone, intakeInterest } from "../server/lead-intake-interest";
 import { LEAD_INTAKE_ROOM_ID } from "../shared/lead-intake";
 import { workspaceTextSchema } from "../server/workspace-text-schema";
 import { teamChatSchema } from "../server/team-chat-schema";
 
 test("intake interest distinguishes provider signals, authored interest, quoted requests and suppression", () => {
+  assert.equal(authoredPhone("Please call me at (407) 555-0123."), "+14075550123");
+  assert.equal(authoredPhone("My number is +44 20 7946 0123"), "+442079460123");
+  assert.equal(authoredPhone("Her number is +14075550123"), "");
+  assert.equal(authoredPhone("Sure.\n\nOn Monday A wrote:\nMy number is +14075550123"), "");
   assert.equal(intakeInterest("Sounds good", "", 1), true);
   assert.equal(intakeInterest("I'm interested.", ""), true);
   assert.equal(intakeInterest("I'd love to learn more.", ""), true);

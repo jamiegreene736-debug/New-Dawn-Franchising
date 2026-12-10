@@ -50,7 +50,7 @@ export function OfflineCompose({email}: {email:string}) {
   }
   if (!accounts.length) return null;
   return <section className="of-compose">
-    <button type="button" aria-expanded={open} onClick={() => {setOpen(!open);setNotice("");}}>Compose offline</button>
+    <button type="button" aria-expanded={open} onClick={() => {setOpen(!open);if(open)setFiles([]);setNotice("");}}>Compose offline</button>
     {open && <form aria-label="Compose offline email" onSubmit={async e => {
       e.preventDefault();
       if(busy)return;

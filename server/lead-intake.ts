@@ -1,8 +1,9 @@
+import { intakeExternalActionsEnabled } from "./team-rollout";
 import { z } from "zod";
 import type { RequestHandler } from "express";
 import { pool } from "./db";
 import { directoryTimeline, prepareInbox } from "./lead-inbox-store";
-import { intakeInterest } from "./lead-intake-interest";
+import { authoredPhone, intakeInterest } from "./lead-intake-interest";
 import { LEAD_INTAKE_ROOM_ID, type LeadIntakeCard } from "../shared/lead-intake";
 
 export const intakeEnabled = () => process.env.LEAD_INTAKE_ENABLED !== "false";
@@ -15,13 +16,13 @@ async function backfillInterest() {
     await conn.query("BEGIN");
     const { rows } = await conn.query(
       `SELECT id,body,subject FROM lead_inbox_events WHERE id LIKE 'inst:%' AND NOT outgoing
-       AND intake_interest IS NULL ORDER BY id LIMIT 500 FOR UPDATE SKIP LOCKED`,
+       AND (intake_interest IS NULL OR intake_phone IS NULL) ORDER BY id LIMIT 500 FOR UPDATE SKIP LOCKED`,
     );
     if (rows.length) {
       await conn.query(
-        `UPDATE lead_inbox_events e SET intake_interest=v.interested FROM
-         unnest($1::text[],$2::boolean[]) v(id,interested) WHERE e.id=v.id`,
-        [rows.map(r => r.id), rows.map(r => intakeInterest(r.body, r.subject))],
+        `UPDATE lead_inbox_events e SET intake_interest=coalesce(e.intake_interest,v.interested), intake_phone=v.phone FROM
+         unnest($1::text[],$2::boolean[],$3::text[]) v(id,interested,phone) WHERE e.id=v.id`,
+        [rows.map(r => r.id), rows.map(r => intakeInterest(r.body, r.subject)), rows.map(r => authoredPhone(r.body))],
       );
     }
     await conn.query("COMMIT");
@@ -48,15 +49,15 @@ export async function listIntake(line: string, before?: string, key?: string) {
   // linked to an email after an SMS arrived automatically folds into one card.
   const result = await pool.query<LeadIntakeCard & { cursor: string }>(directoryTimeline(false) + `
     , candidates AS (
-      SELECT t.key,t.id,t.at,t.body,t.subject,'Instantly' source
+      SELECT t.key,t.id,t.at,t.body,t.subject,'Instantly' source,nullif(e.intake_phone,'') phone
       FROM timeline t JOIN lead_inbox_events e ON e.id=t.id
       WHERE e.id LIKE 'inst:%' AND NOT e.outgoing AND e.intake_interest
       UNION ALL
-      SELECT t.key,t.id,t.at,t.body,t.subject,'Quo' FROM staff_text_messages m
+      SELECT t.key,t.id,t.at,t.body,t.subject,'Quo',null FROM staff_text_messages m
       JOIN timeline t ON t.id='sms:'||m.id AND t.source='Text'
       WHERE m.line=$1 AND NOT m.outgoing
     ), cards AS (
-      SELECT key,max(at) at,array_agg(DISTINCT source ORDER BY source) sources,
+      SELECT key,max(at) at,(array_agg(phone ORDER BY at DESC,id DESC) FILTER (WHERE phone IS NOT NULL))[1] provided_phone,array_agg(DISTINCT source ORDER BY source) sources,
         (array_agg(body ORDER BY at DESC,id DESC))[1] preview,
         (array_agg(subject ORDER BY at DESC,id DESC))[1] subject,
         (array_agg(id ORDER BY at DESC,id DESC) FILTER (WHERE source='Instantly'))[1] AS "emailAnchor"
@@ -66,8 +67,8 @@ export async function listIntake(line: string, before?: string, key?: string) {
       ORDER BY at DESC,key DESC LIMIT 26
     )
     SELECT p.key,p.at,p.at::text cursor,p.sources,left(p.preview,320) preview,p.subject,p."emailAnchor",
-      coalesce(identity.name,'') name,coalesce(identity.email,'') email,coalesce(sms.phone,identity.phone) phone,
-      CASE WHEN sms.phone IS NOT NULL THEN 'Inbound Quo text' WHEN identity.phone IS NOT NULL THEN 'CRM contact record' END AS "phoneEvidence",
+      coalesce(identity.name,'') name,coalesce(identity.email,'') email,coalesce(sms.phone,p.provided_phone,identity.phone) phone,
+      CASE WHEN sms.phone IS NOT NULL THEN 'Inbound Quo text' WHEN p.provided_phone IS NOT NULL THEN 'Provided in email reply' WHEN identity.phone IS NOT NULL THEN 'CRM contact record' END AS "phoneEvidence",
       latest.owner,latest.note,mail.state AS "emailStatus",last_text.status AS "smsStatus"
     FROM page p
     CROSS JOIN LATERAL (
@@ -88,12 +89,13 @@ export async function listIntake(line: string, before?: string, key?: string) {
       SELECT status FROM (
         SELECT m.at,m.id,m.status FROM staff_text_messages m WHERE m.line=$1 AND m.outgoing AND ('sms:'||m.id)=ANY(identity.anchors)
         UNION ALL SELECT s.created_at,s.request_id::text,s.state FROM staff_text_sends s
-        WHERE s.line=$1 AND s.phone=coalesce(sms.phone,identity.phone) AND s.state<>'sent'
+        WHERE s.line=$1 AND s.phone=coalesce(sms.phone,p.provided_phone,identity.phone) AND s.state<>'sent'
       ) attempts ORDER BY at DESC,id DESC LIMIT 1
     ) last_text ON true ORDER BY p.at DESC,p.key DESC`,
     [line, before ?? null, key ?? null]);
   const page = result.rows.slice(0, 25), last = page.at(-1);
   return {
+    externalActionsEnabled:intakeExternalActionsEnabled(),
     cards: page.map(({ cursor, ...card }) => card),
     next: result.rows.length > page.length && last ? { before: last.cursor, key: last.key } : null,
   };

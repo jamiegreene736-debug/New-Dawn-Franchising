@@ -149,3 +149,10 @@
 .tw-room-members select, .tw-invite select { border:1px solid #d4d2df; background:#fff; padding:5px; border-radius:5px; }
 .tw-invite select { display:block; width:100%; margin-top:4px; }
 .tw-member-confirm button { margin-right:8px; }
+.tw-message-tools { display:flex; align-items:center; gap:5px; flex-wrap:wrap; color:#666375; margin-top:4px; }
+.tw-message-tools button, .tw-message-tools a { display:inline-flex; align-items:center; gap:3px; padding:2px 5px; font-size:11px; border-radius:4px; }
+.tw-message-tools button:hover, .tw-message-tools button[aria-pressed=true], .tw-message-tools a { background:#eeebf5; color:#514285; }
+.tw-reaction-picker { display:inline-flex; border:1px solid #d7d3de; border-radius:5px; }
+.tw-search-filters > div { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px; }
+.tw-search-filters label, .tw-search-filters select, .tw-search-filters input { display:block; width:100%; font-size:12px; }
+.tw-search-filters select, .tw-search-filters input { border:1px solid #d4d2df; padding:5px; border-radius:4px; }

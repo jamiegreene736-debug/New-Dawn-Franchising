@@ -61,6 +61,7 @@ const normalizePhone = (value: string) => {
   return /^[1-9]\d{10,14}$/.test(normalized) ? "+" + normalized : "";
 };
 function TextComposer({
+  intake,
   userId,
   line,
   phone,
@@ -70,10 +71,11 @@ function TextComposer({
   userId: string;
   line: string;
   phone: string;
+  intake: boolean;
   disabled: boolean;
   onSent: () => void;
 }) {
-  const key = "ndw-sms:" + JSON.stringify([userId, line, phone]);
+  const key = "ndw-sms:" + JSON.stringify(intake ? [userId, line, phone, "lead-intake"] : [userId, line, phone]);
   const [draft, setDraft] = useState<{ body: string; id: string }>(() => {
     try {
       const item = JSON.parse(sessionStorage.getItem(key) || "null");
@@ -84,7 +86,7 @@ function TextComposer({
   });
   const pending = useRef(false);
   const send = useMutation({
-    mutationFn: () => texts("/send", { ...draft, phone }),
+    mutationFn: () => texts("/send", { ...draft, phone, origin:intake ? "lead-intake" : undefined }),
     onSuccess: () => {
       try {
         sessionStorage.removeItem(key);
@@ -153,6 +155,7 @@ function TextComposer({
 }
 
 function Thread({
+  intake,
   userId,
   phone,
   name,
@@ -164,6 +167,7 @@ function Thread({
   phone: string;
   name: string;
   lead: string | null;
+  intake: boolean;
   line: string | null;
   onBack: () => void;
 }) {
@@ -319,7 +323,7 @@ function Thread({
         <div className="st-warning">{query.data.blocked}</div>
       )}
       {line && (
-        <TextComposer
+        <TextComposer intake={intake}
           userId={userId}
           line={line}
           phone={phone}
@@ -491,7 +495,8 @@ export default function TextWorkspace({ userId }: { userId: string }) {
       </aside>
       {first?.configured && phone && !composing ? (
         <Thread
-          key={userId + phone}
+          intake={params.get("origin")==="lead-intake"}
+          key={userId + phone + (params.get("origin") ?? "")}
           userId={userId}
           phone={phone}
           name={

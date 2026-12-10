@@ -81,7 +81,13 @@ export async function autoDraft(
   const last = messages.at(-1);
   if (background && !prefs.proactive) return {state:"none"};
   const followup = !!prefs.proactive && waitingForReply(messages, sender);
-  if (!last || requestedSource !== last.id || (!followup && !canAnswer(messages, sender, owner))) return { state: "none" };
+  if (!last || requestedSource !== last.id) return {state:"none"};
+  if (!followup && !canAnswer(messages,sender,owner)) {
+    if (background && Number.isFinite(Date.parse(last.date))) await pool.query(
+      "DELETE FROM staff_mail_auto_drafts WHERE "+current+" AND state='ready' AND source_at<=$4",
+      [owner,account,thread,last.date]);
+    return {state:"none"};
+  }
   const purpose = followup ? "Follow up" : "Reply";
   const fingerprint = createHash("sha256")
     .update(
@@ -165,8 +171,8 @@ export async function autoDraft(
   try {
     const text = await (followup ? personalizedFollowup : personalizedReply)(messages, prefs.writingStyle);
     const result = await pool.query(
-      "UPDATE staff_mail_auto_drafts SET state=$5,body=$6,subject=$7,purpose=$8,lease=NULL WHERE " + current + " AND lease=$4",
-      [...keys, lease, text ? "ready" : "none", text ? seal(text, binding) : null,text ? seal(last.subject.slice(0,300) || "(No subject)",binding+"-subject") : null,purpose],
+      "UPDATE staff_mail_auto_drafts SET state=$5,body=$6,subject=$7,purpose=$8,source_at=$9,lease=NULL WHERE " + current + " AND lease=$4",
+      [...keys, lease, text ? "ready" : "none", text ? seal(text, binding) : null,text ? seal(last.subject.slice(0,300) || "(No subject)",binding+"-subject") : null,purpose,Number.isFinite(Date.parse(last.date))?last.date:null],
     );
     if (!result.rowCount || !text) return { state: "none" };
     return { state: "ready", sourceId: last.id, version: fingerprint, text };

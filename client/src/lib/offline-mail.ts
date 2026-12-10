@@ -1,4 +1,4 @@
-import { forgetExtendedOffline, extendedOfflineEnabled, saveOfflineThreads, fileKey } from "./offline-vault";
+import { forgetExtendedOffline, extendedOfflineEnabled, saveOfflineThreads, removeOfflineThread, fileKey } from "./offline-vault";
 import type { MailMessage, StaffAccount } from "@shared/staff-mailboxes";
 import type { Conversation, InboxFolder } from "@shared/lead-inbox";
 
@@ -268,7 +268,7 @@ export function rememberMailboxThread(owner:string,account:StaffAccount,threadId
   if(!thread) {
     write({...cache, threads:cache.threads.filter(t=>t.key!==mailboxThreadKey(account.id,threadId))});
     // A removed conversation must also disappear from older cached pages.
-    if(extendedOfflineEnabled(owner)) forgetExtendedOffline();
+    if(extendedOfflineEnabled(owner))void removeOfflineThread(owner,mailboxThreadKey(account.id,threadId)).catch(()=>{});
     return;
   }
   if(extendedOfflineEnabled(owner)) void saveOfflineThreads(owner,[thread],false).catch(()=>{});

@@ -1,3 +1,4 @@
+import { salesCrmRouter } from "./sales-crm-routes";
 import { registerBrowserAlerts } from "./workspace-notifications";
 import { saveEvent as saveInboxEvent } from "./lead-inbox-store";
 import { LOCALES, localizePath, type LocaleCode } from "../client/src/i18n/locales";
@@ -5769,9 +5770,10 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   });
 
   app.use("/api/crm/mailboxes", requireAdminAuth, createStaffMailboxRouter());
-  app.use("/book", publicCalendarBookings());
+  app.use("/book", publicCalendarBookings(owner=>owner===ADMIN_EMAIL || namedAdminHashes.has(owner)));
   app.use("/api/crm/calendar", requireAdminAuth, workspaceCalendarRouter([ADMIN_EMAIL, ...namedAdminHashes.keys()]));
   app.use("/api/crm/shared-conversations", requireAdminAuth, sharedConversations(ADMIN_EMAIL, namedAdminHashes.keys()));
+  app.use("/api/crm/sales-crm", requireAdminAuth, salesCrmRouter(ADMIN_EMAIL));
   app.use("/api/crm/chat", requireAdminAuth, createTeamChatRouter(ADMIN_EMAIL, namedAdminHashes.keys()));
   app.use("/api/crm/mail-preferences", requireAdminAuth, personalMailRouter(ADMIN_EMAIL));
   app.use("/api/crm/texts", requireAdminAuth, createWorkspaceTextRouter());

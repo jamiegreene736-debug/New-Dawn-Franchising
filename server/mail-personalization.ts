@@ -5,6 +5,8 @@ import { settingInput } from "../shared/mail-personalization";
 
 export const mailPersonalizationSchema = `CREATE TABLE IF NOT EXISTS staff_mail_preferences (
   owner text NOT NULL, id uuid NOT NULL, setting jsonb NOT NULL, PRIMARY KEY(owner,id)
+); CREATE TABLE IF NOT EXISTS staff_mailbox_splits (
+ owner text NOT NULL, account uuid NOT NULL, id uuid NOT NULL, rule jsonb NOT NULL, PRIMARY KEY(owner,account,id)
 )`;
 
 export function personalMailRouter(primaryEmail: string) {

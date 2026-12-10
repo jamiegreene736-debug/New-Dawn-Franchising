@@ -1,3 +1,4 @@
+import { canonicalPng } from "./team-file-png";
 import net from "node:net";
 import { extname } from "node:path";
 import { ChatError } from "./team-room-access";
@@ -47,7 +48,8 @@ export async function prepareTeamFile(fileName:string, bytes:Buffer) {
     const valid = type==="image/png" ? bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex"))
       : type==="image/jpeg" ? bytes[0]===255 && bytes[1]===216 && bytes[2]===255 : bytes.subarray(0,5).toString()==="%PDF-";
     if (!valid) throw new ChatError(415,"The contents do not match the file type");
-    if (!scanner) throw new ChatError(503,"Binary file scanning is unavailable. You can share a plain text file.");
+    if (!scanner && type === "image/png") data = await canonicalPng(bytes);
+    else if (!scanner) throw new ChatError(503,"PDF and JPEG require file scanning. Choose TXT or an RGB PNG.");
   }
   if (scanner) await scanWithClamd(bytes,scanner);
   return {name,type,data};

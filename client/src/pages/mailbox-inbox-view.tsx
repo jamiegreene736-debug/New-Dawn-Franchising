@@ -45,10 +45,11 @@ export function InboxContact({ message, messages, outgoing, open }: {
 }) {
   const who = (m: MailMessage) => senderParts(outgoing ? m.to : m.from);
   const person = who(message);
+  const displayName = (outgoing ? message.toName : message.fromName) || person.name;
   const related = messages.filter(m => who(m).address.toLowerCase() === person.address.toLowerCase());
   return <aside className="sm-contact" aria-label="Contact details">
-    <h2>{person.name}</h2>
-    {person.name !== person.address && <p>{person.address}</p>}
+    <h2>{displayName}</h2>
+    {displayName !== person.address && <p>{person.address}</p>}
     <h3><Mail size={15} /> Mail</h3>
     {related.slice(0,6).map(m =>
       <button key={m.id} onClick={() => open(m)} title={m.subject}>{m.subject || "(No subject)"}</button>

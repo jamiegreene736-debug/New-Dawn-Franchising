@@ -130,9 +130,9 @@ test("staff can connect their own inbox on mobile and check saved inbox access",
   await field.press("Enter");
   const switcher = page.getByLabel("Select mailbox");
   await expect(switcher).toHaveValue(personal.id);
+  await page.getByLabel("Mailbox options", {exact:true}).click();
   await expect(switcher.getByRole("option", { name: personalEmail + " (app password)" })).toHaveCount(1);
   await expect(switcher.getByRole("option", { name: personalEmail + " (provider sign-in)" })).toHaveCount(1);
-  await page.getByLabel("Mailbox options", {exact:true}).click();
   await page.getByRole("button", { name: "Manage accounts" }).click();
   await scope.getByRole("button", { name: "Check inbox access" }).click();
   await expect(scope.getByRole("status")).toContainText("Google confirmed inbox access for " + personalEmail);
@@ -152,6 +152,7 @@ test("staff can connect their own inbox on mobile and check saved inbox access",
     page.getByText(/Removed the saved app password.*workspace-configured connection is still available/),
   ).toBeVisible();
   await expect(scope.getByRole("button", { name: "Remove saved app password" })).toHaveCount(0);
+  await page.getByLabel("Mailbox options", {exact:true}).click();
   await expect(switcher.getByRole("option", { name: personalEmail, exact: true })).toHaveCount(1);
   expect(api.targets).toEqual(["personal"]);
 });

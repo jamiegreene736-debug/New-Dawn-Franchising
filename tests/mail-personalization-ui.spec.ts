@@ -152,6 +152,17 @@ test("personal mailbox commands and snippets stay in the connected account", asy
   await page.keyboard.press("Enter");
   const body = page.getByRole("textbox", { name: "Message body" });
   await expect(body).toBeVisible();
+  await expect(page.getByRole("textbox", {name:"Cc", exact:true})).toHaveCount(0);
+  await body.press("Control+Shift+c");
+  await expect(page.getByRole("textbox", {name:"Cc", exact:true})).toBeFocused();
+  await body.press("Control+Shift+b");
+  await expect(page.getByRole("textbox", {name:"Bcc", exact:true})).toBeFocused();
+  const picker = page.waitForEvent("filechooser");
+  await body.press("Control+Shift+u");
+  await (await picker).setFiles({name:"meeting.txt",mimeType:"text/plain",buffer:Buffer.from("test")});
+  await expect(page.getByRole("list",{name:"Attached files"})).toContainText("meeting.txt");
+  await page.getByRole("button",{name:"Remove meeting.txt"}).click();
+  await expect(page.getByRole("list",{name:"Attached files"})).toHaveCount(0);
   await page.getByLabel("Email snippet").selectOption({ label: "Team response · Team" });
   await expect(body).toHaveValue("Thanks from Dylan.");
   await body.fill("");

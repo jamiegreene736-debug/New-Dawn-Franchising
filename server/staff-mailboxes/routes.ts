@@ -16,6 +16,7 @@ import { FRANCHISING_MAILBOX } from "../email-service";
 import { encryptionKey } from "./crypto";
 import { limitGmailVerification, saveVerifiedGmailPassword } from "./app-password-store";
 import { sharedMailReplyTicket } from "../reply-presence";
+import { googleAppPasswordInput } from "./google-app-password-input";
 import { verifyGoogleAppPassword } from "./verify-google";
 import {
   getStaffMailboxAccess,
@@ -56,7 +57,7 @@ const resource = z
 const address = z.string().email().max(320);
 const gmailCredential = z.object({
   target: z.enum(["personal", "shared"]),
-  appPassword: z.string().max(128).transform((value) => value.replace(/\s/g, "")).pipe(z.string().regex(/^[a-zA-Z0-9]{16}$/)),
+  appPassword: googleAppPasswordInput,
 }).strict();
 const compose = z.object({
   to: z.array(address).max(100),

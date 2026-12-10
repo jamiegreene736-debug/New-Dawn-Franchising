@@ -61,3 +61,35 @@ test("expired links lead to a fresh request, with translated labels", async ({pa
   await page.reload();
   await expect(page.getByRole("button",{name:"Enviar enlace"})).toBeVisible();
 });
+
+test("staff can get their setup link through their own work Gmail before signing in", async ({page}) => {
+  const requests: unknown[] = [];
+  await page.route("**" + endpoint + "/request", async route => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({status:202, json:{message:"Accepted"}});
+  });
+  await page.goto("/login?portal=staff&recovery=1&next=%2Fcrm%2Fmailboxes");
+  await page.getByLabel("Email", {exact:true}).fill("staff@example.test");
+  await page.getByRole("button", {name:"Use my work Gmail to get a setup link"}).click();
+  await expect(page).toHaveURL(/setup=gmail/);
+  await expect(page.getByLabel("Email", {exact:true})).toHaveValue("staff@example.test");
+  await page.reload();
+  await expect(page.getByRole("heading", {name:"Set your portal password using Gmail"})).toBeVisible();
+  await expect(page.getByRole("link", {name:"Create a Google app password"})).toHaveAttribute("href","https://myaccount.google.com/apppasswords");
+  const field = page.getByLabel("Google app password", {exact:true});
+  await expect(field).toHaveAttribute("type","password");
+  await page.getByLabel("Email", {exact:true}).fill("staff@example.test");
+  await field.fill("too short");
+  await page.getByRole("button", {name:"Send reset link"}).click();
+  await expect(page.getByRole("alert").filter({hasText:"16 characters"})).toBeVisible();
+  expect(requests).toHaveLength(0);
+  const sample = "abcd efgh ijkl mnop";
+  await field.fill(sample);
+  await page.getByRole("button", {name:"Send reset link"}).click();
+  await expect(page.getByRole("status").filter({hasText:"Check your work Gmail"})).toBeVisible();
+  expect(requests).toEqual([{email:"staff@example.test",googleAppPassword:sample.replaceAll(" ","")}]);
+  const stored = await page.evaluate(() => JSON.stringify([location.href, localStorage, sessionStorage]));
+  expect(stored).not.toContain(sample.replaceAll(" ",""));
+  await page.getByRole("button", {name:"Back to staff sign-in"}).click();
+  await expect(page).toHaveURL(/next=%2Fcrm%2Fmailboxes$/);
+});

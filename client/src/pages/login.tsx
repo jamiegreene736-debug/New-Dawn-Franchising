@@ -120,7 +120,10 @@ export default function LoginPage() {
   const [resetToken, setResetToken] = useState<string | null>(initialStaffRecoveryLink);
   const [recovery, setRecovery] = useState<RecoveryView>(() => {
     if (resetToken !== null) return resetToken ? "reset" : "invalid";
-    return portalId === "staff" && new URLSearchParams(window.location.search).get("recovery") === "1" ? "request" : "login";
+    if (portalId !== "staff") return "login";
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("setup") === "gmail") return "gmail";
+    return params.get("recovery") === "1" ? "request" : "login";
   });
   useEffect(() => {
     clearInitialRecoveryLink();
@@ -146,6 +149,8 @@ export default function LoginPage() {
 
   const navigateRecovery = (view: RecoveryView) => {
     const url = new URL(window.location.href);
+    if (view === "gmail") url.searchParams.set("setup", "gmail");
+    else url.searchParams.delete("setup");
     if (view === "request") url.searchParams.set("recovery", "1");
     else url.searchParams.delete("recovery");
     window.history.replaceState(window.history.state, "", url.pathname + url.search);

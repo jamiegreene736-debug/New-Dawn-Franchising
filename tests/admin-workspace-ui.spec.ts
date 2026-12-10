@@ -262,3 +262,23 @@ test("automatic AI settings persist per inbox and only run after opt-in", async 
   await page.getByRole("checkbox",{name:"Suggest replies when I open mail"}).click();
   await expect.poll(()=>preferences.autoReplies).toBe(false);
 });
+
+test("lead inbox shows each email once and lets staff expand quoted history", async ({ page }) => {
+  await mockPortal(page);
+  const original = conversation.events[0];
+  const reply = {
+    ...original, id: "inst:reply", source: "Cold email", outgoing: true, sender: operator.email,
+    body: "Thursday works.\n\r\rOn Wednesday, Dec 9, Avery <avery@example.test>\nwrote:\n\n> " + original.body,
+  };
+  await page.route("**/api/crm/inbox/conversation?**", route =>
+    route.fulfill({ json: { ...conversation, events: [original, reply] } }));
+  await page.goto(`/crm?lead=${encodeURIComponent(contact.key)}`);
+  const cards = page.locator(".li-history article");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().getByText(original.body, { exact: true })).toBeVisible();
+  await expect(cards.last().getByText("Thursday works.", { exact: true })).toBeVisible();
+  const quote = cards.last().getByText(original.body, { exact: false });
+  await expect(quote).toBeHidden();
+  await cards.last().getByText("Quoted history", { exact: true }).click();
+  await expect(quote).toBeVisible();
+});

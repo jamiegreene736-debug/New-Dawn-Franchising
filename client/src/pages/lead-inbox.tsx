@@ -68,6 +68,7 @@ import { InboxAiSearch } from "./inbox-assistant";
 import LeadCollaboration from "./lead-collaboration";
 import { defaultSplit, type PersonalSetting, type SavedSplit, type SplitRule } from "@shared/mail-personalization";
 import { SettingEditor, newSplit, useMailPreferences } from "./mail-personalization";
+import { splitEmailHistory } from "@/lib/email-quoted-history";
 import { rememberOpenedThread } from "@/lib/offline-mail";
 import { MailCommandsContext } from "./mail-commands";
 import "./lead-inbox.css";
@@ -608,6 +609,9 @@ function Reader({
       )}
       <div className="li-history" ref={history} key={lead.key}>
         {events.map((m, i) => {
+          const { current, quoted } = m.source === "Email" || m.source === "Cold email"
+            ? splitEmailHistory(m.body)
+            : { current: m.body, quoted: "" };
           return (
             <article key={m.id} className="li-message">
               <div className="li-message-head">
@@ -641,7 +645,11 @@ function Reader({
               </div>
               <details open={i === events.length - 1 || events.length < 5}>
                 <summary>{m.subject || m.source}</summary>
-                <div className="li-body">{m.body || "No message text."}</div>
+                <div className="li-body">{current || "No message text."}</div>
+                {quoted && <details className="li-quoted-history">
+                  <summary>Quoted history</summary>
+                  <div className="li-body">{quoted}</div>
+                </details>}
               </details>
               {m.files?.length ? <ul className="li-files">{m.files.map(file=><li key={file.id}>{file.available ?
                 <a href={base+"/attachment?"+new URLSearchParams({event:m.id,id:String(file.id)})} download>{file.name}</a> : file.name+" · original mailbox"}</li>)}</ul> : null}

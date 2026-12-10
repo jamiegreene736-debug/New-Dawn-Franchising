@@ -33,7 +33,7 @@ const optedOut = (body: string) =>
     body.trim(),
   ) || classifyReply(body) === "opt_out";
 
-async function remember(line: string, texts: StaffText[]) {
+export async function rememberVerifiedTexts(line: string, texts: StaffText[]) {
   if (!texts.length) return;
   await prepareInbox();
   const rows = texts.map((m) => ({
@@ -134,7 +134,7 @@ export function createWorkspaceTextRouter(
   async function refreshFeed(cursor?: string) {
     if (!cursor && latest && Date.now() < until) return latest;
     const request = provider.messages(undefined, cursor).then(async (page) => {
-      await remember(provider.lineId, page.messages);
+      await rememberVerifiedTexts(provider.lineId, page.messages);
       return page.cursor;
     });
     if (!cursor) {
@@ -193,7 +193,7 @@ export function createWorkspaceTextRouter(
       warning: string | null = null;
     try {
       const page = await provider.messages(phone, cursor);
-      await remember(provider.lineId, page.messages);
+      await rememberVerifiedTexts(provider.lineId, page.messages);
       next = page.cursor;
     } catch {
       warning = "Quo could not refresh this conversation. Showing saved texts.";
@@ -268,7 +268,7 @@ export function createWorkspaceTextRouter(
         "Choose a different recipient from the sending line.",
       );
     // Recheck the latest verified inbound history and the CRM suppression state at dispatch.
-    await remember(provider.lineId, (await provider.messages(phone)).messages);
+    await rememberVerifiedTexts(provider.lineId, (await provider.messages(phone)).messages);
     const blocked = await sendBlock(provider.lineId, phone);
     if (blocked) throw new TextError(403, blocked);
     const claim = await pool.query(

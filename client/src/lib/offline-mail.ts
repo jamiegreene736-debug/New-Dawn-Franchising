@@ -1,3 +1,4 @@
+import { forgetExtendedOffline, extendedOfflineEnabled, saveOfflineThreads, fileKey } from "./offline-vault";
 import type { MailMessage, StaffAccount } from "@shared/staff-mailboxes";
 import type { Conversation, InboxFolder } from "@shared/lead-inbox";
 
@@ -7,6 +8,7 @@ const draftPrefix = "new-dawn:mail-draft:";
 export const privateSessionChanged = "new-dawn-private-session-changed";
 const lifetime = 8 * 60 * 60 * 1000;
 export type RecentThread = {
+  preview?: boolean;
   mailbox?: {
     accountId: string;
     threadId: string;
@@ -24,6 +26,7 @@ export type RecentThread = {
   replyId: string | null;
   events: {
     id: string;
+    files?: {key:string;name:string}[];
     author: string;
     subject: string;
     at: string;
@@ -40,6 +43,7 @@ export type OfflineMove = {
 };
 export type OfflineSend = {
   requestId: string; accountId: string; accountEmail: string; to: string; subject: string; body: string;
+  cc?: string; bcc?: string; attachments?: {name:string;data:string}[];
   sendAt?: string; threadId?: string; replyId?: string; state: "waiting" | "checking" | "review"; reason?: string;
 };
 export type OfflineMailbox = { id: string; email: string };
@@ -70,6 +74,7 @@ function write(cache: Cache) {
   }
 }
 function removePrivateStorage() {
+  forgetExtendedOffline();
   sessionStorage.removeItem(cacheKey);
   for (const key of Object.keys(sessionStorage))
     if (key.startsWith(draftPrefix)) sessionStorage.removeItem(key);
@@ -123,7 +128,7 @@ export function offlineMail(): Cache | null {
       return null;
     }
     if (current.locked) return null;
-    if (Date.now() - current.verifiedAt > lifetime) {
+    if (Date.now() - current.verifiedAt > (extendedOfflineEnabled(current.email) ? 30 * 86400000 : lifetime)) {
       lockPrivateMail();
       return null;
     }
@@ -204,22 +209,15 @@ export function rememberOpenedThread(email: string, conv: Conversation) {
 }
 export const mailboxThreadKey = (accountId: string, threadId: string) =>
   "mailbox:" + JSON.stringify([accountId, threadId]);
-export function rememberMailboxThread(
-  owner: string,
+function mailboxThread(
   account: StaffAccount,
   threadId: string,
   messages: MailMessage[],
   folder: InboxFolder = "inbox",
 ) {
-  const cache = offlineMail();
-  if (cache?.email !== normalized(owner)) return;
   const visible = messages.filter((message) => !message.trashed);
   const last = visible.at(-1);
-  if (!last) {
-    const key = mailboxThreadKey(account.id, threadId);
-    write({ ...cache, threads: cache.threads.filter((thread) => thread.key !== key) });
-    return;
-  }
+  if (!last) return;
   const sender = (last.from.match(/<([^>]+)>/)?.[1] || last.from).trim();
   const to =
     sender.toLowerCase() === account.email.toLowerCase()
@@ -243,19 +241,41 @@ export function rememberMailboxThread(
       hasDraft: visible.some(m => m.isDraft || m.draftId),
     },
     events: visible
-      .slice(-6)
+      .slice(-30)
       .map((m) => ({
         id: m.id,
         author: m.from,
         at: m.date,
         subject: m.subject,
-        body: m.body.slice(0, 6000),
+        body: m.body.slice(0, 32000),
+        files: m.attachments?.map(f=>({key:fileKey(account.id,m.id,f.id),name:f.name})),
       })),
   };
+  return thread;
+}
+export function rememberMailboxPage(owner:string,account:StaffAccount,messages:MailMessage[],folder:InboxFolder) {
+  if(offlineMail()?.email!==normalized(owner) || !extendedOfflineEnabled(owner)) return;
+  const cutoff=Date.now()-30*86400000;
+  const threads=messages.filter(m=>Date.parse(m.date)>=cutoff && !m.trashed).flatMap(m=>{
+    const thread=mailboxThread(account,m.threadId,[m],folder);
+    return thread ? [{...thread,preview:true,events:thread.events.map(e=>({...e,body:e.body.slice(0,2000)}))}] : [];
+  });
+  void saveOfflineThreads(owner,threads,true).catch(()=>{});
+}
+export function rememberMailboxThread(owner:string,account:StaffAccount,threadId:string,messages:MailMessage[],folder:InboxFolder="inbox") {
+  const cache=offlineMail();if(cache?.email!==normalized(owner))return;
+  const thread=mailboxThread(account,threadId,messages,folder);
+  if(!thread) {
+    write({...cache, threads:cache.threads.filter(t=>t.key!==mailboxThreadKey(account.id,threadId))});
+    // A removed conversation must also disappear from older cached pages.
+    if(extendedOfflineEnabled(owner)) forgetExtendedOffline();
+    return;
+  }
+  if(extendedOfflineEnabled(owner)) void saveOfflineThreads(owner,[thread],false).catch(()=>{});
   write({
     ...cache,
     threads: [
-      thread,
+      {...thread,events:thread.events.slice(-6).map(e=>({...e,body:e.body.slice(0,6000)}))},
       ...cache.threads.filter((item) => item.key !== thread.key),
     ].slice(0, 10),
   });
@@ -448,7 +468,10 @@ async function performReplay(email: string) {
 export const offlineSendsChanged = "new-dawn-offline-sends-changed";
 export function rememberMailboxList(owner: string, accounts: StaffAccount[]) {
   const cache = offlineMail();
-  if (cache?.email === normalized(owner)) write({...cache, accounts: accounts.map(({id,email}) => ({id,email}))});
+  if(cache?.email !== normalized(owner)) return;
+  const ids=new Set(accounts.map(a=>a.id));
+  if(cache.accounts?.some(a=>!ids.has(a.id))) forgetExtendedOffline();
+  write({...cache,accounts:accounts.map(({id,email})=>({id,email})),threads:cache.threads.filter(t=>!t.mailbox || ids.has(t.mailbox.accountId))});
 }
 export function offlineMailboxes() {
   const cache = offlineMail();
@@ -462,11 +485,14 @@ function changeSends(email: string, epoch: string, change: (sends: OfflineSend[]
   if (saved) window.dispatchEvent(new Event(offlineSendsChanged));
   return saved;
 }
+export const splitOfflineAddresses = (value:string) => value.trim() ? value.split(",").map(v=>v.trim()) : [];
 export function queueOfflineSend(email: string, input: Omit<OfflineSend, "requestId" | "state" | "reason">) {
   const cache = offlineMail();
+  const recipients=[...splitOfflineAddresses(input.to),...splitOfflineAddresses(input.cc || ""),...splitOfflineAddresses(input.bcc || "")];
   if (cache?.email !== normalized(email) || (cache.sends?.length ?? 0) >= 25 ||
     !offlineMailboxes().some(a => a.id === input.accountId && a.email === input.accountEmail) ||
-    !input.body.trim() || input.body.length > 50000 || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(input.to) ||
+    !input.body.trim() || input.body.length > 50000 || !recipients.length || recipients.length>100 || recipients.some(v=>v.length>320 || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(v)) ||
+    (input.attachments?.length ?? 0)>5 || (input.attachments || []).reduce((sum,f)=>sum+f.data.length,0)>700000 ||
     (input.sendAt && !(Date.parse(input.sendAt) > Date.now()))) return false;
   return changeSends(email, cache.epoch, sends => [...sends, {...input, requestId: crypto.randomUUID(), state:"waiting"}]);
 }

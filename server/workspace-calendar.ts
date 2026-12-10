@@ -4,11 +4,14 @@ import { z } from "zod";
 import type { AgendaEvent, BusyRange, MeetingRequest, TeamAvailability } from "../shared/workspace-calendar";
 import { getStaffMailboxAccess, MailError, staffMailboxOwner, type MailAccess } from "./staff-mailboxes/access";
 
+import { bookingSchema, bookingSettingsRouter, publicBookingRouter } from "./calendar-bookings";
+import { zoomSchema, zoomEnabled, zoomMeeting } from "./calendar-zoom";
+
 export const workspaceCalendarSchema = `CREATE TABLE IF NOT EXISTS staff_calendar_events (
   owner_id text NOT NULL, id uuid NOT NULL, title text NOT NULL, starts_at timestamptz NOT NULL,
   ends_at timestamptz NOT NULL, location text NOT NULL DEFAULT '', PRIMARY KEY(owner_id,id),
   CHECK (ends_at > starts_at)
-); CREATE TABLE IF NOT EXISTS staff_calendar_sharing (owner_id text PRIMARY KEY)`;
+); CREATE TABLE IF NOT EXISTS staff_calendar_sharing (owner_id text PRIMARY KEY); ${bookingSchema}; ${zoomSchema}`;
 
 const google = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const graph = "https://graph.microsoft.com/v1.0/me";
@@ -20,6 +23,7 @@ const windowRange = z.object({ start: stamp, end: stamp }).refine(({ start, end 
 const meeting = z.object({
   requestId: z.string().uuid(), title: z.string().trim().min(1).max(250),
   start: stamp, end: stamp, attendees: z.array(z.string().email().max(254)).max(50),
+  conference:z.enum(["meet","teams","zoom"]).optional(),
   location: z.string().trim().max(450).default(""),
 }).refine(({start, end}) => Date.parse(end) > Date.parse(start) && Date.parse(end) - Date.parse(start) <= 86400_000);
 
@@ -71,15 +75,25 @@ export async function readAgenda(access: MailAccess, start: string, end: string)
 }
 
 export async function createMeeting(access: MailAccess, input: MeetingRequest) {
+  if ((input.conference === "meet" && access.provider !== "google") || (input.conference === "teams" && access.provider !== "microsoft")) {
+    throw new MailError(400,"Choose conferencing supported by this calendar.");
+  }
+  const zoom = input.conference === "zoom" ? await zoomMeeting(access.email.toLowerCase(),input) : undefined;
+  const location = [input.location, zoom].filter(Boolean).join(" · ");
   if (access.provider === "google") {
     const id = input.requestId.replace(/-/g, "").toLowerCase();
-    const response = await call(access, google + "?sendUpdates=all", {id, summary:input.title, location:input.location,
+    let response = await call(access, google + "?sendUpdates=all" + (input.conference === "meet" ? "&conferenceDataVersion=1" : ""), {id, summary:input.title, location,
+      ...(input.conference === "meet" ? {conferenceData:{createRequest:{requestId:input.requestId,conferenceSolutionKey:{type:"hangoutsMeet"}}}} : {}),
       attendees:input.attendees.map(email => ({email})),start:{dateTime:input.start},end:{dateTime:input.end}}, true);
-    if (response.duplicate) await call(access, google + "/" + id);
+    if (response.duplicate) response = await call(access, google + "/" + id);
+    return {joinUrl: zoom || response.hangoutLink || response.conferenceData?.entryPoints?.find((p:{entryPointType:string})=>p.entryPointType==="video")?.uri,
+      conferenceStatus: response.conferenceData?.createRequest?.status?.statusCode};
   } else {
     const instant = (value: string) => ({dateTime:new Date(value).toISOString().replace(/Z$/, ""),timeZone:"UTC"});
-    await call(access, graph + "/events", {transactionId:input.requestId,subject:input.title,start:instant(input.start),end:instant(input.end),
-      location:{displayName:input.location},attendees:input.attendees.map(address => ({emailAddress:{address},type:"required"}))});
+    const response = await call(access, graph + "/events", {transactionId:input.requestId,subject:input.title,start:instant(input.start),end:instant(input.end),
+      ...(input.conference === "teams" ? {isOnlineMeeting:true,onlineMeetingProvider:"teamsForBusiness"} : {}),
+      location:{displayName:location},attendees:input.attendees.map(address => ({emailAddress:{address},type:"required"}))});
+    return {joinUrl:zoom || response.onlineMeeting?.joinUrl};
   }
 }
 
@@ -154,6 +168,14 @@ export function workspaceCalendarRouter(members: Iterable<string> = []) {
     if (!directory.has(owner)) throw new MailError(403, "Staff calendar access required.");
     return owner;
   }
+  router.use("/booking/settings",bookingSettingsRouter(async(owner,id)=>{
+    const access=await getStaffMailboxAccess(owner,id);
+    if(access.transport==="imap")throw new MailError(409,"Choose a connected Google or Microsoft calendar.");
+  }));
+  router.get("/:accountId/conferencing",async(req,res)=>{
+    const access=await getStaffMailboxAccess(teamOwner(req),req.params.accountId);
+    res.json({zoom:zoomEnabled(access.email)});
+  });
   router.get("/team/settings", async (req,res) => {
     const owner = teamOwner(req);
     const pref = await pool.query("SELECT 1 FROM staff_calendar_sharing WHERE owner_id=$1", [owner]);
@@ -197,6 +219,7 @@ export function workspaceCalendarRouter(members: Iterable<string> = []) {
     const input = meeting.parse(req.body);
     const owner=staffMailboxOwner(req);
     if(req.params.accountId==="workspace"){
+      if(input.conference) throw new MailError(400,"Choose a connected calendar for conferencing.");
       if(input.attendees.length) throw new MailError(400,"Choose a connected calendar to send invitations.");
       await pool.query(`INSERT INTO staff_calendar_events(owner_id,id,title,starts_at,ends_at,location)
         VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (owner_id,id) DO NOTHING`,[owner,input.requestId,input.title,input.start,input.end,input.location]);
@@ -204,8 +227,8 @@ export function workspaceCalendarRouter(members: Iterable<string> = []) {
     }
     const access = await getStaffMailboxAccess(owner,req.params.accountId);
     if(access.transport==="imap") throw new MailError(409,"Connect your calendar with Google or Microsoft.");
-    await createMeeting(access,input);
-    res.status(201).json({ok:true});
+    const conference=await createMeeting(access,input);
+    res.status(201).json({ok:true,...conference});
   });
   router.delete("/workspace/:id",async(req,res)=>{
     const id=z.string().uuid().parse(req.params.id);
@@ -214,9 +237,17 @@ export function workspaceCalendarRouter(members: Iterable<string> = []) {
     res.json({ok:true});
   });
   router.use(((err, _req, res, _next) => {
+    if (err.code==="23P01") return res.status(409).json({message:"An appointment already occupies this time."});
     if (err instanceof z.ZodError) return res.status(400).json({message:"Check the meeting dates, title and email addresses."});
     if (err instanceof MailError) return res.status(err.status).json({message:err.message});
     res.status(502).json({message:"Calendar request failed. Check your calendar before retrying a meeting invitation."});
   }) as import("express").ErrorRequestHandler);
   return router;
 }
+
+export const publicCalendarBookings = () => publicBookingRouter(async(owner,account,start,end)=>{
+  const access=await getStaffMailboxAccess(owner,account);
+  const {busy,unavailable}=await providerAvailability(access,[access.email.toLowerCase()],start,end);
+  if(unavailable.length) throw new MailError(503,"Calendar availability is unknown.");
+  return busy;
+});

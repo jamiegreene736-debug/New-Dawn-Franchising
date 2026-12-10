@@ -1,10 +1,14 @@
+import LeadIntake from "./lead-intake";
+import { LEAD_INTAKE_ROOM_ID } from "@shared/lead-intake";
+import { MentionPicker, RoomMute, TeamActivity, ThreadFollow } from "./team-activity";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { ArrowDown, ArrowUpRight, ChevronRight, Hash, Link2, LoaderCircle, LockKeyhole, MessageCircle, MessageSquare, MessagesSquare, PanelLeftOpen, Plus, Search, Send, Users, X } from "lucide-react";
-import type { TeamChatMember, TeamChatMessage, TeamChatRoom, TeamChatSearchHit, TeamChatWorkspace } from "@shared/team-chat";
+import type { TeamChatMessage, TeamChatRoom, TeamChatSearchHit, TeamChatWorkspace } from "@shared/team-chat";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { chatRequest, roomMessagesKey, teamWorkspaceKey, useRoomMessages, useTeamWorkspace } from "./team-workspace-data";
+import { StartConversation, RoomMembersDialog } from "./team-room-settings";
 import LeadWorkQueue from "./lead-work-queue";
 import "./team-workspace.css";
 
@@ -94,7 +98,7 @@ function Message({ message, openThread }: { message: TeamChatMessage; openThread
 
 function Transcript({ userId, room, parent, match, onThread, markRead }: {
   userId: string; room: TeamChatRoom; parent?: TeamChatMessage; match?: TeamChatMessage; onThread?: (msg: TeamChatMessage) => void;
-  markRead?: (room: TeamChatRoom) => void;
+  markRead?: (room: TeamChatRoom, visibleId: number, parentId?: number) => void;
 }) {
   const history = useRoomMessages(userId, room.id, parent?.id);
   const scroller = useRef<HTMLDivElement>(null);
@@ -118,9 +122,9 @@ function Transcript({ userId, room, parent, match, onThread, markRead }: {
   }, [latest]);
 
   useEffect(() => {
-    if (!markRead || !room.unread || !room.lastMessageId || !history.isSuccess || !nearBottom) return;
+    if (!markRead || !latest || !history.isSuccess || !nearBottom) return;
     const acknowledge = () => {
-      if (document.visibilityState === "visible" && document.hasFocus()) markRead(room);
+      if (document.visibilityState === "visible" && document.hasFocus()) markRead(room, latest, parent?.id);
     };
     acknowledge();
     window.addEventListener("focus", acknowledge);
@@ -129,7 +133,7 @@ function Transcript({ userId, room, parent, match, onThread, markRead }: {
       window.removeEventListener("focus", acknowledge);
       document.removeEventListener("visibilitychange", acknowledge);
     };
-  }, [room, history.isSuccess, nearBottom, markRead]);
+  }, [room, latest, parent?.id, history.isSuccess, nearBottom, markRead]);
 
   return <div className="tw-transcript-wrap">
     <div className="tw-transcript" ref={scroller} tabIndex={0} aria-label={parent ? "Thread messages" : "Conversation messages"}
@@ -146,7 +150,7 @@ function Transcript({ userId, room, parent, match, onThread, markRead }: {
       {history.data && !messages.length && <div className="tw-empty">
         <div className="tw-empty-icon">{parent ? <MessageSquare/> : room.kind === "dm" ? <LockKeyhole/> : <Hash/>}</div>
         <h3>{parent ? "Start this thread" : room.kind === "dm" ? `Message ${room.name}` : `Welcome to #${room.name}`}</h3>
-        <p>{parent ? "Reply to this message below." : room.kind === "dm" ? "Messages here are private to the two of you." : "Send the first message to your team."}</p>
+        <p>{parent ? "Reply to this message below." : room.accessMode === "private" || room.accessMode === "group" ? "Only invited teammates can read this conversation." : room.kind === "dm" ? "Messages here are private to the two of you." : "Send the first message to your team."}</p>
       </div>}
       {messages.map((msg, i) => {
         const date = new Date(msg.createdAt);
@@ -209,43 +213,16 @@ function Composer({ room, parentId, onSent, userId, lead, removeLead }: {
             event.preventDefault(); submit();
           }
         }}/>
-      <div className="tw-compose-footer"><span><kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
+      <div className="tw-compose-footer"><MentionPicker room={room} userId={userId} insert={mention=>{
+        const element=field.current, start=element?.selectionStart ?? draft.text.length, end=element?.selectionEnd ?? start;
+        const prefix=start && !/\s/.test(draft.text[start-1]) ? " " : "";
+        writeDraft(draftKey,{text:draft.text.slice(0,start)+prefix+mention+draft.text.slice(end),lead:attachment});
+        requestAnimationFrame(()=>{element?.focus(); element?.setSelectionRange(start+prefix.length+mention.length,start+prefix.length+mention.length);});
+      }}/><span><kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
         <button type="submit" aria-label={parentId ? "Send reply" : "Send message"} title="Send · Enter" disabled={!body || body.length > 8000 || send.isPending}>{send.isPending ? <LoaderCircle className="tw-spin" size={16}/> : <Send size={15}/>}</button>
       </div>
     </form>
   </div>;
-}
-
-function StartConversation({ kind, members, me, pick, close }: {
-  kind: "channel" | "dm"; members: TeamChatMember[]; me: string;
-  pick: (room: TeamChatRoom) => void; close: () => void;
-}) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [filter, setFilter] = useState("");
-  const create = useMutation({
-    mutationFn: (memberId?: string) => kind === "channel"
-      ? chatRequest<TeamChatRoom>("/channels", { name: name.trim(), description: description.trim() })
-      : chatRequest<TeamChatRoom>("/dms", { memberId }),
-    onSuccess: pick,
-  });
-  const peers = members.filter(m => m.id !== me && (m.name + " " + m.id).toLowerCase().includes(filter.toLowerCase()));
-  return <Dialog open onOpenChange={open => { if (!open && !create.isPending) close(); }}>
-    <DialogContent className="tw-dialog">
-      <DialogHeader><DialogTitle>{kind === "channel" ? "Create a channel" : "Start a direct message"}</DialogTitle>
-        <DialogDescription>{kind === "channel" ? "Everyone in the admin workspace can read and post here." : "Choose a teammate for a private conversation."}</DialogDescription>
-      </DialogHeader>
-      {kind === "channel" ? <form onSubmit={event => { event.preventDefault(); if (!create.isPending) create.mutate(undefined); }}>
-        <label>Channel name<input required autoFocus value={name} maxLength={60} pattern="[a-z0-9][a-z0-9\-]*" title="Lowercase letters, numbers and hyphens. Begin with a letter or number." placeholder="e.g. broker-referrals" onChange={event => setName(event.target.value.toLowerCase())}/></label>
-        <label>Description <span>(optional)</span><input value={description} maxLength={240} onChange={event => setDescription(event.target.value)}/></label>
-        <button type="submit" className="tw-primary" disabled={!name.trim() || create.isPending}>{create.isPending ? "Creating…" : "Create channel"}</button>
-      </form> : <>
-        <label className="tw-member-search"><Search size={15}/><input autoFocus aria-label="Search teammates" placeholder="Search teammates" value={filter} onChange={event => setFilter(event.target.value)}/></label>
-        <div className="tw-members">{peers.length ? peers.map(member => <button key={member.id} disabled={create.isPending} onClick={() => create.mutate(member.id)}><Avatar name={member.name}/><span><strong>{member.name}</strong><small>{member.id}</small></span><ChevronRight size={15}/></button>) : <p>No matching teammates.</p>}</div>
-      </>}
-      {create.isError && <ErrorNote>{create.error.message}</ErrorNote>}
-    </DialogContent>
-  </Dialog>;
 }
 
 function SearchMessages({ userId, pick, close }: { userId: string; pick: (hit: TeamChatSearchHit) => void; close: () => void }) {
@@ -285,7 +262,10 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
   const requestedRoom = params.get("room");
   const leadId = params.get("lead");
   const lead = leadId ? { id: leadId, name: params.get("name") || "Lead" } : undefined;
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(params.get("work") === "activity");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [intakeChat, setIntakeChat] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [startKind, setStartKind] = useState<"channel" | "dm" | null>(null);
   const [thread, setThread] = useState<TeamChatMessage | null>(null);
@@ -337,15 +317,15 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
     void overview.refetch();
   }
 
-  function markRead(target: TeamChatRoom) {
-    const id = target.lastMessageId;
-    if (!id || (lastRead.current.get(target.id) ?? 0) >= id || readError === target.id) return;
-    lastRead.current.set(target.id, id);
+  function markRead(target: TeamChatRoom, id: number, parentId?: number) {
+    const cursorKey = target.id + "/" + (parentId ?? "timeline");
+    if (!id || (lastRead.current.get(cursorKey) ?? 0) >= id || readError === target.id) return;
+    lastRead.current.set(cursorKey, id);
     void chatRequest(`/rooms/${encodeURIComponent(target.id)}/read`, { messageId: id }).then(() => {
       void client.invalidateQueries({ queryKey: teamWorkspaceKey(userId) });
     }).catch(() => {
-      if (lastRead.current.get(target.id) === id) {
-        lastRead.current.delete(target.id);
+      if (lastRead.current.get(cursorKey) === id) {
+        lastRead.current.delete(cursorKey);
         setReadError(target.id);
       }
     });
@@ -365,7 +345,7 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
     const label = roomLabel(item);
     return <button key={item.id} className={"tw-room" + (room?.id === item.id ? " tw-room-current" : "") + (item.unread ? " tw-unread" : "")}
       aria-label={"Open " + label} aria-current={room?.id === item.id ? "page" : undefined} onClick={() => openRoom(item.id)}>
-      {item.kind === "channel" ? <Hash size={15}/> : <Avatar name={item.name}/>}<span>{item.name}</span>{item.unread > 0 && <b aria-label={item.unread + " unread messages"}>{item.unread > 99 ? "99+" : item.unread}</b>}
+      {item.accessMode === "private" ? <LockKeyhole size={15}/> : item.accessMode === "group" ? <Users size={15}/> : item.kind === "channel" ? <Hash size={15}/> : <Avatar name={item.name}/>}<span>{item.name}</span>{item.unread > 0 && <b aria-label={item.unread + " unread messages"}>{item.unread > 99 ? "99+" : item.unread}</b>}
     </button>;
   }
 
@@ -374,13 +354,14 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
     setThread(null);
     requestAnimationFrame(() => threadOpener.current?.focus());
   };
-  useEffect(() => { setThread(null); setMenuOpen(false); }, [requestedRoom]);
+  useEffect(() => { setThread(null); setMenuOpen(false); setMembersOpen(false); }, [requestedRoom]);
 
   return <section className="tw-shell" aria-label="Team messaging">
     <div className={"tw-layout" + (menuOpen ? " tw-menu-open" : "") + (currentThread ? " tw-thread-open" : "")}>
       <nav className="tw-sidebar" aria-label="Team conversations">
         <div className="tw-sidebar-title"><div className="tw-workspace-icon"><MessagesSquare size={20}/></div><h1>Team chat</h1><button className="tw-mobile tw-icon" aria-label="Close conversations" onClick={() => setMenuOpen(false)}><X size={17}/></button></div>
         <div className="tw-sidebar-scroll">
+          <button className="tw-start-dm tw-work-link" onClick={()=>setActivityOpen(true)}><MessagesSquare size={14}/>Activity</button>
           <a className="tw-start-dm tw-work-link" href="/crm/team?work=assigned"><Users size={14}/>Assigned to me</a><a className="tw-start-dm tw-work-link" href="/crm/team?work=mentions"><MessageSquare size={14}/>Mentions</a>
           <div className="tw-section-heading"><h2>Channels</h2><button className="tw-icon" title="Create a channel" aria-label="Create a channel" disabled={!overview.data} onClick={() => setStartKind("channel")}><Plus size={16}/></button></div>
           <div className="tw-rooms">{channels.map(roomButton)}</div>
@@ -392,8 +373,10 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
       <section className="tw-conversation" aria-label={room ? roomLabel(room) + " conversation" : "Conversation"}>
         <header className="tw-head">
           <button className="tw-mobile tw-icon" aria-label="Show conversations" title="Show conversations" onClick={() => setMenuOpen(true)}><PanelLeftOpen size={19}/></button>
-          <div className="tw-heading-icon">{room?.kind === "dm" ? <LockKeyhole size={20}/> : <Hash size={22}/>}</div>
-          <div className="tw-heading-text"><h2>{room?.name || "Team chat"}</h2>{room && <p>{room.description || (room.kind === "dm" ? "Direct message" : "Team channel")}</p>}</div>
+          {(room?.accessMode === "group" || room?.accessMode === "private") && <button className="tw-icon" aria-label="Conversation members" title="Conversation members" onClick={() => setMembersOpen(true)}><Users size={18}/></button>}
+          <div className="tw-heading-icon">{room?.accessMode === "group" ? <Users size={20}/> : room?.accessMode === "private" || room?.kind === "dm" ? <LockKeyhole size={20}/> : <Hash size={22}/>}</div>
+          <div className="tw-heading-text"><h2>{room?.name || "Team chat"}</h2>{room && <p>{room.description || (room.accessMode === "group" ? "Group direct message" : room.accessMode === "private" ? "Private channel" : room.kind === "dm" ? "Direct message" : "Team channel")}</p>}</div>
+          {room && <RoomMute key={room.id} room={room} userId={userId}/>}
           <button className="tw-icon" aria-label="Search messages" title="Search messages" onClick={() => setSearchOpen(true)}><Search size={18}/></button>
         </header>
         {matchId && (match.isError || matchParent.isError) && <ErrorNote retry={() => void (match.isError ? match.refetch() : matchParent.refetch())}>Couldn’t open the matching message.</ErrorNote>}
@@ -403,18 +386,26 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
         {overview.data && !room && <div className="tw-empty"><div className="tw-empty-icon"><Users/></div><h3>{requestedRoom ? "Conversation unavailable" : "Start a conversation"}</h3><p>{requestedRoom ? "Choose an available conversation to continue." : "Create a channel to start chatting with your team."}</p>
           {channels[0] ? <button className="tw-primary" onClick={() => openRoom(channels[0].id)}>Open #{channels[0].name}</button> : <button className="tw-primary" onClick={() => setStartKind("channel")}>Create channel</button>}
         </div>}
-        {room && <><Transcript key={room.id} userId={userId} room={room} onThread={msg => { threadOpener.current = document.activeElement as HTMLElement; if (matchId) openRoom(room.id, msg.id); else setThread(msg); }} markRead={markRead}/>{composer(room)}</>}
+        {room?.id === LEAD_INTAKE_ROOM_ID && <div className="intake-tabs" aria-label="Lead intake views">
+          <button aria-pressed={!intakeChat && !matchId} onClick={() => { setIntakeChat(false); if (matchId) openRoom(room.id); }}>Lead handoffs</button>
+          <button aria-pressed={intakeChat || !!matchId} onClick={() => setIntakeChat(true)}>Channel messages</button>
+        </div>}
+        {room?.id === LEAD_INTAKE_ROOM_ID && !intakeChat && !matchId && !lead
+          ? <LeadIntake me={overview.data!.me} members={overview.data!.members}/>
+          : room && <><Transcript key={room.id} userId={userId} room={room} onThread={msg => { threadOpener.current = document.activeElement as HTMLElement; if (matchId) openRoom(room.id, msg.id); else setThread(msg); }} markRead={markRead}/>{composer(room)}</>}
       </section>
       {room && currentThread && <aside key={currentThread.id} className="tw-thread" aria-label="Thread" onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); closeThread(); } }}>
-        <header className="tw-head"><div className="tw-heading-icon"><MessagesSquare size={19}/></div><div className="tw-heading-text"><h2>Thread</h2><p>{roomLabel(room)}</p></div><button autoFocus className="tw-icon" aria-label="Close thread" onClick={closeThread}><X size={17}/></button></header>
-        <Transcript userId={userId} room={room} parent={currentThread} match={match.data?.parentId ? match.data : undefined}/>{composer(room, currentThread.id)}
+        <header className="tw-head"><div className="tw-heading-icon"><MessagesSquare size={19}/></div><div className="tw-heading-text"><h2>Thread</h2><p>{roomLabel(room)}</p></div><ThreadFollow roomId={room.id} root={currentThread.id} userId={userId}/><button autoFocus className="tw-icon" aria-label="Close thread" onClick={closeThread}><X size={17}/></button></header>
+        <Transcript userId={userId} room={room} parent={currentThread} markRead={markRead} match={match.data?.parentId ? match.data : undefined}/>{composer(room, currentThread.id)}
       </aside>}
     </div>
+    {activityOpen && <TeamActivity userId={userId} close={()=>setActivityOpen(false)} pick={(roomId,id)=>{setActivityOpen(false); openRoom(roomId,id);}}/>}
     {searchOpen && <SearchMessages userId={userId} close={() => setSearchOpen(false)} pick={hit => {
       client.setQueryData(matchKey(hit.roomId, hit.id), hit);
       setSearchOpen(false);
       openRoom(hit.roomId, hit.id);
     }}/>}
+    {membersOpen && room && overview.data && (room.accessMode === "group" || room.accessMode === "private") && <RoomMembersDialog key={room.id} room={room} me={overview.data.me} directory={overview.data.members} userId={userId} close={() => setMembersOpen(false)}/>}
     {startKind && overview.data && <StartConversation kind={startKind} me={overview.data.me} members={overview.data.members} pick={enterCreatedRoom} close={() => setStartKind(null)}/>}
   </section>;
 }

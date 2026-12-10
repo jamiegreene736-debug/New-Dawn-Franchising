@@ -3,11 +3,16 @@ export interface TeamChatMember {
   name: string;
 }
 
+export type RoomRole = "owner" | "manager" | "member";
+export interface RoomMember extends TeamChatMember { role: RoomRole }
 export interface TeamChatRoom {
   id: string;
   kind: "channel" | "dm";
+  accessMode: "public" | "private" | "group" | "pair";
   name: string;
   description: string;
+  participantIds?: string[] | null;
+  muted?: boolean;
   unread: number;
   lastMessageId: number | null;
 }

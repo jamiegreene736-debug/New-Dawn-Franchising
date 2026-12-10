@@ -1,3 +1,5 @@
+import { directText, TextProvider } from "./workspace-text-provider";
+import { rememberVerifiedTexts } from "./workspace-texts";
 import { registerMailReceipts } from "./mail-read-status";
 import { registerMailOutbox } from "./mail-outbox";
 import { sharedLeadReplyTicket } from "./reply-presence";
@@ -27,7 +29,6 @@ import {
   readDirectoryActivity,
   prepareInbox,
   readLead,
-  saveEvent,
   setInboxFolder,
 } from "./lead-inbox-store";
 
@@ -101,21 +102,10 @@ export async function recordIncomingText(id: string) {
     !m.from
   )
     return;
-  await saveEvent({
-    id: "sms:" + id,
-    source: "Text",
-    name: "",
-    email: "",
-    phone: m.from,
-    at: m.createdAt,
-    subject: "Text message",
-    body: m.text || "Media message",
-    outgoing: false,
-    sender: "",
-    thread: "",
-    campaign: "",
-    messageId: id,
-  });
+  const line = process.env.QUO_PHONE_NUMBER_ID;
+  const provider = new TextProvider(line, token);
+  const message = directText(m, line, await provider.line());
+  if (message) await rememberVerifiedTexts(line, [message]);
 }
 
 export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEmail?: string) {

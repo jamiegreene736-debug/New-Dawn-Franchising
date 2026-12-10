@@ -565,7 +565,13 @@ function Reader({
     if (history.current)
       history.current.scrollTop = history.current.scrollHeight;
   }, [lead.key, events.length]);
-  const [target,setTarget] = useState<ComposeTarget | null>(null);
+  const intakeParams = new URLSearchParams(useSearch());
+  const [target,setTarget] = useState<ComposeTarget | null>(() => {
+    const anchor = intakeParams.get("intakeReply");
+    if (!anchor || intakeParams.get("lead") !== lead.key) return null;
+    const event = events.find(item => item.id === anchor && !item.outgoing && canReply(item));
+    return event ? { mode: "reply", event } : { mode: "new" };
+  });
   const latestReply = [...events].reverse().find(event => !event.outgoing && canReply(event));
   useEffect(() => { if (commandTarget) setTarget(commandTarget); }, [commandTarget]);
   const requested = useRef({compose:0,reply:0});

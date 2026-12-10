@@ -68,6 +68,15 @@ export function registerMailReceipts(app: Express, auth: RequestHandler) {
       })
       .send(image);
   });
+  app.get("/api/crm/inbox/recent-opens", auth, async (req,res,next) => {
+    try {
+      await prepareInbox();
+      const {rows} = await pool.query(`SELECT o.subject,r.last_open AS "lastOpen",r.loads::float8 AS loads
+        FROM lead_mail_receipts r JOIN lead_mail_outbox o ON o.id=r.request_id AND o.admin_id=r.owner_id
+        WHERE r.owner_id=$1 AND r.last_open IS NOT NULL ORDER BY r.last_open DESC LIMIT 50`,[req.session.adminId]);
+      res.set("Cache-Control","private, no-store").json({items:rows});
+    } catch(error) { next(error); }
+  });
   app.get("/api/crm/inbox/read-status", auth, async (req, res, next) => {
     try {
       const { source, messageKey } = req.query;

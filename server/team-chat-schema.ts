@@ -1,3 +1,6 @@
+import { teamChatActivitySchema } from "./team-chat-activity-schema";
+import { LEAD_INTAKE_ROOM_ID } from "../shared/lead-intake";
+import { sharedConversationSchema } from "./shared-conversations-schema";
 import { sharedDraftSchema } from "./shared-draft-schema";
 
 const collaborationSchema = [
@@ -13,6 +16,7 @@ const collaborationSchema = [
 export const teamChatSchema = [
   ...collaborationSchema,
   ...sharedDraftSchema,
+  ...sharedConversationSchema,
   `CREATE TABLE IF NOT EXISTS team_chat_rooms (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     kind text NOT NULL CHECK (kind IN ('channel','dm')),
@@ -26,6 +30,15 @@ export const teamChatSchema = [
     ),
     UNIQUE(name), UNIQUE(member_a,member_b)
   )`,
+  `ALTER TABLE team_chat_rooms ADD COLUMN IF NOT EXISTS access_mode text NOT NULL DEFAULT 'public'
+    CHECK (access_mode IN ('public','private','group') AND (access_mode='public' OR kind='channel'))`,
+  `ALTER TABLE team_chat_rooms ADD COLUMN IF NOT EXISTS display_name text`,
+  `CREATE TABLE IF NOT EXISTS team_chat_room_members (
+    room_id uuid NOT NULL REFERENCES team_chat_rooms(id) ON DELETE CASCADE,
+    member_id text NOT NULL, role text NOT NULL CHECK (role IN ('owner','manager','member')),
+    PRIMARY KEY(room_id,member_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS team_chat_member_rooms ON team_chat_room_members(member_id, room_id)`,
   `CREATE TABLE IF NOT EXISTS team_chat_messages (
     id serial PRIMARY KEY,
     room_id uuid NOT NULL REFERENCES team_chat_rooms(id),
@@ -46,5 +59,7 @@ export const teamChatSchema = [
     PRIMARY KEY(room_id,member_id),
     FOREIGN KEY(room_id,message_id) REFERENCES team_chat_messages(room_id,id)
   )`,
+  `INSERT INTO team_chat_rooms(id,kind,name,description) VALUES('${LEAD_INTAKE_ROOM_ID}','channel','lead-intake','Incoming lead conversations and team handoffs.') ON CONFLICT DO NOTHING`,
   `INSERT INTO team_chat_rooms(kind,name,description) VALUES('channel','general','Team-wide conversations and announcements.') ON CONFLICT(name) DO NOTHING`,
+  ...teamChatActivitySchema,
 ];

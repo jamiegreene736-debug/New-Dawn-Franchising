@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   aiCategories,
+  type InboxAnswer,
   type AiBrief,
   type AiDraftMode,
   type AiGroupHit,
@@ -18,8 +19,10 @@ import {
 } from "@shared/inbox-assistant";
 import "./inbox-assistant.css";
 
+import { InboxCustomLabels } from "./inbox-custom-labels";
+import { InboxEvidence } from "./inbox-evidence";
 import { ask } from "./inbox-assistant-request";
-import { AutoReplySettings } from "./auto-reply-draft";
+import { AutoReplySettings, SuggestedThreads } from "./auto-reply-draft";
 function useAiPreferences(accountId?: string) {
   const cache = useQueryClient();
   const owner =
@@ -291,10 +294,17 @@ function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
   const [tab, setTab] = useState<"search" | "organize">("search");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
+  const [calendar, setCalendar] = useState(false);
+  const [attachments, setAttachments] = useState(false);
+  const [team, setTeam] = useState(false);
+  const [publicQuery, setPublicQuery] = useState("");
+  const capabilities = useQuery({ queryKey: ["inbox-assistant",ownerId,accountId,"sources"],
+    enabled: open, queryFn: () => ask<{team: boolean; publicWeb: boolean}>("sources") });
   const prefs = useAiPreferences(accountId);
   const search = useMutation({
     mutationFn: () =>
-      ask<{ hits: AiHit[]; more?: boolean }>("search", {
+      ask<{ hits: AiHit[]; more?: boolean; answer: InboxAnswer }>("search", {
+        answer: {calendar, attachments, team, publicQuery},
         query,
         accountId,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -304,6 +314,7 @@ function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
     mutationFn: (automatic: boolean = false) =>
       ask<{ hits: AiGroupHit[] }>("organize", { accountId, automatic }),
   });
+  const labels = Array.from(new Set([...aiCategories, ...(organize.data?.hits.map(h=>h.category) ?? [])]));
   const refreshGroups = organize.mutate;
   useEffect(() => {
     const manual = open && tab === "organize";
@@ -389,6 +400,7 @@ function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
               )}
             </fieldset>
             {accountId && <AutoReplySettings owner={ownerId ?? prefs.owner} accountId={accountId}/>}
+            {accountId && <SuggestedThreads owner={ownerId ?? prefs.owner} accountId={accountId} onOpen={id=>{setOpen(false);onOpen(id);}}/>}
             <div className="ia-tabs">
               <button
                 type="button"
@@ -419,26 +431,34 @@ function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
                   }}
                 >
                   <label>
-                    Find conversations
+                    Ask a question about your inbox
                     <input
                       autoFocus
                       value={query}
                       maxLength={500}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Introductions about Orlando last month"
+                      placeholder="What did we agree about the Orlando introduction?"
                     />
                   </label>
+                  <details><summary>Include additional sources</summary>
+                    <label><input type="checkbox" checked={calendar} onChange={e=>setCalendar(e.target.checked)}/> My calendar</label>
+                    {accountId && <label><input type="checkbox" checked={attachments} onChange={e=>setAttachments(e.target.checked)}/> Text attachments in matching mail (.txt, .md, .csv, .tsv)</label>}
+                    {capabilities.data?.team && <label><input type="checkbox" checked={team} onChange={e=>setTeam(e.target.checked)}/> Public team channels</label>}
+                    {capabilities.data?.publicWeb && <label>Public search terms sent to Brave Search
+                      <input value={publicQuery} onChange={e=>setPublicQuery(e.target.value)} maxLength={180}/></label>}
+                  </details>
                   <button
                     type="submit"
                     className="ia-action"
                     disabled={query.trim().length < 2 || search.isPending}
                   >
-                    {search.isPending ? "Searching…" : "Search mail"}
+                    {search.isPending ? "Searching…" : "Ask inbox"}
                   </button>
                 </form>
                 {search.isError && <p role="alert">{search.error.message}</p>}
                 {search.data && (
                   <>
+                    {search.data.answer && <InboxEvidence answer={search.data.answer} onOpen={id=>{setOpen(false); onOpen(id);}}/>}
                     {search.data.hits.length ? (
                       list(search.data.hits)
                     ) : (
@@ -455,6 +475,7 @@ function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
               </div>
             ) : (
               <div className="ia-content">
+                <InboxCustomLabels owner={ownerId ?? prefs.owner} accountId={accountId} refresh={()=>organize.mutate(false)}/>
                 <div className="ia-organize-head">
                   <span>
                     Automatic labels for up to 30 recent conversations
@@ -482,12 +503,12 @@ function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
                         onChange={(e) => setCategory(e.target.value)}
                       >
                         <option value="">All labels</option>
-                        {aiCategories.map((label) => (
+                        {labels.map((label) => (
                           <option key={label}>{label}</option>
                         ))}
                       </select>
                     </label>
-                    {aiCategories
+                    {labels
                       .filter((label) => !category || label === category)
                       .map((label) => {
                         const hits = organize.data.hits.filter(

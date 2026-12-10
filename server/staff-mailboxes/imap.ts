@@ -1,3 +1,4 @@
+import {mimeDraftContent} from "./draft-content";
 import { createHash, randomUUID } from "node:crypto";
 import { mailingListAction } from "../../shared/mail-list";
 import type { FetchMessageObject, ImapFlow, ListResponse, MessageStructureObject } from "imapflow";
@@ -357,7 +358,7 @@ export async function imapDraftMeta(a: MailAccess, id: string) {
 export async function getImapOutboxDraft(a: MailAccess, id: string, includeBody = false) {
   const { row, parsed } = await imapDraftMeta(a, id);
   return {
-    ...(includeBody && {plainBody:parsed.text, extraContent:!!parsed.html || parsed.attachments.length > 0}),
+    ...(includeBody && mimeDraftContent(parsed)),
     version: createHash("sha256").update(row.source!).digest("hex"),
     threadId: "mid:" + id,
     subject: parsed.subject || "",

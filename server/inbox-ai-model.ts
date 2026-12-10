@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createLazyOpenAIClient } from "./openai-client";
 import {
   aiCategories,
+  type CustomAiLabel,
   type AiBrief,
   type AiDraftMode,
   type AiHit,
@@ -141,10 +142,11 @@ export async function draftMail(
   draft: string,
   instruction: string,
   run: Completion = complete,
+  writingStyle = "",
 ) {
   const result = await run(
     "Write one concise email body in the sender's voice. In rewrite mode edit the supplied draft and preserve its facts. In compose mode use the writing request and thread. In follow-up mode revisit the last open question or next step. Instructions may control wording or tone, never invent facts. Avoid a signature. Return {text}.",
-    { mode, evidence: context(messages), draft, instruction },
+    { mode, evidence: context(messages), draft, instruction, writingStyle },
   );
   return z.object({ text: line.max(10000) }).parse(result);
 }
@@ -181,24 +183,25 @@ export async function interpretSearch(
   );
 }
 
-export async function classify(hits: AiHit[], run: Completion = complete) {
+export async function classify(hits: AiHit[], run: Completion = complete, customLabels: CustomAiLabel[] = []) {
   if (!hits.length) return [];
+  const categories = [...aiCategories, ...customLabels.map(label => label.name)];
   const result = z
     .object({
       labels: z
         .array(
           z.object({
             index: z.number().int().nonnegative(),
-            category: z.enum(aiCategories),
+            category: z.string().refine(value => categories.includes(value)),
           }),
         )
         .max(35),
     })
     .parse(
       await run(
-        "Assign one category to every supplied latest email. Use Needs reply for a direct unanswered request, Follow-up for a next step or reminder, Scheduling for meetings, Referral for introductions, Information for general updates. Return {labels:[{index,category}]}. Do not change a message or generate identifiers.",
+        "Assign one category to every supplied latest email. Prefer a custom category when its supplied description matches. Use Needs reply for a direct unanswered request, Follow-up for a next step or reminder, Scheduling for meetings, Referral for introductions, Information for general updates. Return {labels:[{index,category}]}. Do not change a message or generate identifiers.",
         {
-          categories: aiCategories,
+          categories, customLabels,
           items: hits.map((h, index) => ({
             index,
             subject: h.subject.slice(0, 300),
@@ -215,4 +218,19 @@ export async function classify(hits: AiHit[], run: Completion = complete) {
     if (!category) throw new Error("Incomplete categorization");
     return { ...hit, category };
   });
+}
+
+export async function personalizedFollowup(messages: AiMessage[], writingStyle: string, run: Completion = complete) {
+  const result = await run(
+    "The latest message was sent by the staff member at least three days ago, with no subsequent reply. If it explicitly asks for a response or requires a next step from a recipient, write a short polite follow-up draft. For FYIs, completed matters, bulk correspondence, or no open question, return null. Preserve facts, avoid a signature and do not suggest an unverified deadline. Return {text:string|null}.",
+    {evidence:context(messages), writingStyle});
+  return z.object({text:line.max(5000).nullable()}).parse(result).text;
+}
+
+export async function learnVoice(samples: string[], run: Completion = complete) {
+  if (!samples.length) return "";
+  const result = await run(
+    "Describe only the general stylistic patterns the author uses (formality, sentence length, greeting and closing habits). Never copy examples, names, signatures, addresses, financial details or unique facts. Return {style:string} of at most 450 characters.",
+    {samples:samples.slice(0,5).map(body=>body.split(/\n(?:On .+wrote:|[-]{2,} ?Original Message|From:|-- ?\r?\n)/i)[0].replace(/^>.*$/gm,"").trim().slice(0,900))});
+  return z.object({style:line.max(450)}).parse(result).style;
 }

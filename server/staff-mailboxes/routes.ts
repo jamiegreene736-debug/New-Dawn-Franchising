@@ -188,7 +188,7 @@ export function createStaffMailboxRouter(): Router {
   r.get("/:account/folders", async (_req, res) =>
     res.json({ folders: await mailFolders(res.locals.access) }),
   );
-  r.post("/:account/offline-send", async (req, res) => {
+  r.post("/:account/offline-send", express.json({limit:"1mb",inflate:false}), async (req, res) => {
     const item = await replayOfflineSend(req.session.adminId!, res.locals.owner, req.params.account, res.locals.access, req.body);
     res.status(202).json(item);
   });

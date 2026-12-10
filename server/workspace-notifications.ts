@@ -47,7 +47,7 @@ const key = (bytes: number) =>
     .refine((s) => Buffer.from(s, "base64url").length === bytes);
 const setup = z.object({
   id: deviceId,
-  kinds: z.array(z.enum(alertKinds)).nonempty().max(3),
+  kinds: z.array(z.enum(alertKinds)).nonempty().max(alertKinds.length),
   subscription: z
     .object({
       endpoint: z.string().max(4096).refine(validPushEndpoint),

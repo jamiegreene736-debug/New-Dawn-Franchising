@@ -15,6 +15,7 @@ export interface MeetingRequest {
   start: string;
   end: string;
   attendees: string[];
+  conference?: "meet" | "teams" | "zoom";
   location: string;
 }
 
@@ -42,3 +43,32 @@ export interface TeamAvailability {
   unavailable: string[];
 }
 export interface CalendarDirectory { members: string[]; sharing: boolean }
+
+export interface BookingHours {
+  timezone: string;
+  weekdays: number[];
+  startMinute: number;
+  endMinute: number;
+  minutes: number;
+}
+
+export function bookingSlots(hours: BookingHours, from: Date, until: Date, busy: BusyRange[]): string[] {
+  const format = new Intl.DateTimeFormat("en-GB", {
+    timeZone: hours.timezone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  const weekdays = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const ranges = busy.map(range => [Date.parse(range.start),Date.parse(range.end)]);
+  const slots: string[] = [];
+  const step = 15 * 60000, duration = hours.minutes * 60000;
+  for (let start = Math.ceil(+from / step) * step; start + duration <= +until; start += step) {
+    const parts = Object.fromEntries(format.formatToParts(start).map(part => [part.type,part.value]));
+    const minute = Number(parts.hour) * 60 + Number(parts.minute);
+    if (!hours.weekdays.includes(weekdays.indexOf(parts.weekday)) || minute < hours.startMinute ||
+        minute + hours.minutes > hours.endMinute || (minute - hours.startMinute) % hours.minutes !== 0) continue;
+    // A slot must keep its advertised duration in local wall time across a clock change.
+    const end = Object.fromEntries(format.formatToParts(start + duration - 60000).map(part => [part.type,part.value]));
+    if (end.weekday !== parts.weekday || Number(end.hour)*60 + Number(end.minute) !== minute + hours.minutes - 1) continue;
+    if (!ranges.some(([a,b]) => a < start + duration && b > start)) slots.push(new Date(start).toISOString());
+  }
+  return slots;
+}

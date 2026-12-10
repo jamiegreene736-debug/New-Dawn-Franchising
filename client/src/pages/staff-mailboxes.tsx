@@ -21,6 +21,7 @@ import type {
   MailProvider,
   StaffAccount,
 } from "@shared/staff-mailboxes";
+import { RecentOpens, SharedConversationButton } from "./shared-conversations";
 import { useReplyPresence } from "./reply-presence";
 import { AutoReplyDraft } from "./auto-reply-draft";
 import { InboxAssistant, InboxAiSearch } from "./inbox-assistant";
@@ -32,10 +33,12 @@ import { MailArchiveRules } from "./mail-archive-rules";
 import {
   mailboxThreadKey,
   rememberMailboxThread,
+  rememberMailboxPage, offlineMail,
   rememberMailboxList,
   storedMailboxEditor,
   storeMailboxEditor,
 } from "@/lib/offline-mail";
+import {enableExtendedOffline, extendedOfflineEnabled, forgetExtendedOffline, saveOfflineFile, fileKey, maxCachedFile} from "@/lib/offline-vault";
 import "./staff-mailboxes.css";
 
 const prefix = "/api/crm/mailboxes";
@@ -155,6 +158,8 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
           <h1>Mailboxes</h1>
           <span>{selected?.shared ? "Shared franchising mailbox" : "Your work email"}</span>
         </div>
+        <RecentOpens userId={userId} />
+        <SharedConversationButton userId={userId} />
         {selected && (
           <>
             <select aria-label="Select mailbox" value={selected.id} onChange={(e) => setId(e.target.value)}>
@@ -605,7 +610,8 @@ function Mailbox({
       void refresh();
     },
   });
-  const [upload, setUpload] = useState<File | null>(null);
+  const [uploads, setUploads] = useState<File[]>([]);
+  const [extended,setExtended]=useState(()=>extendedOfflineEnabled(userId));
   const input = useRef<HTMLInputElement>(null);
   const list = useQuery({
     queryKey: [...key, "list", folder, native, search, cursor],
@@ -622,6 +628,10 @@ function Mailbox({
       ),
     refetchInterval: 60000,
   });
+  useEffect(()=>{
+    if(extended && list.data && folder !== "trash" && folder !== "drafts")
+      rememberMailboxPage(userId,account,list.data.messages,folder === "done" || folder === "snoozed" ? folder : "inbox");
+  },[extended,userId,account.id,list.data,folder]);
   const thread = useQuery({
     queryKey: [...key, "thread", selection?.threadId],
     enabled: !!selection,
@@ -641,7 +651,7 @@ function Mailbox({
         thread.data.messages,
         folder === "done" || folder === "snoozed" ? folder : "inbox",
       );
-  }, [userId, account.id, selection?.threadId, thread.data, folder]);
+  }, [userId, account.id, selection?.threadId, thread.data, folder, extended]);
   useEffect(() => {
     if (editor) storeMailboxEditor(userId, draftKey, editor);
   }, [userId, draftKey, editor]);
@@ -765,7 +775,8 @@ function Mailbox({
         throw new Error("Enter a recipient before sending.");
       const { id } = await call<{ id: string }>(base + "/drafts", payload);
       edit((e) => (e ? { ...e, draftId: id } : e));
-      if (upload) {
+      for (const upload of uploads) {
+        try {
         const response = await fetch(
           prefix + base + "/drafts/" + enc(id) + "/attachment?" + new URLSearchParams({ name: upload.name }),
           {
@@ -776,7 +787,12 @@ function Mailbox({
           },
         );
         if (!response.ok) throw new Error((await response.json()).message || "Could not attach file");
-        setUpload(null);
+        setUploads(files=>files.filter(f=>f!==upload));
+        } catch {
+          // The provider might already have attached the file. Reopen the saved draft before continuing.
+          setUploads([]);edit(null);storeMailboxEditor(userId,draftKey,null);void refresh();
+          throw new Error("Attachment could not be confirmed. Open the saved draft and check its files before sending.");
+        }
       }
       if (send) {
         const receipt = await call<{ id: string; sendAt: string }>(base + "/drafts/" + enc(id) + "/send", {
@@ -805,7 +821,7 @@ function Mailbox({
     track(false);
     setRequest(crypto.randomUUID());
     setNotice("");
-    setUpload(null);
+    setUploads([]);
     edit(value);
   };
   const open = (m: MailMessage) => {
@@ -1041,6 +1057,16 @@ function Mailbox({
         </button>
         <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
       </div>
+      <label className="sm-offline-setting">
+        <input type="checkbox" checked={extended} onChange={async e=>{
+          if(!e.target.checked){forgetExtendedOffline();setExtended(false);return;}
+          try {
+            const session=offlineMail();
+            if(session?.email!==userId.toLowerCase()) throw Error("Verify your staff session before enabling offline access.");
+            await enableExtendedOffline(userId,session.epoch);setExtended(true);
+          }catch{setNotice("Encrypted offline storage is unavailable in this browser.");}
+        }}/> Keep recent mail offline in this tab for up to 30 days
+      </label>
       <div className="sm-folders">
         {folders.map(([value, label]) => (
           <button
@@ -1173,7 +1199,7 @@ function Mailbox({
                   onClick={() => {
                     if (window.confirm("Discard unsaved changes?")) {
                       edit(null);
-                      setUpload(null);
+                      setUploads([]);
                     }
                   }}
                 >
@@ -1221,14 +1247,14 @@ function Mailbox({
               />
               <label className="sm-attach">
                 <Paperclip size={14} />
-                <span>{upload?.name || "Attach file (up to 3 MB)"}</span>
+                <span>{uploads.map(f=>f.name).join(", ") || "Attach files (up to 3 MB each)"}</span>
                 <input
-                  type="file"
+                  type="file" multiple
                   disabled={action.isPending}
                   onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file && file.size <= 3 * 1024 * 1024) setUpload(file);
-                    else if (file) setNotice("Choose a file up to 3 MB.");
+                    const files=Array.from(e.target.files || []);
+                    if(files.length>10 || files.some(f=>!f.size || f.size>3*1024*1024)) setNotice("Choose up to 10 nonempty files, up to 3 MB each.");
+                    else setUploads(files);
                   }}
                 />
               </label>
@@ -1362,6 +1388,10 @@ function Mailbox({
               {thread.data && (
                 <>
                   <h2>{thread.data.messages[0]?.subject || "(No subject)"}</h2>
+                  {latest && <button onClick={()=>{
+                    sessionStorage.setItem("calendar-event-draft:"+userId,JSON.stringify({title:latest.subject?.slice(0,250) || "Meeting",accountId:account.id,attendees:[]}));
+                    window.location.assign("/crm/calendar#new-event");
+                  }}>Create calendar event</button>}
                   {thread.data.messages.map((m) => (
                     <article key={m.id}>
                       <strong>{m.from}</strong>
@@ -1389,8 +1419,7 @@ function Mailbox({
                         }}>Draft unsubscribe request</button>
                       )}
                       {m.attachments.map((f) => (
-                        <a
-                          key={f.id}
+                        <span key={f.id}><a
                           href={
                             prefix +
                             base +
@@ -1405,6 +1434,14 @@ function Mailbox({
                           <Paperclip size={14} />
                           {f.name}
                         </a>
+                        {extended && f.size<=maxCachedFile && <button type="button" onClick={async()=>{
+                          try{
+                            const res=await fetch(prefix+base+"/attachments/"+enc(m.id)+"/"+enc(f.id)+"?"+new URLSearchParams({name:f.name}),{credentials:"same-origin",cache:"no-store"});
+                            if(!res.ok || Number(res.headers.get("content-length"))>maxCachedFile)throw Error();
+                            await saveOfflineFile(userId,fileKey(account.id,m.id,f.id),await res.arrayBuffer());
+                            setNotice(f.name+" is available offline in this tab.");
+                          }catch{setNotice("Could not save this attachment offline.");}
+                        }}>Save offline</button>}</span>
                       ))}
                       <div className="sm-actions">
                         {m.draftId || (selection.draftId && selection.id === m.id) ? (
@@ -1452,7 +1489,8 @@ function Mailbox({
                       </div>
                     </article>
                   ))}
-                  {folder === "inbox" && !savedEditor && thread.data.messages.length > 0 &&
+                  {thread.data.messages.some(m => !m.isDraft && !m.draftId && !m.trashed) && <SharedConversationButton key={selection.threadId} userId={userId} target={{accountId:account.id,threadId:selection.threadId}} />}
+                  {folder !== "trash" && !savedEditor && thread.data.messages.length > 0 &&
                     !thread.data.messages.some(m => m.isDraft || m.draftId) && (
                     <AutoReplyDraft
                       key={JSON.stringify([userId, account.id, selection.threadId, thread.data.messages.at(-1)!.id])}

@@ -10,6 +10,7 @@ export const sources = [
 ] as const;
 export type Source = (typeof sources)[number];
 export type InboxEvent = {
+  intakeInterest?: boolean;
   files?: Array<{id:number;name:string;size:number;available:boolean}>;
   to?: string[];
   cc?: string[];

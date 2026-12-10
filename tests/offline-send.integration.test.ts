@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
 import type { MailMessage } from "../shared/staff-mailboxes";
 
@@ -31,6 +31,7 @@ test("offline sends bind identity, create one provider draft, and recover the du
   let snapshotText = input.body;
   let messages: MailMessage[] = [message], drafts = 0, queued = 0, blocked = false, uncertain = false, failQueue = false;
   const ops: NonNullable<Parameters<typeof replayOfflineSend>[5]> = {
+    attachToMailDraft: async () => {},
     readMailThread: async () => messages,
     saveMailDraft: async() => { drafts++; if (uncertain) throw Error("response timeout"); return "draft-" + drafts; },
     inspectPrivateDraft: async () => ({version:"v1",recipients:[to],subject:input.subject,threadId:"th",plainBody:snapshotText}),
@@ -44,6 +45,27 @@ test("offline sends bind identity, create one provider draft, and recover the du
       return {id:data.requestId,state:"pending"};
     },
   };
+  await t.test("all recipient headers and uploaded bytes must match the saved provider draft", async ()=>{
+    const cc="team@test.example",bcc="blind@test.example",second="second@test.example";
+    const parts=[{name:"contract.txt",data:Buffer.from("contract").toString("base64")}];
+    const fields={to:[to,second],cc:[cc],bcc:[bcc]};
+    const hash=createHash("sha256").update("contract").digest("hex");
+    let swapped=false,changed=false;
+    const attempts = new Map<string,number>();
+    const richOps:typeof ops={...ops,
+      checkPrivateRecipients:async r=>{assert.deepEqual(r,[to,second,cc,bcc]);},
+      saveMailDraft:async (_access,draft)=>{assert.deepEqual(draft.cc,[cc]);assert.deepEqual(draft.bcc,[bcc]);return "rich";},
+      attachToMailDraft:async (_access,draft,name,bytes)=>{assert.equal(draft,"rich");assert.equal(name,"contract.txt");assert.equal(bytes.toString(),"contract");},
+      inspectPrivateDraft:async ()=>({version:"rich-v",threadId:"thread",recipients:[to,second,cc,bcc],subject:input.subject,
+        recipientFields:swapped?{...fields,cc:[bcc],bcc:[cc]}:fields,plainBody:input.body,files:[{name:"contract.txt",sha256:changed?"bad":hash}]}),
+      queuePrivateDraft:async (_admin,data)=>{attempts.set(data.requestId,(attempts.get(data.requestId) || 0)+1);return {id:data.requestId,state:"pending"};},
+    };
+    const invoke=()=>replayOfflineSend(owner,owner,account,access,{...input,requestId:randomUUID(),to:[to,second].join(", "),cc,bcc,attachments:parts},richOps);
+    await invoke();assert.equal(attempts.size,1);
+    swapped=true;await assert.rejects(invoke(),/draft could not be confirmed/);
+    swapped=false;changed=true;await assert.rejects(invoke(),/draft could not be confirmed/);
+    assert.equal(attempts.size,1);
+  });
   const submit = (data: unknown) => replayOfflineSend(owner,owner,account,access,data,ops);
   await assert.rejects(submit({...input,forAccount:"chris@test.example"}), /signed-in user/);
   await assert.rejects(submit({...input,accountEmail:owner}), /sending mailbox changed/);

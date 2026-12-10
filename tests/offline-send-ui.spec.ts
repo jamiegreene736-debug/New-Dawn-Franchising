@@ -7,7 +7,7 @@ const accountId = "52e841b7-dce3-4309-8fcf-2ecb5ad4f65b";
 const subject = "Follow-up on the tour";
 const correspondent = "contact@example.test";
 
-async function fixture(page: Page) {
+async function fixture(page: Page, extended=false) {
   const state = {
     identity: owner,
     loseFirstReceipt: false,
@@ -33,9 +33,9 @@ async function fixture(page: Page) {
     cc: "",
     bcc: "",
     replyTo: "",
-    date: "2026-01-01T10:00:00Z",
+    date: new Date().toISOString(),
     body: "Can you send the availability?",
-    attachments: [],
+    attachments: extended ? [{id:"file1",name:"contract.txt",size:8}] : [],
     unread: false,
   };
   const base = "/api/crm/mailboxes/" + accountId;
@@ -60,6 +60,8 @@ async function fixture(page: Page) {
           configured: {},
         },
       });
+    if(extended && path===base+"/messages")return route.fulfill({json:{messages:[message,{...message,id:"preview",threadId:"preview",subject:"Unopened preview",body:"Preview only."}],next:null}});
+    if(path===base+"/attachments/message-1/file1") return route.fulfill({contentType:"application/octet-stream",body:"contract"});
     if (path === base + "/messages" || path === base + "/threads/thread-1")
       return route.fulfill({ json: { messages: [message], next: null } });
     if (path === base + "/folders") return route.fulfill({ json: { folders: [] } });
@@ -77,8 +79,13 @@ async function fixture(page: Page) {
     return route.fulfill({ json: { items: [], groups: [], rules: [], drafts: [] } });
   });
   await page.goto("/crm/mailboxes");
+  if(extended) await page.getByRole("checkbox",{name:/Keep recent mail offline/}).check();
   await page.locator(".sm-row").filter({ hasText: subject }).click();
   await expect(page.locator(".sm-reader article")).toContainText(message.body);
+  if(extended){
+    await page.getByRole("button",{name:"Save offline",exact:true}).click();
+    await expect(page.getByText("contract.txt is available offline in this tab.")).toBeVisible();
+  }
   await page.context().setOffline(true);
   await expect(page.getByRole("heading", { name: "Offline inbox" })).toBeVisible();
   return state;
@@ -183,4 +190,32 @@ test("a scheduled reply whose delivery time passes offline requires review in Ou
   await queue.getByRole("button", { name: "Dismiss reviewed email" }).click();
   await expect(queue).toHaveCount(0);
   expect(state.calls).toHaveLength(0);
+});
+
+test("opted-in mailbox previews and downloaded files survive disconnect and clear together",async({page})=>{
+  await fixture(page,true);
+  await expect(page.getByRole("link",{name:"contract.txt"})).toHaveAttribute("download","contract.txt");
+  const download=await page.getByRole("link",{name:"contract.txt"}).getAttribute("href");
+  expect(await page.evaluate(async url=>(await fetch(url!)).text(),download)).toBe("contract");
+  await page.getByRole("button",{name:/Unopened preview/}).click();
+  await expect(page.getByText("Preview only.")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Queue reply"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Clear offline data"}).click();
+  await expect(page.getByText("Preview only.")).toHaveCount(0);
+});
+test("offline compose keeps recipient roles and attachment contents through replay",async({page})=>{
+  const state=await fixture(page);
+  await page.getByRole("button",{name:"Compose offline"}).click();
+  const form=page.getByRole("form",{name:"Compose offline email"});
+  await form.getByLabel("To",{exact:true}).fill("one@example.test, two@example.test");
+  await form.getByLabel("Cc",{exact:true}).fill("copy@example.test");
+  await form.getByLabel("Bcc",{exact:true}).fill("blind@example.test");
+  await form.getByLabel("Subject").fill("Contract");
+  await form.getByLabel("Message").fill("Attached.");
+  await form.getByLabel(/Attachments/).setInputFiles({name:"contract.txt",mimeType:"text/plain",buffer:Buffer.from("contract")});
+  await form.getByRole("button",{name:"Queue email"}).click();
+  await expect(page.getByRole("region",{name:"Offline send queue"})).toContainText("contract.txt");
+  await page.context().setOffline(false);
+  await expect.poll(()=>state.calls.length).toBe(1);
+  expect(state.calls[0]).toMatchObject({cc:"copy@example.test",bcc:"blind@example.test",attachments:[{name:"contract.txt",data:"Y29udHJhY3Q="}]});
 });

@@ -109,6 +109,7 @@ function TextComposer({
           {send.error.message}
         </div>
       )}
+      <small>External SMS from {line} to {phone}</small>
       <textarea
         aria-label="Text message"
         placeholder="Write a text…"

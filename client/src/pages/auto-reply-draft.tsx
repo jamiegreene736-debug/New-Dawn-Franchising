@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AutoDraftResult, AutoDraftSettings } from "@shared/inbox-assistant";
 import { ask } from "./inbox-assistant-request";
 
-function useSettings(owner: string, accountId: string) {
+export function useSettings(owner: string, accountId: string) {
   return useQuery({
     queryKey: ["inbox-assistant", owner, accountId, "reply-settings"],
     queryFn: () => ask<AutoDraftSettings>("reply-settings?" + new URLSearchParams({ accountId })),
@@ -33,8 +33,12 @@ function SettingsForm({
   const cache = useQueryClient();
   const [enabled, setEnabled] = useState(initial.enabled);
   const [style, setStyle] = useState(initial.writingStyle);
+  const [proactive,setProactive] = useState(!!initial.proactive);
+  const learn = useMutation({mutationFn:()=>ask<{style:string}>("learn-style",{accountId}),
+    onSuccess:data=>setStyle(data.style)});
+
   const save = useMutation({
-    mutationFn: () => ask<AutoDraftSettings>("reply-settings", { accountId, enabled, writingStyle: style }),
+    mutationFn: () => ask<AutoDraftSettings>("reply-settings", { accountId, enabled, proactive:enabled && proactive, writingStyle: style }),
     onSuccess: (data) => {
       cache.removeQueries({ queryKey: ["inbox-assistant", owner, accountId, "auto-draft"] });
       cache.setQueryData(["inbox-assistant", owner, accountId, "reply-settings"], data);
@@ -47,7 +51,9 @@ function SettingsForm({
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
         Prepare a draft when I open mail that needs a reply
       </label>
-      <small>Your mailbox AI reads the open conversation. Only you see the suggestion.</small>
+      <label><input type="checkbox" checked={enabled && proactive} disabled={!enabled}
+        onChange={e=>setProactive(e.target.checked)}/> Also scan recent inbox and sent mail in the background</label>
+      {enabled && proactive && <small>Find replies to draft and unanswered requests to follow up after three days. Review them in Ask inbox.</small>}
       <label>
         My writing style (optional)
         <textarea
@@ -59,9 +65,13 @@ function SettingsForm({
           onChange={(e) => setStyle(e.target.value)}
         />
       </label>
+      <button type="button" disabled={learn.isPending || save.isPending} onClick={()=>learn.mutate()}>
+        {learn.isPending ? "Learning…" : "Suggest a style from my last five sent emails"}</button>
+      <small>Review the suggested style, then save it to use in your drafts.</small>
+      {learn.isError && <p role="alert">{learn.error.message}</p>}
       <button
         type="button"
-        disabled={save.isPending || (enabled === initial.enabled && style.trim() === initial.writingStyle)}
+        disabled={save.isPending || learn.isPending || (enabled === initial.enabled && (enabled && proactive) === !!initial.proactive && style.trim() === initial.writingStyle)}
         onClick={() => save.mutate()}
       >
         {save.isPending ? "Saving…" : "Save draft preferences"}
@@ -150,4 +160,22 @@ export function AutoReplyDraft({ owner, accountId, threadId, sourceId, subject, 
       {action.isError && <p role="alert">{action.error.message}</p>}
     </section>
   );
+}
+
+export function SuggestedThreads({owner,accountId,onOpen}:{owner:string;accountId:string;onOpen:(id:string)=>void}) {
+  const prefs=useSettings(owner,accountId);
+  const suggestions=useQuery({
+    queryKey:["inbox-assistant",owner,accountId,"suggestions"],
+    enabled:!!prefs.data?.proactive,
+    queryFn:()=>ask<{items:{threadId:string;purpose:string;subject:string}[]}>("suggestions?"+new URLSearchParams({accountId})),
+    refetchInterval:60000,retry:false,
+  });
+  if(!prefs.data?.proactive) return null;
+  return <section aria-label="Suggested replies and follow-ups">
+    <h3>Replies and follow-ups to review</h3>
+    {suggestions.isError && <p role="alert">{suggestions.error.message}</p>}
+    {suggestions.data && (suggestions.data.items.length ? suggestions.data.items.map(item=>
+      <button type="button" key={item.threadId} onClick={()=>onOpen(item.threadId)}>{item.purpose} · {item.subject}</button>
+    ) : <small>No suggested drafts are waiting.</small>)}
+  </section>;
 }

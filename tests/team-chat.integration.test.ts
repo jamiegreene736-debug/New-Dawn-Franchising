@@ -121,6 +121,51 @@ test("chat API scopes rooms, threads, retries and read cursors to real CRM membe
   assert.equal((await dmState("admin")).unread, 0);
   assert.equal((await dmState(chris)).unread, 1);
 
+  // Restricted conversations are absent from discovery and lose every entry point on revocation.
+  const restrictedResponse = await api("admin", "/channels", {name:"deal-review", private:true, memberIds:[chris]});
+  assert.equal(restrictedResponse.status, 201);
+  const restricted:TeamChatRoom = await restrictedResponse.json();
+  assert.equal(restricted.kind, "channel");
+  assert.equal(restricted.accessMode, "private");
+  const restrictedPath = "/rooms/" + restricted.id;
+  const manage = (user:string, action:string, memberId:string) => api(user, restrictedPath + "/members", {action, memberId});
+  assert.equal((await api(chris,restrictedPath + "/members").then(r => r.json())).members.length, 2);
+  assert.equal((await manage(chris,"invite",dylan)).status, 403);
+  const secret:TeamChatMessage = await (await api(chris,restrictedPath + "/messages",{body:"Private membership fixture",clientId:randomUUID()})).json();
+  const cannotAccess = async (user:string) => {
+    assert.ok(!(await workspace(user)).rooms.some(r => r.id === restricted.id));
+    assert.deepEqual((await search(user,"private membership fixture")).results, []);
+    for (const path of ["/members","/messages","/messages/" + secret.id,"/messages?parentId=" + secret.id]) {
+      assert.equal((await api(user,restrictedPath + path)).status, 404);
+    }
+    assert.equal((await api(user,restrictedPath + "/messages",{body:"Unauthorized",clientId:randomUUID()})).status, 404);
+    assert.equal((await api(user,restrictedPath + "/read",{messageId:secret.id})).status, 404);
+    assert.equal((await manage(user,"invite",user)).status, 404);
+  };
+  await cannotAccess(dylan);
+  assert.equal((await manage("admin","promote",chris)).status, 200);
+  assert.equal((await manage(chris,"invite",dylan)).status, 200);
+  assert.equal((await search(dylan,"private membership fixture")).results[0].roomName, "deal-review");
+  assert.equal((await manage(chris,"remove",primary)).status, 409);
+  assert.equal((await manage(chris,"promote",dylan)).status, 403);
+  assert.equal((await manage(chris,"remove",dylan)).status, 200);
+  await cannotAccess(dylan);
+  assert.equal((await manage("admin","transfer",chris)).status, 200);
+  assert.equal((await manage("admin","remove",primary)).status, 200);
+  await cannotAccess("admin");
+  assert.equal((await manage(chris,"remove",chris)).status, 409);
+  assert.equal((await api("admin","/dms",{memberIds:[chris,"unknown@example.test"]})).status,400);
+  const groupResponse = await api("admin","/dms",{memberIds:[chris,dylan],name:"Operations"});
+  assert.equal(groupResponse.status,201);
+  const group:TeamChatRoom = await groupResponse.json();
+  assert.equal(group.kind,"dm");
+  assert.equal(group.accessMode,"group");
+  assert.equal(group.name,"Operations");
+  assert.ok((await workspace(chris)).rooms.some(r => r.id === group.id));
+  assert.equal((await api(dylan,"/rooms/" + group.id + "/members",{action:"remove",memberId:dylan})).status,200);
+  assert.equal((await api(dylan,"/rooms/" + group.id + "/messages")).status,404);
+  assert.equal((await api("admin","/rooms/" + dm.id + "/members",{action:"invite",memberId:dylan})).status,404);
+
   // Verify the cursor can recover the oldest page without overlap.
   for (let i=0; i<51; i++) {
     assert.equal((await api(chris, generalTimeline, {body:"Message " + i, clientId:randomUUID()})).status, 201);

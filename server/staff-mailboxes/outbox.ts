@@ -1,3 +1,4 @@
+import {fileDigest,mimeDraftContent} from "./draft-content";
 import { simpleParser } from "mailparser";
 import addressparser from "nodemailer/lib/addressparser";
 import { pool } from "../db";
@@ -18,6 +19,8 @@ export interface DraftSnapshot {
   recipients: string[];
   plainBody?: string;
   extraContent?: boolean;
+  recipientFields?: {to:string[];cc:string[];bcc:string[]};
+  files?: {name:string;sha256:string}[];
 }
 const enc = encodeURIComponent;
 const addresses = (raw: string) =>
@@ -42,7 +45,7 @@ export async function inspectPrivateDraft(
     snapshot = {
       version: message.id, threadId: message.threadId, subject: parsed.subject || "",
       recipients: people.map(person => person.address?.toLowerCase() || "").filter(Boolean),
-      plainBody: parsed.text, extraContent: !!parsed.html || parsed.attachments.length > 0,
+      ...mimeDraftContent(parsed),
     };
   } else if (access.provider === "google") {
     const { message } = await providerRequest(
@@ -80,8 +83,15 @@ export async function inspectPrivateDraft(
       ...(m.ccRecipients ?? []),
       ...(m.bccRecipients ?? []),
     ];
+    const mapField=(field:{emailAddress:{address:string}}[]|undefined)=>
+      (field ?? []).map(p=>p.emailAddress.address.trim().toLowerCase());
+    const attachments = includeBody && m.hasAttachments ? await providerRequest(access,"/messages/"+path+"/attachments?$top=100") : undefined;
+    const unsupported=Boolean(attachments && (attachments["@odata.nextLink"] || !Array.isArray(attachments.value) ||
+      attachments.value.some((f:any)=>f["@odata.type"]!=="#microsoft.graph.fileAttachment" || typeof f.contentBytes!=="string")));
     snapshot = {
-      ...(includeBody && {plainBody:m.body?.content, extraContent:!!m.hasAttachments}),
+      ...(includeBody && {plainBody:m.body?.content, extraContent:unsupported || m.body?.contentType?.toLowerCase()!=="text",
+        recipientFields:{to:mapField(m.toRecipients),cc:mapField(m.ccRecipients),bcc:mapField(m.bccRecipients)},
+        files:unsupported ? [] : (attachments?.value || []).map((f:any)=>fileDigest(f.name,Buffer.from(f.contentBytes,"base64")))}),
       version: m.changeKey,
       threadId: m.conversationId,
       subject: m.subject,

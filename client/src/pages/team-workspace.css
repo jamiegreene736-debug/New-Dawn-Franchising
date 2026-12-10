@@ -138,3 +138,14 @@
 .tw-hit-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 13px; overflow-wrap: anywhere; }
 .tw-search-note { color: #696b7d; font-size: 13px; }
 .tw-match { border-inline-start: 3px solid #9b89d3; border-radius: 4px; background: #f5f2fd; }
+.tw-dialog form .tw-check-label { display:flex; gap:8px; align-items:center; }
+.tw-dialog .tw-check-label input { width:auto; margin:0; }
+.tw-dialog .tw-pick-members { max-height:28vh; margin:6px 0 12px; }
+.tw-pick-members button[aria-pressed=true] { background:#f0eef9; }
+.tw-dialog .tw-member-search input { width:100%; border:0; margin:0; padding:0 6px; }
+.tw-room-members { max-height:36vh; overflow:auto; list-style:none; padding:0; margin:0; }
+.tw-room-members li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid #e4e1eb; }
+.tw-room-members small { display:block; color:#64616f; overflow-wrap:anywhere; }
+.tw-room-members select, .tw-invite select { border:1px solid #d4d2df; background:#fff; padding:5px; border-radius:5px; }
+.tw-invite select { display:block; width:100%; margin-top:4px; }
+.tw-member-confirm button { margin-right:8px; }

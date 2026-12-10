@@ -1,0 +1,22 @@
+export const LEAD_INTAKE_ROOM_ID = "26aca26d-bac3-4451-a79a-b20ec0f02aea";
+
+export interface LeadIntakeCard {
+  key: string;
+  name: string;
+  at: string;
+  preview: string;
+  email: string;
+  phone: string | null;
+  phoneEvidence: "Inbound Quo text" | "CRM contact record" | null;
+  sources: string[];
+  owner: string | null;
+  note: string | null;
+  subject: string;
+  emailAnchor: string | null;
+  emailStatus: string | null;
+  smsStatus: string | null;
+}
+export interface LeadIntakePage {
+  cards: LeadIntakeCard[];
+  next: { before: string; key: string } | null;
+}

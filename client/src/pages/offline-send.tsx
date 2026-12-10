@@ -17,7 +17,7 @@ export function OfflineSendQueue({email}: {email: string}) {
   if (!sends.length) return null;
   return <section className="of-send-queue" aria-label="Offline send queue">
     <h2>Offline send queue</h2>
-    <p>Keep this tab open until Outbox confirms the email. Offline data expires eight hours after the last successful session check.</p>
+    <p>Keep this tab open until Outbox confirms the email. After eight hours offline, sign in again to resume your queue.</p>
     {sends.map(item => <article key={item.requestId}>
       <strong>{item.subject || "(No subject)"}</strong>
       <div>From {item.accountEmail} to {item.to}</div>

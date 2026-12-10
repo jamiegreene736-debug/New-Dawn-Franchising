@@ -21,12 +21,15 @@ const inputSchema = z.object({
   sendAt: z.string().datetime({offset: true}).optional(),
 }).strict().refine(x => Boolean(x.threadId) === Boolean(x.replyId));
 
+// MIME providers may add one final transport newline to plain text.
+const canonicalBody = (text: string) => text.replace(/\r\n?/g,"\n").replace(/\n$/, "");
+
 const operations = { readMailThread, saveMailDraft, inspectPrivateDraft, checkPrivateRecipients, queuePrivateDraft };
 export async function replayOfflineSend(admin: string, owner: string, account: string, access: MailAccess, raw: unknown,
   ops = operations) {
   const data = inputSchema.parse(raw);
-  if (data.forAccount.toLowerCase() !== owner || data.accountEmail.toLowerCase() !== access.email.toLowerCase())
-    throw new MailError(403, "The signed-in user or sending mailbox changed.");
+  if (data.forAccount.toLowerCase() !== owner) throw new MailError(403, "The signed-in user changed.", "offline_owner_changed");
+  if (data.accountEmail.toLowerCase() !== access.email.toLowerCase()) throw new MailError(409, "The sending mailbox changed.");
   const { requestId, subject, body, to, replyId, threadId, sendAt } = data;
   const fingerprint = createHash("sha256").update(JSON.stringify(data)).digest("hex");
   const key = [requestId, owner, account, fingerprint];
@@ -67,8 +70,9 @@ export async function replayOfflineSend(admin: string, owner: string, account: s
     }
     try {
       const draftId = await ops.saveMailDraft(access, {to:[to], cc:[], bcc:[], subject, body, replyId});
-      const snapshot = await ops.inspectPrivateDraft(access, {draftId, mailboxOwner:owner, mailboxId:account});
-      if (snapshot.subject !== subject || snapshot.recipients.length !== 1 || snapshot.recipients[0] !== to.toLowerCase())
+      const snapshot = await ops.inspectPrivateDraft(access, {draftId, mailboxOwner:owner, mailboxId:account}, true);
+      if (snapshot.extraContent || typeof snapshot.plainBody !== "string" || canonicalBody(snapshot.plainBody) !== canonicalBody(body) ||
+          snapshot.subject !== subject || snapshot.recipients.length !== 1 || snapshot.recipients[0] !== to.toLowerCase())
         throw new MailError(409, "The provider draft changed. Open Drafts to review it.");
       await pool.query("UPDATE staff_offline_sends SET draft_id=$2,version=$3 WHERE request_id=$1", [requestId,draftId,snapshot.version]);
       row = {draft_id:draftId,version:snapshot.version};

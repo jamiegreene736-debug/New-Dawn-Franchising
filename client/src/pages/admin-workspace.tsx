@@ -50,6 +50,7 @@ import { WorkspaceNotificationListener } from "./notification-preferences";
 import OfflineMail from "./offline-mail";
 import {
   clearPrivateMail,
+  lockPrivateMail,
   onOtherStaffSession,
   privateSessionChanged,
   rememberVerifiedStaff,
@@ -93,7 +94,7 @@ export function AdminWorkspace({ children }: { children?: ReactNode }) {
         cache: "no-store",
       });
       if (response.status === 401 || response.status === 403) {
-        clearPrivateMail();
+        lockPrivateMail();
         return null;
       }
       if (!response.ok) throw new Error("Couldn’t verify your session.");
@@ -205,11 +206,11 @@ function SignedInWorkspace({
     }
     let active = true;
     const syncSends = (notifyOnError: boolean) => {
-      void replayOfflineSends(email).then(({queued, review}) => {
-        if (!active || (!queued && !review)) return;
+      void replayOfflineSends(email).then(({queued, review, waiting}) => {
+        if (!active || (!queued && !review && !(waiting && notifyOnError))) return;
         void cache.invalidateQueries({queryKey:["/api/crm/inbox/outbox"]});
-        toast({title: review ? "Review offline email in Outbox" : "Offline email synced to Outbox",
-          description: [queued && queued + " confirmed by Outbox.", review && review + " need review."].filter(Boolean).join(" ")});
+        toast({title: review ? "Review offline email in Outbox" : queued ? "Offline email synced to Outbox" : "Waiting for Outbox confirmation",
+          description: [queued && queued + " confirmed by Outbox.", review && review + " need review.", waiting && waiting + " awaiting confirmation."].filter(Boolean).join(" ")});
       }).catch(() => { if (active && notifyOnError) toast({title:"Offline email is waiting for outbox confirmation."}); });
     };
     const sync = () => {

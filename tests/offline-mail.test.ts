@@ -4,6 +4,10 @@ import type { Conversation } from "../shared/lead-inbox";
 import {
   clearPrivateMail,
   offlineDraft,
+  queueOfflineSend,
+  replayOfflineSends,
+  lockPrivateMail,
+  rememberMailboxList,
   offlineMail,
   queueOfflineMove,
   rememberOpenedThread,
@@ -168,4 +172,67 @@ test("offline cache and drafts are bounded and session-scoped; replay validates 
   t.mock.method(Date, "now", () => now + 9 * 60 * 60 * 1000);
   assert.equal(offlineMail(), null);
   clearPrivateMail();
+});
+
+test("queued sends survive offline expiry only for the verified owner and fail independently", async t => {
+  Object.defineProperty(globalThis, "window", {value: new EventTarget(),configurable:true});
+  Object.defineProperty(globalThis, "sessionStorage", {value: new TestStorage(),configurable:true});
+  Object.defineProperty(globalThis, "localStorage", {value: new TestStorage(),configurable:true});
+  t.after(() => { for (const key of ["window","sessionStorage","localStorage"]) Reflect.deleteProperty(globalThis,key); });
+  const user = "alice@test.example", other = "different@test.example";
+  const account = {id:"a",email:user,provider:"google" as const};
+  let now = Date.now(), identity = user, firstFailure = true;
+  t.mock.method(Date,"now",() => now);
+  const calls: string[] = [];
+  t.mock.method(globalThis,"fetch",async (url:string, options?:RequestInit) => {
+    if (url === "/api/auth/me") return Response.json({role:"admin",email:identity});
+    const request = JSON.parse(String(options?.body));
+    calls.push(request.subject);
+    if (request.subject === "first" && firstFailure) throw Error("temporary connection failure");
+    return Response.json({id:request.requestId,state:"pending"});
+  });
+  const enqueue = (subject: string) => queueOfflineSend(user,{accountId:account.id,accountEmail:user,
+    to:"recipient@test.example",subject,body:"Private text"});
+  rememberVerifiedStaff(user);
+  rememberMailboxList(user,[account]);
+  rememberOpenedThread(user,thread(1));
+  const opened = offlineMail()!.threads[0];
+  saveOfflineDraft(user,opened,"draft that must expire");
+  assert.ok(enqueue("first"));assert.ok(enqueue("second"));
+  const originalId = offlineMail()!.sends![0].requestId;
+  now += 9 * 3600000;
+  assert.equal(offlineMail(),null);
+  assert.equal(offlineDraft(user,opened),"");
+  assert.deepEqual(await replayOfflineSends(user),{queued:0,review:0,waiting:0});
+  assert.deepEqual(calls,[]);
+  // A natural session expiry needs login. A same-account login still requires /auth/me to unlock.
+  lockPrivateMail();rotateStaffSession(user);assert.equal(offlineMail(),null);
+  rememberVerifiedStaff(user);
+  assert.equal(offlineMail()!.sends![0].requestId,originalId);
+  assert.deepEqual(offlineMail()!.threads,[]);
+  assert.deepEqual(await replayOfflineSends(user),{queued:1,review:0,waiting:1});
+  assert.deepEqual(calls,["first","second"]);
+  assert.equal(offlineMail()!.sends![0].state,"checking");
+  firstFailure = false;
+  assert.deepEqual(await replayOfflineSends(user),{queued:1,review:0,waiting:0});
+  assert.deepEqual(calls,["first","second","first"]);
+  rememberMailboxList(user,[account]);
+  assert.ok(enqueue("clear on new account"));
+  now += 9 * 3600000;
+  assert.equal(offlineMail(),null);
+  rememberVerifiedStaff(other);
+  assert.equal(offlineMail()?.sends?.length || 0,0);
+  rememberVerifiedStaff(user);
+  assert.equal(offlineMail()?.sends?.length || 0,0);
+  rememberMailboxList(user,[account]);
+  assert.ok(enqueue("wrong server identity"));
+  identity = other;
+  await replayOfflineSends(user);
+  assert.equal(offlineMail(),null);
+  assert.deepEqual(calls,["first","second","first"]);
+  rememberVerifiedStaff(user);
+  rememberMailboxList(user,[account]);
+  assert.ok(enqueue("explicit sign out"));
+  lockPrivateMail();rotateStaffSession();rememberVerifiedStaff(user);
+  assert.equal(offlineMail()!.sends?.length || 0,0);
 });

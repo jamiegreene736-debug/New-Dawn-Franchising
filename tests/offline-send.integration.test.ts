@@ -28,11 +28,12 @@ test("offline sends bind identity, create one provider draft, and recover the du
   const input = {requestId:randomUUID(),forAccount:owner,accountEmail:from,to,subject:"Subject",body:"Explicit offline email."};
   const message = {id:"m1",threadId:"th",subject:"Earlier",body:"",cc:"",bcc:"",from:to,to:from,replyTo:"",
     date:new Date().toISOString(),unread:false,attachments:[]};
+  let snapshotText = input.body;
   let messages: MailMessage[] = [message], drafts = 0, queued = 0, blocked = false, uncertain = false, failQueue = false;
   const ops: NonNullable<Parameters<typeof replayOfflineSend>[5]> = {
     readMailThread: async () => messages,
     saveMailDraft: async() => { drafts++; if (uncertain) throw Error("response timeout"); return "draft-" + drafts; },
-    inspectPrivateDraft: async () => ({version:"v1",recipients:[to],subject:input.subject,threadId:"th"}),
+    inspectPrivateDraft: async () => ({version:"v1",recipients:[to],subject:input.subject,threadId:"th",plainBody:snapshotText}),
     checkPrivateRecipients: async () => {if (blocked) throw Error("do-not-contact");},
     queuePrivateDraft: async (admin, data) => {
       assert.equal(data.expectedVersion, "v1");
@@ -76,6 +77,10 @@ test("offline sends bind identity, create one provider draft, and recover the du
   await assert.rejects(submit(interrupted),/draft could not be confirmed/);
   await assert.rejects(submit(interrupted),/preparation was interrupted/);
   assert.equal(drafts,3);assert.equal(queued,2);
+  uncertain = false;
+  snapshotText = "A collaborator changed the text.";
+  await assert.rejects(submit({...input,requestId:randomUUID()}),/draft could not be confirmed/);
+  assert.equal(queued,2);
   // The ordinary outbox must reject a changed provider version even if someone edited only the body.
   t.mock.method(globalThis,"fetch",async () => Response.json({message:{id:"v2",threadId:"th",
     payload:{headers:[{name:"To",value:to},{name:"Subject",value:input.subject}]}}}));

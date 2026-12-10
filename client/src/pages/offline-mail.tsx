@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   clearPrivateMail,
+  lockPrivateMail,
+  rememberVerifiedStaff,
   offlineDraft,
   offlineMail,
   onOtherStaffSession,
@@ -60,17 +62,14 @@ export default function OfflineMail() {
         cache: "no-store",
       });
       if (res.status === 401 || res.status === 403) {
-        clearPrivateMail();
+        lockPrivateMail();
         location.replace("/login?portal=staff");
         return;
       }
       if (!res.ok) throw new Error();
       const session = await res.json();
-      if (
-        session.role !== "admin" ||
-        session.email?.toLowerCase() !== cache?.email
-      )
-        clearPrivateMail();
+      if (session.role === "admin" && typeof session.email === "string") rememberVerifiedStaff(session.email);
+      else clearPrivateMail();
       location.reload();
     } catch {
       setConnection("Still offline. Try again when connected.");

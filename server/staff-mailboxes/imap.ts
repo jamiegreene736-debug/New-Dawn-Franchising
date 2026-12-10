@@ -354,9 +354,10 @@ export async function imapDraftMeta(a: MailAccess, id: string) {
     return { row, parsed: await simpleParser(row.source!) };
   });
 }
-export async function getImapOutboxDraft(a: MailAccess, id: string) {
+export async function getImapOutboxDraft(a: MailAccess, id: string, includeBody = false) {
   const { row, parsed } = await imapDraftMeta(a, id);
   return {
+    ...(includeBody && {plainBody:parsed.text, extraContent:!!parsed.html || parsed.attachments.length > 0}),
     version: createHash("sha256").update(row.source!).digest("hex"),
     threadId: "mid:" + id,
     subject: parsed.subject || "",

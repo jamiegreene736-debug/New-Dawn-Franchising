@@ -141,7 +141,7 @@ export default function LoginPage() {
         // Not remembering the portal is harmless.
       }
       // Session-bound inboxes, drafts, and chat must refetch under the new account.
-      rotateStaffSession();
+      rotateStaffSession(destination === "/crm" ? email : undefined);
       queryClient.clear();
       const next = new URLSearchParams(window.location.search).get("next");
       const target = destination === "/crm" && next && /^\/crm(?:[/?#]|$)/.test(next)

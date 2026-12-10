@@ -65,6 +65,18 @@ test(
         res.json({ ok: true });
       });
     }
+    const ai = "/api/crm/inbox-assistant";
+    let draftPrefs = { enabled: false, writingStyle: "" };
+    const draftRequests: string[] = [];
+    app.get(ai + "/reply-settings", (_req, res) => res.json(draftPrefs));
+    app.post(ai + "/reply-settings", (req, res) => {
+      draftPrefs = {enabled:req.body.enabled,writingStyle:req.body.writingStyle};
+      res.json(draftPrefs);
+    });
+    app.post(ai + "/auto-draft", (req, res) => {
+      draftRequests.push(req.body.expectedVersion ? "apply" : "generate");
+      res.json({state:"ready",sourceId:"second",version:"fixture-version",text:"How about Tuesday?"});
+    });
     app.use("/api", (_req, res) => res.json({ items: [], groups: [], rules: [] }));
     const vite = await createServer({ server: { middlewareMode: true, hmr: false }, logLevel: "error" });
     app.use(vite.middlewares);
@@ -137,5 +149,22 @@ test(
       "first starred false",
       "second starred true",
     ]);
+    assert.deepEqual(draftRequests, []);
+    await page.getByRole("button",{name:"AI search and organization"}).click();
+    const aiSettings = page.getByRole("dialog",{name:"Ask your inbox"});
+    await aiSettings.getByRole("checkbox",{name:"Prepare a draft when I open mail that needs a reply"}).check();
+    await aiSettings.getByLabel("My writing style (optional)").fill("Keep it short.");
+    await aiSettings.getByRole("button",{name:"Save draft preferences"}).click();
+    await page.waitForFunction(()=>document.querySelector(".ia-draft-prefs button")?.matches(":disabled"));
+    await page.keyboard.press("Escape");
+    await openFirst();
+    const suggestion=reader.getByRole("region",{name:"Personalized reply draft"});
+    await suggestion.getByRole("button",{name:"Edit reply"}).click();
+    const body=page.getByRole("textbox",{name:"Message body"});
+    await body.waitFor();
+    assert.equal(await body.inputValue(),"How about Tuesday?");
+    await body.fill("My edited reply");
+    assert.deepEqual(draftRequests,["generate","apply"]);
+    assert.equal(draftPrefs.writingStyle,"Keep it short.");
   },
 );

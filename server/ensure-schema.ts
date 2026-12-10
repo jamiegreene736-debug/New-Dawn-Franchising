@@ -1,4 +1,10 @@
+import { browserNotificationSchema } from "./workspace-notification-schema";
+import { workspaceCalendarSchema } from "./workspace-calendar";
+import { inboxAiSchema } from "./inbox-ai-schema";
+import { mailPersonalizationSchema } from "./mail-personalization";
 import { pool } from "./db";
+import { workspaceTextSchema } from "./workspace-text-schema";
+import { staffMailboxSchema } from "./staff-mailboxes/schema";
 import { teamChatSchema } from "./team-chat-schema";
 
 /**
@@ -12,7 +18,13 @@ import { teamChatSchema } from "./team-chat-schema";
  * every boot.
  */
 const STATEMENTS: string[] = [
+  workspaceCalendarSchema,
+  ...workspaceTextSchema,
+  ...browserNotificationSchema,
   ...teamChatSchema,
+  ...staffMailboxSchema,
+  mailPersonalizationSchema,
+  inboxAiSchema,
   `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS template_id text`,
   `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS template_request_key text`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_campaign_template_request ON drip_campaigns(template_request_key) WHERE template_request_key IS NOT NULL`,

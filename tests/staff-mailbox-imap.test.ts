@@ -1,0 +1,144 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ImapFlow } from "imapflow";
+import nodemailer from "nodemailer";
+import { simpleParser } from "mailparser";
+import {
+  attachImap,
+  getImapOutboxDraft,
+  imapAttachment,
+  imapThread,
+  listImap,
+  saveImapDraft,
+  sendImapDraft,
+} from "../server/staff-mailboxes/imap";
+import { configuredImapAccounts } from "../server/staff-mailboxes/imap-access";
+
+test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits, attachment, SMTP envelope and cleanup", async (t) => {
+  process.env.GMAIL_APP_PASSWORD_FRANCHISING = "fixture credential";
+  process.env.GMAIL_APP_PASSWORD_DYLAN = "fixture personal credential";
+  const email = "franchising@newdawnfranchising.com",
+    a = { provider: "google", transport: "imap", email, accessToken: "" } as const;
+  assert.deepEqual(
+    configuredImapAccounts("user@example.test").map((a) => a.email),
+    [email],
+  );
+  const mailboxes = new Map<string, Map<number, any>>(
+    ["INBOX", "All Mail", "Drafts", "Sent"].map((path) => [path, new Map()]),
+  );
+  const boxes = [
+    { name: "INBOX", path: "INBOX", specialUse: "\\Inbox" },
+    { name: "All Mail", path: "All Mail", specialUse: "\\All" },
+    { name: "Drafts", path: "Drafts", specialUse: "\\Drafts" },
+    { name: "Sent", path: "Sent", specialUse: "\\Sent" },
+  ].map((b) => ({ ...b, flags: new Set() }));
+  async function row(uid: number, raw: Buffer) {
+    const m = await simpleParser(raw);
+    return {
+      seq: uid,
+      uid,
+      source: raw,
+      threadId: "123",
+      flags: new Set(),
+      internalDate: new Date(),
+      envelope: {
+        messageId: m.messageId,
+        subject: m.subject,
+        from: m.from?.value,
+        to: Array.isArray(m.to) ? m.to.flatMap((v) => v.value) : m.to?.value,
+        cc: [],
+        bcc: [],
+        replyTo: [],
+        date: new Date(),
+      },
+    };
+  }
+  const initial = await row(
+    1,
+    Buffer.from(
+      "From: peer@example.test\r\nTo: " +
+        email +
+        "\r\nMessage-ID: <root@example.test>\r\nSubject: Intro\r\n\r\nFirst email",
+    ),
+  );
+  mailboxes.get("INBOX")!.set(1, initial);
+  mailboxes.get("All Mail")!.set(1, initial);
+  const selected = new WeakMap<ImapFlow, string>();
+  const db = (c: ImapFlow) => mailboxes.get(selected.get(c)!)!;
+  const proto = ImapFlow.prototype as any;
+  let uid = 10,
+    smtpRaw: Buffer | null = null,
+    envelope: any;
+  t.mock.method(proto, "connect", async () => {});
+  t.mock.method(proto, "close", () => {});
+  t.mock.method(proto, "list", async () => boxes);
+  t.mock.method(proto, "mailboxOpen", async function (this: ImapFlow, path: string) {
+    selected.set(this, path);
+    return { exists: mailboxes.get(path)!.size, uidValidity: 8n };
+  });
+  t.mock.method(proto, "fetchOne", async function (this: ImapFlow, id: number) {
+    return db(this).get(id) || false;
+  });
+  t.mock.method(proto, "fetchAll", async function (this: ImapFlow, range: string | number[]) {
+    return [...db(this).values()].filter((v) => typeof range === "string" || range.includes(v.uid));
+  });
+  t.mock.method(proto, "search", async function (this: ImapFlow, s: any) {
+    return [...db(this).values()]
+      .filter((v) =>
+        s.header
+          ? v.envelope.messageId === s.header["message-id"]
+          : s.threadId
+            ? v.threadId === s.threadId
+            : true,
+      )
+      .map((v) => v.uid);
+  });
+  t.mock.method(proto, "append", async (_path: string, _raw: Buffer) => {
+    const id = ++uid;
+    mailboxes.get(_path)!.set(id, await row(id, _raw));
+    return { uid: id };
+  });
+  t.mock.method(proto, "messageDelete", async function (this: ImapFlow, id: number) {
+    return db(this).delete(id);
+  });
+  t.mock.method(
+    nodemailer,
+    "createTransport",
+    () =>
+      ({
+        close() {},
+        sendMail: async (m: any) => {
+          smtpRaw = m.raw;
+          envelope = m.envelope;
+          return { accepted: envelope.to };
+        },
+      }) as any,
+  );
+  const inbox = await listImap(a, { folder: "inbox" });
+  assert.equal(inbox.messages[0].subject, "Intro");
+  assert.equal((await imapThread(a, "tid:123"))[0].body.trim(), "First email");
+  const data = {
+    to: ["peer@example.test"],
+    cc: [],
+    bcc: ["blind@example.test"],
+    subject: "Re: Intro",
+    body: "Reply body",
+    replyId: inbox.messages[0].id,
+  };
+  const id = await saveImapDraft(a, data);
+  const version = (await getImapOutboxDraft(a, id)).version;
+  await attachImap(a, id, "report.txt", Buffer.from("report"));
+  assert.notEqual((await getImapOutboxDraft(a, id)).version, version);
+  assert.equal(mailboxes.get("Drafts")?.size, 1);
+  const draftList = await listImap(a, { folder: "drafts" });
+  assert.equal(draftList.messages[0].draftId, id);
+  assert.equal((await imapAttachment(a, draftList.messages[0].id, "0")).toString(), "report");
+  const result = await sendImapDraft(a, id);
+  assert.equal(result.threadId, "mid:" + id);
+  assert.equal(mailboxes.get("Drafts")!.size, 0);
+  assert.deepEqual(envelope, { from: email, to: ["peer@example.test", "blind@example.test"] });
+  const actual = await simpleParser(smtpRaw!);
+  assert.equal(actual.bcc, undefined);
+  assert.equal(actual.text?.trim(), "Reply body");
+  assert.equal(actual.attachments[0].content.toString(), "report");
+});

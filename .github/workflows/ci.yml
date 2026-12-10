@@ -107,11 +107,25 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run test:unit
       - name: Lead inbox integration
-        run: node --import tsx tests/lead-inbox.test.ts
+        run: |
+          node --import tsx tests/lead-inbox.test.ts
+          node --import tsx tests/workspace-notifications.test.ts
       - name: Team chat integration
         env:
           TEAM_CHAT_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test
         run: node --import tsx --test tests/team-chat.integration.test.ts
+      - name: Staff communications integration
+        env:
+          TEAM_CHAT_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test
+        run: >
+          node --import tsx --test tests/staff-mailboxes.integration.test.ts tests/staff-mailbox-imap.test.ts
+          tests/workspace-texts.integration.test.ts tests/workspace-calendar.test.ts
+          tests/inbox-assistant.test.ts tests/inbox-assistant.integration.test.ts
+          tests/lead-collaboration.integration.test.ts tests/mail-tracked-send.test.ts
+      - name: Personal inbox splits and snippets
+        env:
+          MAIL_PREFERENCES_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test
+        run: node --import tsx --test tests/mail-personalization.test.ts tests/offline-mail.test.ts
       - run: npm run test:outreach-email
       - name: Campaign templates and permission integration
         env:

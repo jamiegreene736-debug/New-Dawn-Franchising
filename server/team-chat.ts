@@ -2,6 +2,7 @@ import { Router, type ErrorRequestHandler } from "express";
 import { z } from "zod";
 import type { TeamChatMessage, TeamChatRoom } from "../shared/team-chat";
 import { pool } from "./db";
+import { leadCollaborationRouter } from "./lead-collaboration";
 import { createChatEvents } from "./team-chat-events";
 
 const id = z.number().int().positive().max(2147483647);
@@ -74,6 +75,8 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
     const me = res.locals.memberId;
     res.json({ me, members, rooms: await listRooms(me) });
   });
+
+  router.use("/lead-discussion", leadCollaborationRouter(members, events.publish));
 
   router.get("/events", (req, res) => events.connect(req, res, res.locals.memberId));
 

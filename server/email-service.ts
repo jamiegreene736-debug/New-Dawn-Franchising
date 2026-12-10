@@ -111,6 +111,7 @@ export interface EmailSendOptions {
   skipSignature?: boolean;
   skipUnsubscribe?: boolean;
   cc?: string;
+  bcc?: string;
   messageId?: string;
   inReplyTo?: string;
   placementTestHeader?: string;
@@ -269,6 +270,7 @@ ${innerHtml}${footerHtml}
       from: `"${profile?.name || "New Dawn Franchising"}" <${fromEmail}>`,
       to,
       ...(options?.cc ? { cc: options.cc } : {}),
+      ...(options?.bcc ? { bcc: options.bcc } : {}),
       replyTo: fromEmail,
       messageId: options?.messageId,
       inReplyTo: options?.inReplyTo,

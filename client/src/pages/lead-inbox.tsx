@@ -1,5 +1,5 @@
-import { Link, useSearch } from "wouter";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useSearch } from "wouter";
+import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -62,7 +62,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { leadEmailTemplates, templateBody } from "./lead-email-templates";
+import { MailComposer, canReply, type ComposeTarget } from "./mail-composer";
+import { InboxAiSearch } from "./inbox-assistant";
+import LeadCollaboration from "./lead-collaboration";
+import { defaultSplit, type PersonalSetting, type SavedSplit, type SplitRule } from "@shared/mail-personalization";
+import { SettingEditor, newSplit, useMailPreferences } from "./mail-personalization";
+import { rememberOpenedThread } from "@/lib/offline-mail";
+import { MailCommandsContext } from "./mail-commands";
 import "./lead-inbox.css";
 
 const icons = {
@@ -510,46 +516,6 @@ function ContactForm({
     </dialog>
   );
 }
-const canReply = (e: InboxEvent) =>
-  e.id.startsWith("inst:") ||
-  e.id.startsWith("mail:") ||
-  (e.id.startsWith("activity:") && e.source === "Email");
-type MailDraft = {
-  chosen: string | null;
-  body: string;
-  subject: string;
-  templateLabel: string;
-  id: string;
-};
-const fallbackDrafts = new Map<string, MailDraft>();
-function readDraft(key: string): MailDraft | undefined {
-  if (fallbackDrafts.has(key)) return fallbackDrafts.get(key);
-  try {
-    const value = JSON.parse(sessionStorage.getItem(key) || "null");
-    if (
-      value &&
-      typeof value.body === "string" &&
-      typeof value.subject === "string" &&
-      typeof value.id === "string" &&
-      typeof value.templateLabel === "string" &&
-      (value.chosen === null || typeof value.chosen === "string")
-    )
-      return value;
-  } catch {
-    /* Browser storage may be unavailable. */
-  }
-}
-function writeDraft(key: string, value?: MailDraft) {
-  if (value) fallbackDrafts.set(key, value);
-  else fallbackDrafts.delete(key);
-  try {
-    if (value) sessionStorage.setItem(key, JSON.stringify(value));
-    else sessionStorage.removeItem(key);
-  } catch {
-    /* Retain the in-memory copy when tab storage is full or unavailable. */
-  }
-}
-const defaultSubject = "Your New Dawn Franchising inquiry";
 function senderName(lead: InboxLead) {
   return lead.name || lead.email || lead.phone || "Website visitor";
 }
@@ -581,6 +547,7 @@ function Reader({
   showCard,
   composeRequest,
   replyRequest,
+  commandTarget,
   userId,
 }: {
   conv: Conversation;
@@ -589,6 +556,7 @@ function Reader({
   showCard: (lead: InboxLead) => void;
   composeRequest: number;
   replyRequest: number;
+  commandTarget?: ComposeTarget;
   userId: string;
 }) {
   const { lead, events } = conv;
@@ -597,107 +565,15 @@ function Reader({
     if (history.current)
       history.current.scrollTop = history.current.scrollHeight;
   }, [lead.key, events.length]);
-  const draftKey = "new-dawn:mail-draft:" + JSON.stringify([userId, lead.key]);
-  const [saved] = useState(() => readDraft(draftKey));
-  const [expanded, setExpanded] = useState(!!saved?.body);
-  const [chosen, setChosen] = useState<string | null>(saved?.chosen ?? null);
-  const [body, setBody] = useState(saved?.body ?? "");
-  const [subject, setSubject] = useState(saved?.subject ?? defaultSubject);
-  const [templateLabel, setTemplateLabel] = useState(
-    saved?.templateLabel ?? "",
-  );
-  const [id, setId] = useState(() => saved?.id ?? crypto.randomUUID());
+  const [target,setTarget] = useState<ComposeTarget | null>(null);
+  const latestReply = [...events].reverse().find(event => !event.outgoing && canReply(event));
+  useEffect(() => { if (commandTarget) setTarget(commandTarget); }, [commandTarget]);
+  const requested = useRef({compose:0,reply:0});
   useEffect(() => {
-    if (body || subject !== defaultSubject || templateLabel) {
-      writeDraft(draftKey, { chosen, body, subject, templateLabel, id });
-    } else {
-      writeDraft(draftKey);
-    }
-  }, [draftKey, chosen, body, subject, templateLabel, id]);
-  const [notice, setNotice] = useState("");
-  const [addr, setAddr] = useState("");
-  const parent = events.find((event) => event.id === chosen);
-  const instantlyReply = parent?.id.startsWith("inst:");
-  const senderUnavailable = !instantlyReply && conv.senderConfigured === false;
-  const messageInput = useRef<HTMLTextAreaElement>(null);
-  const latestReply = [...events]
-    .reverse()
-    .find((event) => !event.outgoing && canReply(event));
-  const requested = useRef({ compose: 0, reply: 0 });
-  const focusComposer = () => {
-    setExpanded(true);
-    requestAnimationFrame(() => messageInput.current?.focus());
-  };
-  useEffect(() => {
-    if (
-      composeRequest > requested.current.compose ||
-      replyRequest > requested.current.reply
-    ) {
-      setChosen(
-        composeRequest > requested.current.compose
-          ? null
-          : (latestReply?.id ?? null),
-      );
-      setNotice("");
-      focusComposer();
-    }
-    requested.current = { compose: composeRequest, reply: replyRequest };
-  }, [composeRequest, replyRequest, latestReply?.id]);
-  const send = useMutation({
-    mutationFn: () =>
-      api(base + "/send", {
-        key: lead.key,
-        parent: parent?.id || null,
-        subject: parent?.subject || subject,
-        text: body,
-        hasTemplateSignature: !!templateLabel,
-        requestId: id,
-      }),
-    onSuccess: () => {
-      writeDraft(draftKey);
-      setBody("");
-      setId(crypto.randomUUID());
-      setNotice("Email sent.");
-      setExpanded(false);
-      setTemplateLabel("");
-      setSubject(defaultSubject);
-      setChosen(null);
-      changed();
-    },
-  });
-  const link = useMutation({
-    mutationFn: () =>
-      api<{ key: string }>(base + "/address", { key: lead.key, email: addr }),
-    onSuccess: (r) => onLink(r.key),
-  });
-  function applyTemplate(label: string) {
-    const next = leadEmailTemplates.find((t) => t.label === label);
-    const previous = leadEmailTemplates.find((t) => t.label === templateLabel);
-    const editedBody =
-      body.trim() &&
-      (!previous || body !== templateBody(previous.message, lead.name));
-    const editedSubject =
-      !parent && subject !== (previous?.subject ?? defaultSubject);
-    if (
-      (editedBody || editedSubject) &&
-      !window.confirm(
-        next
-          ? "Replace your draft with the selected template?"
-          : "Clear your draft and start a new message?",
-      )
-    )
-      return;
-    setTemplateLabel(label);
-    setBody(next ? templateBody(next.message, lead.name) : "");
-    if (!parent) setSubject(next?.subject ?? defaultSubject);
-    setNotice("");
-    messageInput.current?.focus();
-  }
-  function target(e: InboxEvent) {
-    setChosen(e.id);
-    setNotice("");
-    focusComposer();
-  }
+    if (composeRequest > requested.current.compose) setTarget({mode:"new"});
+    else if (replyRequest > requested.current.reply) setTarget({mode:latestReply?"reply":"new",event:latestReply});
+    requested.current={compose:composeRequest,reply:replyRequest};
+  },[composeRequest,replyRequest,latestReply?.id]);
   return (
     <>
       <header className="li-reader-head" data-status={lead.status}>
@@ -738,7 +614,7 @@ function Reader({
                 </span>
                 <div>
                   <strong>
-                    {m.outgoing
+                    {m.id.startsWith("reminder:") ? "Follow-up reminder" : m.outgoing
                       ? m.sender || "New Dawn"
                       : m.name || m.email || m.phone || "Website visitor"}
                   </strong>
@@ -757,178 +633,18 @@ function Reader({
                 <summary>{m.subject || m.source}</summary>
                 <div className="li-body">{m.body || "No message text."}</div>
               </details>
-              {canReply(m) && lead.email && !conv.blocked && (
-                <button
-                  className="li-reply-link"
-                  disabled={send.isPending}
-                  onClick={() => target(m)}
-                >
-                  <Reply size={14} />{" "}
-                  {m.id.startsWith("inst:")
-                    ? "Reply via Instantly"
-                    : "Reply to this email"}
-                </button>
-              )}
+              {m.files?.length ? <ul className="li-files">{m.files.map(file=><li key={file.id}>{file.available ?
+                <a href={base+"/attachment?"+new URLSearchParams({event:m.id,id:String(file.id)})} download>{file.name}</a> : file.name+" · original mailbox"}</li>)}</ul> : null}
+              {canReply(m) && lead.email && !conv.blocked && <div className="li-message-actions">
+                <button className="li-reply-link" onClick={()=>setTarget({mode:"reply",event:m})}><Reply size={14}/>{m.id.startsWith("inst:")?"Reply via Instantly":"Reply to this email"}</button>
+                <button className="li-reply-link" onClick={()=>setTarget({mode:"replyAll",event:m})}>Reply all</button>
+                <button className="li-reply-link" onClick={()=>setTarget({mode:"forward",event:m})}>Forward</button>
+              </div>}
             </article>
           );
         })}
       </div>
-      <div className="li-compose">
-        {conv.blocked ? (
-          <p>This lead is on the do-not-contact list.</p>
-        ) : !lead.email ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              link.mutate();
-            }}
-          >
-            <label>
-              Add an email to contact this lead
-              <input
-                type="email"
-                required
-                value={addr}
-                onChange={(e) => setAddr(e.target.value)}
-              />
-            </label>
-            <button className="li-primary" disabled={link.isPending}>
-              Save email
-            </button>
-            {link.error && <p role="alert">{link.error.message}</p>}
-          </form>
-        ) : !expanded ? (
-          <div className="li-reply-bar">
-            <span role="status">
-              {notice || (body ? "Draft saved for this session" : "")}
-            </span>
-            {(latestReply || parent) && (
-              <button
-                className="li-reply-link"
-                onClick={() => {
-                  setChosen(null);
-                  focusComposer();
-                }}
-              >
-                <SquarePen size={15} /> New email
-              </button>
-            )}
-            <button
-              className="li-primary"
-              onClick={() =>
-                latestReply && !body ? target(latestReply) : focusComposer()
-              }
-            >
-              <Reply size={15} />{" "}
-              {body ? "Resume draft" : latestReply ? "Reply" : "Compose"}{" "}
-              <kbd>R</kbd>
-            </button>
-          </div>
-        ) : (
-          <form
-            onKeyDown={(e) => {
-              if (
-                (e.metaKey || e.ctrlKey) &&
-                e.key === "Enter" &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                e.currentTarget.requestSubmit();
-              }
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (body.trim() && !send.isPending && !senderUnavailable)
-                send.mutate();
-            }}
-          >
-            <div className="li-composetitle">
-              <Reply size={17} />
-              <b>{parent ? "Reply" : "New email"}</b>
-              <span>to {lead.email}</span>
-              <button
-                className="li-collapse"
-                type="button"
-                aria-label="Minimize composer"
-                onClick={() => setExpanded(false)}
-              >
-                <ChevronDown size={16} />
-              </button>
-              {parent && (
-                <button
-                  type="button"
-                  className="li-reply-link"
-                  disabled={send.isPending}
-                  onClick={() => {
-                    setChosen(null);
-                    setNotice("");
-                    messageInput.current?.focus();
-                  }}
-                >
-                  New email
-                </button>
-              )}
-            </div>
-            <div className="li-meta">
-              From {parent && instantlyReply ? parent.sender : conv.sender}
-            </div>
-            <label className="li-template">
-              Email template
-              <select
-                value={templateLabel}
-                disabled={send.isPending}
-                onChange={(e) => applyTemplate(e.target.value)}
-              >
-                <option value="">Write your own</option>
-                {leadEmailTemplates.map((t) => (
-                  <option key={t.label}>{t.label}</option>
-                ))}
-              </select>
-            </label>
-            {senderUnavailable && (
-              <p role="status">
-                Connect the franchising mailbox before sending.
-              </p>
-            )}
-            {parent ? (
-              <div className="li-re">{parent.subject}</div>
-            ) : (
-              <label>
-                Subject
-                <input
-                  required
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                />
-              </label>
-            )}
-            <textarea
-              ref={messageInput}
-              id="inbox-reply"
-              aria-label="Email message"
-              placeholder="Write your email…"
-              value={body}
-              disabled={send.isPending}
-              onChange={(e) => {
-                setBody(e.target.value);
-                setNotice("");
-              }}
-              required
-              maxLength={50000}
-            />
-            <div className="li-sendrow">
-              <span role="status">{send.error?.message || notice}</span>
-              <button
-                className="li-primary"
-                disabled={send.isPending || senderUnavailable || !body.trim()}
-              >
-                <Send size={15} />
-                {send.isPending ? "Sending…" : "Send email"}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
+      <MailComposer conv={conv} userId={userId} target={target} changed={changed} onLink={onLink} />
     </>
   );
 }
@@ -999,31 +715,53 @@ function SnoozeDialog({
     </Dialog>
   );
 }
-function IncomingLeads({ userId }: { userId: string }) {
+function InboxView({ userId }: { userId: string }) {
+  const splitId = new URLSearchParams(useSearch()).get("split");
+  const preferences = useMailPreferences(userId);
+  if (!splitId) return <IncomingLeads key={userId} userId={userId} />;
+  if (preferences.isPending) return <div className="ndw-loading" role="status">Loading inbox split…</div>;
+  if (preferences.isError) return <div className="ndw-loading" role="alert">Couldn’t load this split. <button onClick={() => preferences.refetch()}>Retry</button></div>;
+  const split = preferences.data.find((item): item is SavedSplit => item.id === splitId && item.kind === "split");
+  if (!split) return <div className="ndw-loading" role="status">This split is unavailable. <Link href="/crm">Open inbox</Link></div>;
+  return <IncomingLeads key={JSON.stringify([userId, split])} userId={userId} activeSplit={split} />;
+}
+
+function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: SavedSplit }) {
   const qc = useQueryClient();
-  const [source, setSource] = useState<Source | "">(() =>
-    new URLSearchParams(location.search).get("source") === "website"
-      ? "Website"
-      : "",
+  const rule = activeSplit?.rule ?? defaultSplit;
+  const [source, setSource] = useState<Source | "">(
+    !activeSplit && new URLSearchParams(location.search).get("source") === "website" ? "Website" : rule.source
   );
-  const [statusFilter, setStatusFilter] = useState<LeadStatus | "">("");
-  const [typeFilter, setTypeFilter] = useState<LeadType | "">("");
-  const [sort, setSort] = useState<LeadSort>("newest");
+  const [statusFilter, setStatusFilter] = useState(rule.status);
+  const [typeFilter, setTypeFilter] = useState(rule.leadType);
+  const [sort, setSort] = useState(rule.sort);
   const [profile, setProfile] = useState<InboxLead | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [folder, setFolder] = useState<Folder>("inbox");
+  const [folder, setFolder] = useState<Folder>(rule.folder);
   const [snoozing, setSnoozing] = useState(false);
   const [triageNotice, setTriageNotice] = useState("");
   const params = new URLSearchParams(useSearch());
+  const [, go] = useLocation();
+  const commands = useContext(MailCommandsContext);
+  const [editingSplit, setEditingSplit] = useState<PersonalSetting|null>(null);
+  const composeParam=params.get("compose");
+  const [composing,setComposing]=useState(composeParam==="1");
+  useEffect(()=>{if(composeParam==="1")setComposing(true);},[composeParam]);
+  function closeComposer() {
+    setComposing(false);
+    const url=new URL(location.href);
+    if(url.searchParams.has("compose")) {url.searchParams.delete("compose");history.replaceState(history.state,"",url);}
+  }
   const linkedLead = params.get("lead") || params.get("contact") || "";
   const searchInput = useRef<HTMLInputElement>(null);
   const [replyRequest, setReplyRequest] = useState(0);
   const didChoose = useRef(false);
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
+  const [search, setSearch] = useState(rule.q);
+  const [q, setQ] = useState(rule.q);
   const [selected, setSelected] = useState(linkedLead);
+  const [messageCommand, setMessageCommand] = useState<{key:string;target:ComposeTarget} | null>(null);
   const selectedUrl = useRef(linkedLead);
   useEffect(() => {
     if (selectedUrl.current === linkedLead) return;
@@ -1074,6 +812,9 @@ function IncomingLeads({ userId }: { userId: string }) {
     refetchInterval: 45000,
     retry: false,
   });
+  useEffect(() => {
+    if (conv.data && conv.data.lead.key === selected) rememberOpenedThread(userId, conv.data);
+  }, [userId, selected, conv.data]);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["lead-inbox"] });
     void qc.invalidateQueries({ queryKey: ["lead-conversation"] });
@@ -1157,6 +898,7 @@ function IncomingLeads({ userId }: { userId: string }) {
     }
   }, [firstKey, selected]);
   function choose(key: string, updateUrl = true) {
+    setMessageCommand(null);
     didChoose.current = true;
     setSnoozing(false);
     setComposeRequest(0);
@@ -1181,6 +923,12 @@ function IncomingLeads({ userId }: { userId: string }) {
         .querySelector(".li-row.chosen")
         ?.scrollIntoView({ block: "nearest" }),
     );
+  }
+  const latestEmail = conv.data?.lead.email && !conv.data.blocked
+    ? [...conv.data.events].reverse().find(canReply)
+    : undefined;
+  function actOnMessage(mode: "replyAll" | "forward") {
+    if (selected && latestEmail) setMessageCommand({key:selected,target:{mode,event:latestEmail}});
   }
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -1232,6 +980,11 @@ function IncomingLeads({ userId }: { userId: string }) {
           if (!selected || !conv.data?.lead.email || conv.data.blocked) return;
           setReplyRequest(performance.now());
           break;
+        case "a":
+        case "f":
+          if (!latestEmail || event.repeat) return;
+          actOnMessage(event.key === "a" ? "replyAll" : "forward");
+          break;
         case "?":
           setShortcutsOpen(true);
           break;
@@ -1246,6 +999,36 @@ function IncomingLeads({ userId }: { userId: string }) {
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   });
+  const currentRule: SplitRule = { folder, source, status:statusFilter, leadType:typeFilter, sort, q:search.trim() };
+  useEffect(()=>{
+    if(!commands)return;
+    const canTriage=!!selected && !!conv.data && conv.data.lead.latestInboundId!==null && !triage.isPending;
+    commands.current=[
+      {label:"Search inbox",shortcut:"/",execute:()=>searchInput.current?.focus()},
+      {label:"Add lead",execute:()=>setAdding(true)},
+      {label:"Save current filters as inbox split",execute:()=>setEditingSplit(newSplit(currentRule))},
+      {label:"Show inbox shortcuts",shortcut:"?",execute:()=>setShortcutsOpen(true)},
+      ...(leads.length?[
+        {label:"Next conversation",shortcut:"J",execute:()=>navigate(1)},
+        {label:"Previous conversation",shortcut:"K",execute:()=>navigate(-1)},
+      ]:[]),
+      ...(selected && conv.data?.lead.email && !conv.data.blocked?[
+        {label:"Reply to conversation",shortcut:"R",execute:()=>setReplyRequest(performance.now())},
+      ]:[]),
+      ...(latestEmail ? [
+        {label:"Reply all",shortcut:"A",execute:()=>actOnMessage("replyAll")},
+        {label:"Forward email",shortcut:"F",execute:()=>actOnMessage("forward")},
+      ]:[]),
+      ...(conv.data && selected ? [
+        {label:"Discuss conversation with team",execute:()=>go("/crm/team?"+new URLSearchParams({lead:selected,name:senderName(conv.data!.lead)}))},
+      ]:[]),
+      ...(canTriage?[
+        {label:selectedFolder==="inbox"?"Mark conversation done":"Move conversation to inbox",shortcut:"E",execute:()=>move(selectedFolder==="inbox"?"done":"inbox")},
+        {label:"Snooze conversation",shortcut:"Z",execute:()=>setSnoozing(true)},
+      ]:[]),
+    ];
+    return ()=>{commands.current=[];};
+  });
   const activeFilterCount =
     Number(!!source) +
     Number(!!statusFilter) +
@@ -1256,12 +1039,12 @@ function IncomingLeads({ userId }: { userId: string }) {
       <section className="li-list" aria-label="Lead inbox">
         <header>
           <div className="li-heading">
-            <h1>Inbox</h1>
+            <h1>{activeSplit?.name ?? "Inbox"}</h1>
             <button
-              className="li-primary li-new-lead"
+              className="li-add-lead-icon" title="New lead" aria-label="New lead"
               onClick={() => setAdding(true)}
             >
-              <Plus size={15} /> New lead
+              <Plus size={16} />
             </button>
             <button
               aria-label="Refresh inbox"
@@ -1298,6 +1081,7 @@ function IncomingLeads({ userId }: { userId: string }) {
               {activeFilterCount > 0 && activeFilterCount}
             </button>
           </div>
+          <InboxAiSearch onOpen={open}/>
           {filtersOpen && (
             <div id="li-filter-panel" className="li-filters">
               <label>
@@ -1360,6 +1144,10 @@ function IncomingLeads({ userId }: { userId: string }) {
               </label>
             </div>
           )}
+          {filtersOpen && <div className="mp-splitcontrols">
+            <button onClick={()=>setEditingSplit(newSplit(currentRule))}>Save as split</button>
+            {activeSplit && <button onClick={()=>go("/crm")}>Clear split</button>}
+          </div>}
           <div className="li-splits" aria-label="Inbox views">
             {(
               [
@@ -1558,6 +1346,8 @@ function IncomingLeads({ userId }: { userId: string }) {
                 </button>
               </>
             )}
+            <LeadCollaboration leadKey={selected} userId={userId} />
+            {conv.data.lead.phone && <Link className="li-reader-text" href={"/crm/texts?"+new URLSearchParams({phone:conv.data.lead.phone,name:senderName(conv.data.lead),lead:selected})}><MessageSquare size={15}/> Text</Link>}
             <Link
               className="li-discuss"
               href={
@@ -1590,6 +1380,7 @@ function IncomingLeads({ userId }: { userId: string }) {
             conv={conv.data}
             composeRequest={composeRequest}
             replyRequest={replyRequest}
+            commandTarget={messageCommand?.key===selected ? messageCommand.target : undefined}
             userId={userId}
             changed={refresh}
             onLink={open}
@@ -1602,6 +1393,13 @@ function IncomingLeads({ userId }: { userId: string }) {
           </div>
         )}
       </section>
+      {composing && <Dialog open onOpenChange={value=>{if(!value)closeComposer();}}>
+        <DialogContent className="li-mail-dialog">
+          <DialogTitle>Compose email</DialogTitle>
+          <DialogDescription className="sr-only">Write an email from the shared franchising mailbox.</DialogDescription>
+          <MailComposer userId={userId} target={null} changed={refresh}/>
+        </DialogContent>
+      </Dialog>}
       {triageNotice && (
         <div className="li-feedback">
           <span role="status">{triageNotice}</span>
@@ -1619,6 +1417,7 @@ function IncomingLeads({ userId }: { userId: string }) {
           snooze={(date) => move("snoozed", date)}
         />
       )}
+      {editingSplit && <SettingEditor initial={editingSplit} userId={userId} close={()=>setEditingSplit(null)} saved={item=>go("/crm?split="+item.id)}/>}
       {shortcutsOpen && (
         <Dialog open onOpenChange={setShortcutsOpen}>
           <DialogContent className="li-shortcuts">
@@ -1631,7 +1430,10 @@ function IncomingLeads({ userId }: { userId: string }) {
                 ["Next conversation", "J"],
                 ["Previous conversation", "K"],
                 ["Search conversations", "/"],
+                ["Compose email", "C"],
                 ["Reply", "R"],
+                ["Reply all", "A"],
+                ["Forward email", "F"],
                 ["Mark done or move to inbox", "E"],
                 ["Snooze", "Z"],
                 ["Back to inbox list", "Esc"],
@@ -1735,6 +1537,11 @@ function SentMessageDialog({
   close: () => void;
   opener: HTMLButtonElement | null;
 }) {
+  const receipt = useQuery({
+    queryKey:["shared-mail-read-status",message.id],
+    queryFn:()=>api<{receipt:null|{firstOpen:string|null;lastOpen:string|null;loads:number}}>(base+"/read-status?"+new URLSearchParams({source:"shared",messageKey:message.id})),
+    refetchInterval:30000,retry:false,
+  });
   const detail = useQuery({
     queryKey: ["sent-message", message.id],
     queryFn: () =>
@@ -1776,6 +1583,12 @@ function SentMessageDialog({
             </div>
           )}
         </dl>
+        {receipt.data?.receipt && <div className="li-receipt"><h3>Read status</h3>
+          {receipt.data.receipt.firstOpen && receipt.data.receipt.lastOpen ?
+            <p>{receipt.data.receipt.loads} image loads · First {stamp(receipt.data.receipt.firstOpen,true)} · Latest {stamp(receipt.data.receipt.lastOpen,true)}</p> :
+            <p>No image loads recorded.</p>}
+          <small>Mail apps can preload or block images. These times record image requests.</small>
+        </div>}
         {detail.isPending ? (
           <p role="status">Loading message…</p>
         ) : detail.isError ? (
@@ -1786,7 +1599,7 @@ function SentMessageDialog({
         ) : (
           <div className="li-sent-body">
             {detail.data.body ||
-              "Instantly returned no message text for this email."}
+              "No message text is available."}
           </div>
         )}
       </DialogContent>
@@ -1796,7 +1609,7 @@ function SentMessageDialog({
 function SentEmails() {
   const [selected, setSelected] = useState<SentMessage | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const [kind, setKind] = useState("sent");
+  const [kind, setKind] = useState("shared");
   const [input, setInput] = useState("");
   const [recipient, setRecipient] = useState("");
   const summary = useQuery({
@@ -1858,8 +1671,9 @@ function SentEmails() {
         <label>
           Show
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="sent">Campaign emails</option>
-            <option value="manual">Manual emails</option>
+            <option value="shared">Franchising mailbox</option>
+            <option value="sent">Instantly campaign emails</option>
+            <option value="manual">Instantly manual emails</option>
           </select>
         </label>
         <form
@@ -2277,7 +2091,7 @@ export default function LeadInbox({
       ) : active === "contacts" ? (
         <Contacts />
       ) : (
-        <IncomingLeads key={userId} userId={userId} />
+        <InboxView userId={userId} />
       )}
     </div>
   );

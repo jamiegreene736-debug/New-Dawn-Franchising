@@ -8,6 +8,7 @@ test("recognizes nested Instantly, Gmail and Outlook reply history", () => {
     "On Wed, Dec 9, A <a@example.test>\nwrote:\n\n> Earlier message",
     "-----Original Message-----\nFrom: Example\nSent: Thursday\nEarlier message",
     "From: Example\nSent: Thursday\nTo: Staff\nSubject: A question\nEarlier message",
+    "________________________________\nFrom: Example <a@example.test>\nDate: Thu, Dec 3\nTo: Staff\nSubject: Re: Details\n\nEarlier reply\n\nOn Tuesday, Staff wrote:\n> Original",
     "> First line\n>\n> Next line",
   ]) {
     assert.deepEqual(splitEmailHistory("New reply\n\r\r" + history), { current: "New reply", quoted: history });

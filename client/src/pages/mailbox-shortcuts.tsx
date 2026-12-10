@@ -1,3 +1,4 @@
+import {bodyLinks} from "@shared/mail-formatted-body";
 import parseAddress from "nodemailer/lib/addressparser";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,7 +91,7 @@ export function instantCommands(
       label: "Copy address · " + address,
       execute: () => void copy(address),
     });
-  for (const url of messageLinks(message.body))
+  for (const url of new Set([...bodyLinks(message.formattedBody),...messageLinks(message.body)]))
     commands.push(
       {
         label: "Open link · " + url,

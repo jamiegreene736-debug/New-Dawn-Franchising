@@ -14,6 +14,7 @@ import { teamChatSchema } from "../server/team-chat-schema";
 test("intake interest distinguishes provider signals, authored interest, quoted requests and suppression", () => {
   assert.equal(authoredPhone("Please call me at (407) 555-0123."), "+14075550123");
   assert.equal(authoredPhone("My number is +44 20 7946 0123"), "+442079460123");
+  assert.equal(authoredPhone("My cell: 407-555-0123"), "+14075550123");
   assert.equal(authoredPhone("Her number is +14075550123"), "");
   assert.equal(authoredPhone("Sure.\n\nOn Monday A wrote:\nMy number is +14075550123"), "");
   assert.equal(intakeInterest("Sounds good", "", 1), true);
@@ -249,6 +250,51 @@ test(
     assert.equal(card.emailStatus, "unconfirmed");
     assert.equal(card.smsStatus, "failed");
     assert.deepEqual((await intake()).cards, feed.cards);
+    // Handoff status belongs to a qualifying event. Both the owner and the
+    // last observed state are checked in the same transaction as the audit row.
+    const statusPath=intakePath+"/status";
+    const change={anchor:card.anchor,latestSignal:card.latestSignal,expectedId:null,resolved:true,id:randomUUID()};
+    assert.equal((await api(statusPath,change,other)).status,403);
+    assert.equal((await api(statusPath,{...change,anchor:"inst:declined"},owner)).status,404);
+    assert.equal((await api(statusPath,{...change,anchor:"sms:foreign"},owner)).status,404);
+    assert.equal((await api("/rooms/"+dm.id+"/intake/status",change,owner)).status,404);
+    assert.equal((await api(statusPath,change,owner)).status,201);
+    assert.equal((await api(statusPath,change,owner)).status,200);
+    assert.equal((await api(statusPath,{...change,resolved:false},owner)).status,409);
+    assert.equal((await api(statusPath,{...change,id:randomUUID()},owner)).status,409);
+    const resolvedCard=(await intake()).cards[0];
+    assert.equal(resolvedCard.status.actor,owner);
+    assert.equal(resolvedCard.status.resolved,true);
+    assert.ok(Number.isFinite(Date.parse(resolvedCard.status.at)));
+    assert.equal(resolvedCard.newInbound,false);
+    await pool.query(`INSERT INTO lead_inbox_events(id,source,email,at,subject,body) VALUES
+      ('inst:followup','Cold email','avery@example.test',now()+interval '1 minute','New reply','Please send details.')`);
+    const fresh=(await intake()).cards[0];
+    assert.equal(fresh.status.id,change.id);
+    assert.equal(fresh.newInbound,true);
+    const reopen={...change,id:randomUUID(),resolved:false,expectedId:change.id};
+    assert.equal((await api(statusPath,reopen,owner)).status,409);
+    assert.equal((await api(statusPath,{...reopen,latestSignal:fresh.latestSignal},owner)).status,201);
+    const history=await api(statusPath+"?anchor="+encodeURIComponent(fresh.anchor)).then(r=>r.json());
+    assert.deepEqual(history.items.map((s:{id:string})=>s.id),[reopen.id,change.id]);
+    assert.equal((await intake()).cards[0].status.resolved,false);
+
+    // A different phone-only handoff keeps its earlier audit when CRM links it to email.
+    const secondPhone="+14075550444", oldKey="tel:4075550444";
+    await pool.query(`INSERT INTO lead_inbox_events(id,source,name,phone,at,subject,body)
+      VALUES('sms:linked-case','Text','Case', $1,now()-interval '1 day','Text message','Hello')`,[secondPhone]);
+    await pool.query(`INSERT INTO staff_text_messages(line,id,phone,body,outgoing,at,status,opt_out)
+      VALUES($1,'linked-case',$2,'Hello',false,now()-interval '1 day','received',false)`,[line,secondPhone]);
+    assert.equal((await api(discussion,{...claim,key:oldKey,id:randomUUID()})).status,201);
+    const second=(await intake()).cards.find((c:{key:string})=>c.key===oldKey);
+    const secondChange={...change,anchor:second.anchor,latestSignal:second.latestSignal,id:randomUUID()};
+    assert.equal((await api(statusPath,secondChange,owner)).status,201);
+    await pool.query("INSERT INTO lead_inbox_addresses(identity,email) VALUES($1,'linked-case@example.test')",[oldKey]);
+    const afterLink=(await intake()).cards.find((c:{key:string})=>c.key==="email:linked-case@example.test");
+    assert.equal(afterLink.status.id,secondChange.id);
+    assert.equal((await api(statusPath,secondChange,owner)).status,200);
+    // Release this fixture so the existing assignment work-queue checks still apply.
+    assert.equal((await api(discussion,{...claim,key:afterLink.key,id:randomUUID(),owner:null,expectedOwner:owner})).status,201);
     process.env.LEAD_INTAKE_ENABLED = "false";
     try {
       assert.equal((await api(intakePath)).status, 404);

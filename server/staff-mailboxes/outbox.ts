@@ -75,6 +75,7 @@ export async function inspectPrivateDraft(
         path +
         "?$select=id,isDraft,changeKey,conversationId,subject,toRecipients,ccRecipients,bccRecipients" +
         (includeBody ? ",body,hasAttachments" : ""),
+      "GET",undefined,includeBody?{nativeBody:true}:undefined,
     );
     if (!m.isDraft)
       throw new MailError(409, "This message is no longer a draft.");

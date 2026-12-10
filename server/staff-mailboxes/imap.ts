@@ -1,9 +1,9 @@
+import {readFormattedMail} from "./formatted-body";
 import {mimeDraftContent} from "./draft-content";
 import { createHash, randomUUID } from "node:crypto";
 import { mailingListAction } from "../../shared/mail-list";
 import type { FetchMessageObject, ImapFlow, ListResponse, MessageStructureObject } from "imapflow";
 import nodemailer from "nodemailer";
-import { load } from "cheerio";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { simpleParser, type ParsedMail } from "mailparser";
 import { automaticHeaders, automaticHeaderBlock, automaticHeader } from "./automatic-headers";
@@ -93,7 +93,9 @@ async function parseFull(row: FetchMessageObject, path: string, validity: string
   const parsed = await simpleParser(row.source!);
   const listHeader = parsed.headerLines.find(line => line.key === "list-unsubscribe");
   if (listHeader) m.mailingList = mailingListAction(listHeader.line.replace(/\r?\n[\t ]+/g, " "));
-  m.body = parsed.text || "";
+  const formatted=parsed.html ? readFormattedMail(parsed.html) : undefined;
+  m.body = parsed.text || formatted?.text || "";
+  if(formatted)m.formattedBody=formatted.nodes;
   m.automated = m.automated || parsed.headerLines.some(h => automaticHeader(h.key, h.line.slice(h.line.indexOf(":") + 1)));
   m.references = Array.isArray(parsed.references) ? parsed.references.join(" ") : parsed.references;
   m.attachments = parsed.attachments.map((f, i) => ({
@@ -221,7 +223,7 @@ async function readPartMessage(
   }
   visit(row.bodyStructure);
   const bodies: string[] = [];
-  for (const part of plain.length ? plain : html) {
+  for (const part of [...plain,...(plain.length ? html.filter(p=>!p.size || p.size<=300000).slice(0,4) : html)]) {
     const data = await partBytes(c, row.uid, part.part || "1");
     let body: string;
     try {
@@ -230,10 +232,10 @@ async function readPartMessage(
       body = data.toString("utf8");
     }
     if (part.type === "text/html") {
-      const $ = load(body);
-      $("style,script,head").remove();
-      $("br,p,div,tr").append("\n");
-      body = $.text();
+      const formatted=readFormattedMail(body);
+      message.formattedBody=[...(message.formattedBody || []),...formatted.nodes].slice(0,1200);
+      if(plain.length)continue;
+      body=formatted.text;
     }
     bodies.push(body);
   }

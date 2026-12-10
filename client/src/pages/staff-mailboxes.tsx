@@ -1,3 +1,4 @@
+import {FormattedMail} from "./formatted-mail";
 import { SalesCrmPanel } from "./sales-crm-panel";
 import {instantCommands, MailboxSplits, MessageShortcuts, quoteExcerpt, quoteSelection} from "./mailbox-shortcuts";
 import type {ProviderSplit} from "@shared/provider-splits";
@@ -27,6 +28,7 @@ import type {
 } from "@shared/staff-mailboxes";
 import { RecentOpens, SharedConversationButton } from "./shared-conversations";
 import { useReplyPresence } from "./reply-presence";
+import { MailMcpAccess } from "./mail-mcp-access";
 import { AutoReplyDraft } from "./auto-reply-draft";
 import { InboxAssistant, InboxAiSearch } from "./inbox-assistant";
 import { SnippetPicker } from "./mail-personalization";
@@ -275,6 +277,7 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
                 <div>
                   <strong>{a.email}</strong>
                   <small>{name(a.provider)}</small>
+                  {a.transport !== "imap" && <MailMcpAccess owner={userId} accountId={a.id} email={a.email}/>}
                 </div>
                 {a.transport === "imap" ? (
                   <small>{a.shared ? "Shared staff mailbox" : "Configured staff mailbox"}</small>
@@ -1422,7 +1425,7 @@ function Mailbox({
                           messageId={account.transport === "imap" ? m.messageId || m.id : m.id}
                         />
                       )}
-                      <p className="sm-body" data-mail-body={m.id}>{m.body}</p>
+                      <FormattedMail message={m}/>
                       {!m.isDraft && !m.draftId && <MessageShortcuts message={m} account={account.id} email={account.email} notice={setNotice}
                         quote={value=>reply(m,"reply",{body:quoteExcerpt(value)})}
                         intro={(to,bcc)=>reply(m,"all",{to,bcc,cc:"",body:""})}/>}

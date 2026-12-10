@@ -193,3 +193,32 @@ test("introduction drafts exclude the sender's own mailbox, hidden recipients an
     "https://example.test/a","https://example.test/b(x)"]);
   assert.equal(quoteExcerpt("One\nTwo"),"\n\n> One\n> Two");
 });
+
+test("formatted mail preserves semantic text and explicit links without remote content or executable markup",async()=>{
+  const {readFormattedMail}=await import("../server/staff-mailboxes/formatted-body");
+  const {bodyLinks}=await import("../shared/mail-formatted-body");
+  const html='<h2>Franchise details</h2><p style="background:url(https://pixel.example)" onclick="go()">Hello <strong>team</strong>.</p>'+
+    '<ul><li>One</li></ul><a href="https://safe.example/path">Open booking</a><a href="javascript:alert(1)">unsafe</a>'+
+    '<img src="https://pixel.example/open" srcset="https://pixel.example/open" alt="Logo"><iframe src="https://pixel.example"></iframe>'+
+    '<form action="https://secret.example"><input name="private"></form><script>secret payload</script><svg><image href="https://pixel.example"/></svg>';
+  const safe=readFormattedMail(html);
+  assert.match(safe.text,/Franchise details/);assert.match(safe.text,/Hello team/);
+  assert.deepEqual(bodyLinks(safe.nodes),["https://safe.example/path"]);
+  assert.match(JSON.stringify(safe.nodes),/"tag":"strong"/);
+  assert.doesNotMatch(JSON.stringify(safe.nodes),/pixel\.example|secret|javascript|onclick|srcset|iframe/);
+  assert.match(safe.text,/\[Logo\]/);
+});
+
+test("both Gmail and Outlook return formatted and plain reading views from full provider threads",async t=>{
+  const html='<p>See the <a href="https://example.test/menu">menu</a>.</p>';
+  t.mock.method(globalThis,"fetch",async(url:string,init:RequestInit)=>{
+    if(url.includes("googleapis.com"))return Response.json({messages:[{id:"m",threadId:"t",internalDate:"1",payload:{parts:[
+      {mimeType:"text/plain",body:{data:Buffer.from("Our plain alternative").toString("base64url")}},
+      {mimeType:"text/html",body:{data:Buffer.from(html).toString("base64url")}}]}}]});
+    assert.equal(new Headers(init.headers).get("Prefer"),'IdType="ImmutableId"');
+    return Response.json({value:[{id:"m",conversationId:"t",body:{contentType:"html",content:html}}]});
+  });
+  const [gmail]=await readMailThread(google,"t"),[outlook]=await readMailThread(graph,"t");
+  assert.ok(gmail.formattedBody?.length);assert.deepEqual(outlook.formattedBody,gmail.formattedBody);
+  assert.equal(gmail.body,"Our plain alternative");assert.match(outlook.body,/See the menu/);
+});

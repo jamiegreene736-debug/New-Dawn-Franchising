@@ -1,3 +1,4 @@
+import { intakeResolutionSchema } from "./lead-intake-resolution-schema";
 import { chatToolsSchema } from "./team-chat-tools-schema";
 import { teamChatActivitySchema } from "./team-chat-activity-schema";
 import { LEAD_INTAKE_ROOM_ID } from "../shared/lead-intake";
@@ -16,6 +17,7 @@ const collaborationSchema = [
 // Installed by the same idempotent startup guard as the other CRM tables.
 export const teamChatSchema = [
   ...collaborationSchema,
+  ...intakeResolutionSchema,
   ...sharedDraftSchema,
   ...sharedConversationSchema,
   `CREATE TABLE IF NOT EXISTS team_chat_rooms (

@@ -1,3 +1,4 @@
+import LeadIntakeStatus from "./lead-intake-status";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { LEAD_INTAKE_ROOM_ID, type LeadIntakeCard, type LeadIntakePage } from "@shared/lead-intake";
@@ -32,6 +33,7 @@ function Card({ card, me, members, refresh, externalActionsEnabled }: {
     <header><a href={"/crm?" + crm}><strong>{person}</strong></a>
       <time dateTime={card.at} title={new Date(card.at).toLocaleString()}>{new Date(card.at).toLocaleDateString()}</time></header>
     <div className="intake-meta">{card.sources.join(" · ")} · {card.owner ? "Assigned to " + (members.find(m => m.id === card.owner)?.name || card.owner) : "Unassigned"}</div>
+    <LeadIntakeStatus card={card} me={me} members={members} refresh={refresh}/>
     {card.subject && <strong className="intake-subject">{card.subject}</strong>}
     <p>{card.preview}</p>
     {card.phone && <div className="intake-meta">{card.phone} · {card.phoneEvidence}</div>}

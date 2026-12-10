@@ -12,7 +12,7 @@ function getChromiumPath() {
   }
 }
 
-const CHROMIUM_PATH = getChromiumPath();
+const CHROMIUM_PATH = process.env.CI ? undefined : getChromiumPath();
 
 export default defineConfig({
   testDir: "./tests",

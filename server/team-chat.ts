@@ -1,3 +1,4 @@
+import { intakeResolutionRouter } from "./lead-intake-resolution";
 import { teamEventFanoutEnabled } from "./team-rollout";
 import { chatActivityRouter, readChatMessage, unreadMessage } from "./team-chat-activity";
 import { chatMentions } from "../shared/team-chat-activity";
@@ -170,6 +171,7 @@ export function createTeamChatRouter(primaryEmail: string, namedEmails: Iterable
   router.use("/rooms/:roomId/members", roomMembershipRouter(members, events.publish));
 
   router.get("/rooms/:roomId/intake", readLeadIntake);
+  router.use("/rooms/:roomId/intake/status", intakeResolutionRouter());
 
   router.get("/rooms/:roomId/messages", async (req, res) => {
     const { parentId, before } = pageQuery.parse(req.query);

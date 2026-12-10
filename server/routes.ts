@@ -3,6 +3,8 @@ import { registerBrowserAlerts } from "./workspace-notifications";
 import { saveEvent as saveInboxEvent } from "./lead-inbox-store";
 import { LOCALES, localizePath, type LocaleCode } from "../client/src/i18n/locales";
 import { startAssistantDraftWorker } from "./inbox-assistant-worker";
+import { mailMcpRouter } from "./staff-mailboxes/mcp-http";
+import { mailMcpGrantRouter } from "./staff-mailboxes/mcp-grants";
 import { inboxAssistantRouter } from "./inbox-assistant-routes";
 import { personalMailRouter } from "./mail-personalization";
 import { createWorkspaceTextRouter } from "./workspace-texts";
@@ -5777,6 +5779,9 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   app.use("/api/crm/chat", requireAdminAuth, createTeamChatRouter(ADMIN_EMAIL, namedAdminHashes.keys()));
   app.use("/api/crm/mail-preferences", requireAdminAuth, personalMailRouter(ADMIN_EMAIL));
   app.use("/api/crm/texts", requireAdminAuth, createWorkspaceTextRouter());
+  const mailMcpDirectory = new Set([ADMIN_EMAIL, ...namedAdminHashes.keys()]);
+  app.use("/api/mcp/mail", mailMcpRouter(mailMcpDirectory));
+  app.use("/api/crm/mail-mcp-grants",requireAdminAuth,mailMcpGrantRouter(mailMcpDirectory));
   app.use("/api/crm/inbox-assistant", requireAdminAuth, inboxAssistantRouter(new Set([ADMIN_EMAIL, ...namedAdminHashes.keys()])));
   app.use("/api/crm/reply-presence", requireAdminAuth, replyPresenceRouter());
   registerLeadInbox(app, requireAdminAuth, ADMIN_EMAIL);

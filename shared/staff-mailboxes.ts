@@ -15,6 +15,7 @@ export interface MailAttachment {
   size: number;
 }
 export interface MailMessage {
+  formattedBody?:import("./mail-formatted-body").MailTextNode[];
   mailingList?: import("./mail-list").MailingListAction;
   id: string;
   threadId: string;

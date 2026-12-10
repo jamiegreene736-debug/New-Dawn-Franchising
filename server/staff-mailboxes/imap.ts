@@ -27,7 +27,14 @@ async function withClient<T>(a: MailAccess, work: (c: ImapFlow, boxes: ListRespo
     "staff mailbox",
   );
   try {
-    await client.connect();
+    try {
+      await client.connect();
+    } catch (error) {
+      if (error instanceof Error && "authenticationFailed" in error && error.authenticationFailed) {
+        throw new MailError(409, "Google rejected the saved credentials for " + a.email + ". Ask your workspace administrator to update this mailbox’s Google app password, then retry.");
+      }
+      throw error;
+    }
     return await work(client, await client.list());
   } finally {
     await closeImapClient(client, "staff mailbox");

@@ -1252,8 +1252,8 @@ export class DatabaseStorage implements IStorage {
     return t;
   }
 
-  async updateContactTask(id: string, data: Partial<ContactTask>): Promise<ContactTask> {
-    const [t] = await db.update(contactTasks).set(data).where(eq(contactTasks.id, id)).returning();
+  async updateContactTask(id: string, data: Partial<ContactTask>, database: ContactDatabase = db): Promise<ContactTask> {
+    const [t] = await database.update(contactTasks).set(data).where(eq(contactTasks.id, id)).returning();
     return t;
   }
 

@@ -334,16 +334,21 @@ export function registerContactRoutes(app: Express) {
 
   app.patch("/api/tasks/:id", requireAdminAuth, async (req, res) => {
     try {
-      const task = await storage.updateContactTask(String(req.params.id), req.body);
-      // Drip-generated tasks belong to a prospect (contactId null) — only log a
-      // contact activity when the task is tied to an attorney contact.
-      if (req.body.completed && task.contactId) {
-        await storage.createContactActivity({
-          contactId: task.contactId,
-          activityType: "note_added",
-          metadata: { note: `Task completed: ${task.title}` },
-        });
-      }
+      const id = String(req.params.id);
+      const task = await db.transaction(async tx => {
+        const [previous] = await tx.select().from(contactTasks).where(eq(contactTasks.id, id)).for("update");
+        if (!previous) return null;
+        const updated = await storage.updateContactTask(id, req.body, tx);
+        if (!previous.completed && updated.completed && updated.contactId) {
+          await storage.createContactActivity({
+            contactId: updated.contactId,
+            activityType: "note_added",
+            metadata: { note: `Task completed: ${updated.title}` },
+          }, tx);
+        }
+        return updated;
+      });
+      if (!task) return res.status(404).json({ message: "Task not found" });
       res.json(task);
     } catch (err) {
       res.status(500).json({ message: "Failed to update task" });

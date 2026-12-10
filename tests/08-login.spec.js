@@ -59,8 +59,8 @@ test.describe("Login Page", () => {
   });
 
   test("valid credentials redirect away from /login", async ({ page }) => {
-    const email = process.env.ADMIN_EMAIL || "dylan@newdawnfranchising.com";
-    const password = process.env.ADMIN_PASSWORD || "NewHorizons@12";
+    const email = process.env.ADMIN_EMAIL;
+    const password = process.env.ADMIN_PASSWORD;
     await choosePortal(page, "staff");
     await page.locator('[data-testid="input-login-email"]').fill(email);
     await page.locator('[data-testid="input-login-password"]').fill(password);

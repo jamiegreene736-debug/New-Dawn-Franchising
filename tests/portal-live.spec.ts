@@ -94,7 +94,9 @@ test("completed tasks and their history survive merging duplicate contacts", asy
   await page.getByTestId("button-complete-task-" + task.id).click();
   await expect(page.getByTestId("task-row-" + task.id)).toBeHidden();
   const oldHistory = await (await request.get(`/api/contacts/${deleteId}/activities`)).json();
-  expect(oldHistory.length).toBeGreaterThan(0);
+  expect(oldHistory).toContainEqual(expect.objectContaining({ metadata: { note: "Task completed: Follow up on referral" } }));
+  expect((await request.patch(`/api/tasks/${task.id}`, { data: { completed: true } })).ok()).toBe(true);
+  expect(await (await request.get(`/api/contacts/${deleteId}/activities`)).json()).toEqual(oldHistory);
   const merge = () => request.post("/api/contacts/merge", { data: { keepId, deleteId } });
   expect((await merge()).status()).toBe(200);
   expect((await merge()).status()).toBe(409);

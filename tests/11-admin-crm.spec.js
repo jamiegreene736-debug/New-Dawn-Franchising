@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "dylan@newdawnfranchising.com";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "NewHorizons@12";
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
 async function loginAsAdmin(page) {
-  await page.goto("/login", { waitUntil: "domcontentloaded" });
+  await page.goto("/login?portal=staff", { waitUntil: "domcontentloaded" });
   await page.locator('[data-testid="input-login-email"]').fill(ADMIN_EMAIL);
   await page.locator('[data-testid="input-login-password"]').fill(ADMIN_PASSWORD);
   await page.locator('[data-testid="button-login"]').click();

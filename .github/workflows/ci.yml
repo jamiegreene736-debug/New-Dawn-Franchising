@@ -227,3 +227,9 @@ jobs:
           trap 'kill "$portal" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 40 --retry-connrefused --retry-delay 1 http://localhost:5000/ > /dev/null
           npx playwright test '^[0-9]|/[0-9][0-9]-|portal-live\.spec' --project=chromium --reporter=list --retries=0
+      - name: Exercise shared mailbox actions and quoted email history
+        env:
+          STAFF_MAILBOX_BROWSER_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/portal_e2e
+        run: >-
+          node --import tsx --test --test-concurrency=1 tests/email-quoted-history.test.ts
+          tests/staff-mailbox-browser.test.ts tests/staff-message-actions-browser.test.ts

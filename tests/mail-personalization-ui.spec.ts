@@ -115,6 +115,7 @@ test("personal mailbox commands and snippets stay in the connected account", asy
     if (path === "/api/auth/me") return json({ role: "admin", email });
     if (path === "/api/crm/chat")
       return json({ me: email, members: [], rooms: [] });
+    if (path === "/api/crm/sales-crm") return json({connections:[]});
     if (path === "/api/crm/mail-preferences")
       return json([
         {

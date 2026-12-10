@@ -14,12 +14,13 @@ function Panel({ userId, context }: {userId:string;context:ContactContext}) {
   const [open,setOpen] = useState(false);
   const connections = useQuery({queryKey:["sales-crm-connections",userId],queryFn:() => json<{connections:SalesCrmConnection[]}>(""),staleTime:30000});
   const lookup = useMutation({mutationFn:(id:string) => json<{contact:CrmContact | null}>("/"+encodeURIComponent(id)+"/lookup",context)});
-  if (!connections.data?.connections.length) return null;
+  const available=connections.data?.connections;
+  if (!Array.isArray(available) || available.length===0) return null;
   const contact = lookup.data?.contact;
   return <section className="sales-crm-panel">
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Sales CRM contact</button>
     {open && <div>
-      {connections.data.connections.map(c => <button type="button" disabled={lookup.isPending} key={c.id} onClick={() => lookup.mutate(c.id)}>
+      {available.map(c => <button type="button" disabled={lookup.isPending} key={c.id} onClick={() => lookup.mutate(c.id)}>
         Look up in {salesCrmLabels[c.provider]} · {c.label}
       </button>)}
       {lookup.isPending && <p role="status">Looking up contact…</p>}

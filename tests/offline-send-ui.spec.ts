@@ -50,6 +50,7 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
     if (path === "/api/crm/chat/events") return route.fulfill({ status: 204 });
     if (path === "/api/crm/chat")
       return route.fulfill({ json: { me: state.identity, members: [], rooms: [] } });
+    if (path === "/api/crm/sales-crm") return route.fulfill({json:{connections:[]}});
     if (path === "/api/crm/mail-preferences") return route.fulfill({ json: [] });
     if (path === "/api/crm/mailboxes")
       return route.fulfill({
@@ -80,7 +81,12 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
     return route.fulfill({ json: { items: [], groups: [], rules: [], drafts: [] } });
   });
   await page.goto("/crm/mailboxes");
-  if(extended) await page.getByRole("checkbox",{name:/Keep recent mail offline/}).check();
+  if(extended){
+    const offlineAccess=page.getByRole("checkbox",{name:/Keep recent mail offline/});
+    await offlineAccess.check();
+    await expect(offlineAccess).toBeEnabled();
+    await expect(offlineAccess).toBeChecked();
+  }
   await page.locator(".sm-row").filter({ hasText: subject }).click();
   await expect(page.locator(".sm-reader article")).toContainText(message.body);
   if(extended){
@@ -88,8 +94,13 @@ async function fixture(page: Page, extended=false, disconnect=true,formatted=fal
     await expect(page.getByText("contract.txt is available offline in this tab.")).toBeVisible();
   }
   if(disconnect){
+    await expect.poll(()=>page.evaluate(()=>{
+      const saved=JSON.parse(sessionStorage.getItem("new-dawn:offline-mail:v1") || "null");
+      return saved && saved.epoch===localStorage.getItem("new-dawn:staff-session-generation") && saved.threads.some((t:{mailbox?:{threadId:string}})=>t.mailbox?.threadId==="thread-1") ? saved.email : null;
+    })).toBe(owner);
     await page.context().setOffline(true);
     await expect(page.getByRole("heading", { name: "Offline inbox" })).toBeVisible();
+    await expect(page.locator(".of-account")).toContainText(owner);
   }
   return state;
 }

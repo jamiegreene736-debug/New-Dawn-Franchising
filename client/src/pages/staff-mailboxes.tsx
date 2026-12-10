@@ -625,6 +625,7 @@ function Mailbox({
   });
   const [uploads, setUploads] = useState<File[]>([]);
   const [extended,setExtended]=useState(()=>extendedOfflineEnabled(userId));
+  const [enablingOffline,setEnablingOffline]=useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useQuery({
     queryKey: [...key, "list", folder, native, search, cursor, activeSplit?.field, activeSplit?.unread],
@@ -1078,13 +1079,15 @@ function Mailbox({
         <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
       </div>
       <label className="sm-offline-setting">
-        <input type="checkbox" checked={extended} onChange={async e=>{
+        <input type="checkbox" checked={extended || enablingOffline} disabled={enablingOffline} aria-busy={enablingOffline} onChange={async e=>{
           if(!e.target.checked){forgetExtendedOffline();setExtended(false);return;}
+          setEnablingOffline(true);
           try {
             const session=offlineMail();
             if(session?.email!==userId.toLowerCase()) throw Error("Verify your staff session before enabling offline access.");
             await enableExtendedOffline(userId,session.epoch);setExtended(true);
-          }catch{setNotice("Encrypted offline storage is unavailable in this browser.");}
+          }catch(error){setNotice(error instanceof Error ? error.message : "Encrypted offline storage is unavailable in this browser.");}
+          finally{setEnablingOffline(false);}
         }}/> Keep recent mail offline in this tab for up to 30 days
       </label>
       <div className="sm-folders">

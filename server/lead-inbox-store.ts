@@ -6,6 +6,9 @@ import { classifyReply } from "./outreach-signals";
 import type {
   InboxEvent,
   InboxLead,
+  InboxListLead,
+  InboxFolder,
+  InboxFolderCounts,
   Source,
   LeadStatus,
   LeadSort,
@@ -27,6 +30,13 @@ export function prepareInbox() {
       message_id text NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS lead_inbox_email ON lead_inbox_events(email, at);
+    CREATE TABLE IF NOT EXISTS lead_inbox_triage (
+      admin_id text NOT NULL, inbound_id text NOT NULL, folder text NOT NULL,
+      snoozed_until timestamptz,
+      PRIMARY KEY(admin_id, inbound_id),
+      CHECK (folder IN ('inbox','done','snoozed')),
+      CHECK ((folder='snoozed') = (snoozed_until IS NOT NULL))
+    );
     CREATE TABLE IF NOT EXISTS lead_inbox_signals (
       id text PRIMARY KEY, fingerprint text NOT NULL, signal text NOT NULL
     );
@@ -154,11 +164,13 @@ const timeline = `, clean AS (
   SELECT *,CASE WHEN address<>'' THEN 'email:'||address WHEN digits<>'' THEN 'tel:'||digits ELSE 'record:'||id END key FROM resolved
 )`;
 const ranking = `, incoming AS (
-  SELECT DISTINCT ON (t.key) t.key, CASE WHEN t.source='Email' AND t.thread<>'' AND EXISTS
+  SELECT DISTINCT ON (t.key) t.key,
+    first_value(t.id) OVER (PARTITION BY t.key ORDER BY (t.id LIKE 'dir:%'),t.at DESC NULLS LAST,t.id DESC) AS "latestInboundId",
+    CASE WHEN t.source='Email' AND t.thread<>'' AND EXISTS
     (SELECT 1 FROM lead_inbox_events e WHERE e.thread=t.thread AND e.email=t.email AND e.campaign<>'') THEN 'Cold email' ELSE t.source END source
     FROM timeline t WHERE NOT t.outgoing ORDER BY t.key,(t.id LIKE 'dir:%'),t.at,t.id
 ), ranked AS (
-  SELECT DISTINCT ON (t.key) t.key,t.address email,date_trunc('milliseconds',t.at) at,t.subject,t.outgoing,i.source,left(t.body,180) preview,
+  SELECT DISTINCT ON (t.key) t.key,t.address email,date_trunc('milliseconds',t.at) at,t.subject,t.outgoing,i.source,i."latestInboundId",left(t.body,180) preview,
     sg.signal latest_signal,
     bool_or(sg.signal='opt_out') OVER (PARTITION BY t.key) opted_out,
     first_value(nullif(t.name,'')) OVER (PARTITION BY t.key ORDER BY (t.name<>'') DESC,t.at DESC,t.id) name,
@@ -181,6 +193,10 @@ const ranking = `, incoming AS (
 )`;
 
 const events = raw + timeline + ranking;
+// Both the inbox page and a direct contact link resolve the same personal state.
+const folderProjection = `CASE WHEN a.folder='done' THEN 'done'
+  WHEN a.snoozed_until>now() THEN 'snoozed' ELSE 'inbox' END AS folder,
+  CASE WHEN a.snoozed_until>now() THEN a.snoozed_until END AS "snoozedUntil"`;
 function directoryTimeline(single: boolean) {
   // Keep full historical inbox identities; only add profiles for the requested person on card reads.
   const filter = single
@@ -324,6 +340,8 @@ export async function listLeads(
   status: LeadStatus | "" = "",
   sort: LeadSort = "newest",
   leadType: LeadType | "" = "",
+  adminId: string | null = null,
+  folder: InboxFolder = "inbox",
 ) {
   await updateSignals();
   const byName = sort === "name";
@@ -331,14 +349,31 @@ export async function listLeads(
   const direction = sort === "newest" ? "DESC" : "ASC";
   const comparison = sort === "newest" ? "<" : ">";
   const cursorType = byName ? "text" : "timestamptz";
-  const { rows } = await pool.query<InboxLead & { sort_name: string }>(
+  const { rows } = await pool.query<
+    InboxListLead & { sort_name: string; counts: InboxFolderCounts }
+  >(
     events +
       `
-    SELECT * FROM summary WHERE ($1='' OR source=$1) AND
-      ($2='' OR position(lower($2) in lower(concat_ws(' ',name,email,phone,subject,preview)))>0)
-      AND ($5='' OR status=$5) AND ($6='' OR "leadType"=$6)
-      AND ($3::${cursorType} IS NULL OR (${column},key)${comparison}($3::${cursorType},$4))
-      ORDER BY ${column} ${direction},key ${direction} LIMIT 51`,
+    , filtered AS (
+      SELECT s.*, ${folderProjection}
+      FROM summary s LEFT JOIN lead_inbox_triage a
+        ON a.admin_id=$7 AND a.inbound_id=s."latestInboundId"
+      WHERE ($1='' OR source=$1) AND
+        ($2='' OR position(lower($2) in lower(concat_ws(' ',name,email,phone,subject,preview)))>0)
+        AND ($5='' OR status=$5) AND ($6='' OR "leadType"=$6)
+    ), counts AS (
+      SELECT json_build_object(
+        'inbox', count(*) FILTER (WHERE folder='inbox'),
+        'done', count(*) FILTER (WHERE folder='done'),
+        'snoozed', count(*) FILTER (WHERE folder='snoozed')
+      ) AS counts FROM filtered
+    ), page AS (
+      SELECT * FROM filtered WHERE folder=$8
+        AND ($3::${cursorType} IS NULL OR (${column},key)${comparison}($3::${cursorType},$4))
+      ORDER BY ${column} ${direction},key ${direction} LIMIT 51
+    )
+    SELECT page.*,counts.counts FROM counts LEFT JOIN page ON true
+      ORDER BY page.${column} ${direction},page.key ${direction}`,
     [
       source,
       search,
@@ -346,13 +381,19 @@ export async function listLeads(
       cursor?.key ?? "",
       status,
       leadType,
+      adminId,
+      folder,
     ],
   );
-  const leads = rows.slice(0, 50);
+  const leads = rows
+    .slice(0, 50)
+    .filter((row) => row.key)
+    .map(({ counts, ...lead }) => lead);
   const last = leads.at(-1);
   const more = rows.length > 50;
   return {
     leads,
+    counts: rows[0].counts,
     more,
     next:
       more && last
@@ -361,7 +402,35 @@ export async function listLeads(
   };
 }
 
-export async function readLead(key: string) {
+// Triage follows the most recent inbound event, so a new reply reopens the
+// conversation even if it arrives concurrently with the user's action.
+export async function setInboxFolder(
+  adminId: string,
+  key: string,
+  folder: InboxFolder,
+  snoozedUntil: string | null,
+  latestInboundId?: string,
+) {
+  await prepareInbox();
+  const { rows } = await pool.query<{ applied: boolean }>(
+    raw + timeline + `
+    , latest AS (
+      SELECT id FROM timeline WHERE key=$2 AND NOT outgoing
+      ORDER BY at DESC NULLS LAST,id DESC LIMIT 1
+    ), changed AS (
+      INSERT INTO lead_inbox_triage(admin_id,inbound_id,folder,snoozed_until)
+      SELECT $1,id,$3,$4::timestamptz FROM latest WHERE $5::text IS NULL OR id=$5
+      ON CONFLICT(admin_id,inbound_id) DO UPDATE SET folder=excluded.folder,snoozed_until=excluded.snoozed_until
+      RETURNING inbound_id
+    )
+    SELECT EXISTS(SELECT 1 FROM changed) AS applied FROM latest`,
+    [adminId, key, folder, snoozedUntil, latestInboundId ?? null],
+  );
+  if (!rows.length) return "missing";
+  return rows[0].applied ? "ok" : "stale";
+}
+
+export async function readLead(key: string, adminId: string | null = null) {
   await updateSignals();
   const { rows } = await pool.query<
     InboxEvent & {
@@ -380,11 +449,14 @@ export async function readLead(key: string) {
       directoryGroups(true) +
       `
     SELECT t.id,t.source,t.name,t.address email,t.phone,t.at,t.subject,t.outgoing,t.body,t.sender,t.thread,t.campaign,t."messageId",
-      row_to_json(s) lead,p.company,p.title,p.note,p.origin,p.address,people.role,
+      (to_jsonb(s) || to_jsonb(personal)) lead,p.company,p.title,p.note,p.origin,p.address,people.role,
       bool_or(coalesce(p.blocked,false)) OVER () suppressed
       FROM timeline t JOIN summary s USING(key) JOIN people USING(key) LEFT JOIN profiles p ON p.id=t.id
+      LEFT JOIN lead_inbox_triage a ON a.admin_id=$2 AND a.inbound_id=s."latestInboundId"
+      CROSS JOIN LATERAL (SELECT ${folderProjection},
+        CASE WHEN s."latestInboundId" NOT LIKE 'dir:%' THEN s."latestInboundId" END AS "latestInboundId") personal
       WHERE t.key=$1 ORDER BY t.at,t.id`,
-    [key],
+    [key, adminId],
   );
   if (!rows.length) return null;
   const lead = rows[0].lead;

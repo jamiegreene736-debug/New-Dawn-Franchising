@@ -1,0 +1,162 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { TeamChatMessage, TeamChatWorkspace } from "../shared/team-chat";
+import type { Conversation, InboxFolder } from "../shared/lead-inbox";
+
+const operator = { id: "staff-fixture", name: "Case Manager", email: "staff@example.test", role: "admin" };
+const contact = {
+  key: "email:avery@example.test", name: "Avery Ellis", email: "avery@example.test", phone: "",
+  at: "2026-07-03T12:00:00Z", source: "Email", subject: "A franchise introduction", status: "needs_reply",
+  leadType: "unassigned", preview: "Can we meet?", outgoing: false,
+} as const;
+const conversation: Conversation = {
+  lead: contact, sender: operator.email, senderConfigured: true, campaigns: {}, warning: null, blocked: false,
+  events: [{ ...contact, id: "mail:first", body: "Are you available for a call on Thursday?", sender: contact.email,
+    thread: "thread-avery", campaign: "", messageId: "rfc822-fixture" }],
+};
+
+async function mockPortal(page: Page, authenticated = true) {
+  const roomId = "189b117e-34ed-442c-ad46-b91270ec7328";
+  const team: TeamChatWorkspace = {
+    me: operator.id, members: [operator, { id: "colleague", name: "Casey" }],
+    rooms: [{ id: roomId, kind: "channel", name: "general", description: "Team updates", unread: 0, lastMessageId: null }],
+  };
+  const messages: TeamChatMessage[] = [];
+  let folder: InboxFolder = "inbox";
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    switch (path) {
+      case "/api/auth/login":
+        authenticated = true;
+        return route.fulfill({ json: operator });
+      case "/api/auth/me":
+        return route.fulfill({ status: authenticated ? 200 : 401, json: authenticated ? operator : {} });
+      case "/api/crm/chat":
+        return route.fulfill({ json: team });
+      case `/api/crm/chat/rooms/${roomId}/messages`: {
+        if (request.method() === "POST") {
+          const { body, parentId = null } = request.postDataJSON();
+          const message = { id: messages.length + 1, roomId, authorId: operator.id, authorName: operator.name,
+            body, parentId, replyCount: 0, createdAt: new Date().toISOString() };
+          messages.push(message);
+          const parent = messages.find(m => m.id === parentId);
+          if (parent) parent.replyCount++;
+          team.rooms[0].lastMessageId = message.id;
+          return route.fulfill({ status: 201, json: message });
+        }
+        const parent = new URL(request.url()).searchParams.get("parentId");
+        return route.fulfill({ json: { messages: messages.filter(m => m.parentId === (parent ? Number(parent) : null)), hasMore: false } });
+      }
+      case "/api/crm/inbox/triage": {
+        const change = request.postDataJSON();
+        expect(change.key).toBe(contact.key);
+        folder = change.folder;
+        return route.fulfill({ json: { folder } });
+      }
+      case "/api/crm/inbox":
+        return route.fulfill({ json: { leads: new URL(request.url()).searchParams.get("folder") === folder
+          ? [{ ...contact, folder, latestInboundId: "mail:first", snoozedUntil: null }] : [],
+          counts: { inbox: Number(folder === "inbox"), done: Number(folder === "done"), snoozed: Number(folder === "snoozed") }, more: false, next: null,
+          status: { lastSync: null, warning: null, backfilling: false } } });
+      case "/api/crm/inbox/conversation":
+        return route.fulfill({ json: { ...conversation, lead: { ...conversation.lead, folder, latestInboundId: "mail:first" } } });
+      case "/api/crm/inbox/contacts":
+        return route.fulfill({ json: { contacts: [], total: 0, syncMessage: null } });
+      case "/api/crm/inbox/sent-summary":
+        return route.fulfill({ json: { sent: 0 } });
+      case "/api/crm/inbox/sent":
+        return route.fulfill({ json: { messages: [], next: null } });
+      default:
+        return route.fulfill({ json: [] });
+    }
+  });
+}
+
+test("staff login opens the inbox and the keyboard opens workspace destinations", async ({ page }) => {
+  await mockPortal(page, false);
+  await page.goto("/login?portal=staff");
+  await page.getByTestId("input-login-email").fill(operator.email);
+  await page.getByTestId("input-login-password").fill("local-test-password");
+  await page.getByTestId("button-login").click();
+  await expect(page).toHaveURL(/\/crm(?:\?lead=[^#]+)?$/);
+  await expect(page.getByText(contact.name, { exact: true }).first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Command menu" });
+  await expect(palette).toBeVisible();
+  await palette.getByRole("combobox").fill("Team chat");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/crm\/team/);
+  await expect(page.getByRole("textbox", { name: "Message #general" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText(contact.name, { exact: true }).first()).toBeVisible();
+});
+
+test("a bookmarked inbox conversation and contact directory remain accessible", async ({ page }) => {
+  await mockPortal(page);
+  await page.goto(`/crm?contact=${encodeURIComponent(contact.key)}`);
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  await page.goto("/crm?view=contacts&role=Attorney");
+  await expect(page.getByRole("heading", { name: "Contacts", exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Role" })).toHaveValue("Attorney");
+});
+
+test("the mobile navigation opens team chat without horizontal overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPortal(page);
+  await page.goto("/crm");
+  await page.getByRole("button", { name: "Open workspace navigation" }).click();
+  await page.getByRole("link", { name: "Team chat", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Message #general" })).toBeVisible();
+  await page.getByRole("button", { name: "Show conversations" }).click();
+  await page.getByRole("button", { name: "Open #general" }).click();
+  await expect(page.getByRole("textbox", { name: "Message #general" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+
+test("a team message and a threaded reply are scoped to the conversation", async ({ page }) => {
+  await mockPortal(page);
+  await page.goto("/crm/team");
+  await page.getByRole("textbox", { name: "Message #general" }).fill("Thursday meeting confirmed.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("Thursday meeting confirmed.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Reply in thread" }).click();
+  await page.getByRole("textbox", { name: "Reply to thread" }).fill("I'll prepare the notes.");
+  await page.getByRole("button", { name: "Send reply" }).click();
+  await expect(page.getByText("I'll prepare the notes.", { exact: true })).toBeVisible();
+});
+
+
+test("triage shortcuts move a lead to Done and the team can open its shared conversation", async ({ page }) => {
+  await mockPortal(page);
+  await page.goto(`/crm?contact=${encodeURIComponent(contact.key)}`);
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(page.getByLabel("Lead inbox", { exact: true }).getByText("Marked done.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Done\b/ }).first().click();
+  await page.getByRole("button", { name: `Open conversation with ${contact.name}` }).click();
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  await page.keyboard.press("r");
+  const draft = "Thursday works. What time suits you?";
+  await page.getByRole("textbox", { name: "Email message" }).fill(draft);
+  await page.getByRole("link", { name: "Discuss with team" }).click();
+  await page.getByRole("button", { name: "Send message" }).click();
+  const leadLink = page.getByRole("link", { name: "Open lead" });
+  await expect(leadLink).toHaveAttribute("href", `/crm?lead=${encodeURIComponent(contact.key)}`);
+  await leadLink.click();
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Email message" })).toHaveValue(draft);
+});
+
+test("signed-out staff return to their bookmarked conversation after login", async ({ page }) => {
+  await mockPortal(page, false);
+  const destination = `/crm?contact=${encodeURIComponent(contact.key)}`;
+  await page.goto(destination);
+  await expect(page.getByTestId("input-login-email")).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("next")).toBe(destination);
+  await page.getByTestId("input-login-email").fill(operator.email);
+  await page.getByTestId("input-login-password").fill("local-test-password");
+  await page.getByTestId("button-login").click();
+  await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("contact")).toBe(contact.key);
+});

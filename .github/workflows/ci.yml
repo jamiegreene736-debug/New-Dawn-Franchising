@@ -108,6 +108,10 @@ jobs:
       - run: npm run test:unit
       - name: Lead inbox integration
         run: node --import tsx tests/lead-inbox.test.ts
+      - name: Team chat integration
+        env:
+          TEAM_CHAT_TEST_DATABASE_URL: postgresql://postgres:test-only-password@localhost:5432/new_dawn_outreach_desk_test
+        run: node --import tsx --test tests/team-chat.integration.test.ts
       - run: npm run test:outreach-email
       - name: Campaign templates and permission integration
         env:

@@ -1,4 +1,5 @@
 import { pool } from "./db";
+import { teamChatSchema } from "./team-chat-schema";
 
 /**
  * Idempotent schema guard run at server startup.
@@ -11,6 +12,7 @@ import { pool } from "./db";
  * every boot.
  */
 const STATEMENTS: string[] = [
+  ...teamChatSchema,
   `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS template_id text`,
   `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS template_request_key text`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_campaign_template_request ON drip_campaigns(template_request_key) WHERE template_request_key IS NOT NULL`,

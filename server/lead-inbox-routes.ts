@@ -12,6 +12,7 @@ import {
 
 import {
   sources,
+  inboxFolders,
   contactRoles,
   leadStatuses,
   leadTypes,
@@ -26,6 +27,7 @@ import {
   prepareInbox,
   readLead,
   saveEvent,
+  setInboxFolder,
 } from "./lead-inbox-store";
 
 import {
@@ -175,13 +177,14 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     path,
     auth,
     guarded(async (req, res) => {
-      const { q, source, status, leadType, sort, at, key, name } = z
+      const { q, source, status, leadType, sort, at, key, name, folder } = z
         .object({
           q: z.string().max(200).default(""),
           source: z.union([z.enum(sources), z.literal("")]).default(""),
           status: z.union([z.enum(leadStatuses), z.literal("")]).default(""),
           leadType: z.union([z.enum(leadTypes), z.literal("")]).default(""),
           sort: z.enum(leadSorts).default("newest"),
+          folder: z.enum(inboxFolders).default("inbox"),
           name: z.string().optional(),
           at: z.string().datetime({ offset: true }).optional(),
           key: keyField.optional(),
@@ -195,8 +198,41 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
         status,
         sort,
         leadType,
+        req.session.adminId!,
+        folder,
       );
       res.json({ ...list, status: feedStatus });
+    }),
+  );
+  app.post(
+    path + "/triage",
+    auth,
+    guarded(async (req, res) => {
+      const { key, folder, snoozedUntil, latestInboundId } = z
+        .object({
+          key: keyField,
+          folder: z.enum(inboxFolders),
+          snoozedUntil: z.string().datetime({ offset: true }).optional(),
+          latestInboundId: z.string().min(1).max(500).optional(),
+        })
+        .parse(req.body);
+      if (folder === "snoozed" && (!snoozedUntil || Date.parse(snoozedUntil) <= Date.now())) {
+        throw new InboxError(400, "Choose a future time to return this conversation to your inbox.");
+      }
+      const result = await setInboxFolder(
+        req.session.adminId!,
+        key,
+        folder,
+        folder === "snoozed" ? snoozedUntil! : null,
+        latestInboundId,
+      );
+      if (result === "missing") {
+        throw new InboxError(404, "Conversation not found in the inbox.");
+      }
+      if (result === "stale") {
+        throw new InboxError(409, "A new reply arrived. Refresh the conversation and try again.");
+      }
+      res.json({ ok: true });
     }),
   );
   app.get(
@@ -307,7 +343,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
     auth,
     guarded(async (req, res) => {
       const key = keyField.parse(req.query.key);
-      let conv = await readLead(key);
+      let conv = await readLead(key, req.session.adminId!);
       if (!conv)
         throw new InboxError(404, "This lead is no longer in the inbox.");
       let warning = null;
@@ -319,7 +355,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler) {
       ) {
         try {
           await hydrate(conv.lead.email);
-          conv = (await readLead(key)) || conv;
+          conv = (await readLead(key, req.session.adminId!)) || conv;
         } catch (err) {
           warning =
             err instanceof InboxError

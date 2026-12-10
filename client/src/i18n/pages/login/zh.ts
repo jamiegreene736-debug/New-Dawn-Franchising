@@ -26,6 +26,8 @@ const zh: LoginCopy = {
       help: "员工账户由 New Dawn 管理员开通。",
     },
   },
+  googleSignIn: "使用 Google 登录",
+  googleFailure: "Google 登录未完成。请使用您的 New Dawn 工作账号重试。",
   emailLabel: "电子邮箱",
   emailPlaceholder: "you@example.com",
   passwordLabel: "密码",

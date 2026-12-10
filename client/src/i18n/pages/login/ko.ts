@@ -26,6 +26,8 @@ const ko: LoginCopy = {
       help: "직원 계정은 New Dawn 관리자가 개설합니다.",
     },
   },
+  googleSignIn: "Google로 로그인",
+  googleFailure: "Google 로그인이 완료되지 않았습니다. New Dawn 업무 계정으로 다시 시도하세요.",
   emailLabel: "이메일",
   emailPlaceholder: "you@example.com",
   passwordLabel: "비밀번호",

@@ -26,6 +26,8 @@ const en = {
       help: "Staff accounts are set up by a New Dawn administrator.",
     },
   },
+  googleSignIn: "Sign in with Google",
+  googleFailure: "Google sign-in didn’t finish. Try again with your New Dawn work account.",
   emailLabel: "Email",
   emailPlaceholder: "you@example.com",
   passwordLabel: "Password",

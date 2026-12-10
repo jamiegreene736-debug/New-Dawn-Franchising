@@ -26,6 +26,8 @@ const ja: LoginCopy = {
       help: "スタッフアカウントは New Dawn の管理者が作成します。",
     },
   },
+  googleSignIn: "Google でログイン",
+  googleFailure: "Google ログインを完了できませんでした。New Dawn の仕事用アカウントで再試行してください。",
   emailLabel: "メールアドレス",
   emailPlaceholder: "you@example.com",
   passwordLabel: "パスワード",

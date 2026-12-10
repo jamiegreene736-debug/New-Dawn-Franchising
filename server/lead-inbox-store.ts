@@ -161,9 +161,12 @@ export async function saveEvent(e: InboxEvent) {
 // Rows in the old prospect lists are invitations to do outreach. Only an actual
 // inquiry or an explicitly recorded inbound source earns a place in the inbox.
 const rawRows = `
-  SELECT id,source,name,email,phone,at,
+  SELECT id,CASE WHEN source='Email' AND thread<>'' AND EXISTS (
+    SELECT 1 FROM lead_inbox_events parent WHERE parent.email=e.email AND parent.thread=e.thread
+      AND parent.sender=e.sender AND parent.campaign<>''
+  ) THEN 'Cold email' ELSE source END source,name,email,phone,at,
     CASE WHEN id LIKE 'entry:%' AND subject=(source || ' inquiry') THEN 'Manual lead' ELSE subject END AS subject,
-    body,outgoing,sender,thread,campaign,message_id FROM lead_inbox_events
+    body,outgoing,sender,thread,campaign,message_id FROM lead_inbox_events e
   UNION ALL
   SELECT 'web:'||id,'Website',full_name,CASE WHEN lower(email)='chat-widget@newdawnfranchising.com' THEN '' ELSE email END,
     phone,created_at,'Website inquiry',message,false,'','','','' FROM leads
@@ -176,7 +179,10 @@ const rawRows = `
     coalesce(p.voicemail_transcript,p.ai_summary,p.transcript_text,''),p.direction IN ('outbound','outgoing'),'','','',''
     FROM phone_calls p LEFT JOIN crm_clients c ON c.id=p.crm_client_id
   UNION ALL
-  SELECT 'mail:'||m.id,'Email',c.full_name,c.email,c.phone,m.sent_at,m.subject,
+  SELECT 'mail:'||m.id,CASE WHEN m.direction='inbound' AND EXISTS (
+      SELECT 1 FROM crm_client_activities a WHERE a.client_id=m.client_id AND a.activity_type='email_received'
+        AND a.metadata->>'inboxSource'='Cold email' AND a.metadata->>'messageId'=m.message_id
+    ) THEN 'Cold email' ELSE 'Email' END,c.full_name,c.email,c.phone,m.sent_at,m.subject,
     coalesce(nullif(m.body_text,''),regexp_replace(m.body_html,'<[^>]*>',' ','g')),
     m.direction<>'inbound',CASE WHEN m.direction='inbound' THEN m.to_email ELSE m.from_email END,'','',m.message_id
     FROM crm_direct_emails m JOIN crm_clients c ON c.id=m.client_id
@@ -189,7 +195,8 @@ const rawRows = `
   SELECT 'contact:'||id,'LinkedIn',concat_ws(' ',first_name,last_name),email,phone,created_at,source,notes,false,'','','',''
     FROM contacts WHERE lower(source) IN ('linkedin inquiry','linkedin inbound','linkedin referral')
   UNION ALL
-  SELECT 'activity:'||a.id,CASE WHEN a.kind='email_received' THEN 'Email' ELSE 'Text' END,
+  SELECT 'activity:'||a.id,CASE WHEN a.kind='email_received' AND a.meta->>'inboxSource'='Cold email' THEN 'Cold email'
+    WHEN a.kind='email_received' THEN 'Email' ELSE 'Text' END,
     a.name,a.email,coalesce(nullif(a.phone,''),CASE WHEN a.kind='sms_sent' THEN a.meta->>'to' ELSE a.meta->>'from' END),a.at,
     coalesce(a.meta->>'subject','Text message'),coalesce(a.meta->>'replyText',a.meta->>'message',a.meta->>'body',''),
     a.kind='sms_sent',coalesce(CASE WHEN a.kind='sms_sent' THEN a.meta->>'from' ELSE a.meta->>'to' END,''),'','',a.meta->>'messageId'
@@ -234,9 +241,11 @@ const timeline = `, clean AS (
 const ranking = `, incoming AS (
   SELECT DISTINCT ON (t.key) t.key,
     first_value(t.id) OVER (PARTITION BY t.key ORDER BY (t.id LIKE 'dir:%'),t.at DESC NULLS LAST,t.id DESC) AS "latestInboundId",
-    CASE WHEN t.source='Email' AND t.thread<>'' AND EXISTS
-    (SELECT 1 FROM lead_inbox_events e WHERE e.thread=t.thread AND e.email=t.email AND e.campaign<>'') THEN 'Cold email' ELSE t.source END source
-    FROM timeline t WHERE NOT t.outgoing ORDER BY t.key,(t.id LIKE 'dir:%'),t.at,t.id
+    t.source
+    FROM timeline t WHERE NOT t.outgoing ORDER BY t.key,(t.id LIKE 'dir:%'),
+      (t.id LIKE 'entry:%' AND t.source='Other' AND EXISTS (
+        SELECT 1 FROM timeline c WHERE c.key=t.key AND NOT c.outgoing AND c.source='Cold email'
+      )),t.at,t.id
 ), ranked AS (
   SELECT DISTINCT ON (t.key) t.key,t.address email,date_trunc('milliseconds',t.at) at,t.subject,t.outgoing,i.source,i."latestInboundId",left(t.body,180) preview,
     sg.signal latest_signal,
@@ -261,6 +270,7 @@ const ranking = `, incoming AS (
 )`;
 
 const events = raw + timeline + ranking;
+
 // Both the inbox page and a direct contact link resolve the same personal state.
 const folderProjection = `CASE WHEN a.folder='done' THEN 'done'
   WHEN a.snoozed_until>now() THEN 'snoozed' ELSE 'inbox' END AS folder,

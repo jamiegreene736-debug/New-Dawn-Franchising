@@ -255,7 +255,7 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
           }
           const bodyHtml = `<pre style="white-space:pre-wrap;font-family:inherit;margin:0;">${escapeHtml(bodyText)}</pre>`;
           const preview = replyText.slice(0, 240);
-          const replyMetadata = { subject, from: fromAddr, preview, messageId: msgId, replyText, replySignal, replyReceivedAt: (msg.envelope?.date || new Date()).toISOString(), replyPolicyVersion: REPLY_POLICY_VERSION };
+          const replyMetadata = { inboxSource: undefined as string | undefined, subject, from: fromAddr, preview, messageId: msgId, replyText, replySignal, replyReceivedAt: (msg.envelope?.date || new Date()).toISOString(), replyPolicyVersion: REPLY_POLICY_VERSION };
           if (replySignal === "opt_out" || replySignal === "declined") {
             await suppressReplyOutreach(fromAddr, replySignal);
           }
@@ -272,6 +272,10 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
             await storage.markEnrollmentsUnsubscribed(fromAddr);
           }
           if (matchedSend) {
+            const enrollment = enrolls.find(item => item.id === matchedSend.enrollmentId);
+            if (enrollment && (await storage.getDripCampaign(enrollment.campaignId))?.outreachPolicy === "cold") {
+              replyMetadata.inboxSource = "Cold email";
+            }
             await storage.updateDripSend(matchedSend.id, { status: "replied", replySignal });
             // Attribute only the matched sequence, but stop every active sequence
             // for this person so another campaign cannot continue cold follow-ups.

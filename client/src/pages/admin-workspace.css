@@ -66,6 +66,9 @@
 .ndw-content { min-width: 0; min-height: 0; flex: 1; overflow: auto; }
 .ndw-mobilebar { display: none; align-items: center; gap: 10px; flex: 0 0 auto; height: 50px; padding: 0 clamp(10px, 1.6vw, 24px); background: var(--mail-surface, #fafafa); color: var(--mail-text, #34353a); }
 .ndw-personal .ndw-mobilebar { display:flex; }
+@media (min-width:1080px) {
+  .ndw-personal .ndw-mobilebar:has(#workspace-mail-tools) { height:74px; background:var(--mail-surface,#fff); }
+}
 .ndw-mobilebar > button[aria-label="Open workspace navigation"] { display:inline-flex; width:auto; min-height:42px; gap:5px; border-radius:4px; }
 .ndw-mobilebar .nd-logo { height:27px; }
 [data-mail-theme="dark"] .ndw-mobilebar .nd-logo { background: white; border-radius: 2px; }

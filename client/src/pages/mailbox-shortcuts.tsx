@@ -1,7 +1,8 @@
 import {introPeople} from "@shared/instant-intro";
 import {bodyLinks} from "@shared/mail-formatted-body";
 import parseAddress from "nodemailer/lib/addressparser";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MailMessage } from "@shared/staff-mailboxes";
 import { providerGallery, type ProviderSplit } from "@shared/provider-splits";
@@ -131,12 +132,14 @@ export function MessageShortcuts({
   quote,
   quickIntro,
   intro,
+  children,
 }: {
   message: MailMessage;
   account: string;
   email: string;
   notice: (value: string) => void;
   quote: (value: string) => void;
+  children: ReactNode;
   quickIntro: () => void;
   intro: (to: string, bcc: string) => void;
 }) {
@@ -160,51 +163,64 @@ export function MessageShortcuts({
           Reply to selected text
         </button>
       )}
-      <details>
-        <summary>Message actions</summary>
-        {instantCommands(message, account, email, notice).map((action, i) => (
-          <button key={i} type="button" onClick={action.execute}>
-            {action.label}
-          </button>
-        ))}
-        {people.length >= 2 && <button type="button" onClick={quickIntro}>Instant Intro</button>}
-        {people.length >= 2 && (
-          <button type="button" onClick={() => setReview(true)}>
-            Reply to introduction
-          </button>
-        )}
-        {review && (
-          <fieldset>
-            <legend>Review introduction reply</legend>
-            <label>
-              Move introducer to Bcc
-              <select
-                value={introducer}
-                onChange={(e) => choose(e.target.value)}
-              >
-                {people.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </label>
-            <p>To {to}</p>
-            <p>Bcc {introducer}</p>
-            <button
-              type="button"
-              onClick={() => {
-                if (to && people.includes(introducer)) {
-                  intro(to, introducer);
-                  setReview(false);
-                }
-              }}
-            >
-              Create reply draft
-            </button>
-            <button type="button" onClick={() => setReview(false)}>
-              Cancel
-            </button>
-          </fieldset>
-        )}
+      <details className="sm-message-more" onBlur={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }} onKeyDown={event => {
+        if (event.key === "Escape" && event.currentTarget.open) {
+          event.stopPropagation();
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }
+      }}>
+        <summary aria-label="Message actions" title="Message actions"><MoreHorizontal size={16}/></summary>
+        <div className="sm-message-more-panel">
+          {children}
+          {!message.isDraft && <>
+            {instantCommands(message, account, email, notice).map((action, i) => (
+              <button key={i} type="button" onClick={action.execute}>
+                {action.label}
+              </button>
+            ))}
+            {people.length >= 2 && <button type="button" onClick={quickIntro}>Instant Intro</button>}
+            {people.length >= 2 && (
+              <button type="button" onClick={() => setReview(true)}>
+                Reply to introduction
+              </button>
+            )}
+            {review && (
+              <fieldset>
+                <legend>Review introduction reply</legend>
+                <label>
+                  Move introducer to Bcc
+                  <select
+                    value={introducer}
+                    onChange={(e) => choose(e.target.value)}
+                  >
+                    {people.map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                </label>
+                <p>To {to}</p>
+                <p>Bcc {introducer}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (to && people.includes(introducer)) {
+                      intro(to, introducer);
+                      setReview(false);
+                    }
+                  }}
+                >
+                  Create reply draft
+                </button>
+                <button type="button" onClick={() => setReview(false)}>
+                  Cancel
+                </button>
+              </fieldset>
+            )}
+          </>}
+        </div>
       </details>
     </>
   );

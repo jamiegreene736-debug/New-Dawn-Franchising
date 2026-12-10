@@ -28,7 +28,7 @@ test("mobile inbox supports two-finger Command, directional pulls and reader bac
     return route.fulfill({ json: { items: [], groups: [], rules: [], drafts: [], connections: [] } });
   });
   await page.goto("/crm/mailboxes");
-  const row = page.getByRole("button", { name: new RegExp(message.subject) }).filter({ hasText: message.subject });
+  const row = page.locator("button[data-mail-gesture-row]").filter({ hasText: message.subject });
   await expect(row).toBeVisible();
   const session = await context.newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", pairs: [number, number][]) =>
@@ -63,7 +63,7 @@ test("mobile inbox supports two-finger Command, directional pulls and reader bac
   await expect(commands).toBeHidden();
 
   await row.tap();
-  const body = page.getByText(message.body, { exact: true });
+  const body = page.locator(".sm-reader article").getByText(message.body, { exact: true });
   await expect(body).toBeVisible();
   await body.scrollIntoViewIfNeeded();
   const area = await body.boundingBox();

@@ -8,6 +8,7 @@
   font-family: inherit;
   overflow: auto;
 }
+.sm-box :is(h1, h2, h3), .sm-mail-header h1, #workspace-mail-context :is(h2, h3) { font-family: inherit; }
 .sm-box h1,
 .sm-box h2,
 .sm-box h3,
@@ -430,6 +431,7 @@
 .sm-box > .sm-mail-header { flex:0 0 auto; padding:10px 16px; }
 .sm-mail-header button, .sm-mail-header select, .sm-mail-header input, .sm-mail-header summary { font:inherit; }
 .sm-mail-header h1 { margin:0; font-size:18px; }
+.sm-mail-header .sm-mobile-folder-title { border:0; background:transparent; color:inherit; padding:0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:600; }
 .sm-view-tabs { display:flex; align-items:center; gap:0; min-width:0; overflow-x:auto; scrollbar-width:none; }
 .sm-view-tabs::-webkit-scrollbar { display:none; }
 .sm-view-tabs button, .sm-view-tabs span { display:inline-flex; align-items:center; flex:none; color:var(--mail-muted,#686e75); border:0; background:transparent; font-size:15px; font-weight:450; line-height:32px; white-space:nowrap; padding:0; }
@@ -477,10 +479,24 @@
 @media(max-width:800px) { .sm-list h3.sm-date-group { padding: 12px 12px 3px; } }
 .sm-box button.sm-row.is-active {
   box-shadow:inset 3px 0 var(--mail-accent,#877ec6);
-  background:var(--mail-highlight,#f0eef9);
+  background:var(--mail-highlight,#f7f5fe);
 }
 
 #workspace-mail-context:empty { display: none; }
 #workspace-mail-context { flex: 0 0 clamp(248px,25%,420px); min-height: 0; }
 #workspace-mail-context .sm-contact { height: 100%; color: var(--mail-text,#33363a); }
 @media (max-width:1079px) { .sm-split.sm-show-day .mail-day-panel { width: min(340px,100%); } }
+
+@media (max-width:767px) {
+  .sm-box > .sm-view-tabs {
+    flex:none; justify-content:safe center; gap:4px; padding:4px 8px max(4px,env(safe-area-inset-bottom));
+    border-top:1px solid var(--mail-border,#e4e5e7); background:var(--mail-surface,#fff);
+  }
+  .sm-box > .sm-view-tabs :is(button,span) {
+    min-height:44px; padding:0 12px; border:0; border-radius:5px; background:transparent; font-size:14px; gap:0;
+  }
+  .sm-box > .sm-view-tabs button[aria-pressed="true"], .sm-box > .sm-view-tabs span[aria-current] {
+    background:var(--mail-highlight,#f0eef9); color:var(--mail-text,#303337);
+  }
+  .sm-box > .sm-view-tabs :is(button,span)::before { content:none; }
+}

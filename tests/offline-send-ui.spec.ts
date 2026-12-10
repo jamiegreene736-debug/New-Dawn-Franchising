@@ -274,7 +274,7 @@ test("reply quotes only the highlighted passage from the selected message",async
 });
 test("introduction replies review To and Bcc before creating the editable draft",async({page})=>{
   const state=await fixture(page,false,false);
-  await page.getByText("Message actions",{exact:true}).click();
+  await page.getByLabel("Message actions",{exact:true}).click();
   await expect(page.getByRole("button",{name:"Open link · https://example.test/booking"})).toBeVisible();
   await expect(page.getByRole("button",{name:"Copy email body"})).toBeVisible();
   await page.getByRole("button",{name:"Reply to introduction"}).click();

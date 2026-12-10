@@ -138,6 +138,7 @@ test(
     assert.equal(await rows.count(), 1);
 
     page.once("dialog", (d) => d.dismiss());
+    await reader.getByLabel("Message actions", { exact: true }).first().click();
     await reader.getByRole("button", { name: "Move message to Trash" }).first().click();
     assert.deepEqual(actions, ["first starred true"]);
     page.once("dialog", (d) => d.accept());

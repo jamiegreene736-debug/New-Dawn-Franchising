@@ -92,7 +92,26 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
       expect.soft(logo.y).toBeLessThan(30);
       const row = page.locator(".sm-list .sm-row").first();
       const initial = await bounds(row);
-      if (!phone) {
+      const font = await row.evaluate(el => getComputedStyle(el).fontFamily);
+      await expect(page.locator(".sm-date-group").first()).toHaveCSS("font-family", font);
+      const tabs = page.getByRole("navigation", { name: "Mailbox views" });
+      if (phone) {
+        const footer = await bounds(tabs);
+        const list = await bounds(page.locator(".sm-list"));
+        expect.soft(footer.y + footer.height).toBeCloseTo(height, 0);
+        expect.soft(list.y + list.height).toBeLessThanOrEqual(footer.y + 1);
+        for (const name of ["Inbox", "Important", "Other"]) {
+          const tab = tabs.getByRole("button", {name, exact:true});
+          const box = await bounds(tab);
+          expect.soft(box.x).toBeGreaterThanOrEqual(0);
+          expect.soft(box.x + box.width).toBeLessThanOrEqual(width);
+          expect.soft(box.height).toBeGreaterThanOrEqual(44);
+        }
+        await tabs.getByRole("button", {name:"Other", exact:true}).click();
+        await expect(tabs.getByRole("button", {name:"Other", exact:true})).toHaveAttribute("aria-pressed", "true");
+        await tabs.getByRole("button", {name:"Inbox", exact:true}).click();
+        await expect(row).toBeVisible();
+      } else {
         // The official desktop day image is 2546x1320 at 2x. Its icon rail is ~38 CSS px
         // and ordinary list rows ~36 px. Allow normal platform/font differences.
         const rail = await bounds(page.locator(".ndw-mail-rail"));
@@ -102,11 +121,15 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
       await capture(page,info,device,"inbox");
       await row.click();
       await expect(page.locator(".sm-reader").getByText(messages[0].body,{exact:true})).toBeVisible();
+      if (phone) await expect(tabs).toBeHidden();
       await capture(page,info,device,"thread");
       await inbox();
       await page.getByRole("button",{name:"Compose",exact:true}).click();
       await page.getByRole("textbox",{name:"Subject",exact:true}).fill("Revised site plans");
       await page.getByRole("textbox",{name:"Message body",exact:true}).fill("Here are the points we should cover on Thursday.");
+      if (phone) await expect(tabs).toBeHidden();
+      await expect(page.getByRole("heading", {name:"New message"})).toHaveCSS("font-family", font);
+      await expect(page.getByRole("textbox", {name:"Message body"})).toHaveCSS("border-top-width", "0px");
       await capture(page,info,device,"composer");
       await inbox();
       await page.keyboard.press("Control+k");
@@ -119,6 +142,9 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
       const sidebar = await bounds(calendar);
       expect.soft(sidebar.x + sidebar.width).toBeLessThanOrEqual(width + 1);
       if (!phone) {
+        // At x=180 in the 1273x660 reference the first selected row begins at y=74.
+        const firstDayRow = await bounds(row);
+        expect.soft(Math.abs(firstDayRow.y - 74)).toBeLessThanOrEqual(4);
         // In the official day view the sidebar begins near x=954 of 1273.
         expect.soft(Math.abs(sidebar.x - 954)).toBeLessThanOrEqual(20);
         expect.soft(Math.abs(sidebar.width - 319)).toBeLessThanOrEqual(20);

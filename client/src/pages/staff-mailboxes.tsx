@@ -1,5 +1,6 @@
 import { takeMailtoLaunch } from "@/lib/mailto-launch";
 import { useSearch } from "wouter";
+import {useIsMobile} from "@/hooks/use-mobile";
 import { MailHeader, MailMenu, InboxContact, MailContextColumn, listDate, mailDateGroup, senderParts } from "./mailbox-inbox-view";
 import { useMailTouchGestures } from "./mail-touch-gestures";
 import { MailDayPanel } from "./mail-day-panel";
@@ -14,7 +15,13 @@ import type {ProviderSplit} from "@shared/provider-splits";
 import { Fragment, useContext, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Archive,
   ArrowLeft,
+  Check,
+  Clock3,
+  Forward,
+  Reply,
+  ReplyAll,
   CalendarDays,
   MoreHorizontal,
   ChevronRight,
@@ -63,6 +70,7 @@ import { prefetchMailboxPage } from "@/lib/offline-prefetch";
 import {enableExtendedOffline, extendedOfflineEnabled, forgetExtendedOffline, saveOfflineFile, fileKey, maxCachedFile} from "@/lib/offline-vault";
 import "./staff-mailboxes.css";
 import "./mail-composer.css";
+import "./mail-reader.css";
 
 const prefix = "/api/crm/mailboxes";
 type LocalFolder = MailFolder | "done" | "snoozed";
@@ -574,6 +582,7 @@ function Mailbox({
   userId: string;
   onRepair?: () => void;
 }) {
+  const mobile = useIsMobile();
   const repairButton = (error: unknown) =>
     onRepair &&
     error instanceof MailboxRequestError &&
@@ -1236,6 +1245,22 @@ function Mailbox({
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
   });
+  const folderTitle = search && !activeSplit ? "Search results" : native
+    ? extra.data?.folders.find(f => f.id === native)?.name
+    : folders.find(([id]) => id === folder)?.[1];
+  const viewTabs = (
+    <nav className="sm-view-tabs" aria-label="Mailbox views">
+      <button aria-pressed={!priority && !activeSplit} onClick={() => changeFolder(folder)}>
+        {folderTitle}
+      </button>
+      {folder === "inbox" && !native && (["important", "other"] as const).map(split =>
+        <button key={split} aria-pressed={priority === split} onClick={() => {
+          changeFolder("inbox"); setPriority(split);
+        }}>{split === "important" ? "Important" : "Other"}</button>
+      )}
+      {activeSplit && <span aria-current="page">{activeSplit.name}</span>}
+    </nav>
+  );
   return (
     <>
       {introSettings && <InstantIntroSettings userId={userId} close={() => showIntroSettings(false)} />}
@@ -1255,17 +1280,7 @@ function Mailbox({
         }} />}
       <MailHeader>
         <h1 className="sr-only">Mailboxes</h1>
-        <div className="sm-view-tabs" aria-label="Mailbox views">
-          <button aria-pressed={!priority && !activeSplit} onClick={() => changeFolder(folder)}>
-            {search && !activeSplit ? "Search results" : native ? extra.data?.folders.find(f => f.id === native)?.name : folders.find(([id]) => id === folder)?.[1]}
-          </button>
-          {folder === "inbox" && !native && (["important", "other"] as const).map(split =>
-            <button key={split} aria-pressed={priority === split} onClick={() => {
-              changeFolder("inbox"); setPriority(split);
-            }}>{split === "important" ? "Important" : "Other"}</button>
-          )}
-          {activeSplit && <span aria-current="page">{activeSplit.name}</span>}
-        </div>
+        {mobile ? <button className="sm-mobile-folder-title" onClick={() => changeFolder(folder)}>{activeSplit?.name || folderTitle}</button> : viewTabs}
         <div className="sm-header-actions">
         <button className="sm-icon" aria-label="Compose" title="Compose (C)" onClick={() => openEditor(empty())}>
           <Pencil size={17} />
@@ -1290,7 +1305,6 @@ function Mailbox({
         <MailMenu label="Mailbox options" icon={<MoreHorizontal size={19} />}>
           <button onClick={() => void refresh()} aria-label="Refresh mailbox"><RefreshCw size={15} /> Refresh mailbox</button>
           <button onClick={() => setSharedDraft({kind:"list"})}>Shared drafts</button>
-          {savedEditor?.body && <button onClick={() => openEditor({ ...empty(), ...savedEditor })}>Resume local draft</button>}
           <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
           {accountControls}
       <label className="sm-offline-setting">
@@ -1347,6 +1361,9 @@ function Mailbox({
         </MailMenu>
         </div>
       </MailHeader>
+      {savedEditor?.body && <div className="sm-notice">
+        <button type="button" onClick={() => openEditor({ ...empty(), ...savedEditor })}>Resume local draft</button>
+      </div>}
       {messageAction.error && (
         <p className="sm-notice" role="alert">{errorText(messageAction.error)} {repairButton(messageAction.error)}</p>
       )}
@@ -1585,39 +1602,33 @@ function Mailbox({
             </div>
           ) : !selection ? null : (
             <>
-              <button className="sm-back" onClick={returnToList}>
-                <ArrowLeft size={15} />
-                Message list
-              </button>
-              {thread.data && (
-                <div className="sm-actions">
-                  <button
-                    disabled={triage.isPending}
-                    onClick={() => triage.mutate(folder === "done" ? "inbox" : "done")}
-                  >
-                    {folder === "done" ? "Move to inbox" : "Done"}
+              <div className="sm-thread-toolbar" role="group" aria-label="Conversation actions">
+                <button className="sm-back" aria-label="Message list" title="Message list (Esc)" onClick={returnToList}>
+                  <ArrowLeft size={17}/>
+                </button>
+                {thread.data && <>
+                  <button aria-label={folder === "done" ? "Move to inbox" : "Done"} title={folder === "done" ? "Move to inbox" : "Done"}
+                    disabled={triage.isPending} onClick={() => triage.mutate(folder === "done" ? "inbox" : "done")}>
+                    <Check size={17}/>
                   </button>
                   {folder === "snoozed" ? (
-                    <button disabled={triage.isPending} onClick={() => triage.mutate("inbox")}>
-                      Unsnooze
-                    </button>
+                    <button aria-label="Unsnooze" title="Unsnooze" disabled={triage.isPending} onClick={() => triage.mutate("inbox")}><Clock3 size={16}/></button>
                   ) : (
-                    <button onClick={() => setSnoozeOpen((s) => !s)}>Snooze</button>
+                    <button aria-label="Snooze" title="Snooze" aria-expanded={snoozeOpen} onClick={() => setSnoozeOpen((s) => !s)}><Clock3 size={16}/></button>
                   )}
-                  <button
-                    disabled={triage.isPending}
+                  <button aria-label="Archive in mailbox" title="Archive in mailbox" disabled={triage.isPending}
                     onClick={() => {
-                      if (
-                        !account.shared ||
-                        window.confirm("Archive this conversation in the shared mailbox for everyone?")
-                      )
+                      if (!account.shared || window.confirm("Archive this conversation in the shared mailbox for everyone?"))
                         triage.mutate("archive");
-                    }}
-                  >
-                    Archive in mailbox
+                    }}>
+                    <Archive size={16}/>
                   </button>
-                </div>
-              )}
+                  {latest && <button aria-label="Create calendar event" title="Create calendar event" onClick={()=>{
+                    sessionStorage.setItem("calendar-event-draft:"+userId,JSON.stringify({...eventDraftFromMail(latest,account.email),accountId:account.id}));
+                    window.location.assign("/crm/calendar#new-event");
+                  }}><CalendarDays size={16}/></button>}
+                </>}
+              </div>
               {snoozeOpen && (
                 <form
                   className="sm-actions"
@@ -1657,10 +1668,6 @@ function Mailbox({
                 <>
                   <h2>{thread.data.messages[0]?.subject || "(No subject)"}</h2>
                   {actionableMessage && <SalesCrmPanel userId={userId} context={{account:account.id,thread:selection.threadId,message:actionableMessage.id}}/>}
-                  {latest && <button onClick={()=>{
-                    sessionStorage.setItem("calendar-event-draft:"+userId,JSON.stringify({...eventDraftFromMail(latest,account.email),accountId:account.id}));
-                    window.location.assign("/crm/calendar#new-event");
-                  }}>Create calendar event</button>}
                   {thread.data.messages.map((m) => (
                     <article data-mail-gesture-message={m.id} key={m.id}>
                       <header className="sm-message-header">
@@ -1677,6 +1684,56 @@ function Mailbox({
                           </dl>
                         </details>
                         <time dateTime={m.date}>{formatDate(m.date)}</time>
+                        <div className="sm-message-tools" role="group" aria-label="Reply and manage message">
+                          {m.draftId || (selection.draftId && selection.id === m.id) ? (
+                            <button onClick={() => reply(m, "draft")}>Edit draft</button>
+                          ) : (
+                            <>
+                              <button aria-label="Reply" title="Reply" onClick={() => reply(m, "reply")}><Reply size={16}/></button>
+                              <button aria-label="Reply all" title="Reply all" onClick={() => reply(m, "all")}><ReplyAll size={16}/></button>
+                              <button aria-label="Forward" title="Forward" onClick={() => reply(m, "forward")}><Forward size={16}/></button>
+                              <button
+                                disabled={messageAction.isPending}
+                                aria-label={m.starred ? "Unstar message" : "Star message"}
+                                title={m.starred ? "Unstar message" : "Star message"}
+                                onClick={() => changeMessage(m, "star")}
+                              >
+                                <Star size={15} fill={m.starred ? "currentColor" : "none"}/>
+                              </button>
+                              <MessageShortcuts message={m} account={account.id} email={account.email} notice={setNotice}
+                                quote={value=>reply(m,"reply",{body:quoteExcerpt(value)})}
+                                quickIntro={() => introduce(m)} intro={(_to,bcc) => introduce(m,bcc)}>
+                                {!m.isDraft && (
+                                  <button
+                                    disabled={messageAction.isPending}
+                                    onClick={() => changeMessage(m, "trash")}
+                                  >
+                                    {m.trashed ? "Restore message to Inbox" : "Move message to Trash"}
+                                  </button>
+                                )}
+                                <button onClick={() => mark.mutate({ id: m.id, read: m.unread })}>
+                                  Mark {m.unread ? "read" : "unread"}
+                                </button>
+                                {!!extra.data?.folders.length && (
+                                  <select
+                                    value=""
+                                    aria-label={account.provider === "google" ? "Apply label" : "Move message"}
+                                    onChange={(e) => filing.mutate({ id: m.id, folder: e.target.value })}
+                                  >
+                                    <option value="">
+                                      {account.provider === "google" ? "Apply label…" : "Move to…"}
+                                    </option>
+                                    {extra.data.folders.map((f) => (
+                                      <option key={f.id} value={f.id}>
+                                        {f.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </MessageShortcuts>
+                            </>
+                          )}
+                        </div>
                       </header>
                       {folder === "sent" && m.from.toLowerCase().includes(account.email.toLowerCase()) && (
                         <ReadStatus
@@ -1685,9 +1742,6 @@ function Mailbox({
                         />
                       )}
                       <FormattedMail message={m}/>
-                      {!m.isDraft && !m.draftId && <MessageShortcuts message={m} account={account.id} email={account.email} notice={setNotice}
-                        quote={value=>reply(m,"reply",{body:quoteExcerpt(value)})}
-                        quickIntro={() => introduce(m)} intro={(_to,bcc) => introduce(m,bcc)}/>}
                       {m.mailingList?.kind === "website" && (
                         <a href={m.mailingList.href} target="_blank" rel="noopener noreferrer">
                           Manage subscription at {m.mailingList.host}
@@ -1724,50 +1778,6 @@ function Mailbox({
                           }catch{setNotice("Could not save this attachment offline.");}
                         }}>Save offline</button>}</span>
                       ))}
-                      <div className="sm-actions">
-                        {m.draftId || (selection.draftId && selection.id === m.id) ? (
-                          <button onClick={() => reply(m, "draft")}>Edit draft</button>
-                        ) : (
-                          <>
-                            <button onClick={() => reply(m, "reply")}>Reply</button>
-                            <button onClick={() => reply(m, "all")}>Reply all</button>
-                            <button onClick={() => reply(m, "forward")}>Forward</button>
-                            <button
-                              disabled={messageAction.isPending}
-                              onClick={() => changeMessage(m, "star")}
-                            >
-                              {m.starred ? "Unstar message" : "Star message"}
-                            </button>
-                            {!m.isDraft && (
-                              <button
-                                disabled={messageAction.isPending}
-                                onClick={() => changeMessage(m, "trash")}
-                              >
-                                {m.trashed ? "Restore message to Inbox" : "Move message to Trash"}
-                              </button>
-                            )}
-                            <button onClick={() => mark.mutate({ id: m.id, read: m.unread })}>
-                              Mark {m.unread ? "read" : "unread"}
-                            </button>
-                            {!!extra.data?.folders.length && (
-                              <select
-                                value=""
-                                aria-label={account.provider === "google" ? "Apply label" : "Move message"}
-                                onChange={(e) => filing.mutate({ id: m.id, folder: e.target.value })}
-                              >
-                                <option value="">
-                                  {account.provider === "google" ? "Apply label…" : "Move to…"}
-                                </option>
-                                {extra.data.folders.map((f) => (
-                                  <option key={f.id} value={f.id}>
-                                    {f.name}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                          </>
-                        )}
-                      </div>
                     </article>
                   ))}
                   {thread.data.messages.some(m => !m.isDraft && !m.draftId && !m.trashed) && <SharedConversationButton key={selection.threadId} userId={userId} target={{accountId:account.id,threadId:selection.threadId}} />}
@@ -1813,6 +1823,7 @@ function Mailbox({
             message={highlightedMessage!}
             outgoing={folder === "sent" || folder === "drafts"} messages={list.data.messages} open={open} /> : null}</MailContextColumn>
       </div>
+      {mobile && !selection && !editor && !dayOpen && (activeSplit || (folder === "inbox" && !native && !search)) && viewTabs}
     </>
   );
 }

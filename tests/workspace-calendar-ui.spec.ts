@@ -52,8 +52,10 @@ test("provider calendar changes are reviewed before notifying guests", async ({p
   const staff = "owner@example.test", account = "connected";
   const writes: {method:string;body:any}[] = [];
   let name = "Contract review", version = "initial", cancelled = false;
+  await page.clock.setFixedTime(new Date("2031-11-19T15:00:00Z"));
   await page.route("**/api/**", route => {
     const req = route.request(), url = new URL(req.url());
+    if (url.pathname === "/api/crm/mail-preferences") return route.fulfill({json:[]});
     if (url.pathname === "/api/auth/me") return route.fulfill({json:{role:"admin",email:staff}});
     if (url.pathname === "/api/crm/mailboxes") return route.fulfill({json:{accounts:[{id:account,email:staff,provider:"google",transport:"oauth"}]}});
     if (url.pathname === "/api/crm/calendar/connected/events/e1") {
@@ -72,6 +74,7 @@ test("provider calendar changes are reviewed before notifying guests", async ({p
     return route.fulfill({json:{events:[],rooms:[],members:[]}});
   });
   await page.goto("/crm/calendar");
+  await expect(page.getByText("Contract review",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Edit occurrence"}).click();
   const dialog=page.getByRole("dialog");
   await expect(dialog.getByText(/This occurrence only/)).toBeVisible();

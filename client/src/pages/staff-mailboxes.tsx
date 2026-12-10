@@ -22,6 +22,8 @@ import {
   Inbox,
   Mail,
   Paperclip,
+  Share2,
+  X,
   Pencil,
   Plus,
   RefreshCw,
@@ -59,6 +61,7 @@ import {
 import { prefetchMailboxPage } from "@/lib/offline-prefetch";
 import {enableExtendedOffline, extendedOfflineEnabled, forgetExtendedOffline, saveOfflineFile, fileKey, maxCachedFile} from "@/lib/offline-vault";
 import "./staff-mailboxes.css";
+import "./mail-composer.css";
 
 const prefix = "/api/crm/mailboxes";
 type LocalFolder = MailFolder | "done" | "snoozed";
@@ -209,7 +212,8 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
   return (
     <section className="sm-box" aria-label="Personal mailboxes">
       {(!selected || manage) && <MailHeader>
-        <h1>Mailboxes</h1><div className="sm-account-bar">{accountControls}</div>
+        <h1>Mailboxes</h1>
+        <div className="sm-header-actions"><MailMenu label="Mailbox options" icon={<MoreHorizontal size={19} />}>{accountControls}</MailMenu></div>
       </MailHeader>}
       {result && (
         <p role="status" className="sm-notice">
@@ -579,6 +583,15 @@ function Mailbox({
   const introTemplate = useIntroTemplate(userId);
   const [introSettings, showIntroSettings] = useState(false);
   const bodyInput = useRef<HTMLTextAreaElement>(null);
+  const attachmentInput = useRef<HTMLInputElement>(null);
+  const ccInput = useRef<HTMLInputElement>(null);
+  const bccInput = useRef<HTMLInputElement>(null);
+  const [copyFields, setCopyFields] = useState({cc:false, bcc:false});
+  function focusRecipient(field: "cc" | "bcc") {
+    setCopyFields(current => ({...current, [field]:true}));
+    requestAnimationFrame(() => (field === "cc" ? ccInput : bccInput).current?.focus());
+  }
+
   const [sharedDraft, setSharedDraft] = useState<SharedView | null>(() => {
     const id = new URLSearchParams(location.search).get("sharedDraft");
     return id ? {kind:"draft",id} : null;
@@ -673,8 +686,8 @@ function Mailbox({
   });
   useEffect(()=>{
     if(extended && list.data && folder !== "trash" && folder !== "drafts")
-      return prefetchMailboxPage({owner:userId, account, page:list.data, folder, search, nativeFolder:native, split:activeSplit});
-  },[extended,userId,account,list.data,folder,search,native,activeSplit]);
+      return prefetchMailboxPage({owner:userId, account, page:list.data, folder, search, nativeFolder:native, split:activeSplit, priority});
+  },[extended,userId,account,list.data,folder,search,native,activeSplit,priority]);
   const thread = useQuery({
     queryKey: [...key, "thread", selection?.threadId],
     enabled: !!selection,
@@ -893,6 +906,14 @@ function Mailbox({
   });
   const updateEditorBody=(current:Editor,body:string):Editor=>({...current,body,preserveBody:current.body===body && current.preserveBody,
     ...(current.format && {format:rebaseFormat(current.body,body,current.format)})});
+  function addAttachments(files: File[]) {
+    if (!files.length) return;
+    if (uploads.length + files.length > 10 || files.some(file => !file.size || file.size > 3 * 1024 * 1024)) {
+      setNotice("Choose up to 10 nonempty files, up to 3 MB each.");
+      return;
+    }
+    setUploads(current => [...current, ...files]);
+  }
   const openEditor = (value: Editor, replacementApproved = false) => {
     if (editor && !replacementApproved && !window.confirm("Discard your unsaved changes?")) return;
     if (!value.to && !value.subject && !value.body && !value.replyId && !value.draftId) select(null);
@@ -903,12 +924,14 @@ function Mailbox({
     setRequest(crypto.randomUUID());
     setNotice("");
     setUploads([]);
+    setCopyFields({cc:!!value.cc, bcc:!!value.bcc});
     edit(value);
   };
   useEffect(() => {
-    if (handledRoute.current === routeSearch) return;
-    handledRoute.current = routeSearch;
-    const params = new URLSearchParams(routeSearch);
+    const raw = window.location.search.slice(1);
+    if (handledRoute.current === raw) return;
+    handledRoute.current = raw;
+    const params = new URLSearchParams(raw);
     const next = folders.find(([id]) => id === params.get("folder"))?.[0] || "inbox";
     if (params.has("compose")) {
       const launch = params.get("launch");
@@ -1348,7 +1371,7 @@ function Mailbox({
                 tabIndex={highlightedMessage?.id === m.id ? 0 : -1}
                 onClick={() => open(m)}
               >
-                <span className="sm-sender">{senderParts(folder === "sent" || folder === "drafts" ? m.to || "No recipient" : m.from || account.email).name}</span>
+                <span className="sm-sender">{folder === "sent" || folder === "drafts" ? m.toName || senderParts(m.to || "No recipient").name : m.fromName || senderParts(m.from || account.email).name}</span>
                 <span className="sm-summary"><strong>{m.subject || "(No subject)"}</strong>{m.body && <em>{m.body}</em>}</span>
                 <time dateTime={m.date} title={formatDate(m.date)}>{listDate(m.date)}</time>
               </button>
@@ -1377,37 +1400,72 @@ function Mailbox({
         <div className="sm-reader">
           {presence.indicator}
           {editor ? (
-            <div className="sm-editor" onFocusCapture={presence.noteActivity} onInputCapture={presence.noteActivity}>
-              <header>
+            <div className="sm-editor" onFocusCapture={presence.noteActivity} onInputCapture={presence.noteActivity}
+              onKeyDown={e => {
+                if (action.isPending || e.repeat || e.nativeEvent.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey ||
+                    !e.currentTarget.contains(e.target as Node)) return;
+                const key = e.key.toLowerCase();
+                if (e.shiftKey && (key === "c" || key === "b")) {
+                  e.preventDefault();
+                  focusRecipient(key === "c" ? "cc" : "bcc");
+                } else if (e.shiftKey && key === "u") {
+                  e.preventDefault();
+                  attachmentInput.current?.click();
+                } else if (!e.shiftKey && key === "enter") {
+                  e.preventDefault();
+                  action.mutate(true);
+                }
+              }}
+              onDragOver={e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+              onDrop={e => {
+                if (!e.dataTransfer.types.includes("Files")) return;
+                e.preventDefault();
+                if (!action.isPending) addAttachments(Array.from(e.dataTransfer.files));
+              }}>
+              <header className="sm-compose-title">
                 <h2>{editor.draftId ? "Edit draft" : "New message"}</h2>
-                <button
-                  disabled={action.isPending}
-                  onClick={() => {
-                    if (window.confirm("Discard unsaved changes?")) {
-                      edit(null);
-                      setUploads([]);
-                    }
-                  }}
-                >
-                  Close
-                </button>
+                <button aria-label="Close" title="Close" disabled={action.isPending} onClick={() => {
+                  if (window.confirm("Discard unsaved changes?")) { edit(null); setUploads([]); }
+                }}><X size={16} /></button>
               </header>
-              <p className="sm-from">From {account.email}</p>
-              {eligibleIntro && <button type="button" disabled={action.isPending} onClick={() => introduce(eligibleIntro)}>Instant Intro</button>}
-              <button type="button" disabled={action.isPending}
-                onClick={() => setSharedDraft({kind:"new", text:{subject:editor.subject, body:editor.body}})}>
-                Share draft text
-              </button>
-              {(["to", "cc", "bcc", "subject"] as const).map((k) => (
-                <label key={k}>
-                  {k === "subject" ? "Subject" : k === "to" ? "To" : k === "cc" ? "Cc" : "Bcc"}
-                  <input
-                    disabled={action.isPending}
-                    value={editor[k]}
-                    onChange={(e) => edit({ ...editor, [k]: e.target.value })}
-                  />
+              <div className="sm-compose-envelope">
+                <p className="sm-compose-from"><span>From</span> {account.email}</p>
+                <div className="sm-compose-to">
+                  <label>To<input autoFocus={!editor.to} disabled={action.isPending} value={editor.to}
+                    onChange={e => edit({...editor, to:e.target.value})} /></label>
+                  {(["cc","bcc"] as const).map(field => !copyFields[field] && !editor[field] && (
+                    <button key={field} disabled={action.isPending} onClick={() => focusRecipient(field)}
+                      title={field === "cc" ? "Add Cc (⌘/Ctrl + Shift + C)" : "Add Bcc (⌘/Ctrl + Shift + B)"}>
+                      {field === "cc" ? "Cc" : "Bcc"}
+                    </button>
+                  ))}
+                </div>
+                {(["cc","bcc"] as const).map(field => (copyFields[field] || !!editor[field]) && (
+                  <label key={field}>{field === "cc" ? "Cc" : "Bcc"}
+                    <input ref={field === "cc" ? ccInput : bccInput} disabled={action.isPending} value={editor[field]}
+                      onChange={e => {setCopyFields(current => ({...current,[field]:true})); edit({...editor,[field]:e.target.value});}} />
+                  </label>
+                ))}
+                <label className="sm-compose-subject">Subject
+                  <input disabled={action.isPending} value={editor.subject} onChange={e => edit({...editor,subject:e.target.value})} />
                 </label>
-              ))}
+              </div>
+              <textarea
+                ref={bodyInput}
+                autoFocus={!!editor.to}
+                aria-label="Message body"
+                disabled={action.isPending}
+                placeholder="Write your message…"
+                value={editor.body}
+                onChange={(e) => edit(updateEditorBody(editor,e.target.value))}
+              />
+              {uploads.length > 0 && <ul className="sm-attachment-chips" aria-label="Attached files">
+                {uploads.map((file, index) => <li key={index}><Paperclip size={13}/>{file.name}
+                  <button type="button" aria-label={"Remove " + file.name} disabled={action.isPending}
+                    onClick={() => setUploads(current => current.filter((_, at) => at !== index))}><X size={12}/></button>
+                </li>)}
+              </ul>}
+              <div className="sm-compose-tools">
               <SnippetPicker
                 userId={userId}
                 contact={{
@@ -1426,27 +1484,33 @@ function Mailbox({
               />
               <MailFormatTools input={bodyInput} body={editor.body} format={editor.format} disabled={action.isPending}
                 change={format=>edit({...editor,format,preserveBody:false})}/>
-              <textarea
-                ref={bodyInput}
-                aria-label="Message body"
-                disabled={action.isPending}
-                placeholder="Write your message…"
-                value={editor.body}
-                onChange={(e) => edit(updateEditorBody(editor,e.target.value))}
-              />
-              <label className="sm-attach">
-                <Paperclip size={14} />
-                <span>{uploads.map(f=>f.name).join(", ") || "Attach files (up to 3 MB each)"}</span>
-                <input
-                  type="file" multiple
+              </div>
+              <div className="sm-actions sm-compose-footer">
+                <button
+                  className="sm-primary" title="Send (⌘/Ctrl + Enter)"
                   disabled={action.isPending}
-                  onChange={(e) => {
-                    const files=Array.from(e.target.files || []);
-                    if(files.length>10 || files.some(f=>!f.size || f.size>3*1024*1024)) setNotice("Choose up to 10 nonempty files, up to 3 MB each.");
-                    else setUploads(files);
-                  }}
-                />
-              </label>
+                  onClick={() => action.mutate(true)}
+                >
+                  <Send size={15} />
+                  {sendAt ? "Schedule send" : "Send"}
+                </button>
+                <button aria-label="Save draft" title="Save draft" disabled={action.isPending} onClick={() => action.mutate(false)}>
+                  <FileText size={15} />
+                </button>
+                <label className="sm-attach" title="Attach files (⌘/Ctrl + Shift + U)">
+                  <Paperclip size={16} />
+                  <input ref={attachmentInput} type="file" multiple aria-label="Attach files (up to 3 MB each)"
+                    disabled={action.isPending} onChange={e => {
+                      addAttachments(Array.from(e.target.files || []));
+                      e.target.value = "";
+                    }} />
+                </label>
+              <button type="button" aria-label="Share draft text" title="Share draft text" disabled={action.isPending}
+                onClick={() => setSharedDraft({kind:"new", text:{subject:editor.subject, body:editor.body}})}>
+                <Share2 size={15} />
+              </button>
+                {eligibleIntro && <button type="button" disabled={action.isPending} onClick={() => introduce(eligibleIntro)}>Instant Intro</button>}
+              </div>
               <details className="sm-sendopts">
                 <summary>Send options</summary>
                 <label>
@@ -1466,20 +1530,6 @@ function Mailbox({
                   </label>
                 )}
               </details>
-              <div className="sm-actions">
-                <button
-                  className="sm-primary"
-                  disabled={action.isPending}
-                  onClick={() => action.mutate(true)}
-                >
-                  <Send size={15} />
-                  {sendAt ? "Schedule send" : "Send"}
-                </button>
-                <button disabled={action.isPending} onClick={() => action.mutate(false)}>
-                  <FileText size={15} />
-                  Save draft
-                </button>
-              </div>
               {action.error && (
                 <p role="alert">
                   {errorText(action.error)} {repairButton(action.error)}
@@ -1579,12 +1629,21 @@ function Mailbox({
                   }}>Create calendar event</button>}
                   {thread.data.messages.map((m) => (
                     <article data-mail-gesture-message={m.id} key={m.id}>
-                      <strong>{m.from}</strong>
-                      <small>{formatDate(m.date)}</small>
-                      <div className="sm-from">
-                        To {m.to || "—"}
-                        {m.cc && " · Cc " + m.cc}
-                      </div>
+                      <header className="sm-message-header">
+                        <details>
+                          <summary title={m.from}>
+                            <strong>{senderParts(m.from).name}</strong>
+                            <span>to {m.to || "—"}</span>
+                          </summary>
+                          <dl>
+                            <dt>From</dt><dd>{m.from}</dd>
+                            <dt>To</dt><dd>{m.to || "—"}</dd>
+                            {m.cc && <><dt>Cc</dt><dd>{m.cc}</dd></>}
+                            {m.bcc && <><dt>Bcc</dt><dd>{m.bcc}</dd></>}
+                          </dl>
+                        </details>
+                        <time dateTime={m.date}>{formatDate(m.date)}</time>
+                      </header>
                       {folder === "sent" && m.from.toLowerCase().includes(account.email.toLowerCase()) && (
                         <ReadStatus
                           accountId={account.id}

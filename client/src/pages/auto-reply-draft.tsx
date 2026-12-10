@@ -53,7 +53,7 @@ function SettingsForm({
       </label>
       <label><input type="checkbox" checked={enabled && proactive} disabled={!enabled}
         onChange={e=>setProactive(e.target.checked)}/> Also scan recent inbox and sent mail in the background</label>
-      {enabled && proactive && <small>Find replies to draft and unanswered requests to follow up after three days. Review them in Ask inbox.</small>}
+      {enabled && proactive && <small>Find replies to draft and unanswered requests to follow up after three days. Suggestions are rechecked daily against their conversation. Review them in Ask inbox.</small>}
       <label>
         My writing style (optional)
         <textarea
@@ -128,7 +128,7 @@ export function AutoReplyDraft({ owner, accountId, threadId, sourceId, subject, 
   if (changed)
     return (
       <p className="ia-status" role="status">
-        The conversation changed. Refresh it before replying.
+        This suggestion changed.{" "}<button onClick={() => {setChanged(false); void suggestion.refetch();}}>Refresh suggestion</button>
       </p>
     );
   const entry = suggestion.data;

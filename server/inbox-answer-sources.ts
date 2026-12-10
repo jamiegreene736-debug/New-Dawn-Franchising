@@ -24,6 +24,7 @@ type Input = {
   access?: MailAccess;
   options: Options;
   canSearchTeam: boolean;
+  signal?: AbortSignal;
 };
 export function calendarWindow(
   criteria: Pick<SearchCriteria, "before" | "after">,
@@ -203,11 +204,35 @@ async function webSources(query: string): Promise<SourceText[]> {
       body: item.description,
     }));
 }
+export function rankMailEvidence(hits: AiHit[], terms: string[]) {
+  const normalized = [...new Set(terms.map(term => term.trim().toLowerCase()).filter(Boolean))];
+  if (!normalized.length) return hits;
+  const score = (hit: AiHit) => {
+    const heading = (hit.name + " " + hit.subject).toLowerCase();
+    const preview = hit.preview.toLowerCase();
+    return normalized.reduce((n, term) => n + (heading.includes(term) ? 3 : 0) + (preview.includes(term) ? 1 : 0), 0);
+  };
+  return hits.map(hit => ({ hit, score: score(hit) })).sort((a, b) => b.score - a.score).map(x => x.hit);
+}
+
 export async function answerInbox(input: Input): Promise<InboxAnswer> {
   const notices = new Set<string>();
   const entries: SourceText[] = [];
-  for (const hit of input.hits.slice(0, 6))
+  const ranked = rankMailEvidence(input.hits, input.criteria.terms);
+  const fullThreads = ranked.slice(0, 6);
+  for (const hit of fullThreads) {
+    input.signal?.throwIfAborted();
     entries.push(...(await mailSources(input, hit, notices)));
+  }
+  // Use provider previews already returned by search for additional candidates.
+  // IMAP can omit previews. Never present an empty envelope as body evidence.
+  const previews = ranked.slice(fullThreads.length).filter(hit => hit.preview.trim()).slice(0, 12);
+  for (const hit of previews) entries.push({
+    kind: "Mail", title: hit.subject || hit.name, threadId: hit.id, body: hit.preview.slice(0, 240),
+  });
+  if (ranked.length > fullThreads.length)
+    notices.add(`The answer considered ${fullThreads.length} conversations in detail and ${previews.length} additional previews out of ${ranked.length} matching conversations.`);
+  input.signal?.throwIfAborted();
   if (input.options.calendar) {
     try {
       entries.push(...(await calendarSources(input)));
@@ -229,6 +254,7 @@ export async function answerInbox(input: Input): Promise<InboxAnswer> {
       notices.add("Public web search was unavailable.");
     }
   }
+  input.signal?.throwIfAborted();
   try {
     return {
       claims: await synthesize(input.question, entries),

@@ -101,7 +101,7 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
       }
       await capture(page,info,device,"inbox");
       await row.click();
-      await expect(page.getByText(messages[0].body,{exact:true})).toBeVisible();
+      await expect(page.locator(".sm-reader").getByText(messages[0].body,{exact:true})).toBeVisible();
       await capture(page,info,device,"thread");
       await inbox();
       await page.getByRole("button",{name:"Compose",exact:true}).click();

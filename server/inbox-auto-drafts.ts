@@ -64,7 +64,7 @@ export function waitingForReply(messages: MailMessage[], sender: string, now = D
   return addr === sender.toLowerCase() && recipients.some(r=>r!==addr) && age >= 3 * 86400000 && age <= 30 * 86400000;
 }
 
-type CacheRow = { version: string; state: string; body: string | null; recent: boolean };
+type CacheRow = { version: string; context_version: string; state: string; body: string | null; recent: boolean; due: boolean };
 const current = "owner_id=$1 AND scope=$2 AND thread_id=$3";
 export async function autoDraft(
   owner: string,
@@ -89,7 +89,7 @@ export async function autoDraft(
     return {state:"none"};
   }
   const purpose = followup ? "Follow up" : "Reply";
-  const fingerprint = createHash("sha256")
+  const contextVersion = createHash("sha256")
     .update(
       JSON.stringify([
         prefs.writingStyle, purpose,
@@ -97,10 +97,11 @@ export async function autoDraft(
       ]),
     )
     .digest("hex");
-  if (expectedVersion && fingerprint !== expectedVersion) return { state: "none" };
   const keys = [owner, account, thread];
-  const binding = JSON.stringify(["auto-reply-v1", ...keys, fingerprint]);
+  const binding = (version: string) => JSON.stringify(["auto-reply-v1", ...keys, version]);
   const lease = randomUUID();
+  // A refreshed suggestion must be reviewed even when the source conversation is unchanged.
+  const fingerprint = createHash("sha256").update(contextVersion + lease).digest("hex");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -109,13 +110,18 @@ export async function autoDraft(
     if (!currentPrefs.enabled || currentPrefs.writingStyle !== prefs.writingStyle || currentPrefs.proactive !== prefs.proactive)
       throw new MailError(409, "Your automatic draft settings changed. Reload the conversation.");
     const { rows } = await client.query<CacheRow>(
-      "SELECT version,state,body,attempted_at>now()-interval '2 minutes' AS recent FROM staff_mail_auto_drafts WHERE " +
+      "SELECT version,COALESCE(context_version, version) AS context_version,state,body,attempted_at>now()-interval '2 minutes' AS recent,attempted_at<=now()-interval '1 day' AS due FROM staff_mail_auto_drafts WHERE " +
         current,
       keys,
     );
     const cached = rows[0];
+    if (expectedVersion && (cached?.version !== expectedVersion || cached.context_version !== contextVersion)) {
+      await client.query("COMMIT");
+      return { state: "none" };
+    }
+    const refreshDue = prefs.proactive && cached?.state === "ready" && cached.due;
     if (
-      cached?.version === fingerprint &&
+      cached?.context_version === contextVersion && !refreshDue &&
       (["ready", "none", "dismissed"].includes(cached.state) || cached.recent)
     ) {
       await client.query("COMMIT");
@@ -123,8 +129,8 @@ export async function autoDraft(
         return {
           state: "ready",
           sourceId: last.id,
-          version: fingerprint,
-          text: unseal(cached.body, binding),
+          version: cached.version,
+          text: unseal(cached.body, binding(cached.version)),
         };
       if (cached.state === "error")
         throw new MailError(503, "Automatic drafting is temporarily unavailable.");
@@ -157,9 +163,9 @@ export async function autoDraft(
     );
     if (!budget.rowCount) throw new MailError(429, "Your hourly automatic draft limit has been reached.");
     await client.query(
-      `INSERT INTO staff_mail_auto_drafts(owner_id,scope,thread_id,version,state,lease) VALUES($1,$2,$3,$4,'pending',$5)
-      ON CONFLICT(owner_id,scope,thread_id) DO UPDATE SET version=EXCLUDED.version,state='pending',body=NULL,attempted_at=now(),lease=EXCLUDED.lease`,
-      [...keys, fingerprint, lease],
+      `INSERT INTO staff_mail_auto_drafts(owner_id,scope,thread_id,version,state,lease,context_version) VALUES($1,$2,$3,$4,'pending',$5,$6)
+      ON CONFLICT(owner_id,scope,thread_id) DO UPDATE SET version=EXCLUDED.version,context_version=EXCLUDED.context_version,state='pending',body=NULL,attempted_at=now(),lease=EXCLUDED.lease`,
+      [...keys, fingerprint, lease, contextVersion],
     );
     await client.query("COMMIT");
   } catch (err) {
@@ -172,7 +178,7 @@ export async function autoDraft(
     const text = await (followup ? personalizedFollowup : personalizedReply)(messages, prefs.writingStyle);
     const result = await pool.query(
       "UPDATE staff_mail_auto_drafts SET state=$5,body=$6,subject=$7,purpose=$8,source_at=$9,lease=NULL WHERE " + current + " AND lease=$4",
-      [...keys, lease, text ? "ready" : "none", text ? seal(text, binding) : null,text ? seal(last.subject.slice(0,300) || "(No subject)",binding+"-subject") : null,purpose,Number.isFinite(Date.parse(last.date))?last.date:null],
+      [...keys, lease, text ? "ready" : "none", text ? seal(text, binding(fingerprint)) : null,text ? seal(last.subject.slice(0,300) || "(No subject)",binding(fingerprint)+"-subject") : null,purpose,Number.isFinite(Date.parse(last.date))?last.date:null],
     );
     if (!result.rowCount || !text) return { state: "none" };
     return { state: "ready", sourceId: last.id, version: fingerprint, text };

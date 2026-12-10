@@ -26,7 +26,7 @@ test(
       date: "2026-01-0" + (i + 1) + "T10:00:00Z",
       body: id,
       attachments: [],
-      unread: false,
+      unread: i === 1,
       starred: false,
       trashed: false,
     }));
@@ -53,7 +53,7 @@ test(
     const actions: string[] = [];
     const readChanges: string[] = [];
     app.post(base + "/read", (req,res) => {
-      readChanges.push(req.body.id); res.json({ok:true});
+      readChanges.push(req.body.messageId); res.json({ok:true});
     });
     for (const [action, flag] of [
       ["star", "starred"],
@@ -122,6 +122,7 @@ test(
     assert.deepEqual(readChanges, []);
     await page.keyboard.press("Enter");
     await reader.getByRole("button",{name:"Message list"}).waitFor();
+    assert.deepEqual(readChanges, ["list-second"]);
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-row-id") === "list-second");
     await page.keyboard.press("ArrowUp");

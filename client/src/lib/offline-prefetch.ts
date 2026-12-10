@@ -13,6 +13,7 @@ type Selection = {
   search: string;
   nativeFolder: string;
   split: ProviderSplit | null;
+  priority: "important" | "other" | null;
 };
 
 const maxMessages = 1250;
@@ -49,7 +50,7 @@ async function readBounded(response: Response, limit: number) {
 }
 
 export function prefetchMailboxPage(selection: Selection) {
-  const { owner, account, page, folder, search, nativeFolder, split } = selection;
+  const { owner, account, page, folder, search, nativeFolder, split, priority } = selection;
   const token = offlineVaultId(owner);
   if (!token || folder === "trash" || folder === "drafts") return;
   const offlineFolder = folder === "snoozed" || folder === "done" ? folder : "inbox";
@@ -62,6 +63,7 @@ export function prefetchMailboxPage(selection: Selection) {
   const active = () => !controller.signal.aborted && offlineVaultId(owner) === token
     && offlineMail()?.email === owner.toLowerCase() && navigator.onLine && !document.hidden;
   const params = new URLSearchParams({ folder, q: search });
+  if (priority) params.set("priority", priority);
   if (nativeFolder) params.set("nativeFolder", nativeFolder);
   if (split) params.set("field", split.field);
   if (split?.unread) params.set("unread", "true");

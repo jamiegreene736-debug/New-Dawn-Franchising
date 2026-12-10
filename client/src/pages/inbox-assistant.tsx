@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Layers3, Loader2, Search, Sparkles } from "lucide-react";
 import {
@@ -313,14 +313,23 @@ function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
   const capabilities = useQuery({ queryKey: ["inbox-assistant",ownerId,accountId,"sources"],
     enabled: open, queryFn: () => ask<{team: boolean; publicWeb: boolean}>("sources") });
   const prefs = useAiPreferences(accountId);
+  const pendingSearch = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!open || tab !== "search") pendingSearch.current?.abort();
+    return () => pendingSearch.current?.abort();
+  }, [open, tab]);
   const search = useMutation({
-    mutationFn: () =>
-      ask<{ hits: AiHit[]; more?: boolean; answer: InboxAnswer }>("search", {
+    mutationFn: () => {
+      pendingSearch.current?.abort();
+      const controller = new AbortController();
+      pendingSearch.current = controller;
+      return ask<{ hits: AiHit[]; more?: boolean; answer: InboxAnswer }>("search", {
         answer: {calendar, attachments, team, publicQuery},
         query,
         accountId,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      }),
+      }, controller.signal);
+    },
   });
   const organize = useMutation({
     mutationFn: (automatic: boolean = false) =>
@@ -467,7 +476,7 @@ function SearchPanel({ ownerId, accountId, onOpen }: SearchProps) {
                     {search.isPending ? "Searching…" : "Ask inbox"}
                   </button>
                 </form>
-                {search.isError && <p role="alert">{search.error.message}</p>}
+                {search.isError && search.error.name !== "AbortError" && <p role="alert">{search.error.message}</p>}
                 {search.data && (
                   <>
                     {search.data.answer && <InboxEvidence answer={search.data.answer} onOpen={id=>{setOpen(false); onOpen(id);}}/>}

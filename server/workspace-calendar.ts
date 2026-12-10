@@ -5,6 +5,7 @@ import type { AgendaEvent, BusyRange, MeetingRequest, TeamAvailability } from ".
 import { getStaffMailboxAccess, MailError, staffMailboxOwner, type MailAccess } from "./staff-mailboxes/access";
 
 import { bookingSchema, bookingSettingsRouter, publicBookingRouter } from "./calendar-bookings";
+import { calendarChangesRouter, googleChangeInfo, graphChangeInfo } from "./workspace-calendar-changes";
 import { zoomSchema, zoomEnabled, zoomMeeting } from "./calendar-zoom";
 
 export const workspaceCalendarSchema = `CREATE TABLE IF NOT EXISTS staff_calendar_events (
@@ -39,7 +40,7 @@ async function call(access: MailAccess, url: string, body?: unknown, allowDuplic
   return result.json();
 }
 type GoogleEvent = {id:string; summary?:string; start:{date?:string;dateTime?:string}; end:{date?:string;dateTime?:string}; status?:string; transparency?:string; location?:string; htmlLink?:string; hangoutLink?:string; attendees?:{self?:boolean;responseStatus?:string}[]};
-type GraphEvent = {id:string;subject?:string;start:{dateTime:string};end:{dateTime:string};isAllDay:boolean;showAs:string;isCancelled:boolean;location?:{displayName?:string};webLink?:string;onlineMeeting?:{joinUrl?:string};responseStatus?:{response?:string}};
+type GraphEvent = {"@odata.etag"?:string;type?:string;isOrganizer?:boolean;attendees?:unknown[];id:string;subject?:string;start:{dateTime:string};end:{dateTime:string};isAllDay:boolean;showAs:string;isCancelled:boolean;location?:{displayName?:string};webLink?:string;onlineMeeting?:{joinUrl?:string};responseStatus?:{response?:string}};
 const utc = (s: string) => /Z$|[+-]\d\d:\d\d$/.test(s) ? s : s + "Z";
 
 export async function readAgenda(access: MailAccess, start: string, end: string): Promise<AgendaEvent[]> {
@@ -51,19 +52,19 @@ export async function readAgenda(access: MailAccess, start: string, end: string)
       for (const event of data.items as GoogleEvent[]) {
         if (event.status === "cancelled") continue;
         items.push({id:event.id,title:event.summary || "Busy",start:(event.start.dateTime || event.start.date)!,end:(event.end.dateTime || event.end.date)!,
-          allDay:!!event.start.date,busy:event.transparency !== "transparent" && !event.attendees?.some(a => a.self && a.responseStatus === "declined"),location:event.location || "",link:event.htmlLink,joinUrl:event.hangoutLink});
+          allDay:!!event.start.date,busy:event.transparency !== "transparent" && !event.attendees?.some(a => a.self && a.responseStatus === "declined"),location:event.location || "", change:googleChangeInfo(event),link:event.htmlLink,joinUrl:event.hangoutLink});
       }
       if (!data.nextPageToken) return items;
       params.set("pageToken",data.nextPageToken);
     }
   } else {
-    let url = graph + "/calendarView?" + new URLSearchParams({startDateTime:start,endDateTime:end,"$top":"200","$select":"id,subject,start,end,isAllDay,showAs,isCancelled,location,webLink,responseStatus,onlineMeeting"});
+    let url = graph + "/calendarView?" + new URLSearchParams({startDateTime:start,endDateTime:end,"$top":"200","$select":"id,subject,start,end,isAllDay,showAs,isCancelled,location,webLink,responseStatus,onlineMeeting,type,isOrganizer,attendees"});
     for (let page=0;page<40;page++) {
       const data = await call(access, url);
       for (const event of data.value as GraphEvent[]) {
         if (event.isCancelled) continue;
         items.push({id:event.id,title:event.subject || "Busy",start:event.isAllDay ? event.start.dateTime.slice(0,10) : utc(event.start.dateTime),end:event.isAllDay ? event.end.dateTime.slice(0,10) : utc(event.end.dateTime),
-          allDay:event.isAllDay,busy:event.showAs !== "free" && event.responseStatus?.response !== "declined",location:event.location?.displayName || "",link:event.webLink,joinUrl:event.onlineMeeting?.joinUrl});
+          allDay:event.isAllDay,busy:event.showAs !== "free" && event.responseStatus?.response !== "declined",location:event.location?.displayName || "", change:graphChangeInfo(event),link:event.webLink,joinUrl:event.onlineMeeting?.joinUrl});
       }
       if (!data["@odata.nextLink"]) return items;
       const next = new URL(data["@odata.nextLink"]);
@@ -203,11 +204,13 @@ export function workspaceCalendarRouter(members: Iterable<string> = []) {
     const access = await getStaffMailboxAccess(owner,req.params.accountId);
     res.json(await providerAvailability(access,[...new Set([access.email.toLowerCase(),...members])],start,end));
   });
+  router.use("/:accountId/events",calendarChangesRouter());
   router.get("/:accountId", async (req,res) => {
     const {start,end} = windowRange.parse(req.query);
     const owner=staffMailboxOwner(req);
     if(req.params.accountId==="workspace"){
-      const {rows}=await pool.query(`SELECT id,title,starts_at AS start,ends_at AS end,location,false AS "allDay",true AS busy
+      const {rows}=await pool.query(`SELECT id,title,starts_at AS start,ends_at AS end,location,false AS "allDay",true AS busy,
+        json_build_object('version',xmin::text,'guests',false,'occurrence',false,'publicBooking',public_booking) AS change
         FROM staff_calendar_events WHERE owner_id=$1 AND starts_at<$3 AND ends_at>$2 ORDER BY starts_at`,[owner,start,end]);
       return res.json({events:rows});
     }

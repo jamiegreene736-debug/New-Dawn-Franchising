@@ -1,4 +1,11 @@
+export interface CalendarChangeInfo {
+  version: string;
+  guests: boolean;
+  occurrence: boolean;
+  publicBooking?: boolean;
+}
 export interface AgendaEvent {
+  change?: CalendarChangeInfo;
   id: string;
   title: string;
   start: string;

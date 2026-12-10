@@ -247,6 +247,8 @@ export function inboxAssistantRouter(teamDirectory: ReadonlySet<string> = new Se
     res.json(await draftMail(data.mode,thread.messages,data.draft,data.instruction,undefined,style));
   });
   router.post("/search", async (req, res) => {
+    const pending = new AbortController();
+    res.once("close", () => pending.abort());
     const { query, accountId, timezone, answer } = z
       .object({
         query: z.string().trim().min(2).max(500),
@@ -260,10 +262,11 @@ export function inboxAssistantRouter(teamDirectory: ReadonlySet<string> = new Se
       : undefined;
     const criteria = await interpretSearch(query, timezone, !!access);
     const respond = async (hits: AiHit[], more = false) => {
+      if (pending.signal.aborted) return;
       const owner = staffMailboxOwner(req);
       res.json({ hits, criteria, more, ...(answer ? { answer: await answerInbox({
         question: query, criteria, hits, access, adminId: req.session.adminId!,
-        options: answer, owner, canSearchTeam: teamDirectory.has(owner),
+        options: answer, owner, signal: pending.signal, canSearchTeam: teamDirectory.has(owner),
       }) } : {}) });
     };
     if (!access) {
@@ -294,30 +297,25 @@ export function inboxAssistantRouter(teamDirectory: ReadonlySet<string> = new Se
               instant.toISOString().slice(0, 10),
       );
     }
-    const hits: MailMessage[] = [];
+    const hits = new Map<string, MailMessage>();
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
+      if (pending.signal.aborted) return;
       const result = await listMail(access, {
         folder: "all",
         q: providerTerms.join(" "),
         ...(access.transport === "imap" ? { imapCriteria } : {}),
         cursor,
       });
-      hits.push(
-        ...result.messages.filter((m) => {
-          const localDate = new Date(m.date).toLocaleDateString("en-CA", {
-            timeZone: timezone,
-          });
-          return (
-            (!criteria.after || localDate >= criteria.after) &&
-            (!criteria.before || localDate < criteria.before)
-          );
-        }),
-      );
+      for (const message of result.messages) {
+        const localDate = new Date(message.date).toLocaleDateString("en-CA", { timeZone: timezone });
+        if ((!criteria.after || localDate >= criteria.after) && (!criteria.before || localDate < criteria.before) &&
+            !hits.has(message.threadId)) hits.set(message.threadId, message);
+      }
       cursor = result.next ?? undefined;
-      if (!cursor || hits.length >= 40) break;
+      if (!cursor || hits.size >= 40) break;
     }
-    await respond(uniqueThreads(hits).slice(0, 40).map(mailHit), !!cursor || uniqueThreads(hits).length > 40);
+    await respond([...hits.values()].slice(0, 40).map(mailHit), !!cursor || hits.size > 40);
   });
   router.post("/organize", async (req, res) => {
     const { accountId, automatic } = z

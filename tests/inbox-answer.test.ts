@@ -7,8 +7,20 @@ import {
   personalizedFollowup,
 } from "../server/inbox-ai-model";
 import { waitingForReply } from "../server/inbox-auto-drafts";
-import { answerInbox } from "../server/inbox-answer-sources";
+import { answerInbox, rankMailEvidence } from "../server/inbox-answer-sources";
 import type { MailMessage } from "../shared/staff-mailboxes";
+
+test("evidence ranking promotes a strong older match beyond the first six and preserves order on ties", () => {
+  const hits = Array.from({length: 22}, (_, i) => ({
+    id: String(i), name: "Teammate", date: "", subject: "Conversation", preview: "Follow-up",
+  }));
+  hits[18].preview = "Orlando lease";
+  hits[20].subject = "Orlando lease";
+  const ranked = rankMailEvidence(hits, ["Orlando", "lease"]);
+  assert.deepEqual(ranked.slice(0, 4).map(h => h.id), ["20", "18", "0", "1"]);
+  assert.equal(hits[0].id, "0");
+  assert.deepEqual(rankMailEvidence(hits, []), hits);
+});
 
 test("answers cite exact source text, discard claims with invented citations, and keep model-provided links out", async () => {
   const docs = [

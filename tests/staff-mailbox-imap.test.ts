@@ -72,6 +72,7 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
     smtpRaw: Buffer | null = null,
     envelope: any;
   let rejectAddress: string | undefined;
+  const prioritySearches: string[] = [];
   t.mock.method(proto, "connect", async () => {});
   t.mock.method(proto, "close", () => {});
   t.mock.method(proto, "list", async () => boxes);
@@ -86,6 +87,7 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
     return [...db(this).values()].filter((v) => typeof range === "string" || range.includes(v.uid));
   });
   t.mock.method(proto, "search", async function (this: ImapFlow, s: any) {
+    if (s.gmraw) prioritySearches.push(s.gmraw);
     return [...db(this).values()]
       .filter((v) =>
         s.header
@@ -130,6 +132,9 @@ test("configured Gmail inbox: owned/shared scope, list, full thread, draft edits
   );
   const inbox = await listImap(a, { folder: "inbox" });
   assert.equal(inbox.messages[0].subject, "Intro");
+  await listImap(a, {folder:"inbox",priority:"important"});
+  await listImap(a, {folder:"inbox",priority:"other"});
+  assert.deepEqual(prioritySearches, ["is:important","-is:important"]);
   assert.equal((await imapThread(a, "tid:123"))[0].body.trim(), "First email");
   const data = {
     to: ["peer@example.test"],

@@ -181,7 +181,7 @@ test(
     await aiSettings.getByRole("checkbox",{name:"Prepare a draft when I open mail that needs a reply"}).check();
     await aiSettings.getByLabel("My writing style (optional)").fill("Keep it short.");
     await aiSettings.getByRole("button",{name:"Save draft preferences"}).click();
-    await page.waitForFunction(()=>document.querySelector(".ia-draft-prefs button")?.matches(":disabled"));
+    await aiSettings.getByRole("button", { name: "Save draft preferences", disabled: true }).waitFor();
     await page.keyboard.press("Escape");
     await openFirst();
     const suggestion=reader.getByRole("region",{name:"Personalized reply draft"});

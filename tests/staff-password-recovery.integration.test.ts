@@ -6,6 +6,7 @@ import { test } from "node:test";
 import express from "express";
 import pg from "pg";
 import bcrypt from "bcryptjs";
+import nodemailer from "nodemailer";
 import { staffPasswordSchema } from "../server/staff-password-recovery-schema";
 
 const database = process.env.TEAM_CHAT_TEST_DATABASE_URL;
@@ -144,7 +145,11 @@ test(
       "/auth",
       staffPasswordRecoveryRouter(
         (e) => eligible.has(e),
-        async (to, url) => {
+        async (to, url, googleAppPassword) => {
+          if (googleAppPassword) {
+            const { deliverStaffPasswordReset } = await import("../server/staff-password-mail");
+            return deliverStaffPasswordReset(to, url, googleAppPassword);
+          }
           sent.push({ to, url });
           if (to === failAddress) throw Error("Test provider unavailable");
         },
@@ -295,6 +300,47 @@ test(
       400,
       "failed delivery token is removed",
     );
+    await t.test("first-time Gmail setup sends only to the verified personal address and never saves the credential", async (t) => {
+      const email = "newstaff@example.test";
+      eligible.add(email);
+      const delivered: string[] = [];
+      const appPassword = "abcd efgh ijkl mnop";
+      const normalized = appPassword.replaceAll(" ", "");
+      t.mock.method(nodemailer, "createTransport", (options: any) => ({
+        sendMail: async (message: any) => {
+          assert.equal(options.host, "smtp.gmail.com");
+          assert.deepEqual(options.auth, { user: email, pass: normalized });
+          assert.equal(message.from, email);
+          assert.equal(message.to, email);
+          assert.equal(message.cc, undefined);
+          assert.equal(message.bcc, undefined);
+          assert.ok(!message.text.includes(normalized));
+          delivered.push(message.text);
+          return { accepted: [email] };
+        },
+        close: () => {},
+      }));
+      const setup = { email, googleAppPassword: appPassword };
+      assert.equal((await post("request", setup, { origin: "https://elsewhere.test" })).status, 403);
+      assert.equal((await post("request", { ...setup, googleAppPassword: "short" })).status, 400);
+      await request(email);
+      await waitFor(() => sent.some((mail) => mail.to === email));
+      const unknown = await post("request", { ...setup, email: "franchising@newdawnfranchising.com" });
+      const connected = await post("request", setup);
+      assert.equal(unknown.status, 202);
+      assert.equal(connected.status, 202);
+      assert.equal(await unknown.text(), await connected.text());
+      await waitFor(() => delivered.length === 1);
+      await post("request", setup);
+      await delay(50);
+      assert.equal(delivered.length, 1);
+      assert.equal((await pool.query("SELECT 1 FROM staff_gmail_passwords WHERE email=$1", [email])).rowCount, 0);
+      assert.equal(await staffPasswordRecord(email), null);
+      const token = delivered[0].match(/#staff-reset=([A-Za-z0-9_-]{43})/)?.[1];
+      assert.ok(token);
+      assert.equal((await reset(token)).status, 200);
+      assert.equal(await namedStaffLoginVersion(email, password), 1);
+    });
     await pool.query(
       "UPDATE staff_password_recovery_limits SET hits=30 WHERE bucket LIKE 'reset-ip:%'",
     );

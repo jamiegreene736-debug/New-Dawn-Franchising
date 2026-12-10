@@ -3,6 +3,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { pool } from "./db";
+import { googleAppPasswordInput } from "./staff-mailboxes/google-app-password-input";
 
 const requestMessage =
   "If this email belongs to an eligible staff account, a password reset link will arrive shortly.";
@@ -19,7 +20,7 @@ const resetLinkPrefix =
 
 type PasswordRecord = { passwordHash: string; version: number };
 type Eligible = (email: string) => boolean;
-type Deliver = (email: string, url: string) => Promise<void>;
+type Deliver = (email: string, url: string, googleAppPassword?: string) => Promise<void>;
 
 export async function staffPasswordRecord(
   email: string,
@@ -84,10 +85,12 @@ async function pruneExpired() {
   );
 }
 
-async function issueLink(email: string, eligible: Eligible, deliver: Deliver, requestId: string) {
+async function issueLink(email: string, eligible: Eligible, deliver: Deliver, requestId: string, googleAppPassword?: string) {
   if (!eligible(email)) return;
-  if (!(await takeAttempt("email-cooldown", email, 60, 1))) return;
-  if (!(await takeAttempt("email-hour", email, 3600, 5))) return;
+  // A failed normal delivery should not block an immediate retry with the personal Gmail credential.
+  const bucket = googleAppPassword ? "personal-gmail" : "email";
+  if (!(await takeAttempt(bucket + "-cooldown", email, 60, 1))) return;
+  if (!(await takeAttempt(bucket + "-hour", email, 3600, 5))) return;
   const token = randomBytes(32).toString("base64url");
   const hash = digest(token);
   // Serialize issuance with reset, so previously issued links are always invalidated at reset.
@@ -110,7 +113,7 @@ async function issueLink(email: string, eligible: Eligible, deliver: Deliver, re
   }
 
   try {
-    await deliver(email, resetLinkPrefix + token);
+    await deliver(email, resetLinkPrefix + token, googleAppPassword);
     console.info(`[staff-recovery] Mail provider accepted reset email. requestId=${requestId}`);
   } catch {
     await pool.query(
@@ -192,6 +195,14 @@ export function staffPasswordRecoveryRouter(
       return res
         .status(400)
         .json({ message: "Enter a valid staff email address." });
+    const credential = googleAppPasswordInput.optional().safeParse(req.body?.googleAppPassword);
+    if (!credential.success) return res.status(400).json({ message: "Enter the 16-character Google app password." });
+    if (credential.data) {
+      const site = req.get("sec-fetch-site");
+      const origin = req.get("origin");
+      if ((site && site !== "same-origin") || (origin && origin !== req.protocol + "://" + req.get("host")))
+        return res.sendStatus(403);
+    }
     try {
       await pruneExpired();
       const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
@@ -200,7 +211,7 @@ export function staffPasswordRecoveryRouter(
       // Email lookup, account cooldown and provider latency must not identify staff addresses.
       res.status(202).json({ message: requestMessage });
       if (allowed)
-        void issueLink(email, eligible, deliver, res.locals.requestId).catch(() => {
+        void issueLink(email, eligible, deliver, res.locals.requestId, credential.data).catch(() => {
           console.error(
             `[staff-recovery] Could not issue or deliver reset email. requestId=${res.locals.requestId}`,
           );

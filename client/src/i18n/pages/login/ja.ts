@@ -34,6 +34,13 @@ const ja: LoginCopy = {
   submit: "ログイン",
   submitting: "ログイン中…",
   recovery: {
+    gmailLink: "仕事用 Gmail で設定リンクを受け取る",
+    gmailTitle: "Gmail を使ってポータルのパスワードを設定",
+    gmailHelp: "New Dawn は Google のアプリ パスワードを一度だけ使用し、ポータルのパスワード設定用の非公開リンクを、ご自身の仕事用 Gmail から同じ受信トレイに送信します。アプリ パスワードは保存しません。",
+    gmailInstructions: "ご自身の New Dawn の仕事用アドレスで Google にログインし、2 段階認証を有効にして、アプリ パスワードを作成してください。",
+    gmailCreate: "Google のアプリ パスワードを作成",
+    gmailPassword: "Google のアプリ パスワード",
+    gmailPasswordRule: "Google のアプリ パスワード画面に表示された 16 文字を入力してください。",
     forgot: "パスワードをお忘れですか？",
     requestTitle: "パスワード再設定の申し込み",
     resetTitle: "新しいパスワードの設定",

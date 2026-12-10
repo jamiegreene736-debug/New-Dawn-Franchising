@@ -34,6 +34,13 @@ const zh: LoginCopy = {
   submit: "登录",
   submitting: "正在登录…",
   recovery: {
+    gmailLink: "通过我的工作 Gmail 获取设置链接",
+    gmailTitle: "使用 Gmail 设置门户密码",
+    gmailHelp: "New Dawn 仅使用一次 Google 应用专用密码，从您本人的工作 Gmail 发送私密的门户密码设置链接到同一邮箱。New Dawn 不会保存该应用专用密码。",
+    gmailInstructions: "使用您本人的 New Dawn 工作邮箱登录 Google，启用两步验证，然后创建应用专用密码。",
+    gmailCreate: "创建 Google 应用专用密码",
+    gmailPassword: "Google 应用专用密码",
+    gmailPasswordRule: "请输入 Google 应用专用密码页面显示的 16 个字符。",
     forgot: "忘记密码？",
     requestTitle: "申请密码重置链接",
     resetTitle: "设置新密码",

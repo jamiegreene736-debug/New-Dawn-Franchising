@@ -34,6 +34,13 @@ const fr: LoginCopy = {
   submit: "Se connecter",
   submitting: "Connexion…",
   recovery: {
+    gmailLink: "Recevoir un lien via mon compte Gmail professionnel",
+    gmailTitle: "Définissez votre mot de passe du portail avec Gmail",
+    gmailHelp: "New Dawn utilise une seule fois un mot de passe d’application Google pour envoyer un lien privé de configuration depuis votre compte Gmail professionnel vers cette même boîte. New Dawn ne conserve pas ce mot de passe d’application.",
+    gmailInstructions: "Connectez-vous à Google avec votre adresse professionnelle personnelle New Dawn, activez la validation en deux étapes, puis créez un mot de passe d’application.",
+    gmailCreate: "Créer un mot de passe d’application Google",
+    gmailPassword: "Mot de passe d’application Google",
+    gmailPasswordRule: "Saisissez les 16 caractères fournis par Google pour le mot de passe d’application.",
     forgot: "Mot de passe oublié ?",
     requestTitle: "Demander un lien de réinitialisation",
     resetTitle: "Choisissez un nouveau mot de passe",

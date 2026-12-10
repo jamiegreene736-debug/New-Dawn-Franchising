@@ -34,6 +34,13 @@ const tr: LoginCopy = {
   submit: "Giriş yap",
   submitting: "Giriş yapılıyor…",
   recovery: {
+    gmailLink: "Kurulum bağlantısını iş Gmail hesabımla al",
+    gmailTitle: "Portal şifrenizi Gmail ile oluşturun",
+    gmailHelp: "New Dawn, özel portal şifresi kurulum bağlantısını iş Gmail hesabınızdan aynı gelen kutusuna göndermek için Google uygulama şifrenizi bir kez kullanır. New Dawn uygulama şifrenizi saklamaz.",
+    gmailInstructions: "Kendi New Dawn iş e-posta adresinizle Google’da oturum açın, 2 Adımlı Doğrulama’yı etkinleştirin ve bir uygulama şifresi oluşturun.",
+    gmailCreate: "Google uygulama şifresi oluştur",
+    gmailPassword: "Google uygulama şifresi",
+    gmailPasswordRule: "Google’ın uygulama şifresi ekranındaki 16 karakteri girin.",
     forgot: "Parolanızı mı unuttunuz?",
     requestTitle: "Parola sıfırlama bağlantısı isteyin",
     resetTitle: "Yeni bir parola seçin",

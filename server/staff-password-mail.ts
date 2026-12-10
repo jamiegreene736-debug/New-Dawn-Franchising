@@ -4,13 +4,18 @@ import { getStaffMailboxAccess } from "./staff-mailboxes/access";
 import { listStaffAccounts } from "./staff-mailboxes/imap-access";
 import { providerRequest } from "./staff-mailboxes/provider";
 
-export async function deliverStaffPasswordReset(email: string, url: string) {
+export async function deliverStaffPasswordReset(email: string, url: string, googleAppPassword?: string) {
   const body = [
     "Someone requested a password reset for your New Dawn staff portal account.",
     "Open this link within 20 minutes to choose a new portal password:",
     url,
     "If you did not request this change, you can ignore this email.",
   ].join("\n\n");
+
+  if (googleAppPassword) {
+    await sendSmtp(email, body, email, "smtp.gmail.com", email, googleAppPassword);
+    return;
+  }
 
   // The relay is optional. A personal mailbox can deliver its own reset link without
   // copying it to a shared sender's Sent folder, lead history, or marketing tools.

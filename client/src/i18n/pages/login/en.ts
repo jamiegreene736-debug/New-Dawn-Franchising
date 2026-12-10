@@ -34,6 +34,13 @@ const en = {
   submit: "Log in",
   submitting: "Logging in…",
   recovery: {
+    gmailLink: "Use my work Gmail to get a setup link",
+    gmailTitle: "Set your portal password using Gmail",
+    gmailHelp: "New Dawn uses a Google app password once to send a private portal password setup link from your own work Gmail to that same inbox. New Dawn does not save the app password.",
+    gmailInstructions: "Sign in to Google with your own New Dawn staff email, enable 2-Step Verification, then create a Google app password.",
+    gmailCreate: "Create a Google app password",
+    gmailPassword: "Google app password",
+    gmailPasswordRule: "Enter the 16 characters from Google’s app password screen.",
     forgot: "Forgot password?",
     requestTitle: "Request a password reset",
     resetTitle: "Choose a new password",

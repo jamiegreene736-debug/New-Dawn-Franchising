@@ -13,7 +13,7 @@ const ko: HomeCopy = {
     ariaLabel: "한눈에 보기",
     approvalsValue: "70+",
     approvalsLabel: "저희 팀이 지원한 E-2 비자 승인 건수",
-    timelineValue: "4~8개월",
+    timelineValue: "1개월 미만",
     timelineLabel: "일반적인 소요 기간",
     rateValue: "98%",
     rateLabel: "청원 승인율",

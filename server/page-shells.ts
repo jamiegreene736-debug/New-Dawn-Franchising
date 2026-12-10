@@ -40,7 +40,7 @@ const shells: Record<string, PageShell> = {
 70+ E-2 visa approvals supported by our team
 </div>
 <div>
-<strong>4–8 months</strong>
+<strong>&lt;1 month</strong>
 <span>Typical timeline</span>
 </div>
 <div>

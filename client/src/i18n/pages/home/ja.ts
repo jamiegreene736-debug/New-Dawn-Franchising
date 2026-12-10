@@ -13,7 +13,7 @@ const ja: HomeCopy = {
     ariaLabel: "概要",
     approvalsValue: "70+",
     approvalsLabel: "当社チームが支援したE-2ビザの承認件数",
-    timelineValue: "4〜8か月",
+    timelineValue: "1か月未満",
     timelineLabel: "一般的な期間",
     rateValue: "98%",
     rateLabel: "申請承認率",

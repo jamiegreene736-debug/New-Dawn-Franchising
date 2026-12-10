@@ -14,7 +14,7 @@ const fr: HomeCopy = {
     ariaLabel: "En un coup d’œil",
     approvalsValue: "70+",
     approvalsLabel: "approbations de visa E-2 accompagnées par notre équipe",
-    timelineValue: "4 à 8 mois",
+    timelineValue: "<1 mois",
     timelineLabel: "Délai habituel",
     rateValue: "98 %",
     rateLabel: "des demandes approuvées",

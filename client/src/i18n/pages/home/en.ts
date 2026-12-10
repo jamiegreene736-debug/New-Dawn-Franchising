@@ -14,7 +14,7 @@ const en = {
     ariaLabel: "At a glance",
     approvalsValue: "70+",
     approvalsLabel: "E-2 visa approvals supported by our team",
-    timelineValue: "4–8 months",
+    timelineValue: "<1 month",
     timelineLabel: "Typical timeline",
     rateValue: "98%",
     rateLabel: "of petitions approved",

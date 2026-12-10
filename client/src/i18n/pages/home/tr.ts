@@ -14,7 +14,7 @@ const tr: HomeCopy = {
     ariaLabel: "Bir bakışta",
     approvalsValue: "70+",
     approvalsLabel: "ekibimizin desteklediği E-2 vizesi onayı",
-    timelineValue: "4–8 ay",
+    timelineValue: "<1 ay",
     timelineLabel: "Tipik süre",
     rateValue: "%98",
     rateLabel: "dilekçe onay oranı",

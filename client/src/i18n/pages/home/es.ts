@@ -14,7 +14,7 @@ const es: HomeCopy = {
     ariaLabel: "De un vistazo",
     approvalsValue: "70+",
     approvalsLabel: "aprobaciones de visa E-2 respaldadas por nuestro equipo",
-    timelineValue: "4–8 meses",
+    timelineValue: "<1 mes",
     timelineLabel: "Plazo habitual",
     rateValue: "98%",
     rateLabel: "de las peticiones aprobadas",

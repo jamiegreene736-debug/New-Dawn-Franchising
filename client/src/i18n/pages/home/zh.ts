@@ -13,7 +13,7 @@ const zh: HomeCopy = {
     ariaLabel: "概览",
     approvalsValue: "70+",
     approvalsLabel: "我们团队协助获批的 E-2 签证",
-    timelineValue: "4–8 个月",
+    timelineValue: "<1 个月",
     timelineLabel: "通常周期",
     rateValue: "98%",
     rateLabel: "申请获批率",

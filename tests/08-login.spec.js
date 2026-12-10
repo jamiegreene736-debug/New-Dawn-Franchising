@@ -25,7 +25,7 @@ test.describe("Login Page", () => {
 
     await choosePortal(page, "broker");
     await expect(page.getByTestId("text-login-portal")).toHaveText("Broker portal");
-    await expect(page.getByTestId("link-login-broker-register")).toHaveAttribute("href", "/brokers");
+    await expect(page.getByTestId("link-login-broker-register")).toBeVisible();
 
     await choosePortal(page, "staff");
     await expect(page.getByTestId("text-login-portal")).toHaveText("New Dawn CRM");

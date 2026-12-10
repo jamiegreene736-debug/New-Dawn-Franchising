@@ -1,19 +1,61 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useLocation } from "wouter";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BookOpen, CheckCircle2, Circle, ChevronRight, ChevronLeft, ChevronDown, ChevronUp,
-  Award, GraduationCap, Clock, LogOut, Home, AlertTriangle, Loader2, Lock,
-  FileText, Upload, AlertCircle, Trophy, Star, Menu, X, Bell, Search, HelpCircle,
+  BookOpen,
+  CheckCircle2,
+  ChevronRight,
+  ChevronLeft,
+  ChevronDown,
+  ChevronUp,
+  Award,
+  GraduationCap,
+  LogOut,
+  Home,
+  AlertTriangle,
+  Loader2,
+  Lock,
+  FileText,
+  Upload,
+  AlertCircle,
+  Trophy,
+  Bell,
+  HelpCircle,
   FlaskConical,
+  Building2,
+  Landmark,
+  ClipboardCheck,
+  Shield,
+  ShieldCheck,
+  MapPin,
+  Megaphone,
+  Calendar,
+  ExternalLink,
+  ArrowUpRight,
+  ArrowRight,
+  X,
+  UserCheck,
+  Check,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
+import type { LucideIcon } from "lucide-react";
 import { CHECKLIST_ITEMS, TRAINING_TRACKS, TrainingModule } from "@shared/training-content";
-import logo from "@assets/Gemini_Generated_Image_t1u2o5t1u2o5t1u2_1771946732580.png";
+import {
+  PortalShell,
+  type PortalNavSection,
+  type PortalBreadcrumb,
+} from "@/components/portal/portal-shell";
+import {
+  PortalAvatar,
+  PortalChip,
+  PortalMetaPill,
+  PortalPanel,
+  PortalJourneyBar,
+  PortalStatStrip,
+  PortalTaskRow,
+  type JourneyStep,
+  type StatItem,
+} from "@/components/portal/portal-primitives";
+import { cn } from "@/lib/utils";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -35,6 +77,15 @@ interface Franchisee {
   calendlyUrl?: string;
 }
 
+const SHORT_TRACK_NAMES: Record<number, string> = {
+  1: "Foundations",
+  2: "Operations",
+  3: "Client Acquisition",
+  4: "Property Ops",
+  5: "Marketing",
+  6: "Compliance",
+};
+
 // ─── Demo Mode Engine ─────────────────────────────────────────────────────────
 
 const DEMO_FRANCHISEE: Franchisee = {
@@ -50,39 +101,59 @@ const DEMO_FRANCHISEE: Franchisee = {
 function buildDemoState() {
   const now = new Date().toISOString();
   const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-  const oneWeekAgo  = new Date(Date.now() -  7 * 24 * 60 * 60 * 1000).toISOString();
+  const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
   const mkProg = (key: string, status: "in_progress" | "completed", at?: string) => ({
-    id: `demo-prog-${key}`, franchiseeId: "demo-user", moduleKey: key,
-    status, quizScore: status === "completed" ? 80 : null,
+    id: `demo-prog-${key}`,
+    franchiseeId: "demo-user",
+    moduleKey: key,
+    status,
+    quizScore: status === "completed" ? 80 : null,
     quizAttempts: status === "completed" ? 1 : 0,
     lastLessonIndex: 0,
-    completedAt: at ?? null, updatedAt: now,
+    completedAt: at ?? null,
+    updatedAt: now,
   });
 
   return {
     checklist: CHECKLIST_ITEMS.map((ci, i) => ({
-      id: `demo-cl-${ci.key}`, franchiseeId: "demo-user", itemKey: ci.key,
+      id: `demo-cl-${ci.key}`,
+      franchiseeId: "demo-user",
+      itemKey: ci.key,
       status: "confirmed",
-      notes: i === 0 ? "LexTex LLC registered with Texas Secretary of State"
-           : i === 1 ? "Business account opened at Wells Fargo, El Paso" : "",
-      confirmedAt: twoWeeksAgo, overriddenBy: null,
+      notes:
+        i === 0
+          ? "LexTex LLC registered with Texas Secretary of State"
+          : i === 1
+            ? "Business account opened at Wells Fargo, El Paso"
+            : "",
+      confirmedAt: twoWeeksAgo,
+      overriddenBy: null,
     })),
     progress: {
       "1.1": mkProg("1.1", "completed", twoWeeksAgo),
       "1.2": mkProg("1.2", "completed", twoWeeksAgo),
       "1.3": mkProg("1.3", "completed", oneWeekAgo),
       "2.1": mkProg("2.1", "completed", oneWeekAgo),
-      "2.2": mkProg("2.2", "in_progress"),
+      "2.4": mkProg("2.4", "in_progress"),
     } as Record<string, ReturnType<typeof mkProg>>,
     certificates: [
-      { id: "demo-cert-1", franchiseeId: "demo-user", type: "track_1",
-        issuedAt: oneWeekAgo, verificationId: "DEMO-TRACK1-VERIFY" },
+      {
+        id: "demo-cert-1",
+        franchiseeId: "demo-user",
+        type: "track_1",
+        issuedAt: oneWeekAgo,
+        verificationId: "DEMO-TRACK1-VERIFY",
+      },
     ],
     announcements: [
-      { id: "demo-ann-1", title: "Welcome to the Franchisee Training Academy!",
+      {
+        id: "demo-ann-1",
+        title: "Welcome to the Franchisee Training Academy",
         body: "Explore your training modules, complete quizzes, and earn certificates at your own pace. Your dedicated territory manager is here to support you every step of the way.",
-        isUrgent: false, publishedAt: twoWeeksAgo },
+        isUrgent: false,
+        publishedAt: twoWeeksAgo,
+      },
     ],
     acknowledgedDisclaimers: [] as string[],
   };
@@ -91,33 +162,49 @@ function buildDemoState() {
 let _isDemoMode = false;
 let _demoState: ReturnType<typeof buildDemoState> | null = null;
 
-function enableDemoMode()  { _isDemoMode = true;  _demoState = buildDemoState(); }
-function disableDemoMode() { _isDemoMode = false; _demoState = null; }
+function enableDemoMode() {
+  _isDemoMode = true;
+  _demoState = buildDemoState();
+}
+
+function disableDemoMode() {
+  _isDemoMode = false;
+  _demoState = null;
+}
 
 function handleDemoRequest(path: string, opts?: RequestInit): unknown {
   const method = (opts?.method ?? "GET").toUpperCase();
   const body: Record<string, any> = opts?.body ? JSON.parse(opts.body as string) : {};
   const ds = _demoState!;
 
-  if (path === "/me")     return DEMO_FRANCHISEE;
+  if (path === "/me") return DEMO_FRANCHISEE;
   if (path === "/logout") return {};
-  if (path === "/login")  return { franchisee: DEMO_FRANCHISEE };
+  if (path === "/login") return { franchisee: DEMO_FRANCHISEE };
 
   if (path === "/checklist") return ds.checklist;
   if (path.startsWith("/checklist/") && method === "PUT") {
     const key = path.split("/")[2];
-    const item = ds.checklist.find(i => i.itemKey === key);
-    if (item) { item.status = body.status ?? "confirmed"; item.notes = body.notes ?? ""; }
+    const item = ds.checklist.find((i) => i.itemKey === key);
+    if (item) {
+      item.status = body.status ?? "confirmed";
+      item.notes = body.notes ?? "";
+    }
     return {};
   }
 
   if (path === "/training/tracks") {
-    return TRAINING_TRACKS.map(track => ({
-      number: track.number, title: track.title, subtitle: track.subtitle,
-      showDisclaimer: track.showDisclaimer ?? false, disclaimerBanner: track.disclaimerBanner,
-      modules: track.modules.map(mod => ({
-        key: mod.key, track: mod.track, title: mod.title,
-        description: mod.description, passMark: mod.passMark,
+    return TRAINING_TRACKS.map((track) => ({
+      number: track.number,
+      title: track.title,
+      subtitle: track.subtitle,
+      showDisclaimer: track.showDisclaimer ?? false,
+      disclaimerBanner: track.disclaimerBanner,
+      modules: track.modules.map((mod) => ({
+        key: mod.key,
+        track: mod.track,
+        title: mod.title,
+        description: mod.description,
+        passMark: mod.passMark,
         requiresDisclaimerAck: mod.requiresDisclaimerAck,
         progress: ds.progress[mod.key] ?? null,
       })),
@@ -126,8 +213,8 @@ function handleDemoRequest(path: string, opts?: RequestInit): unknown {
 
   if (path.startsWith("/training/module/")) {
     const key = path.replace("/training/module/", "");
-    const track = TRAINING_TRACKS.find(t => t.modules.some(m => m.key === key));
-    const module = track?.modules.find(m => m.key === key);
+    const track = TRAINING_TRACKS.find((t) => t.modules.some((m) => m.key === key));
+    const module = track?.modules.find((m) => m.key === key);
     if (!module) throw { error: "not_found" };
     return { module, progress: ds.progress[key] ?? null };
   }
@@ -136,9 +223,17 @@ function handleDemoRequest(path: string, opts?: RequestInit): unknown {
     const key = path.replace("/training/progress/", "");
     const status = body.status ?? "in_progress";
     if (!ds.progress[key]) {
-      ds.progress[key] = { id: `demo-prog-${key}`, franchiseeId: "demo-user", moduleKey: key,
-        status, quizScore: null, quizAttempts: 0, lastLessonIndex: 0,
-        completedAt: null, updatedAt: new Date().toISOString() };
+      ds.progress[key] = {
+        id: `demo-prog-${key}`,
+        franchiseeId: "demo-user",
+        moduleKey: key,
+        status,
+        quizScore: null,
+        quizAttempts: 0,
+        lastLessonIndex: 0,
+        completedAt: null,
+        updatedAt: new Date().toISOString(),
+      };
     } else if (status === "in_progress" && ds.progress[key].status !== "completed") {
       ds.progress[key].status = status;
     }
@@ -147,42 +242,64 @@ function handleDemoRequest(path: string, opts?: RequestInit): unknown {
 
   if (path.startsWith("/training/quiz/") && method === "POST") {
     const key = path.replace("/training/quiz/", "");
-    const track = TRAINING_TRACKS.find(t => t.modules.some(m => m.key === key));
-    const module = track?.modules.find(m => m.key === key);
+    const track = TRAINING_TRACKS.find((t) => t.modules.some((m) => m.key === key));
+    const module = track?.modules.find((m) => m.key === key);
     if (!module) return { score: 0, passed: false, correct: 0, total: 0, passMark: 80 };
     const answers: Record<string, number> = body.answers ?? {};
     let correct = 0;
-    module.quiz.forEach(q => { if (answers[q.id] === q.correctIndex) correct++; });
-    const total   = module.quiz.length;
-    const score   = Math.round((correct / total) * 100);
+    module.quiz.forEach((q) => {
+      if (answers[q.id] === q.correctIndex) correct++;
+    });
+    const total = module.quiz.length;
+    const score = Math.round((correct / total) * 100);
     const passMark = module.passMark ?? 80;
-    const passed   = score >= passMark;
+    const passed = score >= passMark;
     const alreadyPassed = ds.progress[key]?.status === "completed";
     if (passed && !alreadyPassed) {
-      ds.progress[key] = { id: `demo-prog-${key}`, franchiseeId: "demo-user", moduleKey: key,
-        status: "completed", quizScore: score,
-        quizAttempts: (ds.progress[key]?.quizAttempts ?? 0) + 1, lastLessonIndex: 0,
-        completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-      const allDone = track!.modules.every(m => ds.progress[m.key]?.status === "completed");
+      ds.progress[key] = {
+        id: `demo-prog-${key}`,
+        franchiseeId: "demo-user",
+        moduleKey: key,
+        status: "completed",
+        quizScore: score,
+        quizAttempts: (ds.progress[key]?.quizAttempts ?? 0) + 1,
+        lastLessonIndex: 0,
+        completedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      const allDone = track!.modules.every((m) => ds.progress[m.key]?.status === "completed");
       if (allDone) {
         const certType = `track_${track!.number}`;
-        if (!ds.certificates.some(c => c.type === certType)) {
-          ds.certificates.push({ id: `demo-cert-${track!.number}`, franchiseeId: "demo-user",
-            type: certType, issuedAt: new Date().toISOString(),
-            verificationId: `DEMO-${certType.toUpperCase()}-${Date.now()}` });
+        if (!ds.certificates.some((c) => c.type === certType)) {
+          ds.certificates.push({
+            id: `demo-cert-${track!.number}`,
+            franchiseeId: "demo-user",
+            type: certType,
+            issuedAt: new Date().toISOString(),
+            verificationId: `DEMO-${certType.toUpperCase()}-${Date.now()}`,
+          });
         }
       }
     }
     return { score, passed, correct, total, passMark, alreadyPassed };
   }
 
-  if (path === "/certificates")  return ds.certificates;
+  if (path === "/certificates") return ds.certificates;
   if (path === "/announcements") return ds.announcements;
-  if (path.includes("/announcements/")) return {};
+  if (path.includes("/announcements/")) {
+    const parts = path.split("/");
+    const annId = parts[2];
+    if (annId) {
+      ds.announcements = ds.announcements.filter((a) => a.id !== annId);
+    }
+    return {};
+  }
   if (path === "/disclaimer/status") return { acknowledged: ds.acknowledgedDisclaimers };
   if (path === "/disclaimer/acknowledge" && method === "POST") {
     const type = body.disclaimerType;
-    if (type && !ds.acknowledgedDisclaimers.includes(type)) ds.acknowledgedDisclaimers.push(type);
+    if (type && !ds.acknowledgedDisclaimers.includes(type)) {
+      ds.acknowledgedDisclaimers.push(type);
+    }
     return {};
   }
   return {};
@@ -202,126 +319,21 @@ async function api<T = unknown>(path: string, opts?: RequestInit): Promise<T> {
   return data as T;
 }
 
-// ─── Login View ───────────────────────────────────────────────────────────────
+// ─── Checklist Icon Map ───────────────────────────────────────────────────────
 
-function LoginView({ onLogin, onDemoLogin }: { onLogin: (f: Franchisee) => void; onDemoLogin: () => void }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      const data = await api<{ franchisee: Franchisee }>("/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      onLogin(data.franchisee);
-    } catch (err: any) {
-      setError(err.error || "Invalid credentials. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 flex flex-col">
-      <header className="bg-white border-b px-6 py-4">
-        <a href="/" className="flex items-center gap-2">
-          <img src={logo} alt="New Dawn Franchising" className="h-12 w-auto" />
-        </a>
-      </header>
-      <div className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-md space-y-4">
-          {/* Demo card */}
-          <div className="bg-gradient-to-br from-violet-50 to-indigo-50 border-2 border-violet-200 rounded-2xl p-5">
-            <div className="flex items-start gap-3">
-              <div className="size-10 rounded-xl bg-violet-100 flex items-center justify-center shrink-0">
-                <FlaskConical className="size-5 text-violet-600" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-violet-900 text-sm">Want to explore first?</p>
-                <p className="text-xs text-violet-600 mt-0.5 leading-relaxed">
-                  Take a tour with sample data — see the dashboard, read training modules, try quizzes, and view certificates. No account needed.
-                </p>
-              </div>
-            </div>
-            <Button
-              data-testid="button-demo-login"
-              onClick={onDemoLogin}
-              className="w-full mt-4 bg-violet-600 hover:bg-violet-700 gap-2"
-            >
-              <FlaskConical className="size-4" /> Try Demo — No Login Required
-            </Button>
-          </div>
-
-          <div className="bg-white rounded-2xl shadow-lg border p-8">
-            <div className="text-center mb-8">
-              <div className="inline-flex items-center justify-center size-16 rounded-2xl bg-blue-50 mb-4">
-                <GraduationCap className="size-8 text-blue-600" />
-              </div>
-              <h1 className="text-2xl font-bold text-gray-900">Franchisee Training Academy</h1>
-              <p className="text-sm text-gray-500 mt-2">New Dawn Franchising LLC</p>
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Email address</label>
-                <Input
-                  data-testid="input-franchisee-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="h-11"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
-                <Input
-                  data-testid="input-franchisee-password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="h-11"
-                />
-              </div>
-              {error && (
-                <div className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">
-                  <AlertCircle className="size-4 shrink-0" />
-                  {error}
-                </div>
-              )}
-              <Button
-                data-testid="button-franchisee-login"
-                type="submit"
-                className="w-full h-11"
-                disabled={loading}
-              >
-                {loading ? <Loader2 className="size-4 animate-spin mr-2" /> : null}
-                Sign in to Training Academy
-              </Button>
-            </form>
-            <p className="text-center text-xs text-gray-400 mt-6">
-              This portal is for New Dawn Franchising franchisees only.
-              <br />Contact <a href="mailto:franchising@newdawnfranchising.com" className="underline">franchising@newdawnfranchising.com</a> for access.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+const CHECKLIST_ICON_MAP: Record<string, LucideIcon> = {
+  building: Building2,
+  banknote: Landmark,
+  "file-check": ClipboardCheck,
+  award: Award,
+  shield: Shield,
+  "shield-check": ShieldCheck,
+  "map-pin": MapPin,
+};
 
 // ─── Checklist View ───────────────────────────────────────────────────────────
 
 function ChecklistView({
-  franchisee,
   onComplete,
 }: {
   franchisee: Franchisee;
@@ -336,19 +348,16 @@ function ChecklistView({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [savedNoticeKey, setSavedNoticeKey] = useState<string | null>(null);
   const [showComplete, setShowComplete] = useState(false);
 
   const confirmedCount = checklistItems.filter((i) => i.status === "confirmed").length;
   const allConfirmed = confirmedCount === CHECKLIST_ITEMS.length && confirmedCount > 0;
-
-  useEffect(() => {
-    if (allConfirmed) {
-      setTimeout(() => setShowComplete(true), 300);
-    }
-  }, [allConfirmed]);
+  const pct = Math.round((confirmedCount / CHECKLIST_ITEMS.length) * 100);
 
   const markConfirmed = async (key: string) => {
     setSavingKey(key);
+    setSavedNoticeKey(null);
     try {
       const itemNotes = notes[key] ?? checklistItems.find((i) => i.itemKey === key)?.notes ?? "";
       await api(`/checklist/${key}`, {
@@ -356,6 +365,13 @@ function ChecklistView({
         body: JSON.stringify({ status: "confirmed", notes: itemNotes }),
       });
       await qc.invalidateQueries({ queryKey: ["checklist"] });
+      setSavedNoticeKey(key);
+      const nextConfirmed = checklistItems.filter(
+        (i) => i.status === "confirmed" || i.itemKey === key,
+      ).length;
+      if (nextConfirmed >= CHECKLIST_ITEMS.length) {
+        setTimeout(() => setShowComplete(true), 250);
+      }
     } catch (e) {
       console.error(e);
     } finally {
@@ -363,174 +379,289 @@ function ChecklistView({
     }
   };
 
-  const iconMap: Record<string, React.ReactNode> = {
-    building: <span className="text-2xl">🏢</span>,
-    banknote: <span className="text-2xl">🏦</span>,
-    "file-check": <span className="text-2xl">📋</span>,
-    award: <span className="text-2xl">🏆</span>,
-    shield: <span className="text-2xl">🛡️</span>,
-    "shield-check": <span className="text-2xl">✅</span>,
-    "map-pin": <span className="text-2xl">📍</span>,
-  };
-
   if (isLoading) {
     return (
-      <div className="flex h-96 items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-blue-500" />
+      <div className="flex h-80 items-center justify-center">
+        <Loader2 className="size-5 animate-spin text-[#707277]" />
       </div>
     );
   }
 
   if (showComplete) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8">
-        <div className="text-6xl mb-6">🎉</div>
-        <h2 className="text-3xl font-bold text-gray-900 mb-3">Your franchise is ready to launch.</h2>
-        <p className="text-lg text-gray-600 mb-2">All pre-training requirements are confirmed.</p>
-        <p className="text-gray-500 mb-8">Your training modules are now unlocked. Let's build your business.</p>
-        <Button size="lg" onClick={onComplete} className="gap-2">
-          Start Training <ChevronRight className="size-5" />
-        </Button>
+      <div className="mx-auto max-w-[540px] py-12">
+        <PortalPanel className="text-center" bodyClassName="px-8 py-10">
+          <div className="mx-auto mb-5 flex size-12 items-center justify-center rounded-full bg-[#e7f9f0] text-[#06764c] ring-1 ring-inset ring-[#c8f2dd]">
+            <CheckCircle2 className="size-6" strokeWidth={1.7} />
+          </div>
+          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[#101112]">
+            Your franchise is ready to launch
+          </h2>
+          <p className="mt-2 text-[13.5px] text-[#4c4e52]">
+            All {CHECKLIST_ITEMS.length} pre-training business setup requirements are confirmed.
+          </p>
+          <p className="mt-1 text-[13px] text-[#707277]">
+            Your training modules are now unlocked. Let&apos;s build your business.
+          </p>
+          <div className="mt-7 flex items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowComplete(false)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dfe1e5] bg-white px-3.5 text-[13px] font-medium text-[#4c4e52] transition-colors hover:bg-[#f7f7f8] hover:text-[#101112]"
+            >
+              Review checklist
+            </button>
+            <button
+              type="button"
+              onClick={onComplete}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#101112] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#26282b]"
+            >
+              Start Training
+              <ArrowRight className="size-3.5" strokeWidth={1.8} />
+            </button>
+          </div>
+        </PortalPanel>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">Launch Your Franchise Checklist</h1>
-        <p className="text-gray-500 text-sm">Complete all 7 items to unlock your training modules.</p>
-        <div className="mt-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-gray-700">{confirmedCount} of {CHECKLIST_ITEMS.length} complete</span>
-            <span className="text-sm font-semibold text-blue-600">{Math.round((confirmedCount / CHECKLIST_ITEMS.length) * 100)}%</span>
-          </div>
-          <Progress value={(confirmedCount / CHECKLIST_ITEMS.length) * 100} className="h-2.5" />
+    <div className="mx-auto max-w-[820px] space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#101112]">
+            Business Setup Checklist
+          </h1>
+          <p className="mt-1 text-[13.5px] text-[#707277]">
+            Confirm all {CHECKLIST_ITEMS.length} foundational items to unlock your training modules.
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <PortalChip tone={allConfirmed ? "green" : "orange"} dot size="md">
+            <span className="tabular-nums">
+              {confirmedCount}/{CHECKLIST_ITEMS.length} confirmed ({pct}%)
+            </span>
+          </PortalChip>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {CHECKLIST_ITEMS.map((ci, index) => {
-          const dbItem = checklistItems.find((i) => i.itemKey === ci.key);
-          const isConfirmed = dbItem?.status === "confirmed";
-          const isExpanded = expanded === ci.key;
-          const isOverridden = !!dbItem?.overriddenBy;
+      {/* Slim progress track */}
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ebecee]">
+        <div
+          className={cn(
+            "h-full rounded-full transition-all duration-300",
+            allConfirmed ? "bg-[#02ad6e]" : "bg-[#101112]",
+          )}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
 
-          return (
-            <div
-              key={ci.key}
-              data-testid={`card-checklist-${ci.key}`}
-              className={`rounded-xl border-2 transition-all ${
-                isConfirmed
-                  ? "border-green-200 bg-green-50"
-                  : "border-gray-200 bg-white hover:border-blue-200"
-              }`}
-            >
-              <button
-                className="w-full flex items-start gap-4 p-5 text-left"
-                onClick={() => setExpanded(isExpanded ? null : ci.key)}
-              >
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <div className={`flex items-center justify-center size-10 rounded-xl shrink-0 ${
-                    isConfirmed ? "bg-green-100" : "bg-gray-100"
-                  }`}>
-                    {(ci.icon ? iconMap[ci.icon] : undefined) ?? <span className="text-xl">📝</span>}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-semibold text-gray-400">ITEM {index + 1}</span>
-                      {isConfirmed && (
-                        <Badge className="bg-green-100 text-green-700 border-green-200 text-xs">
-                          {isOverridden ? "Confirmed by admin" : "✓ Confirmed"}
-                        </Badge>
+      <PortalPanel
+        title="Pre-launch requirements"
+        meta={`${confirmedCount} of ${CHECKLIST_ITEMS.length} complete`}
+        flush
+      >
+        <div className="divide-y divide-[#ebecee]">
+          {CHECKLIST_ITEMS.map((ci, index) => {
+            const dbItem = checklistItems.find((i) => i.itemKey === ci.key);
+            const isConfirmed = dbItem?.status === "confirmed";
+            const isExpanded = expanded === ci.key;
+            const isOverridden = !!dbItem?.overriddenBy;
+            const Icon = (ci.icon && CHECKLIST_ICON_MAP[ci.icon]) || FileText;
+            const currentNotesValue = notes[ci.key] ?? dbItem?.notes ?? "";
+
+            return (
+              <div key={ci.key} data-testid={`card-checklist-${ci.key}`}>
+                <button
+                  type="button"
+                  onClick={() => setExpanded(isExpanded ? null : ci.key)}
+                  className="flex w-full items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-[#fafafb]"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "flex size-[18px] shrink-0 items-center justify-center rounded-full transition-colors",
+                      isConfirmed
+                        ? "bg-[#02ad6e] text-white"
+                        : "border border-[#cfd2d7] bg-white",
+                    )}
+                  >
+                    {isConfirmed && <Check className="size-3" strokeWidth={2.75} />}
+                  </span>
+
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#ebecee] bg-[#f7f7f8] text-[#4c4e52]">
+                    <Icon className="size-4" strokeWidth={1.7} />
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#898a8d] tabular-nums">
+                        Step {index + 1}
+                      </span>
+                      {dbItem?.notes && !isExpanded && (
+                        <span className="hidden sm:inline-block truncate text-[11.5px] text-[#898a8d]">
+                          · {dbItem.notes}
+                        </span>
                       )}
                     </div>
-                    <p className={`font-semibold text-sm mt-0.5 ${isConfirmed ? "text-green-800" : "text-gray-900"}`}>
+                    <p className="mt-0.5 text-[13.5px] font-medium text-[#101112] leading-snug">
                       {ci.title}
                     </p>
                   </div>
-                </div>
-                {isConfirmed ? (
-                  <CheckCircle2 className="size-5 text-green-500 shrink-0 mt-0.5" />
-                ) : isExpanded ? (
-                  <ChevronUp className="size-5 text-gray-400 shrink-0 mt-0.5" />
-                ) : (
-                  <ChevronDown className="size-5 text-gray-400 shrink-0 mt-0.5" />
-                )}
-              </button>
 
-              {isExpanded && (
-                <div className="px-5 pb-5 border-t border-gray-100 pt-4 space-y-4">
-                  <p className="text-sm text-gray-600">{ci.description}</p>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    {isConfirmed ? (
+                      <PortalChip tone="green" dot>
+                        {isOverridden ? "Admin confirmed" : "Confirmed"}
+                      </PortalChip>
+                    ) : (
+                      <PortalChip tone="grey">Pending</PortalChip>
+                    )}
+                    {isExpanded ? (
+                      <ChevronUp className="size-4 text-[#898a8d]" strokeWidth={1.7} />
+                    ) : (
+                      <ChevronDown className="size-4 text-[#898a8d]" strokeWidth={1.7} />
+                    )}
+                  </div>
+                </button>
 
-                  {ci.warning && (
-                    <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5 text-sm text-amber-800">
-                      <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-                      {ci.warning}
+                {isExpanded && (
+                  <div className="border-t border-[#ebecee] bg-[#fafafb] px-5 py-5 pl-5 sm:pl-[68px] space-y-4">
+                    <p className="text-[13.5px] text-[#4c4e52] leading-relaxed">{ci.description}</p>
+
+                    {ci.warning && (
+                      <div className="flex items-start gap-2.5 rounded-lg border border-[#fde5a2] bg-[#fffcf2] px-3.5 py-2.5 text-[13px] text-[#8a5300]">
+                        <AlertTriangle className="size-4 shrink-0 mt-0.5 text-[#cf8300]" strokeWidth={1.7} />
+                        <span>{ci.warning}</span>
+                      </div>
+                    )}
+
+                    {ci.extra && (
+                      <div className="flex items-start gap-2.5 rounded-lg border border-[#d6e5ff] bg-[#edf3ff]/70 px-3.5 py-2.5 text-[12.5px] text-[#1f56bd]">
+                        <AlertCircle className="size-4 shrink-0 mt-0.5" strokeWidth={1.7} />
+                        <span>{ci.extra}</span>
+                      </div>
+                    )}
+
+                    {ci.whyItMatters && (
+                      <details className="group rounded-lg border border-[#ebecee] bg-white px-3.5 py-2.5 text-[13px]">
+                        <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium text-[#4c4e52] hover:text-[#101112]">
+                          <HelpCircle className="size-3.5 text-[#707277]" strokeWidth={1.7} />
+                          Why do I need this?
+                        </summary>
+                        <p className="mt-2 text-[#707277] leading-relaxed pl-5">
+                          {ci.whyItMatters}
+                        </p>
+                      </details>
+                    )}
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-medium text-[#4c4e52]">
+                        <FileText className="size-3.5 text-[#707277]" strokeWidth={1.7} />
+                        {ci.notesLabel || "Notes"}
+                      </label>
+                      <textarea
+                        data-testid={`textarea-checklist-notes-${ci.key}`}
+                        rows={2}
+                        value={currentNotesValue}
+                        onChange={(e) =>
+                          setNotes((prev) => ({ ...prev, [ci.key]: e.target.value }))
+                        }
+                        placeholder="Optional reference details, license numbers, or confirmation notes..."
+                        className="w-full rounded-lg border border-[#dfe1e5] bg-white px-3 py-2 text-[13px] text-[#101112] placeholder:text-[#898a8d] focus:border-[#101112] focus:outline-none"
+                      />
                     </div>
-                  )}
 
-                  {ci.extra && (
-                    <p className="text-xs text-blue-700 bg-blue-50 rounded-lg px-3 py-2">{ci.extra}</p>
-                  )}
+                    <div className="flex items-center gap-3 rounded-lg border border-dashed border-[#dfe1e5] bg-white px-4 py-3">
+                      <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#f4f5f6] text-[#707277]">
+                        <Upload className="size-4" strokeWidth={1.7} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12.5px] font-medium text-[#4c4e52]">
+                          {ci.uploadLabel || "Supporting document"}
+                        </p>
+                        <p className="text-[12px] text-[#898a8d]">
+                          Direct uploads coming soon — email documents to{" "}
+                          <a
+                            href="mailto:franchising@newdawnfranchising.com"
+                            className="text-[#4c4e52] underline underline-offset-2 hover:text-[#101112]"
+                          >
+                            franchising@newdawnfranchising.com
+                          </a>
+                          .
+                        </p>
+                      </div>
+                    </div>
 
-                  <details className="text-sm">
-                    <summary className="cursor-pointer text-blue-600 font-medium flex items-center gap-1 hover:text-blue-800">
-                      <HelpCircle className="size-4" /> Why do I need this?
-                    </summary>
-                    <p className="mt-2 text-gray-600 pl-5">{ci.whyItMatters}</p>
-                  </details>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      <span className="flex items-center gap-1.5"><FileText className="size-4" />{ci.notesLabel}</span>
-                    </label>
-                    <Textarea
-                      data-testid={`textarea-checklist-notes-${ci.key}`}
-                      rows={2}
-                      value={notes[ci.key] ?? dbItem?.notes ?? ""}
-                      onChange={(e) => setNotes((prev) => ({ ...prev, [ci.key]: e.target.value }))}
-                      placeholder="Optional notes..."
-                      className="text-sm"
-                    />
-                  </div>
-
-                  <div className="rounded-lg border-2 border-dashed border-gray-200 p-4 text-center">
-                    <Upload className="size-5 text-gray-300 mx-auto mb-2" />
-                    <p className="text-xs text-gray-400">{ci.uploadLabel}</p>
-                    <p className="text-xs text-gray-300 mt-1">Document upload coming soon — email <a href="mailto:franchising@newdawnfranchising.com" className="underline">franchising@newdawnfranchising.com</a> to share documents.</p>
-                  </div>
-
-                  {!isConfirmed && (
-                    <Button
-                      data-testid={`button-checklist-confirm-${ci.key}`}
-                      onClick={() => markConfirmed(ci.key)}
-                      disabled={savingKey === ci.key}
-                      className="w-full gap-2"
-                    >
-                      {savingKey === ci.key ? (
-                        <Loader2 className="size-4 animate-spin" />
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      {!isConfirmed ? (
+                        <button
+                          type="button"
+                          data-testid={`button-checklist-confirm-${ci.key}`}
+                          onClick={() => markConfirmed(ci.key)}
+                          disabled={savingKey === ci.key}
+                          className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#101112] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#26282b] disabled:opacity-50"
+                        >
+                          {savingKey === ci.key ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="size-3.5" strokeWidth={1.8} />
+                          )}
+                          Mark as Complete
+                        </button>
                       ) : (
-                        <CheckCircle2 className="size-4" />
+                        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#06764c]">
+                            <CheckCircle2 className="size-4" strokeWidth={1.7} />
+                            {isOverridden
+                              ? "Confirmed by administrator"
+                              : savedNoticeKey === ci.key
+                                ? "Notes saved"
+                                : "Item confirmed"}
+                          </span>
+                          {!isOverridden && notes[ci.key] !== undefined && notes[ci.key] !== (dbItem?.notes ?? "") && (
+                            <button
+                              type="button"
+                              onClick={() => markConfirmed(ci.key)}
+                              disabled={savingKey === ci.key}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#101112] px-3 text-[12.5px] font-medium text-white transition-colors hover:bg-[#26282b] disabled:opacity-50"
+                            >
+                              {savingKey === ci.key && <Loader2 className="size-3 animate-spin" />}
+                              Save notes
+                            </button>
+                          )}
+                        </div>
                       )}
-                      Mark as Complete
-                    </Button>
-                  )}
-                  {isConfirmed && !isOverridden && (
-                    <p className="text-center text-sm text-green-600 font-medium">✓ This item is confirmed</p>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </PortalPanel>
 
-      {allConfirmed && !showComplete && (
-        <div className="mt-8 flex justify-center">
-          <Button size="lg" onClick={() => setShowComplete(true)} className="gap-2">
-            Begin Training <ChevronRight className="size-5" />
-          </Button>
+      {allConfirmed && (
+        <div className="flex items-center justify-between rounded-xl border border-[#c8f2dd] bg-[#e7f9f0]/60 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="size-5 text-[#06764c] shrink-0" strokeWidth={1.7} />
+            <div>
+              <p className="text-[13.5px] font-medium text-[#101112]">
+                All setup requirements are confirmed
+              </p>
+              <p className="text-[12.5px] text-[#4c4e52]">
+                Your full franchisee training curriculum is unlocked.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onComplete}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#101112] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#26282b]"
+          >
+            Continue to Overview
+            <ArrowRight className="size-3.5" strokeWidth={1.8} />
+          </button>
         </div>
       )}
     </div>
@@ -540,8 +671,12 @@ function ChecklistView({
 // ─── Module List View ─────────────────────────────────────────────────────────
 
 function ModulesView({
+  selectedTrack,
+  onSelectTrack,
   onSelectModule,
 }: {
+  selectedTrack: number | null;
+  onSelectTrack: (trackNumber: number | null) => void;
   onSelectModule: (moduleKey: string) => void;
 }) {
   const { data: tracks = [], isLoading } = useQuery({
@@ -551,8 +686,8 @@ function ModulesView({
 
   if (isLoading) {
     return (
-      <div className="flex h-96 items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-blue-500" />
+      <div className="flex h-80 items-center justify-center">
+        <Loader2 className="size-5 animate-spin text-[#707277]" />
       </div>
     );
   }
@@ -561,102 +696,275 @@ function ModulesView({
   const completedModules = tracks.reduce(
     (acc: number, t: any) =>
       acc + t.modules.filter((m: any) => m.progress?.status === "completed").length,
-    0
+    0,
   );
+  const overallPct = totalModules ? Math.round((completedModules / totalModules) * 100) : 0;
+
+  const visibleTracks = selectedTrack
+    ? tracks.filter((t: any) => t.number === selectedTrack)
+    : tracks;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Training Modules</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          {completedModules} of {totalModules} modules completed
-        </p>
-        <Progress value={totalModules ? (completedModules / totalModules) * 100 : 0} className="mt-3 h-2" />
+    <div className="mx-auto max-w-[920px] space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#101112]">
+            Training Modules
+          </h1>
+          <p className="mt-1 text-[13.5px] text-[#707277] tabular-nums">
+            {completedModules} of {totalModules} modules completed · {overallPct}% overall progress
+          </p>
+        </div>
+        <div className="w-full sm:w-52">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ebecee]">
+            <div
+              className="h-full rounded-full bg-[#101112] transition-all duration-300"
+              style={{ width: `${overallPct}%` }}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="space-y-6">
-        {tracks.map((track: any, trackIndex: number) => {
-          const prevTrackComplete =
-            trackIndex === 0 ||
-            tracks[trackIndex - 1].modules.every((m: any) => m.progress?.status === "completed");
-          const trackComplete = track.modules.every((m: any) => m.progress?.status === "completed");
-          const trackModsDone = track.modules.filter((m: any) => m.progress?.status === "completed").length;
+      {/* Track filter bar */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onSelectTrack(null)}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium transition-colors",
+            selectedTrack === null
+              ? "bg-[#101112] text-white"
+              : "border border-[#ebecee] bg-white text-[#4c4e52] hover:bg-[#f7f7f8] hover:text-[#101112]",
+          )}
+        >
+          All Tracks
+          <span
+            className={cn(
+              "text-[11px] tabular-nums",
+              selectedTrack === null ? "text-white/70" : "text-[#898a8d]",
+            )}
+          >
+            {tracks.length}
+          </span>
+        </button>
+
+        {tracks.map((track: any) => {
+          const doneCount = track.modules.filter(
+            (m: any) => m.progress?.status === "completed",
+          ).length;
+          const hasInProg = track.modules.some(
+            (m: any) => m.progress?.status === "in_progress",
+          );
+          const isComplete = doneCount === track.modules.length && track.modules.length > 0;
+          const isActive = selectedTrack === track.number;
+          const dotColor = isComplete
+            ? "bg-[#02ad6e]"
+            : doneCount > 0 || hasInProg
+              ? "bg-[#f97316]"
+              : "bg-[#cfd2d7]";
 
           return (
-            <div key={track.number} className={`rounded-xl border-2 overflow-hidden ${
-              !prevTrackComplete ? "border-gray-200 opacity-60" : "border-gray-200"
-            }`}>
-              <div className={`px-5 py-4 flex items-center justify-between ${
-                trackComplete ? "bg-green-50" : prevTrackComplete ? "bg-slate-50" : "bg-gray-50"
-              }`}>
-                <div className="flex items-center gap-3">
-                  {trackComplete ? (
-                    <Award className="size-6 text-green-500" />
-                  ) : !prevTrackComplete ? (
-                    <Lock className="size-5 text-gray-400" />
-                  ) : (
-                    <BookOpen className="size-6 text-blue-500" />
-                  )}
-                  <div>
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Track {track.number}</p>
-                    <h2 className="font-bold text-gray-900">{track.title}</h2>
-                    <p className="text-xs text-gray-500">{track.subtitle}</p>
+            <button
+              key={track.number}
+              type="button"
+              onClick={() => onSelectTrack(isActive ? null : track.number)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium transition-colors",
+                isActive
+                  ? "bg-[#101112] text-white"
+                  : "border border-[#ebecee] bg-white text-[#4c4e52] hover:bg-[#f7f7f8] hover:text-[#101112]",
+              )}
+            >
+              <span aria-hidden className={cn("size-1.5 rounded-full", dotColor)} />
+              <span>Track {track.number}</span>
+              <span
+                className={cn(
+                  "text-[11px] tabular-nums",
+                  isActive ? "text-white/70" : "text-[#898a8d]",
+                )}
+              >
+                {doneCount}/{track.modules.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Track panels */}
+      <div className="space-y-5">
+        {visibleTracks.map((track: any) => {
+          const trackIndex = tracks.findIndex((t: any) => t.number === track.number);
+          const prevTrackComplete =
+            trackIndex === 0 ||
+            tracks[trackIndex - 1].modules.every(
+              (m: any) => m.progress?.status === "completed",
+            );
+          const trackComplete = track.modules.every(
+            (m: any) => m.progress?.status === "completed",
+          );
+          const trackModsDone = track.modules.filter(
+            (m: any) => m.progress?.status === "completed",
+          ).length;
+          const trackInProgress =
+            !trackComplete &&
+            (trackModsDone > 0 ||
+              track.modules.some((m: any) => m.progress?.status === "in_progress"));
+          const trackPct = track.modules.length
+            ? Math.round((trackModsDone / track.modules.length) * 100)
+            : 0;
+
+          return (
+            <PortalPanel key={track.number} flush>
+              {/* Track header */}
+              <div className="border-b border-[#ebecee] bg-[#fafafb] px-5 py-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#898a8d]">
+                        Track {track.number}
+                      </span>
+                      {trackComplete ? (
+                        <PortalChip tone="green" dot>
+                          Completed
+                        </PortalChip>
+                      ) : !prevTrackComplete ? (
+                        <PortalChip tone="grey" icon={Lock}>
+                          Locked
+                        </PortalChip>
+                      ) : trackInProgress ? (
+                        <PortalChip tone="orange" dot>
+                          In Progress
+                        </PortalChip>
+                      ) : (
+                        <PortalChip tone="blue" dot>
+                          Unlocked
+                        </PortalChip>
+                      )}
+                    </div>
+                    <h2 className="mt-1 text-[15px] font-semibold tracking-[-0.015em] text-[#101112]">
+                      {track.title}
+                    </h2>
+                    <p className="mt-0.5 text-[12.5px] text-[#707277]">{track.subtitle}</p>
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <span className="text-[12.5px] font-medium text-[#4c4e52] tabular-nums">
+                      {trackModsDone}/{track.modules.length} modules
+                    </span>
+                    <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[#e5e7eb]">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all",
+                          trackComplete
+                            ? "bg-[#02ad6e]"
+                            : trackInProgress
+                              ? "bg-[#f97316]"
+                              : "bg-[#101112]",
+                        )}
+                        style={{ width: `${trackPct}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-gray-700">{trackModsDone}/{track.modules.length}</p>
-                  <p className="text-xs text-gray-400">modules</p>
-                </div>
+
+                {track.showDisclaimer && track.disclaimerBanner && (
+                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#fde5a2] bg-[#fffcf2] px-3 py-2 text-[12px] text-[#8a5300]">
+                    <AlertTriangle className="size-3.5 shrink-0 mt-0.5 text-[#cf8300]" strokeWidth={1.7} />
+                    <span>{track.disclaimerBanner}</span>
+                  </div>
+                )}
               </div>
 
-              {prevTrackComplete && (
-                <div className="divide-y divide-gray-100">
-                  {track.modules.map((mod: any, modIndex: number) => {
-                    const prevModComplete =
-                      modIndex === 0 ||
-                      track.modules[modIndex - 1].progress?.status === "completed";
-                    const isComplete = mod.progress?.status === "completed";
-                    const isInProgress = mod.progress?.status === "in_progress";
-                    const isLocked = !prevModComplete;
+              {/* Module rows */}
+              <div className="divide-y divide-[#ebecee]">
+                {track.modules.map((mod: any, modIndex: number) => {
+                  const prevModComplete =
+                    modIndex === 0 ||
+                    track.modules[modIndex - 1].progress?.status === "completed";
+                  const isComplete = mod.progress?.status === "completed";
+                  const isInProgress = mod.progress?.status === "in_progress";
+                  const isLocked = !prevTrackComplete || !prevModComplete;
 
-                    return (
-                      <button
-                        key={mod.key}
-                        data-testid={`button-module-${mod.key}`}
-                        onClick={() => !isLocked && onSelectModule(mod.key)}
-                        disabled={isLocked}
-                        className={`w-full flex items-center gap-4 px-5 py-4 text-left transition-colors ${
-                          isLocked
-                            ? "cursor-not-allowed bg-gray-50/50"
-                            : "hover:bg-blue-50/50 cursor-pointer"
-                        }`}
+                  return (
+                    <button
+                      key={mod.key}
+                      type="button"
+                      data-testid={`button-module-${mod.key}`}
+                      onClick={() => !isLocked && onSelectModule(mod.key)}
+                      disabled={isLocked}
+                      className={cn(
+                        "flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors",
+                        isLocked
+                          ? "cursor-not-allowed opacity-60"
+                          : "cursor-pointer hover:bg-[#fafafb]",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "flex size-7 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold tabular-nums",
+                          isComplete
+                            ? "bg-[#e7f9f0] text-[#06764c] ring-1 ring-inset ring-[#c8f2dd]"
+                            : isInProgress
+                              ? "bg-[#fff0e5] text-[#a44106] ring-1 ring-inset ring-[#fdddc4]"
+                              : isLocked
+                                ? "bg-[#f4f5f6] text-[#898a8d]"
+                                : "bg-[#f4f5f6] text-[#4c4e52] ring-1 ring-inset ring-[#e8e9ec]",
+                        )}
                       >
-                        <div className={`flex size-9 items-center justify-center rounded-full shrink-0 ${
-                          isComplete ? "bg-green-100" : isInProgress ? "bg-blue-100" : isLocked ? "bg-gray-100" : "bg-slate-100"
-                        }`}>
-                          {isComplete ? (
-                            <CheckCircle2 className="size-5 text-green-500" />
-                          ) : isLocked ? (
-                            <Lock className="size-4 text-gray-400" />
-                          ) : (
-                            <span className="text-sm font-bold text-gray-500">{mod.key}</span>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className={`font-medium text-sm ${isLocked ? "text-gray-400" : "text-gray-900"}`}>
+                        {isComplete ? (
+                          <Check className="size-3.5" strokeWidth={2.5} />
+                        ) : isLocked ? (
+                          <Lock className="size-3.5" strokeWidth={1.7} />
+                        ) : (
+                          mod.key
+                        )}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[13.5px] font-medium text-[#101112]">
                             {mod.title}
-                          </p>
-                          <p className="text-xs text-gray-400 mt-0.5">{mod.description}</p>
+                          </span>
+                          <span className="text-[11.5px] text-[#898a8d] tabular-nums">
+                            Module {mod.key}
+                          </span>
                         </div>
-                        {isComplete && <Badge className="bg-green-100 text-green-700 border-green-200 text-xs shrink-0">Completed</Badge>}
-                        {isInProgress && <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs shrink-0">In Progress</Badge>}
-                        {!isLocked && !isComplete && <ChevronRight className="size-4 text-gray-400 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                        <p className="mt-0.5 text-[12.5px] text-[#707277] truncate">
+                          {mod.description}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span className="hidden sm:inline-block text-[12px] text-[#898a8d] tabular-nums">
+                          {mod.progress?.quizScore != null
+                            ? `Score ${mod.progress.quizScore}%`
+                            : `Pass ${mod.passMark}%`}
+                        </span>
+
+                        {isComplete ? (
+                          <PortalChip tone="green" dot>
+                            Completed
+                          </PortalChip>
+                        ) : isInProgress ? (
+                          <PortalChip tone="orange" dot>
+                            In Progress
+                          </PortalChip>
+                        ) : isLocked ? (
+                          <PortalChip tone="grey">Locked</PortalChip>
+                        ) : (
+                          <PortalChip tone="grey">Start</PortalChip>
+                        )}
+
+                        {!isLocked && (
+                          <ChevronRight className="size-4 text-[#898a8d]" strokeWidth={1.7} />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </PortalPanel>
           );
         })}
       </div>
@@ -686,7 +994,8 @@ function ModuleDetailView({
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["module", moduleKey],
-    queryFn: () => api<{ module: TrainingModule; progress: any }>(`/training/module/${moduleKey}`),
+    queryFn: () =>
+      api<{ module: TrainingModule; progress: any }>(`/training/module/${moduleKey}`),
   });
 
   const { data: disclaimerStatus } = useQuery({
@@ -701,14 +1010,17 @@ function ModuleDetailView({
     setQuizResult(null);
   }, [moduleKey]);
 
-  const markProgress = useCallback(async (status: string) => {
-    try {
-      await api(`/training/progress/${moduleKey}`, {
-        method: "POST",
-        body: JSON.stringify({ status }),
-      });
-    } catch {}
-  }, [moduleKey]);
+  const markProgress = useCallback(
+    async (status: string) => {
+      try {
+        await api(`/training/progress/${moduleKey}`, {
+          method: "POST",
+          body: JSON.stringify({ status }),
+        });
+      } catch {}
+    },
+    [moduleKey],
+  );
 
   useEffect(() => {
     markProgress("in_progress");
@@ -747,29 +1059,56 @@ function ModuleDetailView({
     setAckLoading(false);
   };
 
-  if (isLoading) return (
-    <div className="flex h-96 items-center justify-center">
-      <Loader2 className="size-8 animate-spin text-blue-500" />
-    </div>
-  );
+  if (isLoading) {
+    return (
+      <div className="flex h-80 items-center justify-center">
+        <Loader2 className="size-5 animate-spin text-[#707277]" />
+      </div>
+    );
+  }
 
   if (error || !data) {
     const err = error as any;
     if (err?.error === "module_locked" || err?.error === "track_locked") {
       return (
-        <div className="max-w-xl mx-auto px-4 py-16 text-center">
-          <Lock className="size-12 text-gray-300 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Module Locked</h2>
-          <p className="text-gray-500 mb-6">Complete the previous modules to unlock this one.</p>
-          <Button variant="outline" onClick={onBack}><ChevronLeft className="size-4 mr-1" /> Back to Modules</Button>
+        <div className="mx-auto max-w-[520px] py-12">
+          <PortalPanel className="text-center" bodyClassName="px-8 py-10">
+            <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-xl border border-[#ebecee] bg-[#f7f7f8] text-[#707277]">
+              <Lock className="size-5" strokeWidth={1.7} />
+            </div>
+            <h2 className="text-[18px] font-semibold text-[#101112]">Module Locked</h2>
+            <p className="mt-1.5 text-[13.5px] text-[#707277]">
+              Complete the preceding modules in sequence to unlock this module.
+            </p>
+            <button
+              type="button"
+              onClick={onBack}
+              className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dfe1e5] bg-white px-4 text-[13px] font-medium text-[#101112] hover:bg-[#f7f7f8]"
+            >
+              <ChevronLeft className="size-4" strokeWidth={1.7} />
+              Back to Modules
+            </button>
+          </PortalPanel>
         </div>
       );
     }
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center">
-        <AlertCircle className="size-12 text-red-300 mx-auto mb-4" />
-        <p className="text-gray-500 mb-4">Failed to load module.</p>
-        <Button variant="outline" onClick={onBack}><ChevronLeft className="size-4 mr-1" /> Back</Button>
+      <div className="mx-auto max-w-[520px] py-12">
+        <PortalPanel className="text-center" bodyClassName="px-8 py-10">
+          <div className="mx-auto mb-4 flex size-11 items-center justify-center rounded-xl border border-[#ffd9d9] bg-[#ffefef] text-[#b42323]">
+            <AlertCircle className="size-5" strokeWidth={1.7} />
+          </div>
+          <p className="text-[14px] font-medium text-[#101112]">Failed to load module</p>
+          <p className="mt-1 text-[13px] text-[#707277]">Please try again or return to the module list.</p>
+          <button
+            type="button"
+            onClick={onBack}
+            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dfe1e5] bg-white px-4 text-[13px] font-medium text-[#101112] hover:bg-[#f7f7f8]"
+          >
+            <ChevronLeft className="size-4" strokeWidth={1.7} />
+            Back
+          </button>
+        </PortalPanel>
       </div>
     );
   }
@@ -779,7 +1118,7 @@ function ModuleDetailView({
   const hasAcked = disclaimerStatus?.acknowledged?.includes(requiresAck ?? "") ?? false;
   const alreadyPassed = progress?.status === "completed";
 
-  // Check if disclaimer acknowledgement is needed before showing content
+  // Disclaimer acknowledgement gate
   if (requiresAck && !hasAcked && !disclaimerAcked) {
     const disclaimerTexts: Record<string, { title: string; text: string }> = {
       e2_visa_module: {
@@ -797,22 +1136,40 @@ function ModuleDetailView({
     };
 
     return (
-      <div className="max-w-xl mx-auto px-4 py-12">
-        <Button variant="ghost" size="sm" onClick={onBack} className="mb-6 gap-1">
-          <ChevronLeft className="size-4" /> Back
-        </Button>
-        <div className="rounded-xl border-2 border-amber-200 bg-amber-50 p-6">
-          <AlertTriangle className="size-8 text-amber-500 mb-4" />
-          <h2 className="text-xl font-bold text-gray-900 mb-3">{dt.title}</h2>
-          <p className="text-gray-700 text-sm leading-relaxed mb-6">{dt.text}</p>
-          <Button
+      <div className="mx-auto max-w-[600px] space-y-5 py-4">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1 text-[13px] font-medium text-[#707277] transition-colors hover:text-[#101112]"
+        >
+          <ChevronLeft className="size-4" strokeWidth={1.7} />
+          Back to Modules
+        </button>
+
+        <div className="rounded-xl border border-[#fde5a2] bg-[#fffcf2] p-6">
+          <div className="mb-4 flex items-center gap-2.5">
+            <div className="flex size-9 items-center justify-center rounded-lg bg-[#fff6dc] text-[#cf8300] ring-1 ring-inset ring-[#fde5a2]">
+              <AlertTriangle className="size-4.5" strokeWidth={1.7} />
+            </div>
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8a5300]">
+                Required Acknowledgement · Module {module.key}
+              </span>
+              <h2 className="text-[17px] font-semibold text-[#101112]">{dt.title}</h2>
+            </div>
+          </div>
+
+          <p className="text-[13.5px] leading-relaxed text-[#4c4e52]">{dt.text}</p>
+
+          <button
+            type="button"
             onClick={() => acknowledgeDisclaimer(requiresAck)}
             disabled={ackLoading}
-            className="w-full gap-2"
+            className="mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#101112] px-4 text-[13.5px] font-medium text-white transition-colors hover:bg-[#26282b] disabled:opacity-50"
           >
             {ackLoading && <Loader2 className="size-4 animate-spin" />}
             I understand and agree — Continue to Module
-          </Button>
+          </button>
         </div>
       </div>
     );
@@ -820,98 +1177,166 @@ function ModuleDetailView({
 
   const currentLesson = module.lessons[lessonIndex];
   const isLastLesson = lessonIndex === module.lessons.length - 1;
-  const progress_pct = Math.round(((lessonIndex + 1) / module.lessons.length) * 100);
+  const progressPct = Math.round(((lessonIndex + 1) / module.lessons.length) * 100);
 
   if (showQuiz) {
+    const answeredCount = Object.keys(quizAnswers).length;
     return (
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="flex items-center gap-3 mb-8">
-          <Button variant="ghost" size="sm" onClick={() => setShowQuiz(false)} className="gap-1">
-            <ChevronLeft className="size-4" /> Lessons
-          </Button>
-          <div className="flex-1 text-center">
-            <h2 className="font-bold text-gray-900">{module.title} — Quiz</h2>
-            <p className="text-xs text-gray-400">{module.passMark}% to pass</p>
-          </div>
+      <div className="mx-auto max-w-[740px] space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setShowQuiz(false)}
+            className="inline-flex items-center gap-1 text-[13px] font-medium text-[#707277] transition-colors hover:text-[#101112]"
+          >
+            <ChevronLeft className="size-4" strokeWidth={1.7} />
+            Back to Lessons
+          </button>
+          <PortalChip tone="grey" size="md">
+            <span className="tabular-nums">{module.passMark}% pass mark</span>
+          </PortalChip>
+        </div>
+
+        <div>
+          <p className="text-[12px] font-medium text-[#898a8d] tabular-nums">
+            Module {module.key} · Knowledge Check
+          </p>
+          <h1 className="mt-0.5 text-[22px] font-semibold tracking-[-0.025em] text-[#101112]">
+            {module.title} — Quiz
+          </h1>
         </div>
 
         {quizResult ? (
-          <div className={`rounded-xl border-2 p-6 text-center ${quizResult.passed ? "border-green-200 bg-green-50" : quizResult.error ? "border-red-200 bg-red-50" : "border-orange-200 bg-orange-50"}`}>
+          <div
+            className={cn(
+              "rounded-xl border p-7 text-center",
+              quizResult.passed
+                ? "border-[#c8f2dd] bg-[#e7f9f0]/60"
+                : quizResult.error
+                  ? "border-[#ffd9d9] bg-[#ffefef]/70"
+                  : "border-[#fdddc4] bg-[#fff0e5]/60",
+            )}
+          >
             {quizResult.error ? (
               <>
-                <AlertCircle className="size-8 text-red-400 mx-auto mb-3" />
-                <p className="text-red-700 font-medium">{quizResult.error}</p>
+                <AlertCircle className="mx-auto mb-3 size-8 text-[#b42323]" strokeWidth={1.7} />
+                <p className="text-[14px] font-medium text-[#b42323]">{quizResult.error}</p>
               </>
             ) : quizResult.passed ? (
               <>
-                <Trophy className="size-12 text-green-500 mx-auto mb-3" />
-                <h3 className="text-xl font-bold text-green-800 mb-1">
-                  {quizResult.alreadyPassed ? "Already Passed!" : "Excellent! You passed!"}
+                <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-[#e7f9f0] text-[#06764c] ring-1 ring-inset ring-[#c8f2dd]">
+                  <Trophy className="size-6" strokeWidth={1.7} />
+                </div>
+                <h3 className="text-[19px] font-semibold text-[#101112]">
+                  {quizResult.alreadyPassed ? "Module already completed" : "Module passed"}
                 </h3>
-                <p className="text-green-700 mb-4">Score: {quizResult.score}%</p>
-                <Button onClick={onComplete} className="gap-2">
-                  Continue <ChevronRight className="size-4" />
-                </Button>
+                <p className="mt-1 text-[14px] font-medium text-[#06764c] tabular-nums">
+                  Score: {quizResult.score}% ({quizResult.correct}/{quizResult.total} correct)
+                </p>
+                <button
+                  type="button"
+                  onClick={onComplete}
+                  className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#101112] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#26282b]"
+                >
+                  Continue to Modules
+                  <ArrowRight className="size-3.5" strokeWidth={1.8} />
+                </button>
               </>
             ) : (
               <>
-                <AlertCircle className="size-8 text-orange-400 mx-auto mb-3" />
-                <h3 className="text-xl font-bold text-orange-800 mb-1">Not Quite</h3>
-                <p className="text-orange-700 mb-1">Score: {quizResult.score}% (need {quizResult.passMark}%)</p>
-                <p className="text-sm text-orange-600 mb-4">You got {quizResult.correct} of {quizResult.total} correct. Review the lessons and try again in 10 minutes.</p>
-                <Button
-                  variant="outline"
-                  onClick={() => { setQuizResult(null); setQuizAnswers({}); }}
-                >
-                  Review & Retry
-                </Button>
+                <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-[#fff0e5] text-[#a44106] ring-1 ring-inset ring-[#fdddc4]">
+                  <AlertCircle className="size-6" strokeWidth={1.7} />
+                </div>
+                <h3 className="text-[18px] font-semibold text-[#101112]">Not quite there yet</h3>
+                <p className="mt-1 text-[14px] font-medium text-[#a44106] tabular-nums">
+                  Score: {quizResult.score}% (requires {quizResult.passMark}%)
+                </p>
+                <p className="mt-1.5 text-[13px] text-[#4c4e52]">
+                  You answered {quizResult.correct} of {quizResult.total} correctly. Review the lessons and try again.
+                </p>
+                <div className="mt-6 flex items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuizResult(null);
+                      setQuizAnswers({});
+                      setShowQuiz(false);
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dfe1e5] bg-white px-3.5 text-[13px] font-medium text-[#4c4e52] hover:bg-[#f7f7f8] hover:text-[#101112]"
+                  >
+                    Review Lessons
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuizResult(null);
+                      setQuizAnswers({});
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#101112] px-4 text-[13px] font-medium text-white hover:bg-[#26282b]"
+                  >
+                    Retry Quiz
+                  </button>
+                </div>
               </>
             )}
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-4">
             {module.quiz.map((q, qi) => (
-              <div key={q.id} className="rounded-xl border bg-white p-5">
-                <p className="font-medium text-gray-900 mb-3">
-                  <span className="text-xs font-semibold text-gray-400 mr-2">Q{qi + 1}.</span>
+              <PortalPanel key={q.id} bodyClassName="p-5">
+                <p className="text-[14.5px] font-medium text-[#101112] leading-snug mb-3.5">
+                  <span className="mr-2 text-[12px] font-semibold text-[#898a8d] tabular-nums">
+                    Q{qi + 1}
+                  </span>
                   {q.question}
                 </p>
                 <div className="space-y-2">
-                  {q.options.map((opt, oi) => (
-                    <button
-                      key={oi}
-                      data-testid={`button-quiz-option-${q.id}-${oi}`}
-                      onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: oi }))}
-                      className={`w-full flex items-center gap-3 rounded-lg px-4 py-3 text-left text-sm border-2 transition-colors ${
-                        quizAnswers[q.id] === oi
-                          ? "border-blue-500 bg-blue-50 text-blue-900"
-                          : "border-gray-200 hover:border-blue-200 hover:bg-blue-50/30"
-                      }`}
-                    >
-                      <span className={`size-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        quizAnswers[q.id] === oi ? "border-blue-500 bg-blue-500" : "border-gray-300"
-                      }`}>
-                        {quizAnswers[q.id] === oi && <span className="size-2 rounded-full bg-white" />}
-                      </span>
-                      {opt}
-                    </button>
-                  ))}
+                  {q.options.map((opt, oi) => {
+                    const selected = quizAnswers[q.id] === oi;
+                    return (
+                      <button
+                        key={oi}
+                        type="button"
+                        data-testid={`button-quiz-option-${q.id}-${oi}`}
+                        onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: oi }))}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-lg border px-3.5 py-3 text-left text-[13.5px] transition-colors",
+                          selected
+                            ? "border-[#101112] bg-[#f7f7f8] text-[#101112] font-medium"
+                            : "border-[#ebecee] bg-white text-[#4c4e52] hover:border-[#cfd2d7] hover:bg-[#fafafb]",
+                        )}
+                      >
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors",
+                            selected
+                              ? "border-[#101112] bg-[#101112]"
+                              : "border-[#cfd2d7] bg-white",
+                          )}
+                        >
+                          {selected && <span className="size-1.5 rounded-full bg-white" />}
+                        </span>
+                        <span className="leading-snug">{opt}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
+              </PortalPanel>
             ))}
 
-            <Button
+            <button
+              type="button"
               data-testid="button-submit-quiz"
               onClick={submitQuiz}
-              disabled={
-                submittingQuiz ||
-                Object.keys(quizAnswers).length < module.quiz.length
-              }
-              className="w-full h-12 gap-2"
+              disabled={submittingQuiz || answeredCount < module.quiz.length}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#101112] px-4 text-[13.5px] font-medium text-white transition-colors hover:bg-[#26282b] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {submittingQuiz && <Loader2 className="size-4 animate-spin" />}
-              Submit Quiz ({Object.keys(quizAnswers).length}/{module.quiz.length} answered)
-            </Button>
+              <span className="tabular-nums">
+                Submit Quiz ({answeredCount}/{module.quiz.length} answered)
+              </span>
+            </button>
           </div>
         )}
       </div>
@@ -919,114 +1344,201 @@ function ModuleDetailView({
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
-      {/* Module header */}
-      <div className="flex items-center gap-3 mb-6">
-        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1 shrink-0">
-          <ChevronLeft className="size-4" /> Modules
-        </Button>
-        <div className="flex-1 min-w-0">
-          <p className="text-xs text-gray-400">Module {module.key}</p>
-          <h1 className="font-bold text-gray-900 text-lg leading-tight">{module.title}</h1>
+    <div className="mx-auto max-w-[740px] space-y-6">
+      {/* Header */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1 text-[13px] font-medium text-[#707277] transition-colors hover:text-[#101112]"
+          >
+            <ChevronLeft className="size-4" strokeWidth={1.7} />
+            All Modules
+          </button>
+          <div className="flex items-center gap-2">
+            <PortalChip tone="grey">Module {module.key}</PortalChip>
+            {alreadyPassed && (
+              <PortalChip tone="green" dot>
+                Completed{progress?.quizScore != null ? ` · ${progress.quizScore}%` : ""}
+              </PortalChip>
+            )}
+          </div>
         </div>
-        {alreadyPassed && <Badge className="bg-green-100 text-green-700 border-green-200 shrink-0">Completed</Badge>}
+
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#101112]">
+            {module.title}
+          </h1>
+          <p className="mt-1 text-[13.5px] text-[#707277]">{module.description}</p>
+        </div>
       </div>
 
-      {/* Progress bar through lessons */}
-      <div className="mb-6">
-        <div className="flex justify-between text-xs text-gray-400 mb-1.5">
-          <span>Lesson {lessonIndex + 1} of {module.lessons.length}</span>
-          <span>{progress_pct}%</span>
+      {/* Lesson Stepper + Progress */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between text-[12px] text-[#707277] tabular-nums">
+          <span>
+            Lesson {lessonIndex + 1} of {module.lessons.length}
+          </span>
+          <span>{progressPct}%</span>
         </div>
-        <Progress value={progress_pct} className="h-1.5" />
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#ebecee]">
+          <div
+            className="h-full rounded-full bg-[#101112] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {module.lessons.map((lesson, idx) => {
+            const isCurrent = idx === lessonIndex;
+            const isVisited = idx < lessonIndex;
+            return (
+              <button
+                key={lesson.id}
+                type="button"
+                onClick={() => setLessonIndex(idx)}
+                className={cn(
+                  "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors",
+                  isCurrent
+                    ? "bg-[#101112] text-white"
+                    : isVisited
+                      ? "bg-[#f4f5f6] text-[#101112] hover:bg-[#ebecee]"
+                      : "border border-[#ebecee] bg-white text-[#707277] hover:bg-[#f7f7f8] hover:text-[#101112]",
+                )}
+              >
+                <span className="tabular-nums">{idx + 1}.</span>
+                <span className="max-w-[160px] truncate">{lesson.title}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setShowQuiz(true)}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#ebecee] bg-white px-2.5 text-[12px] font-medium text-[#4c4e52] transition-colors hover:bg-[#f7f7f8] hover:text-[#101112]"
+          >
+            Quiz
+          </button>
+        </div>
       </div>
 
-      {/* Disclaimer banner for tracks 2 & 6 */}
+      {/* Compliance notice for tracks 2 & 6 */}
       {(module.key.startsWith("2.") || module.key.startsWith("6.")) && (
-        <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs text-amber-800 mb-5">
-          <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-          You are not an immigration attorney or legal professional. Always refer immigration and legal questions to a qualified licensed attorney.
+        <div className="flex items-start gap-2.5 rounded-lg border border-[#fde5a2] bg-[#fffcf2] px-3.5 py-2.5 text-[12.5px] text-[#8a5300]">
+          <AlertTriangle className="size-4 shrink-0 mt-0.5 text-[#cf8300]" strokeWidth={1.7} />
+          <span>
+            You are not an immigration attorney or legal professional. Always refer immigration and legal questions to a qualified licensed attorney.
+          </span>
         </div>
       )}
 
-      {/* Lesson content */}
-      <div className="rounded-xl border bg-white p-6 mb-4">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">{currentLesson.title}</h2>
+      {/* Editorial lesson body */}
+      <PortalPanel bodyClassName="px-6 py-6 sm:px-7 sm:py-7">
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[#ebecee] pb-4">
+          <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#101112]">
+            {currentLesson.title}
+          </h2>
+          <span className="shrink-0 text-[12px] text-[#898a8d] tabular-nums">
+            {lessonIndex + 1}/{module.lessons.length}
+          </span>
+        </div>
 
         {currentLesson.disclaimer && (
-          <div className="flex items-start gap-2 rounded-lg bg-blue-50 border border-blue-100 px-3 py-2.5 text-xs text-blue-700 mb-4">
-            <AlertCircle className="size-4 shrink-0 mt-0.5" />
-            {currentLesson.disclaimer}
+          <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-[#d6e5ff] bg-[#edf3ff]/60 px-3.5 py-2.5 text-[12.5px] text-[#1f56bd]">
+            <AlertCircle className="size-4 shrink-0 mt-0.5" strokeWidth={1.7} />
+            <span>{currentLesson.disclaimer}</span>
           </div>
         )}
 
-        <div className="prose prose-sm max-w-none text-gray-700">
+        <div className="space-y-2.5 text-[14.5px] leading-[1.7] text-[#3b3d41]">
           {currentLesson.content.split("\n").map((line, i) => {
-            if (!line.trim()) return <br key={i} />;
+            if (!line.trim()) return <div key={i} className="h-1.5" />;
             const isBullet = line.startsWith("•") || line.startsWith("-");
             const isNumbered = /^\d+\./.test(line);
-            if (isBullet) return <p key={i} className="ml-4 text-sm">{line}</p>;
-            if (isNumbered) return <p key={i} className="ml-4 text-sm font-medium">{line}</p>;
-            if (line.endsWith(":") || (line.startsWith("**") && line.endsWith("**"))) {
-              return <p key={i} className="font-semibold text-gray-900 mt-3 text-sm">{line.replace(/\*\*/g, "")}</p>;
+            if (isBullet) {
+              return (
+                <p key={i} className="pl-4 text-[14px] leading-[1.65] text-[#4c4e52]">
+                  {line}
+                </p>
+              );
             }
-            return <p key={i} className="text-sm leading-relaxed">{line}</p>;
+            if (isNumbered) {
+              return (
+                <p key={i} className="pl-4 text-[14px] font-medium leading-[1.65] text-[#101112]">
+                  {line}
+                </p>
+              );
+            }
+            if (line.endsWith(":") || (line.startsWith("**") && line.endsWith("**"))) {
+              return (
+                <p key={i} className="pt-2 text-[14px] font-semibold text-[#101112]">
+                  {line.replace(/\*\*/g, "")}
+                </p>
+              );
+            }
+            return <p key={i}>{line}</p>;
           })}
         </div>
-      </div>
+      </PortalPanel>
 
       {/* Resources */}
       {module.resources.length > 0 && lessonIndex === 0 && (
-        <div className="rounded-xl border bg-slate-50 p-4 mb-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-            <FileText className="size-4" /> Resources
-          </h3>
-          <div className="space-y-2">
+        <PortalPanel title="Module Resources" meta={`${module.resources.length} files`} flush>
+          <div className="divide-y divide-[#ebecee]">
             {module.resources.map((r, ri) => (
-              <div key={ri} className="flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800">
-                <FileText className="size-4 shrink-0" />
-                <span className="font-medium">{r.title}</span>
-                <span className="text-gray-400 text-xs">— {r.description}</span>
+              <div key={ri} className="flex items-center gap-3 px-5 py-3">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#ebecee] bg-[#f7f7f8] text-[#4c4e52]">
+                  <FileText className="size-4" strokeWidth={1.7} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-medium text-[#101112] truncate">{r.title}</p>
+                  <p className="text-[12px] text-[#707277] truncate">{r.description}</p>
+                </div>
+                <PortalChip tone="grey">{r.type.toUpperCase()}</PortalChip>
               </div>
             ))}
           </div>
-        </div>
+        </PortalPanel>
       )}
 
-      {/* Navigation */}
-      <div className="flex items-center gap-3">
-        <Button
-          variant="outline"
+      {/* Footer navigation */}
+      <div className="flex items-center justify-between gap-3 border-t border-[#ebecee] pt-4">
+        <button
+          type="button"
           onClick={() => setLessonIndex((i) => Math.max(0, i - 1))}
           disabled={lessonIndex === 0}
-          className="gap-1"
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#dfe1e5] bg-white px-4 text-[13.5px] font-medium text-[#4c4e52] transition-colors hover:bg-[#f7f7f8] hover:text-[#101112] disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <ChevronLeft className="size-4" /> Previous
-        </Button>
+          <ChevronLeft className="size-4" strokeWidth={1.7} />
+          Previous
+        </button>
 
         {isLastLesson ? (
-          <Button
+          <button
+            type="button"
             data-testid="button-start-quiz"
             onClick={() => setShowQuiz(true)}
-            className="flex-1 gap-2"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#101112] px-5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#26282b]"
           >
-            {alreadyPassed ? "Review Quiz" : "Take Quiz"} <ChevronRight className="size-4" />
-          </Button>
+            {alreadyPassed ? "Review Quiz" : "Take Quiz"}
+            <ArrowRight className="size-4" strokeWidth={1.8} />
+          </button>
         ) : (
-          <Button
+          <button
+            type="button"
             data-testid="button-next-lesson"
             onClick={() => setLessonIndex((i) => i + 1)}
-            className="flex-1 gap-2"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#101112] px-5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#26282b]"
           >
-            Next Lesson <ChevronRight className="size-4" />
-          </Button>
+            Next Lesson
+            <ArrowRight className="size-4" strokeWidth={1.8} />
+          </button>
         )}
       </div>
     </div>
   );
 }
 
-// ─── Dashboard View ───────────────────────────────────────────────────────────
+// ─── Overview / Dashboard View ────────────────────────────────────────────────
 
 function DashboardView({
   franchisee,
@@ -1035,9 +1547,17 @@ function DashboardView({
   franchisee: Franchisee;
   onNavigate: (v: View, extra?: string) => void;
 }) {
+  const qc = useQueryClient();
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+
   const { data: tracks = [] } = useQuery({
     queryKey: ["training-tracks"],
     queryFn: () => api<any[]>("/training/tracks"),
+  });
+
+  const { data: checklistItems = [] } = useQuery({
+    queryKey: ["checklist"],
+    queryFn: () => api<any[]>("/checklist"),
   });
 
   const { data: certificates = [] } = useQuery({
@@ -1050,141 +1570,527 @@ function DashboardView({
     queryFn: () => api<any[]>("/announcements"),
   });
 
+  const confirmedChecklist = checklistItems.length
+    ? checklistItems.filter((i: any) => i.status === "confirmed").length
+    : franchisee.checklistComplete
+      ? CHECKLIST_ITEMS.length
+      : 0;
+  const setupComplete =
+    franchisee.checklistComplete || confirmedChecklist >= CHECKLIST_ITEMS.length;
+
   const totalModules = tracks.reduce((a: number, t: any) => a + t.modules.length, 0);
   const completedModules = tracks.reduce(
-    (a: number, t: any) => a + t.modules.filter((m: any) => m.progress?.status === "completed").length,
-    0
+    (a: number, t: any) =>
+      a + t.modules.filter((m: any) => m.progress?.status === "completed").length,
+    0,
   );
   const overallPct = totalModules ? Math.round((completedModules / totalModules) * 100) : 0;
 
-  // Find next module to work on
-  let nextModule: { trackTitle: string; module: any } | null = null;
+  const completedTracksCount = tracks.filter(
+    (t: any) =>
+      t.modules.length > 0 &&
+      t.modules.every((m: any) => m.progress?.status === "completed"),
+  ).length;
+
+  // Next module to work on
+  let nextModule: { trackNumber: number; trackTitle: string; module: any } | null = null;
   for (const track of tracks) {
     for (const mod of track.modules) {
       if (mod.progress?.status !== "completed") {
-        nextModule = { trackTitle: track.title, module: mod };
+        nextModule = { trackNumber: track.number, trackTitle: track.title, module: mod };
         break;
       }
     }
     if (nextModule) break;
   }
 
-  const urgentAnnouncements = Array.isArray(announcements)
-    ? announcements.filter((a: any) => a.isUrgent)
+  // Helper for track completion in Launch Journey
+  const getTrackStats = (nums: number[]) => {
+    const matching = tracks.filter((t: any) => nums.includes(t.number));
+    const total = matching.reduce((acc: number, t: any) => acc + t.modules.length, 0);
+    const done = matching.reduce(
+      (acc: number, t: any) =>
+        acc + t.modules.filter((m: any) => m.progress?.status === "completed").length,
+      0,
+    );
+    const inProg = matching.some((t: any) =>
+      t.modules.some((m: any) => m.progress?.status === "in_progress"),
+    );
+    return { total, done, complete: total > 0 && done === total, inProg: done > 0 || inProg };
+  };
+
+  const t1 = getTrackStats([1]);
+  const t2 = getTrackStats([2]);
+  const t3 = getTrackStats([3]);
+  const t456 = getTrackStats([4, 5, 6]);
+  const allCertified = totalModules > 0 && completedModules === totalModules;
+
+  const journeySteps: JourneyStep[] = [
+    {
+      id: "setup",
+      label: "Business Setup",
+      sublabel: `${confirmedChecklist}/${CHECKLIST_ITEMS.length} done`,
+      state: setupComplete ? "completed" : "active",
+    },
+    {
+      id: "t1",
+      label: "Foundations (T1)",
+      sublabel: t1.total ? `${t1.done}/${t1.total} modules` : "3 modules",
+      state: t1.complete ? "completed" : setupComplete ? "active" : "upcoming",
+    },
+    {
+      id: "t2",
+      label: "Operations (T2)",
+      sublabel: t2.complete
+        ? `${t2.done}/${t2.total} modules`
+        : t1.complete
+          ? `${t2.done}/${t2.total} in progress`
+          : "Pending",
+      state: t2.complete ? "completed" : t1.complete ? "active" : "upcoming",
+    },
+    {
+      id: "t3",
+      label: "Leasing (T3)",
+      sublabel: t3.complete
+        ? `${t3.done}/${t3.total} modules`
+        : t2.complete
+          ? `${t3.done}/${t3.total} in progress`
+          : "Locked",
+      state: t3.complete ? "completed" : t2.complete ? "active" : "upcoming",
+    },
+    {
+      id: "t456",
+      label: "Growth (T4–T6)",
+      sublabel: t456.complete
+        ? `${t456.done}/${t456.total} modules`
+        : t3.complete
+          ? `${t456.done}/${t456.total} in progress`
+          : "Pending",
+      state: t456.complete ? "completed" : t3.complete ? "active" : "upcoming",
+    },
+    {
+      id: "certified",
+      label: "Certified Owner",
+      sublabel: allCertified ? "Certified" : `${overallPct}% overall`,
+      state: allCertified ? "completed" : "upcoming",
+    },
+  ];
+
+  const stats: StatItem[] = [
+    {
+      label: "Modules Completed",
+      value: `${completedModules}/${totalModules}`,
+      hint: totalModules ? `${totalModules - completedModules} remaining` : "Curriculum loading",
+      tone: "blue",
+      onClick: () => onNavigate("modules"),
+    },
+    {
+      label: "Overall Progress",
+      value: `${overallPct}%`,
+      hint: nextModule ? `Up next: Module ${nextModule.module.key}` : "All modules complete",
+      tone: overallPct === 100 ? "green" : "orange",
+      onClick: () =>
+        nextModule ? onNavigate("module-detail", nextModule.module.key) : onNavigate("modules"),
+    },
+    {
+      label: "Tracks Completed",
+      value: `${completedTracksCount}/${tracks.length || 6}`,
+      hint: `${(tracks.length || 6) - completedTracksCount} tracks remaining`,
+      tone: "green",
+      onClick: () => onNavigate("modules"),
+    },
+    {
+      label: "Certificates Earned",
+      value: certificates.length,
+      hint: certificates.length > 0 ? "Verifiable credentials" : "Complete Track 1 to earn",
+      tone: "amber",
+      onClick: () => onNavigate("certificates"),
+    },
+  ];
+
+  const activeAnnouncements = Array.isArray(announcements)
+    ? announcements.filter((a: any) => !dismissedIds.includes(a.id))
     : [];
 
+  const handleDismissAnnouncement = (id: string) => {
+    setDismissedIds((prev) => [...prev, id]);
+    api(`/announcements/${id}/read`, { method: "POST" })
+      .then(() => qc.invalidateQueries({ queryKey: ["announcements"] }))
+      .catch(() => {});
+  };
+
+  // Build ordered task rows for left panel (flatten modules with lock status)
+  const moduleTasks = useMemo(() => {
+    const list: {
+      key: string;
+      title: string;
+      trackNumber: number;
+      trackTitle: string;
+      done: boolean;
+      inProgress: boolean;
+      locked: boolean;
+      quizScore: number | null;
+    }[] = [];
+
+    tracks.forEach((track: any, trackIndex: number) => {
+      const prevTrackComplete =
+        trackIndex === 0 ||
+        tracks[trackIndex - 1].modules.every((m: any) => m.progress?.status === "completed");
+      track.modules.forEach((mod: any, modIndex: number) => {
+        const prevModComplete =
+          modIndex === 0 ||
+          track.modules[modIndex - 1].progress?.status === "completed";
+        const done = mod.progress?.status === "completed";
+        const inProgress = mod.progress?.status === "in_progress";
+        const locked = !prevTrackComplete || !prevModComplete;
+        list.push({
+          key: mod.key,
+          title: mod.title,
+          trackNumber: track.number,
+          trackTitle: SHORT_TRACK_NAMES[track.number] ?? track.title,
+          done,
+          inProgress,
+          locked,
+          quizScore: mod.progress?.quizScore ?? null,
+        });
+      });
+    });
+
+    // Prioritize: current unlocked/in-progress modules first, then upcoming, plus up to 2 recent completed for context
+    const incomplete = list.filter((m) => !m.done);
+    const completed = list.filter((m) => m.done);
+    const recentCompleted = completed.slice(-2);
+    return [...incomplete.slice(0, 5), ...recentCompleted].slice(0, 7);
+  }, [tracks]);
+
+  const marketingUnlocked = setupComplete && t1.complete;
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      {/* Welcome banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 text-white p-6 mb-6">
-        <p className="text-blue-100 text-sm mb-1">Welcome back,</p>
-        <h1 className="text-2xl font-bold">{franchisee.firstName} {franchisee.lastName}</h1>
-        {franchisee.territory && (
-          <p className="text-blue-200 text-sm mt-1">{franchisee.territory}</p>
-        )}
+    <div className="mx-auto max-w-[1060px] space-y-7">
+      {/* Greeting Header — Extraordinary aesthetic */}
+      <div>
+        <div className="flex items-start gap-4">
+          <PortalAvatar
+            name={`${franchisee.firstName} ${franchisee.lastName}`}
+            size="lg"
+            tone="ink"
+          />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#101112] leading-tight">
+              Hey, {franchisee.firstName} {franchisee.lastName}
+            </h1>
+            <p className="mt-1 text-[13.5px] text-[#707277]">
+              Here&apos;s an overview of your franchise setup and training progress.
+            </p>
+          </div>
+        </div>
+
+        {/* Inline Metadata Pills */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {franchisee.territory && (
+            <PortalMetaPill icon={MapPin} value={franchisee.territory} />
+          )}
+          <PortalMetaPill
+            dotColor={setupComplete ? "green" : "orange"}
+            value={
+              setupComplete
+                ? `Setup ${confirmedChecklist}/${CHECKLIST_ITEMS.length}`
+                : `Setup pending (${confirmedChecklist}/${CHECKLIST_ITEMS.length})`
+            }
+          />
+          {nextModule ? (
+            <PortalMetaPill
+              dotColor="orange"
+              label="Next:"
+              value={`Module ${nextModule.module.key}`}
+            />
+          ) : (
+            <PortalMetaPill dotColor="green" value="Curriculum complete" />
+          )}
+          <PortalMetaPill icon={UserCheck} label="Support:" value="Dylan · NDF" />
+        </div>
       </div>
 
-      {/* Urgent announcements */}
-      {urgentAnnouncements.length > 0 && (
-        <div className="rounded-xl border-2 border-amber-200 bg-amber-50 p-4 mb-6">
-          <div className="flex items-center gap-2 mb-2">
-            <Bell className="size-4 text-amber-600" />
-            <span className="text-sm font-semibold text-amber-800">Action Required</span>
-          </div>
-          {urgentAnnouncements.map((a: any) => (
-            <div key={a.id} className="text-sm text-amber-800">
-              <span className="font-medium">{a.title}</span>: {a.body.substring(0, 100)}
+      {/* Hairline divider */}
+      <div className="border-t border-[#ebecee]" />
+
+      {/* Launch Journey Bar */}
+      <PortalJourneyBar
+        title="Launch journey"
+        rightMeta={
+          <span className="tabular-nums">
+            {completedModules} of {totalModules} modules · {overallPct}%
+          </span>
+        }
+        steps={journeySteps}
+      />
+
+      {/* Ramp-style 4-column metric strip */}
+      <PortalStatStrip items={stats} />
+
+      {/* Announcements strip */}
+      {activeAnnouncements.length > 0 && (
+        <div className="space-y-2.5">
+          {activeAnnouncements.map((a: any) => (
+            <div
+              key={a.id}
+              className={cn(
+                "flex items-start gap-3 rounded-xl border px-4 py-3.5",
+                a.isUrgent
+                  ? "border-[#fde5a2] bg-[#fffcf2]"
+                  : "border-[#ebecee] bg-[#fafafb]",
+              )}
+            >
+              <div
+                className={cn(
+                  "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md",
+                  a.isUrgent
+                    ? "bg-[#fff6dc] text-[#cf8300]"
+                    : "bg-white text-[#707277] ring-1 ring-inset ring-[#ebecee]",
+                )}
+              >
+                {a.isUrgent ? (
+                  <AlertTriangle className="size-3.5" strokeWidth={1.7} />
+                ) : (
+                  <Bell className="size-3.5" strokeWidth={1.7} />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13.5px] font-medium text-[#101112]">{a.title}</span>
+                  {a.isUrgent && <PortalChip tone="amber">Action Required</PortalChip>}
+                </div>
+                <p className="mt-0.5 text-[13px] text-[#4c4e52] leading-relaxed">{a.body}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss announcement"
+                onClick={() => handleDismissAnnouncement(a.id)}
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#898a8d] transition-colors hover:bg-black/[0.05] hover:text-[#101112]"
+              >
+                <X className="size-3.5" strokeWidth={1.7} />
+              </button>
             </div>
           ))}
         </div>
       )}
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        {[
-          { label: "Modules Done", value: `${completedModules}/${totalModules}`, icon: "📚" },
-          { label: "Certificates", value: certificates.length, icon: "🏆" },
-          { label: "Tracks Completed", value: certificates.filter((c: any) => c.type.startsWith("track_")).length, icon: "✅" },
-          { label: "Overall Progress", value: `${overallPct}%`, icon: "📈" },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-xl border bg-white p-4 text-center">
-            <div className="text-2xl mb-1">{stat.icon}</div>
-            <div className="text-xl font-bold text-gray-900">{stat.value}</div>
-            <div className="text-xs text-gray-400 mt-0.5">{stat.label}</div>
-          </div>
-        ))}
-      </div>
+      {/* Two-column workspace grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.45fr_1fr] items-start">
+        {/* Left: Tasks & Next Modules */}
+        <PortalPanel
+          title="Your tasks & next modules"
+          meta={`${completedModules}/${totalModules} complete`}
+          actions={
+            <button
+              type="button"
+              onClick={() => onNavigate("modules")}
+              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#4c4e52] transition-colors hover:text-[#101112]"
+            >
+              All modules
+              <ChevronRight className="size-3.5" strokeWidth={1.7} />
+            </button>
+          }
+          flush
+        >
+          {/* Highlighted Up Next Banner */}
+          {nextModule ? (
+            <div className="border-b border-[#ebecee] bg-[#fafafb] px-5 py-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <PortalChip tone="orange" dot>
+                      Up Next
+                    </PortalChip>
+                    <span className="text-[12px] text-[#707277]">
+                      Track {nextModule.trackNumber} · Module {nextModule.module.key}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[15px] font-semibold tracking-[-0.015em] text-[#101112]">
+                    {nextModule.module.title}
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] text-[#707277] truncate">
+                    {nextModule.trackTitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("module-detail", nextModule!.module.key)}
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#101112] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#26282b]"
+                >
+                  Continue
+                  <ArrowRight className="size-3.5" strokeWidth={1.8} />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="border-b border-[#ebecee] bg-[#e7f9f0]/40 px-5 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 items-center justify-center rounded-lg bg-[#e7f9f0] text-[#06764c] ring-1 ring-inset ring-[#c8f2dd]">
+                  <Trophy className="size-4.5" strokeWidth={1.7} />
+                </div>
+                <div>
+                  <p className="text-[14px] font-semibold text-[#101112]">All training complete</p>
+                  <p className="text-[12.5px] text-[#4c4e52]">
+                    Congratulations — every module in your academy is passed.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate("certificates")}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#101112] px-3 text-[12.5px] font-medium text-white hover:bg-[#26282b]"
+              >
+                Certificates
+              </button>
+            </div>
+          )}
 
-      {/* Overall progress */}
-      <div className="rounded-xl border bg-white p-5 mb-6">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold text-gray-900">Overall Progress</h2>
-          <span className="text-lg font-bold text-blue-600">{overallPct}%</span>
-        </div>
-        <Progress value={overallPct} className="h-3 mb-2" />
-        <p className="text-xs text-gray-400">{completedModules} of {totalModules} modules completed</p>
-      </div>
+          {/* Hairline-divided task rows */}
+          <div className="divide-y divide-[#ebecee]">
+            {moduleTasks.map((task) => {
+              const isNext = nextModule?.module.key === task.key;
+              return (
+                <PortalTaskRow
+                  key={task.key}
+                  done={task.done}
+                  inProgress={!task.done && (task.inProgress || isNext)}
+                  title={
+                    <span className={cn(task.locked && "text-[#898a8d]")}>
+                      <span className="mr-1.5 font-normal text-[#898a8d] tabular-nums">
+                        {task.key}
+                      </span>
+                      {task.title}
+                    </span>
+                  }
+                  subtitle={`Track ${task.trackNumber} · ${task.trackTitle}`}
+                  onClick={
+                    task.locked ? undefined : () => onNavigate("module-detail", task.key)
+                  }
+                  className={task.locked ? "opacity-60" : undefined}
+                  right={
+                    <>
+                      {task.done ? (
+                        <PortalChip tone="green">Review</PortalChip>
+                      ) : task.locked ? (
+                        <PortalChip tone="grey" icon={Lock}>
+                          Locked
+                        </PortalChip>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#101112]">
+                          Continue
+                          <ArrowRight className="size-3.5 text-[#707277]" strokeWidth={1.7} />
+                        </span>
+                      )}
+                    </>
+                  }
+                />
+              );
+            })}
+          </div>
+        </PortalPanel>
 
-      {/* Next step */}
-      {nextModule ? (
-        <div className="rounded-xl border-2 border-blue-200 bg-blue-50 p-5 mb-6">
-          <p className="text-xs font-semibold text-blue-500 uppercase tracking-wide mb-1">Up Next</p>
-          <h3 className="font-bold text-gray-900">{nextModule.module.title}</h3>
-          <p className="text-sm text-gray-500 mb-4">{nextModule.trackTitle} — Module {nextModule.module.key}</p>
-          <Button onClick={() => onNavigate("module-detail", nextModule!.module.key)} className="gap-2">
-            Continue <ChevronRight className="size-4" />
-          </Button>
-        </div>
-      ) : (
-        <div className="rounded-xl border-2 border-green-200 bg-green-50 p-5 mb-6 text-center">
-          <Trophy className="size-8 text-green-500 mx-auto mb-2" />
-          <p className="font-bold text-green-800 text-lg">All Training Complete!</p>
-          <p className="text-sm text-green-600">Congratulations — you've completed all training modules.</p>
-        </div>
-      )}
+        {/* Right: Quick Access & Resources */}
+        <PortalPanel title="Quick access & resources" flush>
+          <div className="divide-y divide-[#ebecee]">
+            <button
+              type="button"
+              onClick={() => onNavigate("checklist")}
+              className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-[#fafafb]"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#ebecee] bg-[#f7f7f8] text-[#4c4e52]">
+                <ClipboardCheck className="size-4" strokeWidth={1.7} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-medium text-[#101112]">Business Setup</p>
+                <p className="text-[12.5px] text-[#707277] tabular-nums">
+                  {confirmedChecklist} of {CHECKLIST_ITEMS.length} items confirmed
+                </p>
+              </div>
+              <PortalChip tone={setupComplete ? "green" : "orange"} dot>
+                {setupComplete ? "Done" : "Pending"}
+              </PortalChip>
+              <ChevronRight className="size-4 text-[#898a8d] shrink-0" strokeWidth={1.7} />
+            </button>
 
-      {/* Quick actions */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button
-          onClick={() => onNavigate("modules")}
-          className="flex items-center gap-3 rounded-xl border bg-white p-4 text-left hover:border-blue-200 hover:bg-blue-50/30 transition-colors"
-        >
-          <BookOpen className="size-6 text-blue-500" />
-          <div>
-            <p className="font-semibold text-sm text-gray-900">All Modules</p>
-            <p className="text-xs text-gray-400">View training roadmap</p>
+            <button
+              type="button"
+              onClick={() => onNavigate("certificates")}
+              className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-[#fafafb]"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#ebecee] bg-[#f7f7f8] text-[#4c4e52]">
+                <Award className="size-4" strokeWidth={1.7} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-medium text-[#101112]">Certificates</p>
+                <p className="text-[12.5px] text-[#707277] tabular-nums">
+                  {certificates.length}{" "}
+                  {certificates.length === 1 ? "credential" : "credentials"} earned
+                </p>
+              </div>
+              <ChevronRight className="size-4 text-[#898a8d] shrink-0" strokeWidth={1.7} />
+            </button>
+
+            <a
+              href="/marketing-portal"
+              className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-[#fafafb]"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#ebecee] bg-[#f7f7f8] text-[#4c4e52]">
+                {marketingUnlocked ? (
+                  <Megaphone className="size-4" strokeWidth={1.7} />
+                ) : (
+                  <Lock className="size-4" strokeWidth={1.7} />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13.5px] font-medium text-[#101112]">Marketing Academy</p>
+                <p className="text-[12.5px] text-[#707277]">
+                  Lead pipeline, outreach briefs &amp; reports
+                </p>
+              </div>
+              <PortalChip tone={marketingUnlocked ? "green" : "grey"}>
+                {marketingUnlocked ? "Unlocked" : "Track 1 req."}
+              </PortalChip>
+              <ArrowUpRight className="size-4 text-[#898a8d] shrink-0" strokeWidth={1.7} />
+            </a>
+
+            {franchisee.calendlyUrl ? (
+              <a
+                href={franchisee.calendlyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-[#fafafb]"
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#ebecee] bg-[#f7f7f8] text-[#4c4e52]">
+                  <Calendar className="size-4" strokeWidth={1.7} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-medium text-[#101112]">Book Coaching Call</p>
+                  <p className="text-[12.5px] text-[#707277]">
+                    Schedule 1:1 time with Dylan · NDF Support
+                  </p>
+                </div>
+                <ArrowUpRight className="size-4 text-[#898a8d] shrink-0" strokeWidth={1.7} />
+              </a>
+            ) : (
+              <a
+                href="mailto:franchising@newdawnfranchising.com"
+                className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-[#fafafb]"
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#ebecee] bg-[#f7f7f8] text-[#4c4e52]">
+                  <Calendar className="size-4" strokeWidth={1.7} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-medium text-[#101112]">Franchisee Support</p>
+                  <p className="text-[12.5px] text-[#707277]">
+                    franchising@newdawnfranchising.com
+                  </p>
+                </div>
+                <ArrowUpRight className="size-4 text-[#898a8d] shrink-0" strokeWidth={1.7} />
+              </a>
+            )}
           </div>
-        </button>
-        <button
-          onClick={() => onNavigate("certificates")}
-          className="flex items-center gap-3 rounded-xl border bg-white p-4 text-left hover:border-blue-200 hover:bg-blue-50/30 transition-colors"
-        >
-          <Award className="size-6 text-yellow-500" />
-          <div>
-            <p className="font-semibold text-sm text-gray-900">My Certificates</p>
-            <p className="text-xs text-gray-400">{certificates.length} earned</p>
-          </div>
-        </button>
-        <a
-          href="/marketing-portal"
-          className="flex items-center gap-3 rounded-xl border bg-white p-4 text-left hover:border-blue-200 hover:bg-blue-50/30 transition-colors"
-        >
-          <span className="text-2xl">📣</span>
-          <div>
-            <p className="font-semibold text-sm text-gray-900">Marketing Academy</p>
-            <p className="text-xs text-gray-400">Manage your leads</p>
-          </div>
-        </a>
-        <button
-          onClick={() => onNavigate("checklist")}
-          className="flex items-center gap-3 rounded-xl border bg-white p-4 text-left hover:border-blue-200 hover:bg-blue-50/30 transition-colors"
-        >
-          <CheckCircle2 className="size-6 text-green-500" />
-          <div>
-            <p className="font-semibold text-sm text-gray-900">My Business Setup</p>
-            <p className="text-xs text-gray-400">View & update checklist docs</p>
-          </div>
-        </button>
+        </PortalPanel>
       </div>
     </div>
   );
@@ -1192,7 +2098,12 @@ function DashboardView({
 
 // ─── Certificates View ────────────────────────────────────────────────────────
 
-function CertificatesView({ franchisee }: { franchisee: Franchisee }) {
+function CertificatesView({
+  onGoToModules,
+}: {
+  franchisee: Franchisee;
+  onGoToModules: () => void;
+}) {
   const { data: certs = [] } = useQuery({
     queryKey: ["certificates"],
     queryFn: () => api<any[]>("/certificates"),
@@ -1200,49 +2111,110 @@ function CertificatesView({ franchisee }: { franchisee: Franchisee }) {
 
   const certLabels: Record<string, { title: string; desc: string }> = {
     track_1: { title: "Welcome & Foundations", desc: "Track 1 Completion Certificate" },
-    track_2: { title: "The Property Management Business", desc: "Track 2 Completion Certificate" },
-    track_3: { title: "Finding & Winning Homeowner Clients", desc: "Track 3 Completion Certificate" },
-    track_4: { title: "Managing Properties & Tenants", desc: "Track 4 Completion Certificate" },
-    track_5: { title: "Marketing Your Business", desc: "Track 5 Completion Certificate" },
-    track_6: { title: "Compliance, Legal & Professional Standards", desc: "Track 6 Completion Certificate" },
-    final: { title: "Certified NDF Property Manager", desc: "Full Program Completion Certificate" },
+    track_2: {
+      title: "The Property Management Business",
+      desc: "Track 2 Completion Certificate",
+    },
+    track_3: {
+      title: "Finding & Winning Homeowner Clients",
+      desc: "Track 3 Completion Certificate",
+    },
+    track_4: {
+      title: "Managing Properties & Tenants",
+      desc: "Track 4 Completion Certificate",
+    },
+    track_5: {
+      title: "Marketing Your Business",
+      desc: "Track 5 Completion Certificate",
+    },
+    track_6: {
+      title: "Compliance, Legal & Professional Standards",
+      desc: "Track 6 Completion Certificate",
+    },
+    final: {
+      title: "Certified NDF Property Manager",
+      desc: "Full Program Completion Certificate",
+    },
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">My Certificates</h1>
+    <div className="mx-auto max-w-[820px] space-y-6">
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[#101112]">
+          Certificates
+        </h1>
+        <p className="mt-1 text-[13.5px] text-[#707277]">
+          Verifiable completion credentials issued as you finish each New Dawn Franchising track.
+        </p>
+      </div>
+
       {certs.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-12 text-center">
-          <Award className="size-10 text-gray-200 mx-auto mb-3" />
-          <p className="text-gray-400">Complete training modules to earn certificates.</p>
+        <div className="rounded-xl border border-dashed border-[#dfe1e5] bg-white px-6 py-14 text-center">
+          <div className="mx-auto mb-3.5 flex size-11 items-center justify-center rounded-xl border border-[#ebecee] bg-[#f7f7f8] text-[#898a8d]">
+            <Award className="size-5" strokeWidth={1.7} />
+          </div>
+          <p className="text-[14.5px] font-medium text-[#101112]">No certificates earned yet</p>
+          <p className="mt-1 text-[13px] text-[#707277]">
+            Complete all modules in Track 1 to earn your first verifiable certificate.
+          </p>
+          <button
+            type="button"
+            onClick={onGoToModules}
+            className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#101112] px-4 text-[13px] font-medium text-white hover:bg-[#26282b]"
+          >
+            Go to Training Modules
+            <ArrowRight className="size-3.5" strokeWidth={1.8} />
+          </button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {certs.map((cert: any) => {
             const info = certLabels[cert.type] ?? { title: cert.type, desc: "Certificate" };
+            const issuedDate = new Date(cert.issuedAt).toLocaleDateString("en-US", {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            });
+
             return (
-              <div key={cert.id} data-testid={`card-cert-${cert.type}`} className="rounded-xl border-2 border-yellow-200 bg-yellow-50 p-5 flex items-start gap-4">
-                <div className="flex size-12 items-center justify-center rounded-xl bg-yellow-100">
-                  <Trophy className="size-6 text-yellow-600" />
+              <div
+                key={cert.id}
+                data-testid={`card-cert-${cert.type}`}
+                className="flex flex-col gap-4 rounded-xl border border-[#ebecee] bg-white p-5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-[#ebecee] bg-[#f7f7f8] text-[#101112]">
+                    <Award className="size-5" strokeWidth={1.7} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#101112]">
+                        {info.title}
+                      </h2>
+                      <PortalChip tone="green" dot>
+                        Verified
+                      </PortalChip>
+                    </div>
+                    <p className="mt-0.5 text-[13px] text-[#707277]">{info.desc}</p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-[#707277]">
+                      <span className="tabular-nums">Issued {issuedDate}</span>
+                      <span className="text-[#cfd2d7]">·</span>
+                      <span className="inline-flex items-center rounded border border-[#ebecee] bg-[#f4f5f6] px-2 py-0.5 font-mono text-[11.5px] text-[#4c4e52]">
+                        {cert.verificationId}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex-1">
-                  <p className="font-bold text-gray-900">{info.title}</p>
-                  <p className="text-sm text-gray-500">{info.desc}</p>
-                  <p className="text-xs text-gray-400 mt-1">
-                    Issued: {new Date(cert.issuedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
-                  </p>
-                  <p className="text-xs text-blue-600 mt-1 font-mono">
-                    Verification ID: {cert.verificationId}
-                  </p>
-                  <a
-                    href={`/verify/${cert.verificationId}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-blue-600 underline mt-1 inline-block hover:text-blue-800"
-                  >
-                    View public verification page →
-                  </a>
-                </div>
+
+                <a
+                  href={`/verify/${cert.verificationId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#dfe1e5] bg-white px-3.5 text-[12.5px] font-medium text-[#101112] transition-colors hover:bg-[#f7f7f8]"
+                >
+                  Verify credential
+                  <ExternalLink className="size-3.5 text-[#707277]" strokeWidth={1.7} />
+                </a>
               </div>
             );
           })}
@@ -1252,159 +2224,341 @@ function CertificatesView({ franchisee }: { franchisee: Franchisee }) {
   );
 }
 
-// ─── Portal Shell ─────────────────────────────────────────────────────────────
+// ─── Authenticated Workspace Shell Wrapper ────────────────────────────────────
 
-function PortalShell({
+function AuthenticatedTrainingWorkspace({
   franchisee,
   view,
-  onNavigate,
-  onLogout,
+  selectedModule,
+  selectedTrack,
   isDemoMode,
-  children,
+  onNavigate,
+  onSelectTrack,
+  onChecklistComplete,
+  onLogout,
 }: {
   franchisee: Franchisee;
   view: View;
+  selectedModule: string | null;
+  selectedTrack: number | null;
+  isDemoMode: boolean;
   onNavigate: (v: View, extra?: string) => void;
+  onSelectTrack: (trackNum: number | null) => void;
+  onChecklistComplete: () => void;
   onLogout: () => void;
-  isDemoMode?: boolean;
-  children: React.ReactNode;
 }) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { data: tracks = [] } = useQuery({
+    queryKey: ["training-tracks"],
+    queryFn: () => api<any[]>("/training/tracks"),
+  });
 
-  const navItems = [
-    { id: "dashboard", label: "Dashboard", icon: Home },
-    { id: "checklist", label: "My Setup", icon: CheckCircle2 },
-    { id: "modules", label: "Training", icon: BookOpen },
-    { id: "certificates", label: "Certificates", icon: Award },
-  ] as const;
+  const { data: checklistItems = [] } = useQuery({
+    queryKey: ["checklist"],
+    queryFn: () => api<any[]>("/checklist"),
+  });
+
+  const { data: certificates = [] } = useQuery({
+    queryKey: ["certificates"],
+    queryFn: () => api<any[]>("/certificates"),
+  });
+
+  const confirmedChecklist = checklistItems.length
+    ? checklistItems.filter((i: any) => i.status === "confirmed").length
+    : franchisee.checklistComplete
+      ? CHECKLIST_ITEMS.length
+      : 0;
+
+  const totalModules = tracks.reduce((acc: number, t: any) => acc + t.modules.length, 0);
+  const completedModules = tracks.reduce(
+    (acc: number, t: any) =>
+      acc + t.modules.filter((m: any) => m.progress?.status === "completed").length,
+    0,
+  );
+
+  const track1 = tracks.find((t: any) => t.number === 1);
+  const track1Complete =
+    !!track1 &&
+    track1.modules.length > 0 &&
+    track1.modules.every((m: any) => m.progress?.status === "completed");
+  const marketingUnlocked =
+    (franchisee.checklistComplete || confirmedChecklist >= CHECKLIST_ITEMS.length) &&
+    track1Complete;
+
+  // Locate active module metadata for breadcrumb & curriculum highlight
+  let activeModuleObj: { key: string; title: string; track: number } | null = null;
+  if (view === "module-detail" && selectedModule) {
+    for (const t of tracks) {
+      const found = t.modules.find((m: any) => m.key === selectedModule);
+      if (found) {
+        activeModuleObj = { key: found.key, title: found.title, track: t.number };
+        break;
+      }
+    }
+  }
+
+  const curriculumItems = (tracks.length > 0 ? tracks : TRAINING_TRACKS).map((track: any) => {
+    const mods = track.modules ?? [];
+    const done = mods.filter((m: any) => m.progress?.status === "completed").length;
+    const inProg = mods.some((m: any) => m.progress?.status === "in_progress");
+    const isComplete = mods.length > 0 && done === mods.length;
+    const dotColor: "green" | "orange" | "grey" = isComplete
+      ? "green"
+      : done > 0 || inProg
+        ? "orange"
+        : "grey";
+
+    return {
+      id: `track-${track.number}`,
+      label: `Track ${track.number} · ${SHORT_TRACK_NAMES[track.number] ?? track.title}`,
+      dotColor,
+      count: `${done}/${mods.length}`,
+      active:
+        (view === "modules" && selectedTrack === track.number) ||
+        (view === "module-detail" && activeModuleObj?.track === track.number),
+      onClick: () => {
+        onSelectTrack(track.number);
+        onNavigate("modules");
+      },
+    };
+  });
+
+  const sections: PortalNavSection[] = [
+    {
+      items: [
+        {
+          id: "dashboard",
+          label: "Overview",
+          icon: Home,
+          active: view === "dashboard",
+          testId: "nav-dashboard",
+          onClick: () => {
+            onSelectTrack(null);
+            onNavigate("dashboard");
+          },
+        },
+        {
+          id: "checklist",
+          label: "Business Setup",
+          icon: CheckCircle2,
+          count: `${confirmedChecklist}/${CHECKLIST_ITEMS.length}`,
+          active: view === "checklist",
+          testId: "nav-checklist",
+          onClick: () => onNavigate("checklist"),
+        },
+        {
+          id: "modules",
+          label: "Training Modules",
+          icon: BookOpen,
+          count: totalModules ? `${completedModules}/${totalModules}` : undefined,
+          active: (view === "modules" && selectedTrack === null) || view === "module-detail",
+          testId: "nav-modules",
+          onClick: () => {
+            onSelectTrack(null);
+            onNavigate("modules");
+          },
+        },
+        {
+          id: "certificates",
+          label: "Certificates",
+          icon: Award,
+          count: certificates.length,
+          active: view === "certificates",
+          testId: "nav-certificates",
+          onClick: () => onNavigate("certificates"),
+        },
+      ],
+    },
+    {
+      title: "Curriculum",
+      items: curriculumItems,
+    },
+    {
+      title: "Growth",
+      items: [
+        {
+          id: "marketing-portal",
+          label: "Marketing Academy",
+          icon: marketingUnlocked ? Megaphone : Lock,
+          count: marketingUnlocked ? undefined : "Locked",
+          href: "/marketing-portal",
+        },
+      ],
+    },
+  ];
+
+  const breadcrumbs: PortalBreadcrumb[] = [
+    {
+      label: "Franchisee Academy",
+      onClick: () => {
+        onSelectTrack(null);
+        onNavigate("dashboard");
+      },
+    },
+  ];
+
+  if (view === "dashboard") {
+    breadcrumbs.push({ label: "Overview" });
+  } else if (view === "checklist") {
+    breadcrumbs.push({ label: "Business Setup" });
+  } else if (view === "modules") {
+    if (selectedTrack !== null) {
+      breadcrumbs.push({
+        label: "Training Modules",
+        onClick: () => onSelectTrack(null),
+      });
+      breadcrumbs.push({
+        label: `Track ${selectedTrack} · ${SHORT_TRACK_NAMES[selectedTrack] ?? ""}`.trim(),
+      });
+    } else {
+      breadcrumbs.push({ label: "Training Modules" });
+    }
+  } else if (view === "module-detail") {
+    breadcrumbs.push({
+      label: "Training Modules",
+      onClick: () => onNavigate("modules"),
+    });
+    breadcrumbs.push({
+      label: activeModuleObj
+        ? `Module ${activeModuleObj.key} · ${activeModuleObj.title}`
+        : `Module ${selectedModule ?? ""}`,
+    });
+  } else if (view === "certificates") {
+    breadcrumbs.push({ label: "Certificates" });
+  }
+
+  const topBarActions = (
+    <>
+      {isDemoMode && (
+        <>
+          <PortalChip tone="purple" icon={FlaskConical}>
+            Demo Mode
+          </PortalChip>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#dfe1e5] bg-white px-2.5 text-[12px] font-medium text-[#4c4e52] transition-colors hover:bg-[#f7f7f8] hover:text-[#101112]"
+          >
+            <LogOut className="size-3" strokeWidth={1.7} />
+            Exit Demo
+          </button>
+        </>
+      )}
+      {franchisee.calendlyUrl && (
+        <a
+          href={franchisee.calendlyUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#101112] px-2.5 text-[12px] font-medium text-white transition-colors hover:bg-[#26282b]"
+        >
+          <Calendar className="size-3" strokeWidth={1.7} />
+          <span className="hidden sm:inline">Book Coaching</span>
+        </a>
+      )}
+    </>
+  );
+
+  let content: React.ReactNode;
+  switch (view) {
+    case "checklist":
+      content = <ChecklistView franchisee={franchisee} onComplete={onChecklistComplete} />;
+      break;
+    case "dashboard":
+      content = <DashboardView franchisee={franchisee} onNavigate={onNavigate} />;
+      break;
+    case "modules":
+      content = (
+        <ModulesView
+          selectedTrack={selectedTrack}
+          onSelectTrack={onSelectTrack}
+          onSelectModule={(key) => onNavigate("module-detail", key)}
+        />
+      );
+      break;
+    case "module-detail":
+      content = (
+        <ModuleDetailView
+          moduleKey={selectedModule!}
+          onBack={() => onNavigate("modules")}
+          onComplete={() => onNavigate("modules")}
+        />
+      );
+      break;
+    case "certificates":
+      content = (
+        <CertificatesView
+          franchisee={franchisee}
+          onGoToModules={() => {
+            onSelectTrack(null);
+            onNavigate("modules");
+          }}
+        />
+      );
+      break;
+    default:
+      content = <DashboardView franchisee={franchisee} onNavigate={onNavigate} />;
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* Demo banner */}
-      {isDemoMode && (
-        <div className="bg-violet-600 text-white px-4 py-2 text-center text-xs sm:text-sm flex items-center justify-center gap-2 shrink-0">
-          <FlaskConical className="size-3.5 shrink-0" />
-          <span><strong>Demo Mode</strong> — You're exploring with sample data. Nothing you do here will be saved.</span>
-        </div>
-      )}
-      {/* Top bar */}
-      <header className="bg-white border-b sticky top-0 z-30">
-        <div className="px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <a href="/">
-              <img src={logo} alt="NDF" className="h-10 w-auto" />
-            </a>
-            <div className="hidden sm:block w-px h-5 bg-gray-200" />
-            <span className="hidden sm:block text-sm font-semibold text-gray-600">Training Academy</span>
+    <PortalShell
+      brandLabel="New Dawn"
+      brandSublabel="Franchisee Academy"
+      sections={sections}
+      breadcrumbs={breadcrumbs}
+      topBarActions={topBarActions}
+      user={{
+        name: `${franchisee.firstName} ${franchisee.lastName}`,
+        subtitle: franchisee.territory || franchisee.email,
+      }}
+      onLogout={onLogout}
+      sidebarFooterExtra={
+        isDemoMode ? (
+          <div className="rounded-lg border border-[#e5dafd] bg-[#f4f0ff]/70 px-2.5 py-2 text-[11px] leading-snug text-[#6035b2]">
+            Sample workspace — changes aren&apos;t persisted.
           </div>
-          <div className="flex items-center gap-2">
-            {isDemoMode && (
-              <span className="hidden sm:flex items-center gap-1.5 bg-violet-100 text-violet-700 text-xs font-semibold px-2.5 py-1 rounded-full">
-                <FlaskConical className="size-3" /> Demo
-              </span>
-            )}
-            <span className="hidden sm:block text-sm text-gray-500">{franchisee.firstName} {franchisee.lastName}</span>
-            <Button variant="ghost" size="sm" onClick={onLogout} className={`gap-1.5 ${isDemoMode ? "text-violet-600 hover:text-violet-800" : "text-gray-500 hover:text-red-600"}`}>
-              <LogOut className="size-4" /> {isDemoMode ? "Exit Demo" : "Sign out"}
-            </Button>
-            <button
-              className="sm:hidden rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            >
-              {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-            </button>
-          </div>
-        </div>
-        {/* Mobile nav */}
-        {mobileMenuOpen && (
-          <div className="border-t bg-white p-4 sm:hidden">
-            <div className="flex flex-col gap-1">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => { onNavigate(item.id as View); setMobileMenuOpen(false); }}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                    view === item.id
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-gray-600 hover:bg-gray-50"
-                  }`}
-                >
-                  <item.icon className="size-4" />
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </header>
-
-      <div className="flex flex-1">
-        {/* Sidebar nav (desktop) */}
-        <nav className="hidden sm:flex w-52 flex-col border-r bg-white p-3 sticky top-14 h-[calc(100vh-56px)]">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              data-testid={`nav-${item.id}`}
-              onClick={() => onNavigate(item.id as View)}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors mb-0.5 ${
-                view === item.id
-                  ? "bg-blue-50 text-blue-700"
-                  : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-              }`}
-            >
-              <item.icon className="size-4" />
-              {item.label}
-            </button>
-          ))}
-          <div className="mt-auto pt-4 border-t">
-            <a
-              href="/marketing-portal"
-              className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-gray-500 hover:bg-gray-50 hover:text-gray-900"
-            >
-              <span>📣</span>
-              <span className="text-sm">Marketing Academy</span>
-            </a>
-          </div>
-        </nav>
-
-        {/* Main content */}
-        <main className="flex-1 min-w-0">{children}</main>
-      </div>
-    </div>
+        ) : undefined
+      }
+    >
+      {content}
+    </PortalShell>
   );
 }
 
 // ─── Main Portal Page ─────────────────────────────────────────────────────────
 
 export default function TrainingPortal() {
+  const qc = useQueryClient();
+  const [, setLocation] = useLocation();
   const [franchisee, setFranchisee] = useState<Franchisee | null>(null);
-  const [view, setView] = useState<View>("login");
+  const [view, setView] = useState<View>("dashboard");
   const [selectedModule, setSelectedModule] = useState<string | null>(null);
+  const [selectedTrack, setSelectedTrack] = useState<number | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
 
-  // Check existing session on mount
+  // Check existing session on mount (or ?demo=1 for interactive sample workspace)
   useEffect(() => {
+    const wantsDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+    if (wantsDemo) {
+      enableDemoMode();
+      qc.clear();
+      setIsDemoMode(true);
+      setFranchisee(DEMO_FRANCHISEE);
+      setSelectedTrack(null);
+      setView("dashboard");
+      setAuthChecked(true);
+      return;
+    }
+
     api<Franchisee>("/me")
       .then((f) => {
         setFranchisee(f);
         setView(f.checklistComplete ? "dashboard" : "checklist");
       })
-      .catch(() => setView("login"))
+      .catch(() => {
+        setLocation("/login?portal=franchisee");
+      })
       .finally(() => setAuthChecked(true));
-  }, []);
-
-  const handleLogin = (f: Franchisee) => {
-    setFranchisee(f);
-    setView(f.checklistComplete ? "dashboard" : "checklist");
-  };
-
-  const handleDemoLogin = () => {
-    enableDemoMode();
-    setIsDemoMode(true);
-    setFranchisee(DEMO_FRANCHISEE);
-    setView("dashboard");
-  };
+  }, [qc, setLocation]);
 
   const handleLogout = async () => {
     if (isDemoMode) {
@@ -1413,8 +2567,11 @@ export default function TrainingPortal() {
     } else {
       await api("/logout", { method: "POST" }).catch(() => {});
     }
+    qc.clear();
     setFranchisee(null);
-    setView("login");
+    setSelectedTrack(null);
+    setSelectedModule(null);
+    setLocation("/login?portal=franchisee");
   };
 
   const navigateTo = (v: View, extra?: string) => {
@@ -1426,60 +2583,30 @@ export default function TrainingPortal() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-blue-400" />
+      <div className="nd-portal min-h-screen bg-white flex items-center justify-center">
+        <Loader2 className="size-5 animate-spin text-[#707277]" />
       </div>
     );
   }
 
-  if (view === "login" || !franchisee) {
-    return <LoginView onLogin={handleLogin} onDemoLogin={handleDemoLogin} />;
-  }
-
-  let content: React.ReactNode;
-  switch (view) {
-    case "checklist":
-      content = (
-        <ChecklistView
-          franchisee={franchisee}
-          onComplete={() => {
-            setFranchisee({ ...franchisee, checklistComplete: true });
-            setView("dashboard");
-          }}
-        />
-      );
-      break;
-    case "dashboard":
-      content = <DashboardView franchisee={franchisee} onNavigate={navigateTo} />;
-      break;
-    case "modules":
-      content = <ModulesView onSelectModule={(key) => navigateTo("module-detail", key)} />;
-      break;
-    case "module-detail":
-      content = (
-        <ModuleDetailView
-          moduleKey={selectedModule!}
-          onBack={() => setView("modules")}
-          onComplete={() => setView("modules")}
-        />
-      );
-      break;
-    case "certificates":
-      content = <CertificatesView franchisee={franchisee} />;
-      break;
-    default:
-      content = <DashboardView franchisee={franchisee} onNavigate={navigateTo} />;
+  if (!franchisee) {
+    return null;
   }
 
   return (
-    <PortalShell
+    <AuthenticatedTrainingWorkspace
       franchisee={franchisee}
       view={view}
-      onNavigate={navigateTo}
-      onLogout={handleLogout}
+      selectedModule={selectedModule}
+      selectedTrack={selectedTrack}
       isDemoMode={isDemoMode}
-    >
-      {content}
-    </PortalShell>
+      onNavigate={navigateTo}
+      onSelectTrack={setSelectedTrack}
+      onChecklistComplete={() => {
+        setFranchisee({ ...franchisee, checklistComplete: true });
+        setView("dashboard");
+      }}
+      onLogout={handleLogout}
+    />
   );
 }

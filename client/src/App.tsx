@@ -126,6 +126,7 @@ function Router() {
     <Suspense fallback={<div className="min-h-screen" />}>
       <Switch>
         {/* Standalone pages — no nav/footer */}
+        <Route path="/brokers" component={BrokerPortalPage} />
         <Route path={/^\/crm(?:\/.*)?$/} component={CrmRoutes} />
         <Route path="/approve/seo/:token" component={ApprovePage} />
         <Route path="/approve/outreach/:token" component={ApprovePage} />
@@ -166,7 +167,6 @@ function Router() {
               <Suspense fallback={<PageFallback />}>
                 <Switch>
                   {localizedRoutes}
-                  <Route path="/brokers" component={BrokerPortalPage} />
                   <Route component={NotFound} />
                 </Switch>
               </Suspense>

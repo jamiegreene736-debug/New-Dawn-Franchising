@@ -1493,6 +1493,106 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/brokers/me", requireBrokerAuth, async (req, res) => {
+    try {
+      const brokerId = req.session.brokerId!;
+      const existing = await storage.getBrokerById(brokerId);
+      if (!existing) {
+        return res.status(404).json({ message: "Broker not found" });
+      }
+
+      const fullName = typeof req.body.fullName === "string" ? req.body.fullName.trim() : existing.fullName;
+      const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : existing.email;
+      const phone = req.body.phone !== undefined ? (typeof req.body.phone === "string" && req.body.phone.trim() ? req.body.phone.trim() : null) : existing.phone;
+      const company = req.body.company !== undefined ? (typeof req.body.company === "string" && req.body.company.trim() ? req.body.company.trim() : null) : existing.company;
+
+      if (fullName.length < 2) {
+        return res.status(400).json({ message: "Full name must be at least 2 characters" });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ message: "Please enter a valid email address" });
+      }
+
+      if (email !== existing.email.toLowerCase()) {
+        const conflict = await storage.getBrokerByEmail(email);
+        if (conflict && conflict.id !== brokerId) {
+          return res.status(409).json({ message: "That email address is already in use" });
+        }
+      }
+
+      const updated = await storage.updateBroker(brokerId, { fullName, email, phone, company });
+      if (!updated) {
+        return res.status(404).json({ message: "Broker not found" });
+      }
+      res.json({
+        id: updated.id,
+        fullName: updated.fullName,
+        email: updated.email,
+        company: updated.company,
+        phone: updated.phone,
+        agreementSigned: updated.agreementSigned,
+        agreementSignedAt: updated.agreementSignedAt,
+      });
+    } catch (err) {
+      console.error("Update broker profile error:", err);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  app.post("/api/brokers/change-password", requireBrokerAuth, async (req, res) => {
+    try {
+      const brokerId = req.session.brokerId!;
+      const { currentPassword, newPassword } = req.body;
+      if (typeof currentPassword !== "string" || typeof newPassword !== "string" || !currentPassword || !newPassword) {
+        return res.status(400).json({ message: "Current password and new password are required" });
+      }
+      if (newPassword.length < 8) {
+        return res.status(400).json({ message: "New password must be at least 8 characters" });
+      }
+
+      const broker = await storage.getBrokerById(brokerId);
+      if (!broker) {
+        return res.status(404).json({ message: "Broker not found" });
+      }
+      const valid = await bcrypt.compare(currentPassword, broker.passwordHash);
+      if (!valid) {
+        return res.status(401).json({ message: "Current password is incorrect" });
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 10);
+      await storage.updateBroker(brokerId, { passwordHash });
+      res.json({ message: "Password updated" });
+    } catch (err) {
+      console.error("Change broker password error:", err);
+      res.status(500).json({ message: "Failed to update password" });
+    }
+  });
+
+  app.delete("/api/brokers/me", requireBrokerAuth, async (req, res) => {
+    try {
+      const brokerId = req.session.brokerId!;
+      const { password } = req.body ?? {};
+      if (typeof password !== "string" || !password) {
+        return res.status(400).json({ message: "Password is required to delete your account" });
+      }
+      const broker = await storage.getBrokerById(brokerId);
+      if (!broker) {
+        return res.status(404).json({ message: "Broker not found" });
+      }
+      const valid = await bcrypt.compare(password, broker.passwordHash);
+      if (!valid) {
+        return res.status(401).json({ message: "Password is incorrect" });
+      }
+      await storage.deleteBroker(brokerId);
+      req.session.destroy(() => {
+        res.json({ message: "Account deleted" });
+      });
+    } catch (err) {
+      console.error("Delete broker account error:", err);
+      res.status(500).json({ message: "Failed to delete account" });
+    }
+  });
+
   app.post("/api/brokers/sign-agreement", requireBrokerAuth, async (req, res) => {
     try {
       const existingBroker = await storage.getBrokerById(req.session.brokerId!);

@@ -1,3 +1,4 @@
+import { registerStaffGoogleLogin } from "./staff-google-login";
 import { staffPasswordRecoveryRouter, namedStaffLoginVersion, staffSessionIsCurrent } from "./staff-password-recovery";
 import { deliverStaffPasswordReset } from "./staff-password-mail";
 import { salesCrmRouter } from "./sales-crm-routes";
@@ -834,6 +835,7 @@ export async function registerRoutes(
     }
     next();
   });
+  registerStaffGoogleLogin(app, personalStaff);
   app.use("/api/auth/staff-password", staffPasswordRecoveryRouter(personalStaff, deliverStaffPasswordReset));
   app.use((req, _res, next) => {
     if (req.method === "GET" && !req.path.startsWith("/api/") && req.session && !req.session.linkedinArrival) {

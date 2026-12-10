@@ -26,6 +26,8 @@ const fr: LoginCopy = {
       help: "Les comptes de l’équipe sont créés par un administrateur New Dawn.",
     },
   },
+  googleSignIn: "Se connecter avec Google",
+  googleFailure: "La connexion Google a échoué. Réessayez avec votre compte professionnel New Dawn.",
   emailLabel: "Adresse e-mail",
   emailPlaceholder: "vous@exemple.com",
   passwordLabel: "Mot de passe",

@@ -26,6 +26,8 @@ const tr: LoginCopy = {
       help: "Personel hesapları bir New Dawn yöneticisi tarafından oluşturulur.",
     },
   },
+  googleSignIn: "Google ile giriş yap",
+  googleFailure: "Google ile giriş tamamlanamadı. New Dawn iş hesabınızla tekrar deneyin.",
   emailLabel: "E-posta",
   emailPlaceholder: "ornek@eposta.com",
   passwordLabel: "Şifre",

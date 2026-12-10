@@ -240,6 +240,28 @@ export default function LoginPage() {
     setLocation(`~${returnTo}`);
   };
 
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("google");
+    if (portalId !== "staff" || !result) return;
+    if (result !== "complete") {
+      setError(t.googleFailure);
+      return;
+    }
+    let active = true;
+    void fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const account = await response.json();
+        if (account.role !== "admin" || !account.email) throw new Error();
+        if (!active) return;
+        rotateStaffSession(account.email);
+        queryClient.clear();
+        window.location.replace("/crm?view=inbox");
+      })
+      .catch(() => { if (active) setError(t.googleFailure); });
+    return () => { active = false; };
+  }, [portalId, queryClient, t.googleFailure]);
+
   const loginMutation = useMutation({
     mutationFn: () =>
       signIn(portalId, email, password, { ...t.errors, showServerMessage: locale === "en" }),
@@ -527,6 +549,11 @@ export default function LoginPage() {
                 </p>
               )}
 
+              {portalId === "staff" && (
+                <a href="/api/auth/staff-google" className="flex h-10 w-full items-center justify-center rounded-lg border border-[#dfe1e5] bg-white text-[13.5px] font-medium">
+                  {t.googleSignIn}
+                </a>
+              )}
               <button
                 data-testid="button-login"
                 type="submit"

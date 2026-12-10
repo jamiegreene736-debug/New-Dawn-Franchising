@@ -26,6 +26,8 @@ const es: LoginCopy = {
       help: "Las cuentas del personal las crea un administrador de New Dawn.",
     },
   },
+  googleSignIn: "Iniciar sesión con Google",
+  googleFailure: "No se completó el acceso con Google. Inténtalo con tu cuenta de trabajo de New Dawn.",
   emailLabel: "Correo electrónico",
   emailPlaceholder: "usted@ejemplo.com",
   passwordLabel: "Contraseña",

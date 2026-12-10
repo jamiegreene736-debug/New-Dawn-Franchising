@@ -16,6 +16,7 @@ const CHROMIUM_PATH = process.env.CI ? undefined : getChromiumPath();
 
 export default defineConfig({
   testDir: "./tests",
+  testMatch: "**/*.spec.{js,ts}",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

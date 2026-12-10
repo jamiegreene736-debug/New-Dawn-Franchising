@@ -42,14 +42,16 @@ test("configured ClamAV accepts an explicit clean verdict and rejects errors and
   const host=process.env.TEAM_CHAT_CLAMD_HOST, port=process.env.TEAM_CHAT_CLAMD_PORT;
   let verdict="stream: OK\0";
   const pdf=Buffer.from("%PDF-1.7\nTest fixture");
+  const command=Buffer.from("zINSTREAM\0");
+  const dataStart=command.length+4;
   const daemon=createServer(socket=>{
     let received=Buffer.alloc(0);
     socket.on("data",chunk=>{
       received=Buffer.concat([received,chunk]);
-      if(received.length < 17+pdf.length)return;
-      assert.equal(received.subarray(0,9).toString(),"zINSTREAM\0");
-      assert.equal(received.readUInt32BE(9),pdf.length);
-      assert.deepEqual(received.subarray(13,-4),pdf);
+      if(received.length < dataStart+pdf.length+4)return;
+      assert.deepEqual(received.subarray(0,command.length),command);
+      assert.equal(received.readUInt32BE(command.length),pdf.length);
+      assert.deepEqual(received.subarray(dataStart,-4),pdf);
       assert.equal(received.readUInt32BE(received.length-4),0);
       socket.end(verdict);
     });

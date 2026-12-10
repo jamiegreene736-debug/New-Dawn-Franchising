@@ -87,7 +87,7 @@ jobs:
           preview=$!
           trap 'kill "$preview" || true' EXIT
           curl --retry 20 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null http://localhost:5000/crm
-          npx playwright test --project chromium '.*-ui.spec.ts'
+          npx playwright test '.*-ui\.spec\.ts$' --project=chromium
 
 
   outreach-desk:

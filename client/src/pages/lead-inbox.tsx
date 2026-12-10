@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Globe2,
   Inbox,
+  Kanban,
   Linkedin,
   Mail,
   MessageSquare,
@@ -22,7 +23,6 @@ import {
   Search,
   Send,
   Settings2,
-  Sunrise,
   Users,
   X,
 } from "lucide-react";
@@ -602,9 +602,22 @@ function Reader({
               {lead.name || lead.email || lead.phone || "Website visitor"}
             </button>
           </h2>
-          <div className="li-meta">
-            {[lead.email, lead.phone].filter(Boolean).join(" · ")}
-          </div>
+          {(lead.email || lead.phone) && (
+            <div className="li-meta-pills">
+              {lead.email && (
+                <span className="li-meta-pill">
+                  <Mail size={12} />
+                  {lead.email}
+                </span>
+              )}
+              {lead.phone && (
+                <span className="li-meta-pill">
+                  <Phone size={12} />
+                  {lead.phone}
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <div className="li-tags">
           <StatusBadge lead={lead} />
@@ -863,11 +876,11 @@ function IncomingLeads() {
     <main className={"li-app " + (selected ? "li-selected" : "")}>
       <aside className="li-side">
         <div className="li-brand">
-          <span>
-            <Sunrise size={21} />
+          <span className="li-brand-mark" aria-hidden="true">
+            ND
           </span>
           <div>
-            New Dawn<small>Franchising</small>
+            New Dawn<small>Staff Inbox</small>
           </div>
         </div>
         <nav aria-label="Lead sources">
@@ -893,10 +906,21 @@ function IncomingLeads() {
             );
           })}
         </nav>
-        <a href="/crm/tools?tab=clients">
-          <Settings2 size={16} />
-          CRM tools
-        </a>
+        <div className="li-side-footer">
+          <h3>Workspace</h3>
+          <a href="/crm/tools?tab=clients">
+            <Settings2 size={15} />
+            CRM Workspace
+          </a>
+          <a href="/crm/contacts">
+            <Users size={15} />
+            Attorney CRM
+          </a>
+          <a href="/crm/pipeline">
+            <Kanban size={15} />
+            Pipeline
+          </a>
+        </div>
       </aside>
       <section className="li-list">
         <header>
@@ -1729,23 +1753,29 @@ export default function LeadInbox() {
   const sent = view === "sent";
   const contacts = view === "contacts";
   return (
-    <div className="li-workspace">
+    <div className="li-workspace nd-portal">
       <nav aria-label="Inbox views" className="li-views">
         <a aria-current={!sent && !contacts ? "page" : undefined} href="/crm">
-          <Inbox size={16} />
+          <Inbox size={15} />
           Lead inbox
         </a>
         <a
           aria-current={contacts ? "page" : undefined}
           href="/crm?view=contacts"
         >
-          <Users size={16} />
+          <Users size={15} />
           Contacts
         </a>
         <a aria-current={sent ? "page" : undefined} href="/crm?view=sent">
-          <Send size={16} />
+          <Send size={15} />
           Sent emails
         </a>
+        <div className="li-views-right">
+          <a href="/crm/tools?tab=clients">
+            <Settings2 size={14} />
+            CRM Workspace
+          </a>
+        </div>
       </nav>
       {sent ? <SentEmails /> : contacts ? <Contacts /> : <IncomingLeads />}
     </div>

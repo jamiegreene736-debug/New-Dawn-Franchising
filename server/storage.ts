@@ -15,6 +15,8 @@ export interface IStorage {
   getBrokerById(id: string): Promise<Broker | undefined>;
   getBrokerByEmail(email: string): Promise<Broker | undefined>;
   createBroker(broker: { fullName: string; email: string; phone?: string; company?: string; passwordHash: string }): Promise<Broker>;
+  updateBroker(brokerId: string, data: { fullName?: string; email?: string; phone?: string | null; company?: string | null; passwordHash?: string }): Promise<Broker | undefined>;
+  deleteBroker(brokerId: string): Promise<void>;
   signBrokerAgreement(brokerId: string, pdfBase64?: string): Promise<Broker>;
   getBrokerClients(brokerId: string): Promise<BrokerClient[]>;
   createBrokerClient(brokerId: string, client: InsertBrokerClient): Promise<BrokerClient>;
@@ -185,6 +187,23 @@ export class DatabaseStorage implements IStorage {
   async createBroker(broker: { fullName: string; email: string; phone?: string; company?: string; passwordHash: string }): Promise<Broker> {
     const [created] = await db.insert(brokers).values(broker).returning();
     return created;
+  }
+
+  async updateBroker(
+    brokerId: string,
+    data: { fullName?: string; email?: string; phone?: string | null; company?: string | null; passwordHash?: string },
+  ): Promise<Broker | undefined> {
+    const [updated] = await db.update(brokers)
+      .set(data)
+      .where(eq(brokers.id, brokerId))
+      .returning();
+    return updated;
+  }
+
+  async deleteBroker(brokerId: string): Promise<void> {
+    await db.update(crmClients).set({ brokerId: null }).where(eq(crmClients.brokerId, brokerId));
+    await db.delete(brokerClients).where(eq(brokerClients.brokerId, brokerId));
+    await db.delete(brokers).where(eq(brokers.id, brokerId));
   }
 
   async signBrokerAgreement(brokerId: string, pdfBase64?: string): Promise<Broker> {

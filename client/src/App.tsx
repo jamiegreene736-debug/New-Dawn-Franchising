@@ -98,7 +98,14 @@ function Router() {
     <Suspense fallback={<div className="min-h-screen" />}>
       <Switch>
         {/* Standalone pages — no nav/footer */}
+        <Route path="/brokers" component={BrokerPortalPage} />
         <Route path="/crm/tools" component={CrmPage} />
+        <Route path="/crm/contacts/:id" component={CrmContactProfilePage} />
+        <Route path="/crm/contacts" component={CrmContactsPage} />
+        <Route path="/crm/pipeline" component={CrmPipelinePage} />
+        <Route path="/crm/segments" component={CrmSegmentsPage} />
+        <Route path="/crm/tasks" component={CrmTasksPage} />
+        <Route path="/crm/tests" component={CrmTestsPage} />
         <Route path="/crm">{() => new URLSearchParams(window.location.search).has("tab") ? <CrmPage /> : <LeadInbox />}</Route>
         <Route path="/approve/seo/:token" component={ApprovePage} />
         <Route path="/approve/outreach/:token" component={ApprovePage} />
@@ -139,13 +146,6 @@ function Router() {
               <Suspense fallback={<PageFallback />}>
                 <Switch>
                   {localizedRoutes}
-                  <Route path="/brokers" component={BrokerPortalPage} />
-                  <Route path="/crm/contacts/:id" component={CrmContactProfilePage} />
-                  <Route path="/crm/contacts" component={CrmContactsPage} />
-                  <Route path="/crm/pipeline" component={CrmPipelinePage} />
-                  <Route path="/crm/segments" component={CrmSegmentsPage} />
-                  <Route path="/crm/tasks" component={CrmTasksPage} />
-                  <Route path="/crm/tests" component={CrmTestsPage} />
                   <Route component={NotFound} />
                 </Switch>
               </Suspense>

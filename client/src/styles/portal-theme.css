@@ -1,0 +1,174 @@
+/*
+ * New Dawn Portal Design System
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Modern SaaS workspace aesthetic synthesizing:
+ *   • Exude v7 / Attio: crisp Inter typography, three light surfaces (#ffffff paper,
+ *     #f7f7f8 sidebar, #f4f5f6 sunken), 1px hairlines (#ebecee), inset-ring semantic
+ *     data chips, quiet chrome where data and actions lead.
+ *   • Extraordinary: warm-neutral left rail with elevated white active nav pill,
+ *     uppercase muted section headers with counts/dots, clean breadcrumb top bar,
+ *     avatar greeting + inline metadata pills, segmented horizontal journey bars,
+ *     and hairline-divided task rows.
+ *   • Ramp / Clay: high-signal tabular-nums metric strips, compact filter bars,
+ *     high-contrast monochrome primary buttons (#101112), and airy white canvases.
+ *
+ * Scoped strictly to `.nd-portal` so the public marketing site (`.nd-site`) and
+ * legacy styles remain completely unaffected.
+ */
+
+.nd-portal {
+  --p-paper: #ffffff;
+  --p-sidebar: #f7f7f8;
+  --p-surface: #ffffff;
+  --p-sunken: #f4f5f6;
+  --p-hover: rgba(16, 17, 18, 0.045);
+  --p-hover-soft: rgba(16, 17, 18, 0.028);
+
+  --p-ink: #101112;
+  --p-ink-2: rgba(16, 17, 18, 0.64);
+  --p-ink-3: rgba(16, 17, 18, 0.45);
+  --p-link: #266df0;
+
+  --p-line: #ebecee;
+  --p-line-strong: #dfe1e5;
+  --p-line-heavy: #cfd2d7;
+
+  --p-accent: #101112;
+  --p-accent-hover: #26282b;
+  --p-brand: #266df0;
+  --p-pass: #02ad6e;
+  --p-warn: #cf8300;
+  --p-fail: #eb3b3b;
+
+  /* Exude v7 semantic chip families */
+  --p-chip-grey-bg: #f4f5f6;
+  --p-chip-grey-ring: #e8e9ec;
+  --p-chip-grey-text: #4c4e52;
+  --p-chip-grey-dot: #898a8d;
+
+  --p-chip-blue-bg: #edf3ff;
+  --p-chip-blue-ring: #d6e5ff;
+  --p-chip-blue-text: #1f56bd;
+  --p-chip-blue-dot: #266df0;
+
+  --p-chip-green-bg: #e7f9f0;
+  --p-chip-green-ring: #c8f2dd;
+  --p-chip-green-text: #06764c;
+  --p-chip-green-dot: #02ad6e;
+
+  --p-chip-amber-bg: #fff6dc;
+  --p-chip-amber-ring: #fde5a2;
+  --p-chip-amber-text: #8a5300;
+  --p-chip-amber-dot: #f59e0b;
+
+  --p-chip-orange-bg: #fff0e5;
+  --p-chip-orange-ring: #fdddc4;
+  --p-chip-orange-text: #a44106;
+  --p-chip-orange-dot: #f97316;
+
+  --p-chip-red-bg: #ffefef;
+  --p-chip-red-ring: #ffd9d9;
+  --p-chip-red-text: #b42323;
+  --p-chip-red-dot: #eb3b3b;
+
+  --p-chip-purple-bg: #f4f0ff;
+  --p-chip-purple-ring: #e5dafd;
+  --p-chip-purple-text: #6035b2;
+  --p-chip-purple-dot: #864aff;
+
+  --p-chip-teal-bg: #e8f8f6;
+  --p-chip-teal-ring: #c6efe9;
+  --p-chip-teal-text: #0d6e66;
+  --p-chip-teal-dot: #14b8a6;
+
+  --p-shadow-active: 0 1px 2px rgba(16, 17, 18, 0.06), 0 0 0 1px rgba(16, 17, 18, 0.06);
+  --p-shadow-control: 0 1px 2px rgba(16, 17, 18, 0.04);
+
+  /* Override global Tailwind/shadcn theme tokens inside portals */
+  --background: 0 0% 100%;
+  --foreground: 210 6% 7%;
+  --card: 0 0% 100%;
+  --card-foreground: 210 6% 7%;
+  --border: 220 9% 92%;
+  --card-border: 220 9% 92%;
+  --primary: 210 6% 7%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 11% 96%;
+  --secondary-foreground: 210 6% 7%;
+  --muted: 210 11% 96%;
+  --muted-foreground: 210 5% 44%;
+  --input: 220 9% 87%;
+  --ring: 219 87% 55%;
+  --radius: 0.625rem;
+
+  font-family: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--p-ink);
+  background: var(--p-paper);
+  font-feature-settings: "cv11" 1, "ss03" 1;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+}
+
+/* Override the global Libre Baskerville / Newsreader serif heading rules inside modern SaaS portals */
+.nd-portal h1,
+.nd-portal h2,
+.nd-portal h3,
+.nd-portal h4,
+.nd-site .nd-portal h1,
+.nd-site .nd-portal h2,
+.nd-site .nd-portal h3,
+.nd-site .nd-portal h4 {
+  font-family: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--p-ink);
+}
+
+/* Keep portal buttons crisp rounded rectangles even when mounted inside .nd-site */
+.nd-site .nd-portal button,
+.nd-site .nd-portal [role="button"] {
+  font-family: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Tailwind v4 resets button cursor to default; restore pointer cursor on interactive controls across all portals */
+.nd-portal button:not(:disabled),
+.nd-portal [role="button"]:not([aria-disabled="true"]),
+.nd-portal a[href],
+.nd-portal select:not(:disabled) {
+  cursor: pointer;
+}
+
+.nd-portal button:disabled {
+  cursor: not-allowed;
+}
+
+.nd-portal .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semantic chip tone utility classes (Exude v7 pattern) */
+.p-tone-grey   { --pt-bg: var(--p-chip-grey-bg);   --pt-ring: var(--p-chip-grey-ring);   --pt-text: var(--p-chip-grey-text);   --pt-dot: var(--p-chip-grey-dot); }
+.p-tone-blue   { --pt-bg: var(--p-chip-blue-bg);   --pt-ring: var(--p-chip-blue-ring);   --pt-text: var(--p-chip-blue-text);   --pt-dot: var(--p-chip-blue-dot); }
+.p-tone-green  { --pt-bg: var(--p-chip-green-bg);  --pt-ring: var(--p-chip-green-ring);  --pt-text: var(--p-chip-green-text);  --pt-dot: var(--p-chip-green-dot); }
+.p-tone-amber  { --pt-bg: var(--p-chip-amber-bg);  --pt-ring: var(--p-chip-amber-ring);  --pt-text: var(--p-chip-amber-text);  --pt-dot: var(--p-chip-amber-dot); }
+.p-tone-orange { --pt-bg: var(--p-chip-orange-bg); --pt-ring: var(--p-chip-orange-ring); --pt-text: var(--p-chip-orange-text); --pt-dot: var(--p-chip-orange-dot); }
+.p-tone-red    { --pt-bg: var(--p-chip-red-bg);    --pt-ring: var(--p-chip-red-ring);    --pt-text: var(--p-chip-red-text);    --pt-dot: var(--p-chip-red-dot); }
+.p-tone-purple { --pt-bg: var(--p-chip-purple-bg); --pt-ring: var(--p-chip-purple-ring); --pt-text: var(--p-chip-purple-text); --pt-dot: var(--p-chip-purple-dot); }
+.p-tone-teal   { --pt-bg: var(--p-chip-teal-bg);   --pt-ring: var(--p-chip-teal-ring);   --pt-text: var(--p-chip-teal-text);   --pt-dot: var(--p-chip-teal-dot); }
+
+.p-chip {
+  background-color: var(--pt-bg);
+  color: var(--pt-text);
+  box-shadow: inset 0 0 0 1px var(--pt-ring);
+}
+
+.p-chip-dot {
+  background-color: var(--pt-dot);
+}
+
+.p-nav-active {
+  background: var(--p-surface);
+  color: var(--p-ink);
+  font-weight: 500;
+  box-shadow: var(--p-shadow-active);
+}

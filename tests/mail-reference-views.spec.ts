@@ -61,7 +61,7 @@ async function capture(page: Page, info: TestInfo, device: string, state: string
   await page.evaluate(() => document.fonts.ready);
   const viewport = page.viewportSize()!;
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(width, state + " must fit horizontally").toBeLessThanOrEqual(viewport.width + 1);
+  expect.soft(width, state + " must fit horizontally").toBeLessThanOrEqual(viewport.width + 1);
   await page.screenshot({
     path: info.outputPath(`mail-parity-${device}-${state}.png`),
     animations: "disabled", caret: "hide", scale:"css",
@@ -88,16 +88,16 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
       };
       await inbox();
       const logo = await bounds(page.getByTestId(phone ? "workspace-header-logo" : "workspace-rail-logo").getByRole("img"));
-      expect(logo.x).toBeLessThan(30);
-      expect(logo.y).toBeLessThan(30);
+      expect.soft(logo.x).toBeLessThan(30);
+      expect.soft(logo.y).toBeLessThan(30);
       const row = page.locator(".sm-list .sm-row").first();
       const initial = await bounds(row);
       if (!phone) {
         // The official desktop day image is 2546x1320 at 2x. Its icon rail is ~38 CSS px
         // and ordinary list rows ~36 px. Allow normal platform/font differences.
         const rail = await bounds(page.locator(".ndw-mail-rail"));
-        expect(Math.abs(rail.width - 38)).toBeLessThanOrEqual(8);
-        expect(Math.abs(initial.height - 36)).toBeLessThanOrEqual(6);
+        expect.soft(Math.abs(rail.width - 38)).toBeLessThanOrEqual(8);
+        expect.soft(Math.abs(initial.height - 36)).toBeLessThanOrEqual(6);
       }
       await capture(page,info,device,"inbox");
       await row.click();
@@ -117,13 +117,13 @@ for (const [device, width, height] of [["desktop", 1273, 660], ["phone", 390, 84
       const calendar = page.getByRole("complementary",{name:"Day calendar"});
       await expect(calendar.getByText(/^Site review ·/)).toBeVisible();
       const sidebar = await bounds(calendar);
-      expect(sidebar.x + sidebar.width).toBeLessThanOrEqual(width + 1);
+      expect.soft(sidebar.x + sidebar.width).toBeLessThanOrEqual(width + 1);
       if (!phone) {
         // In the official day view the sidebar begins near x=954 of 1273.
-        expect(Math.abs(sidebar.x - 954)).toBeLessThanOrEqual(20);
-        expect(Math.abs(sidebar.width - 319)).toBeLessThanOrEqual(20);
+        expect.soft(Math.abs(sidebar.x - 954)).toBeLessThanOrEqual(20);
+        expect.soft(Math.abs(sidebar.width - 319)).toBeLessThanOrEqual(20);
         const list = await bounds(page.locator(".sm-list"));
-        expect(list.x + list.width).toBeLessThanOrEqual(sidebar.x + 1);
+        expect.soft(list.x + list.width).toBeLessThanOrEqual(sidebar.x + 1);
       }
       await capture(page,info,device,"day");
     });

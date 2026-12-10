@@ -1,6 +1,6 @@
 import { takeMailtoLaunch } from "@/lib/mailto-launch";
 import { useSearch } from "wouter";
-import { MailHeader, MailMenu, InboxContact, listDate, mailDateGroup, senderParts } from "./mailbox-inbox-view";
+import { MailHeader, MailMenu, InboxContact, MailContextColumn, listDate, mailDateGroup, senderParts } from "./mailbox-inbox-view";
 import { useMailTouchGestures } from "./mail-touch-gestures";
 import { MailDayPanel } from "./mail-day-panel";
 import {applyInstantIntro, introPeople, type AppliedIntro} from "@shared/instant-intro";
@@ -44,6 +44,7 @@ import { useReplyPresence } from "./reply-presence";
 import { MailMcpAccess } from "./mail-mcp-access";
 import { AutoReplyDraft } from "./auto-reply-draft";
 import { InboxAssistant, InboxAiSearch } from "./inbox-assistant";
+import { ComposeAvailability } from "./compose-availability";
 import { SnippetPicker } from "./mail-personalization";
 import { MailCommandsContext } from "./mail-commands";
 import { SendTimeSuggestion } from "./send-time-suggestion";
@@ -914,6 +915,20 @@ function Mailbox({
     }
     setUploads(current => [...current, ...files]);
   }
+  const insertDraftText = (text: string, separate = false) => {
+    if (!editor || action.isPending) return;
+    const start = bodyInput.current?.selectionStart ?? editor.body.length;
+    const end = bodyInput.current?.selectionEnd ?? start;
+    const before = editor.body.slice(0, start);
+    const after = editor.body.slice(end);
+    const value = (separate && before && !before.endsWith("\n") ? "\n\n" : "") + text +
+      (separate && after && !after.startsWith("\n") ? "\n\n" : "");
+    edit(updateEditorBody(editor, before + value + after));
+    requestAnimationFrame(() => {
+      bodyInput.current?.focus();
+      bodyInput.current?.setSelectionRange(start + value.length, start + value.length);
+    });
+  };
   const openEditor = (value: Editor, replacementApproved = false) => {
     if (editor && !replacementApproved && !window.confirm("Discard your unsaved changes?")) return;
     if (!value.to && !value.subject && !value.body && !value.replyId && !value.draftId) select(null);
@@ -1064,6 +1079,26 @@ function Mailbox({
       ...overrides,
     });
   };
+  type ReplyAction = "reply" | "all" | "forward";
+  const [listReply, setListReply] = useState<{row:MailMessage; mode:ReplyAction} | null>(null);
+  const replyFromList = (mode: ReplyAction) => {
+    if (!highlightedMessage) return;
+    setListReply({row:highlightedMessage, mode});
+    open(highlightedMessage);
+  };
+  useEffect(() => {
+    if (!listReply) return;
+    if (editor || selection?.threadId !== listReply.row.threadId || thread.isError) {
+      setListReply(null);
+      return;
+    }
+    if (!thread.data) return;
+    const target = thread.data.messages.find(m => m.id === listReply.row.id ||
+      (m.messageId && m.messageId === listReply.row.messageId));
+    setListReply(null);
+    if (target) reply(target, listReply.mode);
+    else setNotice("The selected message changed. Choose a message in this conversation.");
+  }, [listReply, selection?.threadId, editor, thread.data, thread.isError]);
   const latest = thread.data?.messages.at(-1);
   const selectedMessage = selection?.id
     ? thread.data?.messages.find((m) => m.id === selection.id || (m.messageId && m.messageId === selection.messageId))
@@ -1073,7 +1108,7 @@ function Mailbox({
       ? selectedMessage
       : null;
   const commandTarget = selection ? actionableMessage ?? latest : null;
-  const introSource = editor ? thread.data?.messages.find(m => m.id === editor.replyId) : actionableMessage;
+  const introSource = editor ? thread.data?.messages.find(m => m.id === editor.replyId) : commandTarget;
   const eligibleIntro = introSource && introPeople(introSource, account.email).length >= 2 ? introSource : null;
   const introduce = (source: MailMessage, chosen?: string) => {
     if (action.isPending || (editor && editor.replyId !== source.id)) return;
@@ -1104,7 +1139,12 @@ function Mailbox({
         {label:folder === "done" ? "Move email to inbox" : "Mark email done", shortcut:"E",execute:() => triage.mutate(folder === "done" ? "inbox" : "done")},
         {label:highlightedMessage.unread ? "Mark email read" : "Mark email unread",execute:() => mark.mutate({id:highlightedMessage.id,read:highlightedMessage.unread})},
       ] : []),
-      ...(actionableMessage ? instantCommands(actionableMessage,account.id,account.email,setNotice) : []),
+      ...(!selection && actionableMessage ? [
+        {label:"Reply to email",shortcut:"R",execute:() => replyFromList("reply")},
+        {label:"Reply all",shortcut:"A",execute:() => replyFromList("all")},
+        {label:"Forward email",shortcut:"F",execute:() => replyFromList("forward")},
+      ] : []),
+      ...(actionableMessage ? instantCommands(actionableMessage,account.id,account.email,setNotice,!selection) : []),
       { label: "Refresh mailbox", execute: () => void refresh() },
       ...(actionableMessage && !messageAction.isPending
         ? [
@@ -1177,7 +1217,7 @@ function Mailbox({
         e.ctrlKey ||
         e.altKey ||
         e.metaKey ||
-        document.querySelector('[role="dialog"]') ||
+        document.querySelector('[role="dialog"],dialog[open],.sm-mail-menu[open]') ||
         (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true]"))
       )
         return;
@@ -1187,9 +1227,10 @@ function Mailbox({
         return;
       }
       const mode = ({ r: "reply", a: "all", f: "forward" } as const)[e.key as "r" | "a" | "f"];
-      if (mode && commandTarget) {
+      if (mode && actionableMessage) {
         e.preventDefault();
-        reply(commandTarget, mode);
+        if (commandTarget) reply(commandTarget, mode);
+        else replyFromList(mode);
       }
     };
     document.addEventListener("keydown", keydown);
@@ -1466,21 +1507,14 @@ function Mailbox({
                 </li>)}
               </ul>}
               <div className="sm-compose-tools">
+              <ComposeAvailability userId={userId} currentAccount={account} disabled={action.isPending} insert={text=>insertDraftText(text,true)}/>
               <SnippetPicker
                 userId={userId}
                 contact={{
                   email: addresses(editor.to)[0],
                   name: editor.to.includes("<") ? editor.to.split("<")[0].trim().replace(/^"|"$/g, "") : "",
                 }}
-                onInsert={(value) => {
-                  const start = bodyInput.current?.selectionStart ?? editor.body.length,
-                    end = bodyInput.current?.selectionEnd ?? start;
-                  edit(updateEditorBody(editor,editor.body.slice(0,start)+value+editor.body.slice(end)));
-                  requestAnimationFrame(() => {
-                    bodyInput.current?.focus();
-                    bodyInput.current?.setSelectionRange(start + value.length, start + value.length);
-                  });
-                }}
+                onInsert={insertDraftText}
               />
               <MailFormatTools input={bodyInput} body={editor.body} format={editor.format} disabled={action.isPending}
                 change={format=>edit({...editor,format,preserveBody:false})}/>
@@ -1774,10 +1808,10 @@ function Mailbox({
             </>
           )}
         </div>
-        {dayOpen ? <MailDayPanel owner={userId} account={account} onClose={() => setDayOpen(false)} /> :
+        <MailContextColumn>{dayOpen ? <MailDayPanel owner={userId} account={account} onClose={() => setDayOpen(false)} /> :
           !editor && !selection && list.data?.messages.length ? <InboxContact
             message={highlightedMessage!}
-            outgoing={folder === "sent" || folder === "drafts"} messages={list.data.messages} open={open} /> : null}
+            outgoing={folder === "sent" || folder === "drafts"} messages={list.data.messages} open={open} /> : null}</MailContextColumn>
       </div>
     </>
   );

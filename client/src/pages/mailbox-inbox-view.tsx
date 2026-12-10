@@ -10,6 +10,19 @@ export function MailHeader({ children }: { children: ReactNode }) {
   return host ? createPortal(header, host) : header;
 }
 
+// On wide screens the context column spans the full window, beside both the toolbar and list.
+export function MailContextColumn({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const media = matchMedia("(min-width: 1080px)");
+    const update = () => setHost(media.matches ? document.getElementById("workspace-mail-context") : null);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return host ? createPortal(children, host) : children;
+}
+
 export function MailMenu({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {

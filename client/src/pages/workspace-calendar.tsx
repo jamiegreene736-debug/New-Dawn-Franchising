@@ -4,21 +4,14 @@ import { Link } from "wouter";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-import { availableTimes, type AgendaEvent, type MeetingRequest, type TeamAvailability, type CalendarDirectory } from "@shared/workspace-calendar";
+import { dateKey, dayStart, shiftDay, availableTimes, type AgendaEvent, type MeetingRequest, type TeamAvailability, type CalendarDirectory } from "@shared/workspace-calendar";
 import { BookingLinkSettings } from "./calendar-booking-link";
 import "./workspace-calendar.css";
 
 interface Account { id: string; email: string; transport?: string; provider?:"google"|"microsoft" }
 const localCalendar:Account={id:"workspace",email:"My workspace calendar"};
 type CalendarDay = { account: Account; events: AgendaEvent[] };
-function dateKey(day: Date) {
-  return [String(day.getFullYear()),String(day.getMonth()+1).padStart(2,"0"),String(day.getDate()).padStart(2,"0")].join("-");
-}
 function dateTime(date: Date) { return dateKey(date) + "T" + date.toTimeString().slice(0,5); }
-function dayStart(date: string) { return new Date(date + "T00:00:00"); }
-function shiftDay(date: string, count: number) {
-  const result = dayStart(date); result.setDate(result.getDate()+count); return dateKey(result);
-}
 const clock = (value: Date | string) => new Date(value).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 async function api<T>(url: string, body?: unknown, method = body ? "POST" : "GET"): Promise<T> {

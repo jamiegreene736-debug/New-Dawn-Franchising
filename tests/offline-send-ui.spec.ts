@@ -299,6 +299,55 @@ test("Instant Intro keyboard command prepares the reply and cycles introducers w
   await expect(page.getByLabel("Bcc",{exact:true})).toHaveValue("partner@example.test");
 });
 
+test("availability inserts selected calendar openings into the draft in the recipient zone", async ({page})=>{
+  await page.clock.setFixedTime(new Date("2031-11-19T12:00:00Z"));
+  const state = await fixture(page,false,false);
+  let checks = 0;
+  const writes:string[] = [];
+  page.on("request",req=>{if(req.method()==="POST" && !req.url().endsWith("/availability")) writes.push(req.url());});
+  await page.route("**/api/crm/calendar/workspace/availability",async route=>{
+    expect(route.request().postDataJSON().members).toEqual([]);
+    checks++;
+    await route.fulfill({json:{busy:[{start:"2031-11-19T14:00:00Z",end:"2031-11-19T15:00:00Z"}],unavailable:[]}});
+  });
+  await page.getByRole("button",{name:"Reply",exact:true}).click();
+  const body=page.getByRole("textbox",{name:"Message body"});
+  await body.fill("Here are the options.");
+  await body.press("End");
+  await page.getByRole("button",{name:"Share availability",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Share availability"});
+  await dialog.getByLabel("Recipient time zone").fill("Europe/London");
+  await expect(dialog.getByRole("button",{name:"Wed, Nov 19, 2031, 2:00 PM – 2:30 PM",exact:true})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Wed, Nov 19, 2031, 3:00 PM – 3:30 PM",exact:true}).click();
+  await dialog.getByRole("button",{name:"Insert availability"}).click();
+  await expect(body).toHaveValue("Here are the options.\n\nAvailable times (Europe/London)\nWed, Nov 19, 2031, 3:00 PM – 3:30 PM");
+  expect(checks).toBeGreaterThanOrEqual(2);
+  expect(writes).toEqual([]);
+  expect(state.calls).toHaveLength(0);
+});
+
+test("availability recheck leaves the draft intact if a selected opening becomes busy", async ({page})=>{
+  await page.clock.setFixedTime(new Date("2031-11-19T12:00:00Z"));
+  await fixture(page,false,false);
+  let occupied = false;
+  await page.route("**/api/crm/calendar/workspace/availability",route=>route.fulfill({json:{
+    busy:occupied ? [{start:"2031-11-19T14:00:00Z",end:"2031-11-19T14:30:00Z"}] : [],unavailable:[],
+  }}));
+  await page.getByRole("button",{name:"Reply",exact:true}).click();
+  const body=page.getByRole("textbox",{name:"Message body"});
+  await body.fill("Original draft.");
+  await page.getByRole("button",{name:"Share availability",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Share availability"});
+  await dialog.getByLabel("Recipient time zone").fill("UTC");
+  await dialog.getByRole("button",{name:"Wed, Nov 19, 2031, 2:00 PM – 2:30 PM",exact:true}).click();
+  occupied = true;
+  await dialog.getByRole("button",{name:"Insert availability"}).click();
+  await expect(dialog.getByRole("status")).toContainText("Availability changed");
+  await expect(dialog.getByRole("button",{name:"Insert availability"})).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(body).toHaveValue("Original draft.");
+});
+
 test("formatted email links and emphasis display without contacting linked websites",async({page})=>{
   const remote:string[]=[];
   page.on("request",req=>{if(new URL(req.url()).hostname==="example.test")remote.push(req.url());});

@@ -1,5 +1,6 @@
 import {composeHtml} from "../../shared/mail-compose-format";
 import {readFormattedMail} from "./formatted-body";
+import { envelopeDisplayName, imapListPreviews } from "./imap-list-preview";
 import {mimeDraftContent} from "./draft-content";
 import { createHash, randomUUID } from "node:crypto";
 import { mailingListAction } from "../../shared/mail-list";
@@ -72,6 +73,8 @@ const summary = (row: FetchMessageObject, path: string, validity: string, isDraf
     threadId: row.threadId ? "tid:" + row.threadId : "mid:" + env?.messageId,
     draftId: isDraft ? env?.messageId : undefined,
     from: join(env?.from),
+    fromName: envelopeDisplayName(env?.from),
+    toName: envelopeDisplayName(env?.to),
     to: join(env?.to),
     cc: join(env?.cc),
     bcc: join(env?.bcc),
@@ -141,6 +144,7 @@ export async function listImap(
     const before = cursor ? Number(cursor) : 0;
     if (cursor && (!Number.isSafeInteger(before) || before < 1))
       throw new MailError(400, "Invalid mailbox page");
+    const listFields = { ...fields, bodyStructure: true };
     let rows: FetchMessageObject[], next: string | null;
     const starred = !nativeFolder && folder === "starred";
     if (q || imapCriteria || starred || unread || priority) {
@@ -169,20 +173,22 @@ export async function listImap(
         .filter((v) => !before || v < before)
         .slice(-26)
         .reverse();
-      rows = values.length ? await c.fetchAll(values.slice(0, 25), fields, { uid: true }) : [];
+      rows = values.length ? await c.fetchAll(values.slice(0, 25), listFields, { uid: true }) : [];
       next = values.length > 25 ? String(values[24]) : null;
     } else {
       const hi = Math.min(opened.exists, before ? before - 1 : opened.exists),
         lo = Math.max(1, hi - 24);
-      rows = hi >= lo ? await c.fetchAll(lo + ":" + hi, fields) : [];
+      rows = hi >= lo ? await c.fetchAll(lo + ":" + hi, listFields) : [];
       next = lo > 1 ? String(lo) : null;
     }
+    const previews = await imapListPreviews(c, rows);
     const use = boxes.find((b) => b.path === path)?.specialUse;
     return {
       messages: rows
         .sort((a, b) => b.seq - a.seq)
         .map((r) => {
           const message = summary(r, path, String(opened.uidValidity), use === "\\Drafts");
+          message.body = previews.get(r.uid) || "";
           if (use === "\\Trash") message.trashed = true;
           return message;
         }),

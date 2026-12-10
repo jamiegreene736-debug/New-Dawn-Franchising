@@ -116,6 +116,8 @@ test("workspace calendar persists and isolates each staff member's events", {ski
   const teamSettings=(staff:string,share?:boolean)=>fetch(settings,{method:share===undefined?"GET":"POST",headers:{staff,"content-type":"application/json"},
     body:share===undefined ? undefined : JSON.stringify({sharing:share})});
   const find=(staff:string,members:string[])=>request(staff,"POST","/availability",{members,start:event.start,end:event.end});
+  assert.deepEqual(await (await find(owner,[])).json(),{busy:[{start:event.start,end:event.end}],unavailable:[]});
+  assert.deepEqual(await (await find(teammate,[])).json(),{busy:[],unavailable:[]});
   assert.deepEqual(await (await teamSettings(teammate)).json(),{members:[owner,third].sort(),sharing:false});
   assert.deepEqual(await (await find(teammate,[owner,third])).json(),{busy:[],unavailable:[owner,third]});
   assert.equal((await find(teammate,["stranger@example.test"])).status,400);

@@ -195,7 +195,7 @@ export function workspaceCalendarRouter(members: Iterable<string> = []) {
     if (!req.is("application/json")) return res.sendStatus(415);
     const owner = teamOwner(req);
     const {members,start,end} = z.object({
-      start:stamp, end:stamp, members:z.array(z.string().trim().email().max(254).toLowerCase()).min(1).max(19),
+      start:stamp, end:stamp, members:z.array(z.string().trim().email().max(254).toLowerCase()).max(19),
     }).strict().refine(x => Date.parse(x.end) > Date.parse(x.start) && Date.parse(x.end)-Date.parse(x.start) <= 26*3600000).parse(req.body);
     if (members.some(email => !directory.has(email))) throw new MailError(400,"Choose teammates from the staff directory.");
     if (req.params.accountId === "workspace") {

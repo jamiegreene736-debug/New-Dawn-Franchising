@@ -586,6 +586,7 @@ function SignedInWorkspace({
           </Suspense>
         </div>
       </div>
+      {personalMail && <div id="workspace-mail-context" />}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent
           side="left"

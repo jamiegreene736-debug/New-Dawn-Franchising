@@ -23,7 +23,9 @@ export interface MailMessage {
   draftId?: string;
   subject: string;
   from: string;
+  fromName?: string;
   to: string;
+  toName?: string;
   cc: string;
   bcc: string;
   replyTo: string;

@@ -67,6 +67,7 @@ export function instantCommands(
   account: string,
   accountEmail: string,
   notice: (s: string) => void,
+  summaryOnly = false,
 ): MailCommand[] {
   const copy = async (value: string) => {
     try {
@@ -84,7 +85,6 @@ export function instantCommands(
   const commands: MailCommand[] = [
     { label: "Copy conversation link", execute: () => void copy(link.href) },
     { label: "Copy email subject", execute: () => void copy(message.subject) },
-    { label: "Copy email body", execute: () => void copy(message.body) },
   ];
   const recipients = introRecipients(message, accountEmail);
   for (const address of recipients)
@@ -92,6 +92,8 @@ export function instantCommands(
       label: "Copy address · " + address,
       execute: () => void copy(address),
     });
+  if (summaryOnly) return commands;
+  commands.push({label:"Copy email body",execute:() => void copy(message.body)});
   for (const url of new Set([...bodyLinks(message.formattedBody),...messageLinks(message.body)]))
     commands.push(
       {

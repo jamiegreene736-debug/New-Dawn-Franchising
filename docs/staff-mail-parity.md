@@ -4,7 +4,7 @@ Dylan should land in his personal inbox, triage and reply from the keyboard, the
 
 ## Design references and sign-off
 
-Use the dated public references below for geometry and behavior. Capture the corresponding authenticated Superhuman views when measuring the complete window. Some help images show only a portion of the product. Record the reference build or capture date, OS, font scale, viewport, zoom, theme and density with each comparison. Match content using synthetic accounts with the same messages and unread states in both products.
+Use the dated public references below for geometry and behavior. Use the published screenshots as the visual target for this release. Record any region that those screenshots do not show. Some help images show only a portion of the product. Record the reference build or capture date, OS, font scale, viewport, zoom, theme and density with each comparison. Match content using synthetic accounts with the same messages and unread states in both products.
 
 | View | Compare |
 | --- | --- |
@@ -14,6 +14,8 @@ Use the dated public references below for geometry and behavior. Capture the cor
 | Mobile inbox and reader | Bottom split navigation, row density, gestures, back behavior, keyboard occlusion and orientation. Record iOS and Android separately. [Mobile navigation](https://help.superhuman.com/hc/en-us/articles/46005719737357-Mobile-Navigation) |
 
 Capture populated, selected and empty inbox states, a long thread, a draft with attachments, open Command, settings and calendar. Test desktop at 1440×900 and 1280×800 and a phone in portrait and landscape. Compare screenshots at identical dimensions on the same rendering platform. For a literal visual match, the visual difference outside the New Dawn logo, agreed integration entry points and variable user data must be zero. Keep regions excluded from comparison explicit. An image generated from New Dawn itself can catch later regressions but cannot establish a match to Superhuman.
+
+For pull requests, the **Mail reference views** CI job captures five synthetic states at 1273×660 and 390×844 in `tests/mail-reference-views.spec.ts`. Download **staff-mail-reference-views** from that run to inspect the PNGs. The check measures the desktop rail, row height, calendar position and width against the official day screenshot. It also checks viewport fit and New Dawn logo placement. The phone captures exercise responsive Chromium; native iOS and Android require separate comparisons.
 
 ## Delivery order and acceptance
 
@@ -30,6 +32,19 @@ Baseline reviewed December 10, 2026, at production commit `5fe8058`. The evidenc
 | 3. AI | Mail search with cited answers, drafting, snippets, summaries and a background draft worker exist. The answer builder gathers evidence from a bounded set of hits. | Compare historical retrieval through five years of seeded mail, supported attachment formats, cited answers and calendar actions. Check whether response and follow-up drafts refresh after new mail and time changes. Verify provider-native labels, archive and drafts. [Ask AI](https://help.superhuman.com/hc/en-us/articles/46005676610829-Ask-AI) · [Auto Drafts](https://help.superhuman.com/hc/en-us/articles/46005658551053-Auto-Reminders-Auto-Drafts) |
 | 3. Calendar, integrations and agents | Workspace calendar tests exercise free/busy, booking, time zones and conferencing. CRM adapters look up contacts in HubSpot, Pipedrive and Salesforce. The baseline mail MCP grant exposes search and read. | Exercise the actual provider accounts for event creation, edit/cancel, recurring events, inline availability and account switching. Inventory CRM writeback, auto-Bcc and team sharing. Specify separate grants for draft, calendar and collaboration actions; keep existing read grants scoped. [Mail MCP](https://help.superhuman.com/hc/en-us/articles/46005696690317-Superhuman-Mail-MCP-Server) · [Team features](https://help.superhuman.com/hc/en-us/articles/46005696084109-Team-Features-Overview) |
 | 3. Teams and enterprise administration | Staff sign-in and personal recovery are live. Channels, threaded replies, DMs and access controls have integration tests. Channel and DM navigation and the Texts inbox were opened in production. | Run a two-account channel, private thread, DM, read state and shared email comment test. Confirm a Quo outbound text and incoming reply using a controlled number. Compare seat and organization management, SAML, directory lifecycle and revocation for Enterprise. [Enterprise SAML](https://help.superhuman.com/hc/en-us/articles/44999421533837-Configure-SAML-Authentication-for-Mail) |
+
+## Changes in [PR #248](https://github.com/jamiegreene736-debug/New-Dawn-Franchising/pull/248)
+
+| Workflow | Implementation and scope |
+| --- | --- |
+| Inbox and reader | Personal mail opens first. A New Dawn logo anchors the upper-left rail. Inbox, Important and Other lead into a full-width reader with keyboard selection, commands, and a side calendar. IMAP lists include sender names and bounded text previews from inline message parts. |
+| Compose | Compact To, Cc and Bcc fields, formatting and attachments. Instant Intro uses a saved greeting and moves the introducer into Bcc. Share availability checks selected slots again before inserting them into the draft. |
+| Calendar | The side panel positions events in the staff member’s time zone and displays overlapping events. Event changes and cancellations check ownership and version. An individual occurrence can be changed without altering the series. |
+| Mobile and offline | The installable web app supports compose and team shortcuts, mail links and touch gestures. Opt-in offline prefetch covers up to 1,250 previews in the active split, 24 full threads and 24 attachments within storage limits. The existing native app offers a staff web sign-in entry. |
+| Mail assistance | Answers can sample up to 40 matched messages and fetch more detailed evidence. Stale draft suggestions can refresh daily. A new, separately granted MCP action creates unsent drafts. |
+| Team and texts | Mail navigation keeps existing channels, DMs, threaded discussions and the Quo text inbox within reach. Two-person live delivery and carrier round trips still need controlled recipients. |
+
+Remaining work includes native staff apps, cross-device offline cold starts, five-year AI retrieval, enterprise identity provisioning and full live Google and Microsoft workflow comparisons. Match each remaining screen and provider workflow against the acceptance cases above before declaring full parity.
 
 ## Draft creation via MCP
 

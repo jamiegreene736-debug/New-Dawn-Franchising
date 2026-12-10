@@ -52,7 +52,7 @@ test("installed mail launches survive staff sign-in and open a private unsent dr
   await expect(page.getByLabel("To",{exact:true})).toHaveValue("alex+intro@example.test");
   await expect(page.getByLabel("Subject",{exact:true})).toHaveValue(subject);
   await expect(page.getByLabel("Message body")).toHaveValue("Please review");
-  await expect(page.getByRole("combobox",{name:"Select mailbox"})).toHaveValue("00000000-0000-4000-8000-000000000002");
+  await expect(page.locator(".sm-compose-from")).toContainText(owner);
   expect(new URL(page.url()).searchParams.has("launch")).toBe(false);
   expect(posted.filter(path=>path.includes("drafts") || path.endsWith("/send") || path.includes("/outbox"))).toEqual([]);
   expect(leaked).toEqual([]);

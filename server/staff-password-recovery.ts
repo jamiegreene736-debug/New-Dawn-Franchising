@@ -34,11 +34,13 @@ export async function staffPasswordRecord(
 export async function namedStaffLoginVersion(
   email: string,
   password: string,
-  configuredHash: string,
+  configuredHash?: string,
 ): Promise<number | null> {
   const saved = await staffPasswordRecord(email);
   if (saved && Buffer.byteLength(password, "utf8") > 72) return null;
-  return (await bcrypt.compare(password, saved?.passwordHash ?? configuredHash))
+  const hash = saved?.passwordHash ?? configuredHash;
+  if (!hash) return null;
+  return (await bcrypt.compare(password, hash))
     ? (saved?.version ?? 0)
     : null;
 }
@@ -82,7 +84,7 @@ async function pruneExpired() {
   );
 }
 
-async function issueLink(email: string, eligible: Eligible, deliver: Deliver) {
+async function issueLink(email: string, eligible: Eligible, deliver: Deliver, requestId: string) {
   if (!eligible(email)) return;
   if (!(await takeAttempt("email-cooldown", email, 60, 1))) return;
   if (!(await takeAttempt("email-hour", email, 3600, 5))) return;
@@ -109,6 +111,7 @@ async function issueLink(email: string, eligible: Eligible, deliver: Deliver) {
 
   try {
     await deliver(email, resetLinkPrefix + token);
+    console.info(`[staff-recovery] Mail provider accepted reset email. requestId=${requestId}`);
   } catch {
     await pool.query(
       "DELETE FROM staff_password_reset_links WHERE token_hash = $1",
@@ -197,9 +200,9 @@ export function staffPasswordRecoveryRouter(
       // Email lookup, account cooldown and provider latency must not identify staff addresses.
       res.status(202).json({ message: requestMessage });
       if (allowed)
-        void issueLink(email, eligible, deliver).catch(() => {
+        void issueLink(email, eligible, deliver, res.locals.requestId).catch(() => {
           console.error(
-            "[staff-recovery] Could not issue or deliver reset email.",
+            `[staff-recovery] Could not issue or deliver reset email. requestId=${res.locals.requestId}`,
           );
         });
     } catch {

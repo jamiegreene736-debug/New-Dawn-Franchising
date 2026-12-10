@@ -200,6 +200,7 @@ test(
       /^https:\/\/www\.newdawnfranchising\.com\/login\?portal=staff#staff-reset=[A-Za-z0-9_-]{43}$/,
     );
     assert.equal(await staffPasswordRecord(owner), null);
+    assert.equal(await namedStaffLoginVersion(owner, password), null);
     const configuredHash = await bcrypt.hash("old-password-test-only", 4);
     assert.equal(
       await namedStaffLoginVersion(owner, "old-password-test-only", configuredHash),
@@ -244,6 +245,7 @@ test(
     assert.deepEqual(race.map((x) => x.status).sort(), [200, 400]);
     const changed = await staffPasswordRecord(owner);
     assert.equal(changed?.version, 1);
+    assert.equal(await namedStaffLoginVersion(owner, password), 1);
     assert.ok(await bcrypt.compare(password, changed!.passwordHash));
     assert.equal(
       await namedStaffLoginVersion(owner, "old-password-test-only", configuredHash),

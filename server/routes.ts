@@ -236,6 +236,14 @@ const namedAdminHashes = new Map(Object.entries(
     .parse(JSON.parse(process.env.CRM_ADMIN_PASSWORD_HASHES || "{}"))
 ).map(([email, hash]) => [email.toLowerCase(), hash] as const));
 
+const invitedStaffEmails = (process.env.CRM_INVITED_STAFF_EMAILS ?? "")
+  .split(",")
+  .map(email => email.trim().toLowerCase())
+  .filter(Boolean)
+  .map(email => z.string().email().parse(email))
+  .filter(email => email !== ADMIN_EMAIL && email !== "franchising@newdawnfranchising.com");
+const namedStaffEmails = new Set([...namedAdminHashes.keys(), ...invitedStaffEmails]);
+
 
 // Per-scene narration for the homepage overview. Each segment corresponds 1:1
 // with a scene in the front-end player, so the voice stays in sync with the
@@ -814,11 +822,11 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  const personalStaff = (email: string) => email !== ADMIN_EMAIL && email !== "franchising@newdawnfranchising.com" && namedAdminHashes.has(email);
+  const personalStaff = (email: string) => email !== ADMIN_EMAIL && email !== "franchising@newdawnfranchising.com" && namedStaffEmails.has(email);
   app.use(async (req, _res, next) => {
     const id = req.session?.adminId;
     if (id && id !== "admin") {
-      if (!namedAdminHashes.has(id) || !await staffSessionIsCurrent(id, req.session.staffPasswordVersion)) {
+      if (!namedStaffEmails.has(id) || !await staffSessionIsCurrent(id, req.session.staffPasswordVersion)) {
         delete req.session.adminId;
         delete req.session.staffPasswordVersion;
       }
@@ -1594,11 +1602,10 @@ export async function registerRoutes(
 
       const normalizedEmail = email.trim().toLowerCase();
       const isPrimary = normalizedEmail === ADMIN_EMAIL;
-      const hash = namedAdminHashes.get(normalizedEmail);
-      if (isPrimary || hash) {
+      if (isPrimary || namedStaffEmails.has(normalizedEmail)) {
         const version = isPrimary
           ? (password.trim() === ADMIN_PASSWORD ? 0 : null)
-          : await namedStaffLoginVersion(normalizedEmail, password, hash!);
+          : await namedStaffLoginVersion(normalizedEmail, password, namedAdminHashes.get(normalizedEmail));
         if (version === null) return res.status(401).json({ message: "Invalid email or password" });
         await new Promise<void>((resolve, reject) =>
           req.session.regenerate(err => err ? reject(err) : resolve())
@@ -5782,20 +5789,20 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   });
 
   app.use("/api/crm/mailboxes", requireAdminAuth, createStaffMailboxRouter());
-  app.use("/book", publicCalendarBookings(owner=>owner===ADMIN_EMAIL || namedAdminHashes.has(owner)));
-  app.use("/api/crm/calendar", requireAdminAuth, workspaceCalendarRouter([ADMIN_EMAIL, ...namedAdminHashes.keys()]));
-  app.use("/api/crm/shared-conversations", requireAdminAuth, sharedConversations(ADMIN_EMAIL, namedAdminHashes.keys()));
+  app.use("/book", publicCalendarBookings(owner=>owner===ADMIN_EMAIL || namedStaffEmails.has(owner)));
+  app.use("/api/crm/calendar", requireAdminAuth, workspaceCalendarRouter([ADMIN_EMAIL, ...namedStaffEmails.keys()]));
+  app.use("/api/crm/shared-conversations", requireAdminAuth, sharedConversations(ADMIN_EMAIL, namedStaffEmails.keys()));
   app.use("/api/crm/sales-crm", requireAdminAuth, salesCrmRouter(ADMIN_EMAIL));
-  app.use("/api/crm/chat", requireAdminAuth, createTeamChatRouter(ADMIN_EMAIL, namedAdminHashes.keys()));
+  app.use("/api/crm/chat", requireAdminAuth, createTeamChatRouter(ADMIN_EMAIL, namedStaffEmails.keys()));
   app.use("/api/crm/mail-preferences", requireAdminAuth, personalMailRouter(ADMIN_EMAIL));
   app.use("/api/crm/texts", requireAdminAuth, createWorkspaceTextRouter());
-  const mailMcpDirectory = new Set([ADMIN_EMAIL, ...namedAdminHashes.keys()]);
+  const mailMcpDirectory = new Set([ADMIN_EMAIL, ...namedStaffEmails.keys()]);
   app.use("/api/mcp/mail", mailMcpRouter(mailMcpDirectory));
   app.use("/api/crm/mail-mcp-grants",requireAdminAuth,mailMcpGrantRouter(mailMcpDirectory));
-  app.use("/api/crm/inbox-assistant", requireAdminAuth, inboxAssistantRouter(new Set([ADMIN_EMAIL, ...namedAdminHashes.keys()])));
+  app.use("/api/crm/inbox-assistant", requireAdminAuth, inboxAssistantRouter(new Set([ADMIN_EMAIL, ...namedStaffEmails.keys()])));
   app.use("/api/crm/reply-presence", requireAdminAuth, replyPresenceRouter());
   registerLeadInbox(app, requireAdminAuth, ADMIN_EMAIL);
-  registerBrowserAlerts(app, requireAdminAuth, ADMIN_EMAIL, new Set(namedAdminHashes.keys()));
+  registerBrowserAlerts(app, requireAdminAuth, ADMIN_EMAIL, new Set(namedStaffEmails.keys()));
   registerContactRoutes(app);
   registerCallQueueRoutes(app);
   await registerDeskRoutes(app);
@@ -6453,7 +6460,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   seedGlobevisaCampaign();
   scheduleDailyFacebookPosting();
   scheduleAgentCrons();
-  startAssistantDraftWorker(new Set([ADMIN_EMAIL, ...namedAdminHashes.keys()]));
+  startAssistantDraftWorker(new Set([ADMIN_EMAIL, ...namedStaffEmails.keys()]));
   startDeskWorker();
 
   return httpServer;

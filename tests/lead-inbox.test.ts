@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import * as schema from "../shared/schema";
 import { pool } from "../server/db";
-import { listLeads, readLead, saveEvent } from "../server/lead-inbox-store";
+import { searchSchema } from "../server/inbox-ai-model";
+import { listLeads, readLead, saveEvent, searchLeadMail } from "../server/lead-inbox-store";
 import {
   fromInstantly,
   refreshFeed,
@@ -13,6 +14,11 @@ import {
 } from "../server/lead-inbox-instantly";
 import { registerLeadInbox } from "../server/lead-inbox-routes";
 import { randomUUID } from "node:crypto";
+import { processOutbox, queuePrivateDraft } from "../server/mail-outbox";
+import { checkPrivateReminders } from "../server/staff-mailboxes/outbox";
+import { staffMailboxSchema } from "../server/staff-mailboxes/schema";
+import { seal, tokenBinding, type MailAccess } from "../server/staff-mailboxes/access";
+import { validateMailDelivery } from "../server/mail-compose";
 const dsn = process.env.DESK_TEST_DATABASE_URL;
 if (!dsn)
   throw Error(
@@ -140,7 +146,7 @@ try {
     } as any,
     () => {},
   );
-  const invoke = async (method: string, path: string, data: any, adminId = "admin-a") => {
+  const invoke = async (method: string, path: string, data: any, adminId = "admin-a", params: Record<string, string> = {}) => {
     const output: any = { status: 200 };
     const res: any = {
       set: () => res,
@@ -153,7 +159,7 @@ try {
       },
     };
     await routes.get(method + " /api/crm/inbox" + path)!(
-      { body: data, query: data, session: { adminId } },
+      { body: data, query: data, session: { adminId }, params },
       res,
       () => {},
     );
@@ -553,7 +559,7 @@ try {
         assert.equal(mail.replyTo, mailbox);
         if (messages.length === 1)
           assert.ok(mail.html.includes("mailto:" + mailbox));
-        assert.equal(mail.to, a);
+        if (messages.length <= 2) assert.equal(mail.to, a);
         return { accepted: [a], messageId: mail.messageId };
       },
     };
@@ -814,12 +820,17 @@ try {
     invoke("POST", "/triage", { key: triageKey, folder, latestInboundId: fresh.id, ...fields });
   const page = (folder: "inbox" | "done" | "snoozed", adminId = "admin-a") =>
     listLeads(fresh.email, "", undefined, "", "newest", "", adminId, folder);
+  assert.equal((await move("done", { forAccount: "other@example.test" })).status, 403);
   assert.equal((await move("done")).status, 200);
   assert.deepEqual((await page("inbox")).counts, { inbox: 0, done: 1, snoozed: 0 });
   assert.equal((await page("inbox")).leads.length, 0);
   assert.equal((await page("done")).leads[0].latestInboundId, fresh.id);
   assert.equal((await page("inbox", "admin-b")).leads.length, 1);
   assert.equal((await readLead(triageKey, "admin-a"))?.lead.folder, "done");
+  const searchCriteria = searchSchema.parse({ terms: [fresh.email], folder: "done", after: "2034-01-01", before: "2034-01-02" });
+  assert.deepEqual((await searchLeadMail("admin-a", searchCriteria, "UTC")).map(hit => hit.id), [triageKey]);
+  assert.deepEqual(await searchLeadMail("admin-b", searchCriteria, "UTC"), []);
+  assert.deepEqual(await searchLeadMail("admin-a", { ...searchCriteria, terms:["nonexistent historical text"] }, "UTC"), []);
   assert.equal((await readLead(triageKey, "admin-b"))?.lead.folder, "inbox");
   assert.equal((await move("snoozed", { snoozedUntil: "2000-01-01T00:00:00Z" })).status, 400);
   const until = new Date(Date.now() + 86_400_000).toISOString();
@@ -839,6 +850,186 @@ try {
   assert.equal((await page("inbox")).leads.length, 1);
   assert.equal((await invoke("POST", "/triage", { key: "email:missing@example.net", folder: "done" })).status, 404);
   console.log("PASS: personal inbox triage, filtered counts, snooze expiry, restoration and concurrent new replies.");
+
+  const queue = (fields: Record<string, unknown> = {}) => invoke("POST", "/outbox", {
+    key: "email:outbox@example.net", to: ["outbox@example.net"], parent: null, subject: "Outbox test",
+    text: "Is tomorrow a good time?", requestId: randomUUID(), ...fields,
+  });
+  const cancel = (id: string, owner = "admin-a") =>
+    invoke("POST", "/outbox/:id/cancel", {}, owner, { id });
+  const due = (id: string) => sql("UPDATE lead_mail_outbox SET send_at=now()-interval '1 minute' WHERE id=$1", [id]);
+  const outbox = (view: string, owner = "admin-a") => invoke("GET", "/outbox", { view }, owner);
+  const queued = await queue();
+  assert.equal(queued.status, 202, JSON.stringify(queued.data));
+  assert.ok(Date.parse(queued.data.sendAt) >= Date.now() + 9000);
+  assert.equal((await outbox("scheduled", "admin-b")).data.items.length, 0);
+  assert.equal((await cancel(queued.data.id, "admin-b")).status, 409);
+  assert.equal((await cancel(queued.data.id)).status, 200);
+  await due(queued.data.id);
+  assert.equal(await processOutbox(), false);
+
+  const scheduledTime = new Date(Date.now() + 3600_000).toISOString();
+  const reminderTime = new Date(Date.now() + 86400_000).toISOString();
+  const scheduleOptions = { requestId: randomUUID(), sendAt: scheduledTime, remindAt: reminderTime };
+  const scheduled = await queue(scheduleOptions);
+  assert.equal(scheduled.status, 202);
+  assert.equal(new Date(scheduled.data.sendAt).toISOString(), scheduledTime);
+  assert.equal((await queue(scheduleOptions)).data.id, scheduled.data.id);
+  assert.equal((await queue({ ...scheduleOptions, text: "changed" })).status, 409);
+  const later = new Date(Date.now() + 7200_000).toISOString();
+  const moved = await invoke("POST", "/outbox/:id/reschedule", { sendAt: later }, "admin-a", { id: scheduled.data.id });
+  assert.equal(moved.status, 200);
+  assert.equal(new Date(moved.data.sendAt).toISOString(), later);
+  assert.ok(new Date(moved.data.remindAt).getTime() > Date.parse(reminderTime));
+  await due(scheduled.data.id);
+  const outboundCount = messages.length;
+  await sql("INSERT INTO agent_dnc(email) VALUES('outbox@example.net')");
+  assert.equal(await processOutbox(), true);
+  assert.equal((await outbox("attention")).data.items[0].state, "failed");
+  assert.equal(messages.length, outboundCount);
+  await sql("DELETE FROM agent_dnc WHERE email='outbox@example.net'");
+  assert.equal((await invoke("POST", "/outbox/:id/retry", {}, "admin-a", { id: scheduled.data.id })).status, 200);
+  await due(scheduled.data.id);
+  let deliveries = 0;
+  const mockDelivery = {
+    validate: validateMailDelivery,
+    send: async (input: typeof direct) => {
+      deliveries++;
+      return { sent: true as const, key: input.key };
+    },
+  };
+  assert.equal(await processOutbox(mockDelivery), true);
+  assert.equal(await processOutbox(mockDelivery), false);
+  assert.equal(deliveries, 1);
+  assert.equal((await cancel(scheduled.data.id)).status, 409);
+  await sql("UPDATE lead_mail_outbox SET started_at=now()-interval '1 day',remind_at=now()-interval '1 minute' WHERE id=$1", [scheduled.data.id]);
+  const reminded = await listLeads("outbox@example.net", "", undefined, "", "newest", "", "admin-a");
+  assert.equal(reminded.leads[0].latestInboundId, "reminder:"+scheduled.data.id);
+  assert.equal((await readLead("email:outbox@example.net","admin-a"))?.events[0].id, "reminder:"+scheduled.data.id);
+  assert.equal((await listLeads("outbox@example.net","",undefined,"","newest","","admin-b")).leads.length, 0);
+  await saveEvent({ ...fresh, id: "outbox:reply", source: "Email", email: "outbox@example.net", at: new Date().toISOString() });
+  assert.equal((await readLead("email:outbox@example.net","admin-a"))?.events.some(e => e.id.startsWith("reminder:")), false);
+  assert.equal((await outbox("reminders")).data.items[0].reminderReplied, true);
+  assert.equal((await invoke("POST", "/outbox/:id/remove-reminder", {}, "admin-a", { id: scheduled.data.id })).status, 200);
+  assert.equal((await outbox("reminders")).data.items.length, 0);
+
+  const uncertain = await queue();
+  await due(uncertain.data.id);
+  assert.equal(await processOutbox({ validate: validateMailDelivery, send: async () => { throw Error("lost provider response"); } }), true);
+  assert.equal((await outbox("attention")).data.items[0].state, "unconfirmed");
+  assert.equal((await invoke("POST", "/outbox/:id/retry", {}, "admin-a", { id: uncertain.data.id })).status, 409);
+  assert.equal(await processOutbox(mockDelivery), false);
+  console.log("PASS: queued send grace, schedule, cancel, safe retry, per-admin no-reply reminders and ambiguous delivery.");
+  await sql("ALTER TABLE crm_clients ALTER COLUMN id SET DEFAULT gen_random_uuid()");
+  const sharedDraft = {
+    ...direct, key:"email:buyer@example.org", parent:null, mode:"new", to:["buyer@example.org","partner@example.org"],
+    cc:["adviser@example.org"],bcc:["private@example.org"],requestId:randomUUID(),
+    attachments:[{filename:"agenda.txt",contentType:"text/plain",data:Buffer.from("Agenda").toString("base64")}]
+  };
+  const copySent = await invoke("POST","/send",sharedDraft);
+  assert.equal(copySent.status,200,JSON.stringify(copySent.data));
+  assert.equal(messages.at(-1).to,"buyer@example.org, partner@example.org");
+  assert.equal(messages.at(-1).cc,"adviser@example.org");
+  assert.equal(messages.at(-1).bcc,"private@example.org");
+  assert.equal(messages.at(-1).attachments[0].content.toString(),"Agenda");
+  const storedMail = await sql("SELECT m.id, e.recipients,e.cc FROM crm_direct_emails m JOIN lead_mail_envelopes e ON e.event_id='mail:'||m.id WHERE m.message_id=$1",[messages.at(-1).messageId]);
+  assert.deepEqual(storedMail.rows[0].recipients,sharedDraft.to);
+  assert.deepEqual(storedMail.rows[0].cc,sharedDraft.cc);
+  const beforeBlockedCopies = messages.length;
+  assert.equal((await invoke("POST","/send",{...sharedDraft,requestId:randomUUID(),bcc:["adam@example.net"]})).status,409);
+  assert.equal(messages.length,beforeBlockedCopies);
+  assert.equal((await invoke("POST","/send",{...sharedDraft,requestId:randomUUID(),bcc:["invalid,addr"]})).status,400);
+  assert.equal((await invoke("POST","/send",{...direct,mode:"forward",parent:delivered.id,to:["forward@example.org"],requestId:randomUUID(),subject:"Fwd: Franchise information"})).status,200);
+  assert.equal(messages.at(-1).subject,"Fwd: Franchise information");
+  assert.equal(messages.at(-1).inReplyTo,undefined);
+  const sharedSent = await invoke("GET","/sent",{kind:"shared",recipient:"partner@example.org"});
+  assert.equal(sharedSent.data.messages[0].id,"mail:"+storedMail.rows[0].id);
+  assert.equal((await invoke("GET","/sent-message",{id:sharedSent.data.messages[0].id})).data.body,sharedDraft.text);
+  const copied=await invoke("POST","/send",{...sharedDraft,mode:"forward",parent:"mail:"+storedMail.rows[0].id,
+    to:["forward@example.org"],cc:[],bcc:[],forwardFiles:[0],attachments:[],requestId:randomUUID(),subject:"Fwd: Agenda"});
+  assert.equal(copied.status,200,JSON.stringify(copied.data));
+  assert.equal(messages.at(-1).attachments[0].content.toString(),"Agenda");
+  assert.equal((await invoke("POST","/send",{...direct,mode:"forward",parent:delivered.id,
+    to:["forward@example.org"],forwardFiles:[0],requestId:randomUUID()})).status,409);
+  const readRequest={...direct,requestId:randomUUID(),trackReads:true};
+  assert.equal((await invoke("POST","/send",readRequest)).status,200);
+  const pixelToken=messages.at(-1).html.match(/\/l\/mail\/([a-f0-9-]{36})\.gif/)?.[1];
+  assert.ok(pixelToken);
+  const trackedId="mail:"+(await sql("SELECT id FROM crm_direct_emails WHERE message_id=$1",[messages.at(-1).messageId])).rows[0].id;
+  const statusFor=(owner:string)=>invoke("GET","/read-status",{source:"shared",messageKey:trackedId},owner);
+  assert.equal((await statusFor("admin-b")).data.receipt,null);
+  assert.equal((await statusFor("admin-a")).data.receipt.loads,0);
+  const getPixel=async(method:string,userAgent:string)=>{
+    const response={set(){return this;},send(value:Buffer){assert.equal(value.toString("ascii",0,3),"GIF");}};
+    await routes.get("GET /l/mail/:token.gif")!({method,params:{token:pixelToken},headers:{"user-agent":userAgent}},response);
+  };
+  await getPixel("HEAD","Mozilla/5.0");await getPixel("GET","curl/8.0");
+  assert.equal((await statusFor("admin-a")).data.receipt.loads,0);
+  await getPixel("GET","Mozilla/5.0");
+  const readReceipt=(await statusFor("admin-a")).data.receipt;
+  assert.equal(readReceipt.loads,1);assert.ok(readReceipt.firstOpen);assert.ok(readReceipt.lastOpen);
+  assert.equal((await invoke("POST","/send",{...sharedDraft,requestId:randomUUID(),trackReads:true})).status,400);
+  console.log("PASS: explicit single-recipient image tracking, owner-only read evidence, scanner/HEAD handling.");
+  console.log("PASS: standalone compose, all envelope recipients, Bcc privacy, attachment bytes, suppressed copies, forwarding and shared Sent history.");
+
+  // Provider responses are entirely local. Each draft belongs to the account's actual owner.
+  for (const stmt of staffMailboxSchema) await sql(stmt);
+  process.env.STAFF_MAILBOX_ENCRYPTION_KEY = Buffer.alloc(32, 41).toString("base64");
+  const ownerEmail = "owner@example.org";
+  for (const provider of ["google", "microsoft"] as const) {
+    const account = randomUUID(), draftId = "private-draft";
+    const access: MailAccess = { email: ownerEmail, provider, accessToken: "fixture-token" };
+    const tokens = {access:access.accessToken, refresh:"fixture-refresh", expires:Date.now()+3600_000};
+    await sql("INSERT INTO staff_mailboxes(id,owner_id,provider,email,tokens) VALUES($1,$2,$3,$4,$5)",
+      [account, ownerEmail, provider, ownerEmail, seal(JSON.stringify(tokens),tokenBinding(ownerEmail,provider,ownerEmail))]);
+    let version = "initial", providerSends = 0, hasReply = false;
+    global.fetch = (async (url: string, options: RequestInit) => {
+      const path = new URL(url).pathname;
+      assert.ok(url.startsWith(provider === "google" ? "https://gmail.googleapis.com/" : "https://graph.microsoft.com/"));
+      if ((path.endsWith("/drafts/send") || path.endsWith("/send")) && options.method === "POST") {
+        providerSends++;
+        return Response.json(provider === "google" ? { id:"sent", threadId:"delivered-thread" } : {});
+      }
+      if (path.endsWith("/drafts/"+draftId)) return Response.json({message:{id:version, threadId:"draft-thread",
+        payload:{headers:[{name:"To",value:"Person <private@example.net>"},{name:"Subject",value:"Private message"}]}}});
+      if (path.endsWith("/messages/"+draftId)) return Response.json({isDraft:true,changeKey:version,conversationId:"draft-thread",
+        subject:"Private message",toRecipients:[{emailAddress:{address:"private@example.net"}}]});
+      const now = Date.now();
+      if (path.includes("/threads/")) return Response.json({messages:[{id:"sent",threadId:"delivered-thread",internalDate:now-500,payload:{headers:[{name:"From",value:ownerEmail}]}},
+        ...(hasReply ? [{id:"reply",internalDate:now,payload:{headers:[{name:"From",value:"private@example.net"}]}}] : [])]});
+      assert.ok(path.endsWith("/messages"));
+      return Response.json({value:[{id:"sent",receivedDateTime:new Date(now-500).toISOString(),from:{emailAddress:{address:ownerEmail}}},
+        ...(hasReply ? [{id:"reply",receivedDateTime:new Date(now).toISOString(),from:{emailAddress:{address:"private@example.net"}}}] : [])]});
+    }) as any;
+    const draft = {requestId:randomUUID(), mailboxId:account, draftId, mailboxOwner:ownerEmail};
+    const queued = await queuePrivateDraft("admin-a",draft,{remindAt:reminderTime},access);
+    assert.equal(queued.mailboxId, account);
+    assert.equal((await queuePrivateDraft("admin-a",draft,{remindAt:reminderTime},access)).id,queued.id);
+    await assert.rejects(queuePrivateDraft("admin-a",{...draft,requestId:randomUUID()},{},access),/already has a send request/);
+    version = "edited";
+    await due(queued.id);
+    assert.equal(await processOutbox(), true);
+    assert.equal((await sql("SELECT state FROM lead_mail_outbox WHERE id=$1", [queued.id])).rows[0].state,"failed");
+    assert.equal(providerSends,0);
+    await cancel(queued.id);
+    const next = await queuePrivateDraft("admin-a",{...draft,requestId:randomUUID()},{remindAt:reminderTime},access);
+    await due(next.id);
+    assert.equal(await processOutbox(),true);
+    assert.equal(providerSends,1);
+    await sql("UPDATE lead_mail_outbox SET started_at=now()-interval '1 day',remind_at=now()-interval '1 minute' WHERE id=$1",[next.id]);
+    assert.equal(await checkPrivateReminders(),true);
+    let checked = (await sql("SELECT * FROM lead_mail_outbox WHERE id=$1",[next.id])).rows[0];
+    assert.equal(checked.reminder_ready,true);
+    assert.equal(checked.thread_id,provider === "google" ? "delivered-thread" : "draft-thread");
+    assert.equal((await listLeads("private@example.net","",undefined,"","newest","","admin-a")).leads.length,0);
+    hasReply=true;
+    await sql("UPDATE lead_mail_outbox SET reminder_checked_at=NULL WHERE id=$1",[next.id]);
+    assert.equal(await checkPrivateReminders(),true);
+    checked = (await sql("SELECT * FROM lead_mail_outbox WHERE id=$1",[next.id])).rows[0];
+    assert.equal(checked.reminder_ready,false);
+    assert.equal(checked.reminder_replied,true);
+  }
+  console.log("PASS: Gmail and Microsoft private draft scheduling, undo, version guards and thread-specific no-reply reminders.");
 } finally {
   await conn.query("ROLLBACK");
   conn.release();

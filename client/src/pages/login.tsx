@@ -5,6 +5,7 @@ import { Eye, EyeOff, GraduationCap, Handshake, Loader2, ShieldCheck, type Lucid
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DISCOVERY_CALL_URL } from "@/components/franchise/discovery-call-link";
+import { rotateStaffSession } from "@/lib/offline-mail";
 import { useCopy, useLocale, useLocalizePath, usePageMeta } from "@/i18n";
 import { loginCopy, type LoginCopy } from "@/i18n/pages/login";
 import loginMeta from "@/i18n/pages/login/meta";
@@ -140,6 +141,7 @@ export default function LoginPage() {
         // Not remembering the portal is harmless.
       }
       // Session-bound inboxes, drafts, and chat must refetch under the new account.
+      rotateStaffSession();
       queryClient.clear();
       const next = new URLSearchParams(window.location.search).get("next");
       const target = destination === "/crm" && next && /^\/crm(?:[/?#]|$)/.test(next)

@@ -12,6 +12,8 @@ import { suppressReplyOutreach } from "./call-queue-service";
 // messages, matches the sender to a CRM client (or attorney contact), and stores
 // the reply as an inbound crm_direct_emails row + an activity. Deduped by Message-ID.
 
+import { storeMailFiles } from "./shared-mail-files";
+import { saveMailEnvelope } from "./lead-inbox-store";
 import { simpleParser } from "mailparser";
 import { findReplySend } from "./campaign-replies";
 import type { ImapFlow } from "imapflow";
@@ -290,7 +292,7 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
           if (clientRow) {
             const exists = await storage.getCrmDirectEmailByMessageId(msgId);
             if (!exists) {
-              await storage.createCrmDirectEmail({
+              const storedEmail = await storage.createCrmDirectEmail({
                 clientId: clientRow.id,
                 fromEmail: fromAddr,
                 fromName,
@@ -301,6 +303,15 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
                 direction: "inbound",
                 messageId: msgId,
                 status: "received",
+              });
+              const addresses = (header: typeof parsed.to) =>
+                (Array.isArray(header) ? header : header ? [header] : []).flatMap(group =>
+                  group.value.flatMap(person => person.address ? [person.address.toLowerCase()] : []));
+              await storeMailFiles("mail:"+storedEmail.id, parsed.attachments.map(file=>({
+                filename:file.filename || "attachment",contentType:file.contentType,content:file.content
+              })));
+              await saveMailEnvelope("mail:" + storedEmail.id, {
+                to: addresses(parsed.to), cc: addresses(parsed.cc), replyTo: addresses(parsed.replyTo)
               });
               await storage.createCrmClientActivity({
                 clientId: clientRow.id,

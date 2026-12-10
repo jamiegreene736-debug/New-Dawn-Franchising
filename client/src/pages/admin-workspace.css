@@ -86,3 +86,7 @@
   .ndw-mobilebar span svg { color: #cebbf2; }
 }
 @media (prefers-reduced-motion: reduce) { .ndw-loading span { animation: none; } }
+
+.ndw-compose { display:flex; gap:9px; align-items:center; margin:0 14px; border-radius:7px; padding:7px 10px; background:#d9cff1; color:#342845; font-size:12px; font-weight:650; text-decoration:none; }
+.ndw-compose:hover { background:#e4daf8; }
+.ndw-compose kbd { margin-left:auto; padding:0 4px; border:1px solid #74618d48; border-radius:3px; font:inherit; font-size:10px; }

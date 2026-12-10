@@ -22,6 +22,18 @@ export function prepareInbox() {
   return (ready ??= pool
     .query(
       `
+    CREATE TABLE IF NOT EXISTS lead_mail_receipts(
+      owner_id text NOT NULL, request_id uuid NOT NULL, token uuid UNIQUE NOT NULL,
+      source text, message_key text, first_open timestamptz, last_open timestamptz, loads bigint NOT NULL DEFAULT 0,
+      PRIMARY KEY(owner_id,request_id), UNIQUE(owner_id,source,message_key)
+    );
+    CREATE TABLE IF NOT EXISTS lead_mail_files(
+      event_id text NOT NULL,file_no integer NOT NULL,filename text NOT NULL,content_type text NOT NULL,
+      size_bytes integer NOT NULL,bytes bytea,PRIMARY KEY(event_id,file_no)
+    );
+    CREATE TABLE IF NOT EXISTS lead_mail_envelopes (
+      event_id text PRIMARY KEY, recipients text[] NOT NULL, cc text[] NOT NULL, reply_to text[] NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS lead_inbox_events (
       id text PRIMARY KEY, source text NOT NULL, name text NOT NULL DEFAULT '',
       email text NOT NULL DEFAULT '', phone text NOT NULL DEFAULT '', at timestamptz NOT NULL,
@@ -37,6 +49,30 @@ export function prepareInbox() {
       CHECK (folder IN ('inbox','done','snoozed')),
       CHECK ((folder='snoozed') = (snoozed_until IS NOT NULL))
     );
+    CREATE TABLE IF NOT EXISTS lead_mail_outbox (
+      id uuid PRIMARY KEY, admin_id text NOT NULL, fingerprint text NOT NULL,
+      payload jsonb, recipient_key text NOT NULL, recipients text[] NOT NULL, subject text NOT NULL,
+      state text NOT NULL DEFAULT 'pending'
+        CHECK(state IN ('pending','checking','sending','sent','cancelled','failed','unconfirmed')),
+      send_at timestamptz NOT NULL, remind_at timestamptz, started_at timestamptz, sent_at timestamptz,
+      claim uuid, claimed_at timestamptz, attempts int NOT NULL DEFAULT 0, error text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE lead_mail_outbox ADD COLUMN IF NOT EXISTS mailbox_id text,
+      ADD COLUMN IF NOT EXISTS mailbox_owner text, ADD COLUMN IF NOT EXISTS mailbox_email text,
+      ADD COLUMN IF NOT EXISTS track_reads boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS draft_id text, ADD COLUMN IF NOT EXISTS draft_version text,
+      ADD COLUMN IF NOT EXISTS thread_id text, ADD COLUMN IF NOT EXISTS reminder_checked_at timestamptz,
+      ADD COLUMN IF NOT EXISTS reminder_ready boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS reminder_replied boolean NOT NULL DEFAULT false;
+    CREATE UNIQUE INDEX IF NOT EXISTS lead_mail_outbox_active_draft ON lead_mail_outbox(mailbox_id,draft_id)
+      WHERE mailbox_id IS NOT NULL AND state IN ('pending','checking','sending','unconfirmed');
+    CREATE INDEX IF NOT EXISTS lead_mail_outbox_checking ON lead_mail_outbox(claimed_at) WHERE state='checking';
+    CREATE INDEX IF NOT EXISTS lead_mail_outbox_sending ON lead_mail_outbox(started_at) WHERE state='sending';
+    CREATE INDEX IF NOT EXISTS lead_mail_outbox_reminders ON lead_mail_outbox(mailbox_id,remind_at)
+      WHERE state='sent' AND remind_at IS NOT NULL AND NOT reminder_replied;
+    CREATE INDEX IF NOT EXISTS lead_mail_outbox_due ON lead_mail_outbox(send_at,id) WHERE state='pending';
+    CREATE INDEX IF NOT EXISTS lead_mail_outbox_owner ON lead_mail_outbox(admin_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS lead_inbox_signals (
       id text PRIMARY KEY, fingerprint text NOT NULL, signal text NOT NULL
     );
@@ -80,6 +116,12 @@ export function prepareInbox() {
     }));
 }
 
+export async function saveMailEnvelope(eventId: string, envelope: Pick<InboxEvent,"to"|"cc"|"replyTo">) {
+  await prepareInbox();
+  await pool.query(`INSERT INTO lead_mail_envelopes(event_id,recipients,cc,reply_to) VALUES ($1,$2,$3,$4)
+    ON CONFLICT(event_id) DO UPDATE SET recipients=excluded.recipients,cc=excluded.cc,reply_to=excluded.reply_to`,
+    [eventId,envelope.to ?? [],envelope.cc ?? [],envelope.replyTo ?? []]);
+}
 export async function saveEvent(e: InboxEvent) {
   await prepareInbox();
   await pool.query(
@@ -104,6 +146,7 @@ export async function saveEvent(e: InboxEvent) {
       e.messageId,
     ],
   );
+  if (e.to || e.cc || e.replyTo) await saveMailEnvelope(e.id,e);
 }
 
 // Rows in the old prospect lists are invitations to do outreach. Only an actual
@@ -147,8 +190,24 @@ const rawRows = `
       UNION ALL
       SELECT a.id,a.activity_type,a.metadata,a.created_at,concat_ws(' ',c.first_name,c.last_name),c.email,c.phone
       FROM contact_activities a JOIN contacts c ON c.id=a.contact_id WHERE a.activity_type IN ('sms_received','sms_sent','email_received')
-    ) a WHERE NOT EXISTS (SELECT 1 FROM lead_inbox_events e WHERE e.id='sms:'||(a.meta->>'messageId'))
+    ) a WHERE NOT EXISTS (SELECT 1 FROM lead_inbox_events e WHERE e.id='sms:'||coalesce(nullif(a.meta->>'messageId',''),a.meta->>'id'))
  `;
+// Lead conversations are grouped by recipient across providers. A matching inbound
+// communication after delivery clears the private reminder, including late syncs.
+export const replyToOutbox = `EXISTS (SELECT 1 FROM raw_activity e
+  WHERE NOT e.outgoing AND e.source IN ('Cold email','Email','Text','Phone call')
+    AND lower(trim(e.email))=ANY(o.recipients) AND e.at>=o.started_at)`;
+export const outboxActivity = `raw_activity AS (${rawRows})`;
+function personalEvents(adminParam: string) {
+  return `SELECT * FROM raw_activity
+    UNION ALL SELECT 'reminder:'||o.id,'Other','',substring(o.recipient_key from 7),'',o.remind_at,
+      'Follow up · '||o.subject,'No reply received to your email: '||o.subject,false,'','','',''
+    FROM lead_mail_outbox o WHERE o.admin_id=${adminParam} AND o.mailbox_id IS NULL AND o.state='sent' AND o.remind_at<=now()
+      AND NOT ${replyToOutbox}`;
+}
+function personalTimeline(adminParam: string) {
+  return `WITH ${outboxActivity}, raw AS (${personalEvents(adminParam)})` + timeline;
+}
 const raw = `WITH raw AS (${rawRows})`;
 const timeline = `, clean AS (
   SELECT id,source,coalesce(name,'') name,lower(trim(coalesce(email,''))) email,coalesce(phone,'') phone,at,
@@ -197,7 +256,7 @@ const events = raw + timeline + ranking;
 const folderProjection = `CASE WHEN a.folder='done' THEN 'done'
   WHEN a.snoozed_until>now() THEN 'snoozed' ELSE 'inbox' END AS folder,
   CASE WHEN a.snoozed_until>now() THEN a.snoozed_until END AS "snoozedUntil"`;
-function directoryTimeline(single: boolean) {
+function directoryTimeline(single: boolean, personal = false) {
   // Keep full historical inbox identities; only add profiles for the requested person on card reads.
   const filter = single
     ? `WHERE lower(trim(p.email))=substring($1 from 7) OR nullif(trim(p.email),'') IS NULL`
@@ -206,7 +265,7 @@ function directoryTimeline(single: boolean) {
     directoryProfiles +
     `, profiles AS (SELECT * FROM all_profiles p ${filter})`;
   return (
-    `WITH ${profiles}, raw AS (${rawRows}
+    `WITH ${profiles}, ${personal ? outboxActivity + "," : ""} raw AS (${personal ? personalEvents("$2") : rawRows}
     UNION ALL SELECT p.id, CASE WHEN origin='Instantly' THEN 'Cold email' ELSE 'Other' END,
       name,email,phone,at,'Contact profile','',false,'','','','' FROM profiles p)` +
     timeline
@@ -352,7 +411,7 @@ export async function listLeads(
   const { rows } = await pool.query<
     InboxListLead & { sort_name: string; counts: InboxFolderCounts }
   >(
-    events +
+    personalTimeline("$7") + ranking +
       `
     , filtered AS (
       SELECT s.*, ${folderProjection}
@@ -413,7 +472,7 @@ export async function setInboxFolder(
 ) {
   await prepareInbox();
   const { rows } = await pool.query<{ applied: boolean }>(
-    raw + timeline + `
+    personalTimeline("$1") + `
     , latest AS (
       SELECT id FROM timeline WHERE key=$2 AND NOT outgoing
       ORDER BY at DESC NULLS LAST,id DESC LIMIT 1
@@ -430,6 +489,20 @@ export async function setInboxFolder(
   return rows[0].applied ? "ok" : "stale";
 }
 
+// Resolve all copied recipients in one pass over the same canonical identities and opt-out signals as the reader.
+export async function mailRecipientLeads(addresses: string[]) {
+  if (!addresses.length) return [];
+  await updateSignals();
+  const { rows } = await pool.query<InboxLead>(
+    directoryTimeline(false) + ranking + `
+    SELECT s.*, CASE WHEN s.status='opt_out' THEN s.status WHEN EXISTS (
+      SELECT 1 FROM timeline t JOIN profiles p ON p.id=t.id WHERE t.key=s.key AND p.blocked
+    ) THEN 'dnc' ELSE s.status END AS status FROM summary s WHERE s.key=ANY($1::text[])`,
+    [addresses.map(address => "email:" + address)]
+  );
+  return rows;
+}
+
 export async function readLead(key: string, adminId: string | null = null) {
   await updateSignals();
   const { rows } = await pool.query<
@@ -444,14 +517,18 @@ export async function readLead(key: string, adminId: string | null = null) {
       suppressed: boolean;
     }
   >(
-    directoryTimeline(true) +
+    directoryTimeline(true, true) +
       ranking +
       directoryGroups(true) +
       `
     SELECT t.id,t.source,t.name,t.address email,t.phone,t.at,t.subject,t.outgoing,t.body,t.sender,t.thread,t.campaign,t."messageId",
+      env.recipients "to",env.cc,env.reply_to "replyTo",
+      (SELECT jsonb_agg(jsonb_build_object('id',f.file_no,'name',f.filename,'size',f.size_bytes,'available',f.bytes IS NOT NULL) ORDER BY f.file_no)
+        FROM lead_mail_files f WHERE f.event_id=t.id) AS files,
       (to_jsonb(s) || to_jsonb(personal)) lead,p.company,p.title,p.note,p.origin,p.address,people.role,
       bool_or(coalesce(p.blocked,false)) OVER () suppressed
       FROM timeline t JOIN summary s USING(key) JOIN people USING(key) LEFT JOIN profiles p ON p.id=t.id
+      LEFT JOIN lead_mail_envelopes env ON env.event_id=t.id
       LEFT JOIN lead_inbox_triage a ON a.admin_id=$2 AND a.inbound_id=s."latestInboundId"
       CROSS JOIN LATERAL (SELECT ${folderProjection},
         CASE WHEN s."latestInboundId" NOT LIKE 'dir:%' THEN s."latestInboundId" END AS "latestInboundId") personal
@@ -497,7 +574,7 @@ export async function readLead(key: string, adminId: string | null = null) {
         sender,
         thread,
         campaign,
-        messageId,
+        messageId, to, cc, replyTo, files,
       }) => ({
         id,
         source,
@@ -511,8 +588,68 @@ export async function readLead(key: string, adminId: string | null = null) {
         sender,
         thread,
         campaign,
-        messageId,
+        messageId, ...(to ? {to,cc,replyTo} : {}), ...(files ? {files} : {}),
       }),
     ),
   };
+}
+
+// Search the authorized timeline, including earlier message bodies. The model only
+// supplies typed filter values; it cannot supply a SQL expression or identifier.
+export async function searchLeadMail(adminId: string, criteria: import("./inbox-ai-model").SearchCriteria, timezone: string) {
+  await updateSignals();
+  const { rows } = await pool.query<import("../shared/inbox-assistant").AiHit>(
+    personalTimeline("$1") + ranking + `
+    , filtered AS (
+      SELECT s.*, ${folderProjection} FROM summary s
+      LEFT JOIN lead_inbox_triage a ON a.admin_id=$1 AND a.inbound_id=s."latestInboundId"
+      WHERE ($2::text IS NULL OR s.status=$2) AND ($3::text IS NULL OR s."leadType"=$3)
+    ), hits AS (
+      SELECT DISTINCT ON (s.key) s.key AS id, coalesce(nullif(s.name,''),nullif(s.email,''),s.phone,'Lead') AS name,
+        t.subject, left(t.body,240) AS preview, t.at AS date
+      FROM filtered s JOIN timeline t ON t.key=s.key
+      WHERE ($4::text IS NULL OR s.folder=$4) AND ($5::text IS NULL OR t.source=$5)
+      AND ($6::date IS NULL OR (t.at AT TIME ZONE $8)::date >= $6::date)
+      AND ($7::date IS NULL OR (t.at AT TIME ZONE $8)::date < $7::date)
+      AND NOT EXISTS (SELECT 1 FROM unnest($9::text[]) AS words(word)
+        WHERE strpos(lower(concat_ws(' ',s.name,s.email,t.subject,t.body,t.phone)),lower(word))=0)
+      ORDER BY s.key,t.at DESC,t.id DESC
+    ) SELECT * FROM hits ORDER BY date DESC,id LIMIT 40`,
+    [adminId, criteria.status, criteria.leadType, criteria.folder, criteria.source, criteria.after, criteria.before, timezone, criteria.terms],
+  );
+  return rows;
+}
+
+// Staff notifications pin an event rather than the current contact key. Linking a
+// phone-only lead to an email changes its key, while the original event survives.
+export async function resolveSharedLeadAnchor(anchor: string): Promise<string | null> {
+  await prepareInbox();
+  if (anchor.startsWith("directory:email:")) {
+    const key = anchor.slice("directory:".length);
+    return (await readLead(key)) ? key : null;
+  }
+  const { rows } = await pool.query(directoryTimeline(false) + " SELECT key FROM timeline WHERE id=$1 LIMIT 1", [anchor]);
+  return rows[0]?.key ?? null;
+}
+
+export async function listSharedLeadWork(member: string, kind: "assigned" | "mentions", before?: number) {
+  await prepareInbox();
+  // Fold updates onto today's canonical key before selecting the latest owner.
+  // A phone-to-email merge can bring formerly separate update histories together.
+  const { rows } = await pool.query(
+    directoryTimeline(false) + `
+    , linked AS (
+      SELECT u.*,coalesce(t.key,substring(u.event_id FROM 11)) AS key
+      FROM lead_team_updates u LEFT JOIN timeline t ON t.id=u.event_id
+      WHERE t.key IS NOT NULL OR u.event_id LIKE 'directory:email:%'
+    ), latest AS (
+      SELECT DISTINCT ON (key) id,sequence,key,owner,author,at,label FROM linked
+      WHERE CASE WHEN $2='assigned' THEN kind='assignment' ELSE kind='comment' AND $1=ANY(mentions) END
+      ORDER BY key,sequence DESC
+    )
+    SELECT id,key,at,author,label,sequence FROM latest WHERE ($2<>'assigned' OR owner=$1)
+      AND ($3::int IS NULL OR sequence<$3) ORDER BY sequence DESC LIMIT 41`,
+    [member, kind, before ?? null],
+  );
+  return {items:rows.slice(0,40),before:rows.length>40?rows[39].sequence:null};
 }

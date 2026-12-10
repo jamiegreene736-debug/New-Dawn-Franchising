@@ -31,6 +31,10 @@ async function mockPortal(page: Page, authenticated = true) {
         return route.fulfill({ json: operator });
       case "/api/auth/me":
         return route.fulfill({ status: authenticated ? 200 : 401, json: authenticated ? operator : {} });
+      case "/api/crm/chat/lead-discussion":
+        return route.fulfill({json:{key:contact.key,owner:null,members:team.members,updates:[],before:null}});
+      case "/api/crm/inbox-assistant/preferences":
+        return route.fulfill({json:{autoLabels:false,autoReplies:false}});
       case "/api/crm/chat":
         return route.fulfill({ json: team });
       case `/api/crm/chat/rooms/${roomId}/messages`: {
@@ -164,4 +168,72 @@ test("signed-out staff return to their bookmarked conversation after login", asy
   await page.getByTestId("button-login").click();
   await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.get("contact")).toBe(contact.key);
+});
+
+test("AI search opens a real lead and generated replies remain editable drafts", async ({ page }) => {
+  await mockPortal(page);
+  const emailWrites: string[] = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && /\/inbox\/(?:send|outbox)/.test(req.url())) emailWrites.push(req.url());
+  });
+  await page.route("**/api/crm/inbox-assistant/**", route => {
+    const action = new URL(route.request().url()).pathname.split("/").pop();
+    if (action === "search") return route.fulfill({ json: { hits: [{id:contact.key,name:contact.name,subject:contact.subject,preview:contact.preview,date:contact.at}] } });
+    if (action === "brief") return route.fulfill({ json: {summary:"Avery wants to schedule a call.", category:"Scheduling",
+      evidence:[{quote:"Thursday",subject:contact.subject,date:contact.at}],replies:["Would Thursday afternoon work?"]} });
+    return route.fulfill({json:{text:"What time on Thursday suits you?"}});
+  });
+  await page.goto("/crm");
+  await page.getByRole("button", {name:"AI search and organization"}).click();
+  const search = page.getByRole("dialog", {name:"Ask your inbox"});
+  await search.getByRole("textbox", {name:"Find conversations"}).fill("Who asked for a call?");
+  await search.getByRole("button", {name:"Search mail"}).click();
+  await search.getByRole("button",{name:/Avery Ellis/}).click();
+  await page.getByRole("button",{name:"AI assistant",exact:true}).click();
+  const helper = page.getByRole("dialog", {name:"Conversation assistant"});
+  await expect(helper.getByText("Avery wants to schedule a call.")).toBeVisible();
+  await helper.getByRole("button",{name:"Would Thursday afternoon work?"}).click();
+  const editor = page.getByRole("textbox",{name:"Email message"});
+  await expect(editor).toHaveValue("Would Thursday afternoon work?");
+  await editor.fill("What time works?");
+  await page.getByRole("button",{name:"AI assistant",exact:true}).click();
+  await helper.getByRole("button",{name:"Write a draft"}).click();
+  await helper.getByRole("combobox",{name:"Draft type"}).selectOption("rewrite");
+  await helper.getByRole("button",{name:"Generate draft"}).click();
+  await helper.getByRole("button",{name:"Replace current draft"}).click();
+  await expect(editor).toHaveValue("What time on Thursday suits you?");
+  expect(emailWrites).toEqual([]);
+});
+
+test("automatic AI settings persist per inbox and only run after opt-in", async ({page}) => {
+  await mockPortal(page);
+  const preferences = {autoLabels:false,autoReplies:false};
+  let briefs=0,labels=0;
+  await page.route("**/api/crm/inbox-assistant/**",route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if (path.endsWith("/preferences")) {
+      if(req.method()==="POST"){const {setting,enabled}=req.postDataJSON(); preferences[setting as keyof typeof preferences]=enabled;}
+      return route.fulfill({json:preferences});
+    }
+    if(path.endsWith("/brief")){briefs++;return route.fulfill({json:{summary:"Thursday meeting",category:"Scheduling",evidence:[],replies:["When are you available?"]}});}
+    if(path.endsWith("/organize")){labels++;return route.fulfill({json:{hits:[]}});}
+    return route.fulfill({json:{}});
+  });
+  await page.goto(`/crm?contact=${encodeURIComponent(contact.key)}`);
+  await expect(page.getByText(conversation.events[0].body, {exact:true})).toBeVisible();
+  expect(briefs).toBe(0);expect(labels).toBe(0);
+  await page.getByRole("button",{name:"AI search and organization"}).click();
+  await page.getByRole("checkbox",{name:"Label new conversations"}).click();
+  await expect(page.getByRole("checkbox",{name:"Label new conversations"})).toBeChecked();
+  await page.getByRole("checkbox",{name:"Suggest replies when I open mail"}).click();
+  await expect(page.getByRole("checkbox",{name:"Suggest replies when I open mail"})).toBeChecked();
+  await expect.poll(()=>briefs).toBeGreaterThan(0);await expect.poll(()=>labels).toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await page.getByText(/Suggested replies ·/).click();
+  await page.getByRole("button",{name:"When are you available?"}).click();
+  await expect(page.getByRole("textbox",{name:"Email message"})).toHaveValue("When are you available?");
+  await page.getByRole("button",{name:"AI search and organization"}).click();
+  await page.getByRole("checkbox",{name:"Suggest replies when I open mail"}).click();
+  await expect.poll(()=>preferences.autoReplies).toBe(false);
 });

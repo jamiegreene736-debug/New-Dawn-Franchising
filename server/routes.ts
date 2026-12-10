@@ -1,5 +1,11 @@
+import { registerBrowserAlerts } from "./workspace-notifications";
 import { saveEvent as saveInboxEvent } from "./lead-inbox-store";
 import { LOCALES, localizePath, type LocaleCode } from "../client/src/i18n/locales";
+import { inboxAssistantRouter } from "./inbox-assistant-routes";
+import { personalMailRouter } from "./mail-personalization";
+import { createWorkspaceTextRouter } from "./workspace-texts";
+import { createStaffMailboxRouter } from "./staff-mailboxes/routes";
+import { workspaceCalendarRouter } from "./workspace-calendar";
 import { createTeamChatRouter } from "./team-chat";
 import { registerLeadInbox, recordIncomingText } from "./lead-inbox-routes";
 import { registerCampaignPlacementRoutes } from "./campaign-placement-routes";
@@ -5759,8 +5765,14 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
     }
   });
 
+  app.use("/api/crm/mailboxes", requireAdminAuth, createStaffMailboxRouter());
+  app.use("/api/crm/calendar", requireAdminAuth, workspaceCalendarRouter());
   app.use("/api/crm/chat", requireAdminAuth, createTeamChatRouter(ADMIN_EMAIL, namedAdminHashes.keys()));
-  registerLeadInbox(app, requireAdminAuth);
+  app.use("/api/crm/mail-preferences", requireAdminAuth, personalMailRouter(ADMIN_EMAIL));
+  app.use("/api/crm/texts", requireAdminAuth, createWorkspaceTextRouter());
+  app.use("/api/crm/inbox-assistant", requireAdminAuth, inboxAssistantRouter());
+  registerLeadInbox(app, requireAdminAuth, ADMIN_EMAIL);
+  registerBrowserAlerts(app, requireAdminAuth, ADMIN_EMAIL, new Set(namedAdminHashes.keys()));
   registerContactRoutes(app);
   registerCallQueueRoutes(app);
   await registerDeskRoutes(app);

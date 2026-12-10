@@ -33,13 +33,14 @@ declare module "express-session" {
   }
 }
 
-app.use(
-  express.json({
-    verify: (req, _res, buf) => {
-      req.rawBody = buf;
-    },
-  }),
-);
+const parseJson = express.json({
+  verify: (req, _res, buf) => { req.rawBody = buf; },
+});
+app.use((req,res,next)=>{
+  // These authenticated routes parse their own upload-bearing JSON after the session check.
+  if (req.method==="POST" && /^\/api\/crm\/inbox\/(?:send|outbox)\/?$/i.test(req.path)) return next();
+  return parseJson(req,res,next);
+});
 
 app.use(express.urlencoded({ extended: false }));
 

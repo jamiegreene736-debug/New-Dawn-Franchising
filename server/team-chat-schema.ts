@@ -1,5 +1,15 @@
+const collaborationSchema = [
+  `CREATE TABLE IF NOT EXISTS lead_team_updates (
+    id uuid PRIMARY KEY, sequence serial NOT NULL UNIQUE, event_id text NOT NULL, author text NOT NULL,
+    kind text NOT NULL CHECK(kind IN ('comment','assignment')), body text NOT NULL, label text NOT NULL DEFAULT '',
+    owner text, mentions text[] NOT NULL DEFAULT '{}', at timestamptz NOT NULL DEFAULT clock_timestamp()
+  )`,
+  `CREATE INDEX IF NOT EXISTS lead_team_conversation ON lead_team_updates(event_id,sequence DESC)`,
+];
+
 // Installed by the same idempotent startup guard as the other CRM tables.
 export const teamChatSchema = [
+  ...collaborationSchema,
   `CREATE TABLE IF NOT EXISTS team_chat_rooms (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     kind text NOT NULL CHECK (kind IN ('channel','dm')),

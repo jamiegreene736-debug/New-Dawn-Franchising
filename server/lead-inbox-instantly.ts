@@ -14,6 +14,8 @@ type Email = {
   lead?: string;
   from_address_email?: string;
   to_address_email_list?: string;
+  cc_address_email_list?: string;
+  reply_to?: string;
   from_address_json?: { name?: string }[];
   to_address_json?: { name?: string }[];
   eaccount: string;
@@ -163,6 +165,7 @@ export function fromInstantly(
     return null;
   return {
     id: "inst:" + m.id,
+    to: emailList(m.to_address_email_list), cc: emailList(m.cc_address_email_list), replyTo: emailList(m.reply_to),
     source: m.campaign_id ? "Cold email" : "Email",
     email,
     name: (outgoing ? m.to_address_json : m.from_address_json)?.[0]?.name || "",
@@ -328,11 +331,15 @@ export async function campaignName(id: string) {
   }
 }
 
+function emailList(raw?: string) {
+  return (raw || "").split(",").map(email => email.trim().toLowerCase()).filter(email => addressPattern.test(email));
+}
 export async function replyInstantly(
   parent: InboxEvent,
   subject: string,
   html: string,
   text: string,
+  recipients?: {to:string[];cc:string[];bcc:string[]},
 ) {
   await workspace();
   const sent = await request<Email>("/emails/reply", {
@@ -340,7 +347,9 @@ export async function replyInstantly(
     eaccount: parent.sender,
     subject,
     body: { html, text },
-    to_address_email_list: parent.email,
+    to_address_email_list: recipients?.to.join(",") || parent.email,
+    ...(recipients?.cc.length ? {cc_address_email_list: recipients.cc.join(",")} : {}),
+    ...(recipients?.bcc.length ? {bcc_address_email_list: recipients.bcc.join(",")} : {}),
   });
   hydrated.delete(parent.email);
   return sent;

@@ -15,6 +15,7 @@ import { workspaceCalendarRouter, publicCalendarBookings } from "./workspace-cal
 import { sharedConversations } from "./shared-conversations";
 import { createTeamChatRouter } from "./team-chat";
 import { replyPresenceRouter } from "./reply-presence";
+import { instantlyInterestAssignment } from "./instantly-interest-assignment";
 import { registerLeadInbox, recordIncomingText } from "./lead-inbox-routes";
 import { registerCampaignPlacementRoutes } from "./campaign-placement-routes";
 import { registerCampaignTemplateRoutes } from "./campaign-template-routes";
@@ -5801,6 +5802,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   app.use("/api/crm/mail-mcp-grants",requireAdminAuth,mailMcpGrantRouter(mailMcpDirectory));
   app.use("/api/crm/inbox-assistant", requireAdminAuth, inboxAssistantRouter(new Set([ADMIN_EMAIL, ...namedStaffEmails.keys()])));
   app.use("/api/crm/reply-presence", requireAdminAuth, replyPresenceRouter());
+  app.post("/api/webhooks/instantly/interested-lead", instantlyInterestAssignment(namedStaffEmails));
   registerLeadInbox(app, requireAdminAuth, ADMIN_EMAIL);
   registerBrowserAlerts(app, requireAdminAuth, ADMIN_EMAIL, new Set(namedStaffEmails.keys()));
   registerContactRoutes(app);

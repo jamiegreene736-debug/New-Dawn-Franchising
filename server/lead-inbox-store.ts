@@ -103,6 +103,9 @@ export function prepareInbox() {
     CREATE TABLE IF NOT EXISTS directory_contact_roles (
       event_id text PRIMARY KEY, role text NOT NULL, updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
     );
+    CREATE TABLE IF NOT EXISTS instantly_interest_alerts (
+      email text PRIMARY KEY, name text NOT NULL, company text NOT NULL, received_at timestamptz NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS directory_instantly_leads (
       id text PRIMARY KEY,email text NOT NULL,name text NOT NULL,phone text NOT NULL,company text NOT NULL,
       title text NOT NULL,blocked boolean NOT NULL,created_at timestamptz NOT NULL,seen_at timestamptz NOT NULL

@@ -96,6 +96,11 @@ test(
       } as typeof req.session;
       next();
     });
+    const { instantlyInterestAssignment } = await import("../server/instantly-interest-assignment");
+    process.env.INSTANTLY_INTEREST_OWNER = owner;
+    process.env.INSTANTLY_INTEREST_WORKSPACE = "fixture-workspace";
+    process.env.INSTANTLY_INTEREST_WEBHOOK_TOKEN = randomUUID();
+    app.post("/interest", instantlyInterestAssignment(new Set([owner, other])));
     app.use("/chat", createTeamChatRouter(author, [owner, other]));
     const server = app.listen(0, "127.0.0.1");
     await new Promise<void>((r) => server.once("listening", r));
@@ -320,5 +325,36 @@ test(
       api(discussion, { ...claim, key: linked, owner: member, id: randomUUID() }, member)));
     assert.deepEqual(racers.map(r => r.status).sort(), [201, 409]);
     assert.equal((await intake()).cards[0].owner, (await read(linked)).owner);
+    const event = {
+      workspace: "fixture-workspace", event_type: "lead_interested",
+      lead_email: " NEW+Lead@example.test ", firstName: "New", lastName: "Lead",
+    };
+    const notify = (data = event, token = process.env.INSTANTLY_INTEREST_WEBHOOK_TOKEN) =>
+      fetch(new URL("/interest", base), {
+        method: "POST", headers: {"Content-Type":"application/json", Authorization:"Bearer " + token},
+        body: JSON.stringify(data),
+      });
+    assert.equal((await notify(event, "invalid")).status, 403);
+    assert.equal((await notify({...event, workspace:"another"})).status, 403);
+    assert.equal((await notify({...event, event_type:"email_opened"})).status, 204);
+    assert.equal((await notify({...event, lead_email:""})).status, 400);
+    assert.equal((await pool.query("SELECT * FROM instantly_interest_alerts")).rowCount, 0);
+    assert.deepEqual((await Promise.all([notify(), notify(), notify()])).map(r=>r.status), [204,204,204]);
+    const alertedKey = "email:new+lead@example.test";
+    const alertAssignment = await read(alertedKey);
+    assert.equal(alertAssignment.owner, owner);
+    assert.equal(alertAssignment.updates.length, 1);
+    assert.equal(alertAssignment.updates[0].author, "Instantly lead alert");
+    const handoff = {...claim, key:alertedKey, expectedOwner:owner, owner:other, id:randomUUID()};
+    assert.equal((await api(discussion, handoff)).status, 201);
+    assert.equal((await notify()).status, 204);
+    assert.equal((await read(alertedKey)).owner, other);
+    assert.equal((await api(discussion, {...handoff, id:randomUUID(), expectedOwner:other, owner:null})).status, 201);
+    assert.equal((await notify()).status, 204);
+    assert.equal((await read(alertedKey)).owner, null);
+    const previousOwner = (await read(linked)).owner;
+    assert.equal((await notify({...event,lead_email:linked.slice("email:".length)})).status, 204);
+    assert.equal((await read(linked)).owner, previousOwner);
+
   },
 );

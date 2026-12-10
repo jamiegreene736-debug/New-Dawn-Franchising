@@ -307,7 +307,7 @@ async function draftMime(
   source?: ParsedMail,
   added?: { filename: string; content: Buffer },
 ) {
-  const id = old?.messageId || "<" + randomUUID() + "@" + a.email.split("@")[1] + ">";
+  const id = old?.messageId || newMessageId(a.email);
   const files = old ? parts(old) : data.forwardId && source ? parts(source) : [];
   const mime = new MailComposer({
     from: a.email,
@@ -377,7 +377,11 @@ export async function getImapOutboxDraft(a: MailAccess, id: string, includeBody 
     recipients: [...addresses(parsed.to), ...addresses(parsed.cc), ...addresses(parsed.bcc)],
   };
 }
-export function stripBlindCopyHeader(source: Buffer) {
+function newMessageId(email: string) {
+  return `<${randomUUID()}@${email.split("@")[1]}>`;
+}
+
+export function smtpWireMessage(source: Buffer, messageId: string) {
   const wire = source.toString("latin1");
   const boundary = /\r?\n\r?\n/.exec(wire);
   if (!boundary) throw new MailError(400, "Draft headers are incomplete.");
@@ -385,9 +389,9 @@ export function stripBlindCopyHeader(source: Buffer) {
   const headers = wire
     .slice(0, boundary.index)
     .split(/\r?\n(?=[^ \t])/)
-    .filter((header) => !/^bcc:/i.test(header))
-    .join(newline);
-  return Buffer.from(headers + wire.slice(boundary.index), "latin1");
+    .filter((header) => !/^(bcc|message-id):/i.test(header));
+  headers.push("Message-ID: " + messageId);
+  return Buffer.from(headers.join(newline) + wire.slice(boundary.index), "latin1");
 }
 export async function sendImapDraft(
   a: MailAccess,
@@ -401,9 +405,13 @@ export async function sendImapDraft(
     // SMTP needs the envelope Bcc recipients, but Bcc headers must not leave the sender.
     if (tracking && tracking.expectedVersion !== createHash("sha256").update(row.source!).digest("hex"))
       throw new MailError(409, "The draft changed. Review it before sending.");
-    const raw = tracking
+    // Gmail already knows the saved draft ID. Give the SMTP delivery its own ID
+    // so the delivered copy survives removal of the IMAP draft.
+    const messageKey = newMessageId(a.email);
+    const source = tracking
       ? await (await import("./tracked-mime")).trackedMime(row.source!, tracking.pixel, false)
-      : stripBlindCopyHeader(row.source!);
+      : row.source!;
+    const raw = smtpWireMessage(source, messageKey);
     const transport = nodemailer.createTransport({
       host: "smtp.gmail.com",
       port: 465,
@@ -415,7 +423,10 @@ export async function sendImapDraft(
       disableUrlAccess: true,
     });
     try {
-      await transport.sendMail({ envelope: { from: a.email, to }, raw });
+      const result = await transport.sendMail({ envelope: { from: a.email, to }, raw });
+      const accepted = new Set(result.accepted.map(recipient => recipient.toLowerCase()));
+      if (!to.length || !to.every(recipient => accepted.has(recipient.toLowerCase())))
+        throw new MailError(502, "Gmail did not confirm acceptance for every recipient.");
     } catch (error) {
       throw googleCredentialError(error, a.email) ?? error;
     } finally {
@@ -425,7 +436,7 @@ export async function sendImapDraft(
     try {
       await c.messageDelete(row.uid, { uid: true });
     } catch {}
-    return { threadId: "mid:" + id };
+    return { threadId: "mid:" + messageKey, messageKey };
   });
 }
 export async function attachImap(a: MailAccess, id: string, filename: string, content: Buffer) {

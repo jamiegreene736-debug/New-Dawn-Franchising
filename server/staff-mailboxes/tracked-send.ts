@@ -11,11 +11,10 @@ export async function sendTrackedPrivateDraft(
 ) {
   if (access.transport === "imap") {
     const { sendImapDraft } = await import("./imap");
-    const sent = await sendImapDraft(access, draftId, {
+    return sendImapDraft(access, draftId, {
       pixel,
       expectedVersion,
     });
-    return { threadId: sent.threadId, messageKey: draftId };
   }
   const path = encodeURIComponent(draftId);
   if (access.provider === "google") {

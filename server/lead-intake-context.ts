@@ -12,4 +12,3 @@ export const intakeCandidates = () => directoryTimeline(false) + `
     JOIN timeline t ON t.id='sms:'||m.id AND t.source='Text'
     WHERE m.line=$1 AND NOT m.outgoing
   )`;
-

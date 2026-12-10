@@ -28,13 +28,15 @@ test(
     });
     url.searchParams.set("options", "-c search_path=" + schema);
     process.env.DATABASE_URL = url.href;
+    process.env.SESSION_SECRET = "browser fixture signing secret";
     process.env.GMAIL_APP_PASSWORD_FRANCHISING = "isolated-fake";
     delete process.env.STAFF_MAILBOX_ENCRYPTION_KEY;
     const { pool } = await import("../server/db");
     const { staffMailboxSchema } = await import("../server/staff-mailboxes/schema");
     const { createStaffMailboxRouter } = await import("../server/staff-mailboxes/routes");
     t.after(() => pool.end());
-    for (const ddl of staffMailboxSchema) await pool.query(ddl);
+    const { replyPresenceRouter, replyPresenceSchema } = await import("../server/reply-presence");
+    for (const ddl of [...staffMailboxSchema, ...replyPresenceSchema]) await pool.query(ddl);
 
     const email = "franchising@newdawnfranchising.com",
       user = "operator@example.test";
@@ -135,7 +137,8 @@ test(
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      Object.assign(req, { session: { adminId: user } });
+      const staff = req.header("x-fixture-staff") || user;
+      Object.assign(req, { session: { adminId: staff }, sessionID: "fixture-" + staff });
       next();
     });
     app.get("/api/auth/me", (_req, res) => res.json({ role: "admin", email: user }));
@@ -144,6 +147,7 @@ test(
     app.get("/api/crm/chat/events", (_req, res) => res.status(204).end());
     app.get("/api/crm/mailboxes/:id/follow-ups", (_req, res) => res.json({ items: [] }));
     app.use("/api/crm/mailboxes", createStaffMailboxRouter());
+    app.use("/api/crm/reply-presence", replyPresenceRouter());
     app.use("/api", (_req, res) =>
       res.json({ items: [], snippets: [], groups: [], messages: [], rules: [] }),
     );
@@ -189,6 +193,34 @@ test(
     assert.equal(await rows.count(), 2);
     await button("Previous").click();
     await open("Franchise discussion 27");
+    const sharedUrl = new URL(page.url());
+    const peerHeaders = { "x-fixture-staff": "teammate@example.test", "content-type": "application/json" };
+    const api = sharedUrl.origin + "/api/crm";
+    const peerMail = await fetch(api + "/mailboxes/" + sharedUrl.searchParams.get("account") + "/threads/" +
+      encodeURIComponent(sharedUrl.searchParams.get("thread")!), { headers: peerHeaders });
+    const { replyTicket } = await peerMail.json();
+    assert.ok(replyTicket);
+    const editor = randomUUID();
+    const peerSignal = (state: string) => fetch(api + "/reply-presence", {
+      method: "POST", headers: peerHeaders, body: JSON.stringify({ ticket: replyTicket, editor, state }),
+    });
+    await peerSignal("reply");
+    await main.getByText("teammate@example.test is replying…", { exact: true }).waitFor();
+    await button("Reply").last().click();
+    await main.getByRole("textbox", { name: "Message body" }).fill("An unsent reply");
+    async function waitForPresence(expected: string[]) {
+      const timeout = Date.now() + 12_000;
+      do {
+        const {replying} = await (await peerSignal("view")).json();
+        if (JSON.stringify(replying) === JSON.stringify(expected)) return;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      } while (Date.now() < timeout);
+      assert.fail("Teammate reply indicator did not update");
+    }
+    await waitForPresence([user]);
+    await button("Close").last().click();
+    await waitForPresence([]);
+    await peerSignal("leave");
     await button("Done").last().click();
     await main.getByText("Marked done.", { exact: true }).waitFor();
     await folder("Done");

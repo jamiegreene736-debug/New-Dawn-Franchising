@@ -1,3 +1,5 @@
+import { sharedDraftSchema } from "./shared-draft-schema";
+
 const collaborationSchema = [
   `CREATE TABLE IF NOT EXISTS lead_team_updates (
     id uuid PRIMARY KEY, sequence serial NOT NULL UNIQUE, event_id text NOT NULL, author text NOT NULL,
@@ -10,6 +12,7 @@ const collaborationSchema = [
 // Installed by the same idempotent startup guard as the other CRM tables.
 export const teamChatSchema = [
   ...collaborationSchema,
+  ...sharedDraftSchema,
   `CREATE TABLE IF NOT EXISTS team_chat_rooms (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     kind text NOT NULL CHECK (kind IN ('channel','dm')),

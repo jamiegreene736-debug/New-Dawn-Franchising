@@ -1,17 +1,19 @@
 import { createHash, randomUUID } from "node:crypto";
+import { mailingListAction } from "../../shared/mail-list";
 import type { FetchMessageObject, ImapFlow, ListResponse, MessageStructureObject } from "imapflow";
 import nodemailer from "nodemailer";
 import { load } from "cheerio";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { simpleParser, type ParsedMail } from "mailparser";
-import { getSenderPassword, getSenderProfile } from "../email-service";
+import { automaticHeaders, automaticHeaderBlock, automaticHeader } from "./automatic-headers";
+import { environmentImapPassword } from "./imap-access";
+import { googleCredentialError } from "./verify-google";
 import { createImapClient, closeImapClient } from "../imap-client";
 import { MailError, type MailAccess } from "./access";
 import type { MailCompose, MailFolder, MailMessage } from "../../shared/staff-mailboxes";
 
 function password(a: MailAccess) {
-  const profile = getSenderProfile(a.email);
-  const pass = profile && getSenderPassword(profile);
+  const pass = a.imapPassword ?? environmentImapPassword(a.email);
   if (!pass || a.transport !== "imap") throw new MailError(409, "Mailbox credentials are unavailable");
   return pass;
 }
@@ -30,10 +32,7 @@ async function withClient<T>(a: MailAccess, work: (c: ImapFlow, boxes: ListRespo
     try {
       await client.connect();
     } catch (error) {
-      if (error instanceof Error && "authenticationFailed" in error && error.authenticationFailed) {
-        throw new MailError(409, "Google rejected the saved credentials for " + a.email + ". Ask your workspace administrator to update this mailbox’s Google app password, then retry.");
-      }
-      throw error;
+      throw googleCredentialError(error, a.email) ?? error;
     }
     return await work(client, await client.list());
   } finally {
@@ -42,7 +41,7 @@ async function withClient<T>(a: MailAccess, work: (c: ImapFlow, boxes: ListRespo
 }
 function box(boxes: ListResponse[], folder: MailFolder) {
   if (folder === "inbox") return "INBOX";
-  const flag = { all: "\\All", drafts: "\\Drafts", sent: "\\Sent" }[folder];
+  const flag = { all: "\\All", drafts: "\\Drafts", sent: "\\Sent", starred: "\\All", trash: "\\Trash" }[folder];
   const found = boxes.find((b) => b.specialUse === flag);
   if (!found) throw new MailError(404, "Mailbox folder unavailable");
   return found.path;
@@ -56,7 +55,9 @@ const parseId = (id: string) => {
   } catch {}
   throw new MailError(404, "Message not found");
 };
-const fields = { uid: true, flags: true, envelope: true, threadId: true, internalDate: true };
+const fields = { uid: true, flags: true, labels: true, envelope: true, threadId: true, internalDate: true };
+const hasDraftFlag = (row: FetchMessageObject) =>
+  Boolean(row.flags?.has("\\Draft") || row.labels?.has("\\Draft") || row.labels?.has("\\Drafts"));
 const summary = (row: FetchMessageObject, path: string, validity: string, isDraft = false): MailMessage => {
   const env = row.envelope,
     join = (v?: { address?: string }[]) =>
@@ -73,18 +74,26 @@ const summary = (row: FetchMessageObject, path: string, validity: string, isDraf
     cc: join(env?.cc),
     bcc: join(env?.bcc),
     subject: env?.subject || "",
-    date: env?.date?.toISOString() || new Date(row.internalDate || 0).toISOString(),
+    date: new Date(row.internalDate || env?.date || 0).toISOString(),
     replyTo: join(env?.replyTo),
     messageId: env?.messageId,
     body: "",
     unread: !row.flags?.has("\\Seen"),
+    starred: row.flags?.has("\\Flagged") ?? false,
+    trashed: row.labels?.has("\\Trash") ?? false,
+    isDraft: isDraft || hasDraftFlag(row),
+    sentByMailbox: row.labels?.has("\\Sent") ?? false,
+    automated: automaticHeaderBlock(row.headers),
     attachments: [],
   };
 };
 async function parseFull(row: FetchMessageObject, path: string, validity: string, isDraft = false) {
   const m = summary(row, path, validity, isDraft);
   const parsed = await simpleParser(row.source!);
+  const listHeader = parsed.headerLines.find(line => line.key === "list-unsubscribe");
+  if (listHeader) m.mailingList = mailingListAction(listHeader.line.replace(/\r?\n[\t ]+/g, " "));
   m.body = parsed.text || "";
+  m.automated = m.automated || parsed.headerLines.some(h => automaticHeader(h.key, h.line.slice(h.line.indexOf(":") + 1)));
   m.references = Array.isArray(parsed.references) ? parsed.references.join(" ") : parsed.references;
   m.attachments = parsed.attachments.map((f, i) => ({
     id: String(i),
@@ -126,8 +135,9 @@ export async function listImap(
     if (cursor && (!Number.isSafeInteger(before) || before < 1))
       throw new MailError(400, "Invalid mailbox page");
     let rows: FetchMessageObject[], next: string | null;
-    if (q || imapCriteria) {
-      const terms = imapCriteria?.terms ?? [q];
+    const starred = !nativeFolder && folder === "starred";
+    if (q || imapCriteria || starred) {
+      const terms = imapCriteria?.terms ?? (q ? [q] : []);
       // IMAP combines top-level criteria with AND. For multiple TEXT clauses,
       // NOT (NOT term1 OR NOT term2 ...) preserves the same semantics.
       const text =
@@ -139,6 +149,7 @@ export async function listImap(
       const uids = await c.search(
         {
           ...text,
+          ...(starred ? { flagged: true } : {}),
           ...(imapCriteria?.since ? { since: imapCriteria.since } : {}),
           ...(imapCriteria?.before ? { before: imapCriteria.before } : {}),
           ...(before ? { uid: "1:" + Math.max(1, before - 1) } : {}),
@@ -157,17 +168,15 @@ export async function listImap(
       rows = hi >= lo ? await c.fetchAll(lo + ":" + hi, fields) : [];
       next = lo > 1 ? String(lo) : null;
     }
+    const use = boxes.find((b) => b.path === path)?.specialUse;
     return {
       messages: rows
         .sort((a, b) => b.seq - a.seq)
-        .map((r) =>
-          summary(
-            r,
-            path,
-            String(opened.uidValidity),
-            boxes.find((b) => b.path === path)?.specialUse === "\\Drafts",
-          ),
-        ),
+        .map((r) => {
+          const message = summary(r, path, String(opened.uidValidity), use === "\\Drafts");
+          if (use === "\\Trash") message.trashed = true;
+          return message;
+        }),
       next,
     };
   });
@@ -230,7 +239,8 @@ async function readPartMessage(
 }
 export async function imapThread(a: MailAccess, id: string) {
   return withClient(a, async (c, boxes) => {
-    const paths = [box(boxes, "all"), box(boxes, "drafts")],
+    const trash = boxes.find((b) => b.specialUse === "\\Trash")?.path;
+    const paths = [box(boxes, "all"), box(boxes, "drafts"), ...(trash ? [trash] : [])],
       found = new Map<string, MailMessage>();
     let thread = id.startsWith("tid:") ? id.slice(4) : "";
     const msgId = id.startsWith("mid:") ? id.slice(4) : "";
@@ -252,9 +262,10 @@ export async function imapThread(a: MailAccess, id: string) {
         uid: true,
       });
       if (!rows || !rows.length) continue;
-      const metadata = await c.fetchAll(rows, { ...fields, bodyStructure: true }, { uid: true });
+      const metadata = await c.fetchAll(rows, { ...fields, headers: automaticHeaders, bodyStructure: true }, { uid: true });
       for (const row of metadata) {
         const m = await readPartMessage(c, row, path, String(opened.uidValidity), path === paths[1]);
+        if (path === trash) m.trashed = true;
         found.set(m.messageId || m.id, m);
       }
     }
@@ -391,6 +402,8 @@ export async function sendImapDraft(
     });
     try {
       await transport.sendMail({ envelope: { from: a.email, to }, raw });
+    } catch (error) {
+      throw googleCredentialError(error, a.email) ?? error;
     } finally {
       transport.close();
     }
@@ -433,6 +446,32 @@ export async function imapMarkRead(a: MailAccess, id: string, read: boolean) {
     const { row } = await byId(c, id, false);
     if (read) await c.messageFlagsAdd(row.uid, ["\\Seen"], { uid: true });
     else await c.messageFlagsRemove(row.uid, ["\\Seen"], { uid: true });
+  });
+}
+export async function imapStar(a: MailAccess, id: string, starred: boolean) {
+  return withClient(a, async (c) => {
+    const { row } = await byId(c, id, false);
+    const flags = ["\\Flagged"];
+    const updated = starred
+      ? await c.messageFlagsAdd(row.uid, flags, { uid: true })
+      : await c.messageFlagsRemove(row.uid, flags, { uid: true });
+    if (!updated) throw new MailError(409, "The message could not be updated. Refresh the mailbox.");
+  });
+}
+export async function imapTrash(a: MailAccess, id: string, trashed: boolean) {
+  return withClient(a, async (c, boxes) => {
+    const { row, path } = await byId(c, id, false);
+    const trash = box(boxes, "trash");
+    const destination = trashed ? trash : box(boxes, "inbox");
+    if (path === destination) return;
+    if (boxes.find((b) => b.path === path)?.specialUse === "\\Drafts" || hasDraftFlag(row))
+      throw new MailError(409, "Drafts cannot be moved to Trash from this view.");
+    if (!trashed && path !== trash) throw new MailError(409, "Refresh Trash before restoring this message.");
+    // Do not fall back to COPY followed by expunging a message in Trash.
+    if (!c.capabilities.has("MOVE"))
+      throw new MailError(409, "This mailbox does not support safely moving messages.");
+    if (!(await c.messageMove(row.uid, destination, { uid: true })))
+      throw new MailError(409, "The message could not be moved. Refresh the mailbox.");
   });
 }
 export async function imapFolders(a: MailAccess) {

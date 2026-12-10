@@ -5,6 +5,8 @@ import express from "express";
 import session from "express-session";
 import pg from "pg";
 import { simpleParser } from "mailparser";
+import { ImapFlow } from "imapflow";
+import nodemailer from "nodemailer";
 
 const database = process.env.TEAM_CHAT_TEST_DATABASE_URL;
 test(
@@ -261,5 +263,97 @@ test(
     assert.ok(calls.some((c) => c.url.pathname === "/v1.0/me/messages/msdraft/send"));
     assert.equal((await api(owner, "/" + account.id + "/disconnect", {})).status, 200);
     assert.equal((await api(owner, "/" + account.id + "/messages")).status, 404);
+
+    // Verify both Google protocols without sending mail. Failed repairs leave the last
+    // verified credential intact, including when only SMTP rejects the replacement.
+    const checked: string[] = [];
+    let failure: "imap" | "smtp" | undefined;
+    const fixturePassword = "abcdefghijklmnop";
+    const replacement = "qrstuvwxyzabcdef";
+    const shared = "franchising@newdawnfranchising.com";
+    t.mock.method(ImapFlow.prototype, "connect", async function (this: any) {
+      assert.equal(this.options.host, "imap.gmail.com");
+      assert.equal(this.options.secure, true);
+      checked.push("imap:" + this.options.auth.user);
+      if (failure === "imap") throw Object.assign(new Error(replacement), { authenticationFailed: true });
+    });
+    t.mock.method(ImapFlow.prototype, "close", () => {});
+    t.mock.method(nodemailer, "createTransport", (opts: any) => ({
+      verify: async () => {
+        assert.equal(opts.host, "smtp.gmail.com");
+        assert.equal(opts.secure, true);
+        checked.push("smtp:" + opts.auth.user);
+        if (failure === "smtp") throw Object.assign(new Error(replacement), { code: "EAUTH" });
+      },
+      close: () => {},
+    }));
+    const route = "/google-app-password";
+    const connectPersonal = { target: "personal", appPassword: "abcd efgh ijkl mnop" };
+    assert.equal((await api("", route, connectPersonal)).status, 401);
+    assert.equal((await api(owner, route, { ...connectPersonal, email: "other@example.test" })).status, 400);
+    assert.equal((await api(owner, route, { ...connectPersonal, target: "other@example.test" })).status, 400);
+    assert.equal((await api(owner, route, { ...connectPersonal, appPassword: "short" })).status, 400);
+    assert.equal(checked.length, 0);
+    const { account: mine } = await api(owner, route, connectPersonal).then((r) => r.json());
+    assert.equal(mine.email, "owner@example.test");
+    assert.deepEqual(checked, ["imap:" + mine.email, "smtp:" + mine.email]);
+    assert.equal((await getStaffMailboxAccess(mine.email, mine.id)).imapPassword, fixturePassword);
+    const readRow = async (email: string) => (await pool.query(
+      "SELECT password_ciphertext,updated_by FROM staff_gmail_passwords WHERE email=$1", [email],
+    )).rows[0];
+    const first = await readRow(mine.email);
+    assert.equal(first.updated_by, mine.email);
+    assert.ok(!first.password_ciphertext.includes(fixturePassword));
+    await assert.rejects(() => getStaffMailboxAccess("other@example.test", mine.id), /Mailbox not found/);
+    assert.ok(!(await api(other, "").then((r) => r.json())).accounts.some((a: any) => a.id === mine.id));
+    const badRepair = { target: "personal", appPassword: replacement };
+    for (const protocol of ["imap", "smtp"] as const) {
+      failure = protocol;
+      const rejected = await api(owner, route, badRepair);
+      assert.equal(rejected.status, 409);
+      const error = await rejected.json();
+      assert.equal(error.code, "gmail_credentials_rejected");
+      assert.ok(!JSON.stringify(error).includes(replacement));
+      assert.deepEqual(await readRow(mine.email), first);
+    }
+    failure = undefined;
+    await api(owner, route, badRepair);
+    assert.equal((await getStaffMailboxAccess(mine.email, mine.id)).imapPassword, replacement);
+    await api(owner, route, badRepair);
+    const count = checked.length;
+    assert.equal((await api(owner, route, badRepair)).status, 429);
+    assert.equal(checked.length, count);
+    const { account: team } = await api(other, route, { target: "shared", appPassword: replacement }).then((r) => r.json());
+    assert.equal(team.shared, true);
+    assert.equal(team.email, shared);
+    assert.equal((await readRow(shared)).updated_by, "other@example.test");
+    assert.equal((await getStaffMailboxAccess(mine.email, team.id)).imapPassword, replacement);
+    const listing = await api(owner, "").then((r) => r.json());
+    assert.deepEqual(listing.appPassword, { available: true, personalEmail: mine.email, sharedEmail: shared });
+    assert.equal(listing.accounts.filter((a: any) => a.id === team.id).length, 1);
+    assert.ok(listing.accounts.some((a: any) => a.id === mine.id));
+    assert.ok(!JSON.stringify(listing).includes(replacement));
+    assert.equal(mine.credentialSource, "managed");
+    assert.equal(mine.environmentFallback, false);
+    assert.equal((await api(other, "/" + mine.id + "/disconnect", {})).status, 404);
+    assert.equal((await api(other, "/" + team.id + "/disconnect", {})).status, 403);
+    assert.deepEqual(await api(owner, "/" + mine.id + "/disconnect", {}).then((r) => r.json()),
+      { ok: true, environmentFallback: false });
+    assert.equal(await readRow(mine.email), undefined);
+    assert.ok(!(await api(owner, "").then((r) => r.json())).accounts.some((a: any) => a.id === mine.id));
+    assert.equal((await getStaffMailboxAccess(mine.email, team.id)).imapPassword, replacement);
+
+    // Removing a personal override can expose a workspace-configured credential again.
+    const dylanCookie = await login(dylan.email);
+    assert.equal((await api(dylanCookie, "/" + dylan.id + "/disconnect", {})).status, 409);
+    const { account: override } = await api(dylanCookie, route, connectPersonal).then((r) => r.json());
+    assert.equal(override.credentialSource, "managed");
+    assert.equal(override.environmentFallback, true);
+    assert.deepEqual(await api(dylanCookie, "/" + dylan.id + "/disconnect", {}).then((r) => r.json()),
+      { ok: true, environmentFallback: true });
+    const fallback = (await api(dylanCookie, "").then((r) => r.json())).accounts.find((a: any) => a.id === dylan.id);
+    assert.equal(fallback.credentialSource, "environment");
+    assert.equal((await getStaffMailboxAccess(dylan.email, dylan.id)).imapPassword, "fake-dylan");
+
   },
 );

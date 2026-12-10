@@ -1,4 +1,4 @@
-import { sendEmailFromSender } from "./email-service";
+import { getSharedMailboxPassword, sendEmailFromSender } from "./email-service";
 
 const ALERT_TO = "jamie.greene736@gmail.com";
 const ALERT_FROM = "dylan@newdawnfranchising.com";
@@ -224,12 +224,17 @@ async function checkGmailDylan(): Promise<ApiHealthResult> {
 }
 
 async function checkGmailFranchising(): Promise<ApiHealthResult> {
-  const pass = process.env.GMAIL_APP_PASSWORD_FRANCHISING;
   const start = Date.now();
+  let pass: string | undefined;
+  try {
+    pass = await getSharedMailboxPassword();
+  } catch {
+    return result("gmail_franchising", "Gmail (franchising@)", "error", "Could not read the shared mailbox credentials", Date.now() - start, "email");
+  }
   if (!pass) return result("gmail_franchising", "Gmail (franchising@)", "unconfigured", "App password not set — outbound sends + inbox sync disabled", undefined, "email");
   const clean = pass.replace(/\s/g, "");
   if (clean.length !== 16) return result("gmail_franchising", "Gmail (franchising@)", "error", "App password appears malformed (should be 16 chars)", Date.now() - start, "email");
-  return result("gmail_franchising", "Gmail (franchising@)", "ok", "Credentials present — sending + inbox sync active", Date.now() - start, "email");
+  return result("gmail_franchising", "Gmail (franchising@)", "ok", "Credentials configured for sending and inbox sync", Date.now() - start, "email");
 }
 
 async function checkZeroBounce(): Promise<ApiHealthResult> {

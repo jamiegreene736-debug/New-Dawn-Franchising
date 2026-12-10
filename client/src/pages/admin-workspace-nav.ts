@@ -50,6 +50,7 @@ export const workLinks: WorkspaceLink[] = [
   { label: "Inbox", href: "/crm", icon: Inbox },
   { label: "Sent", href: "/crm?view=sent", icon: Send },
   { label: "Mailboxes", href: "/crm/mailboxes", icon: MailCheck },
+  { label: "Shared drafts", href: "/crm/shared-drafts", icon: BookOpen },
   { label: "Outbox", href: "/crm/outbox", icon: SendToBack },
   { label: "Texts", href: "/crm/texts", icon: MessageCircle },
   { label: "Team chat", href: "/crm/team", icon: MessagesSquare },

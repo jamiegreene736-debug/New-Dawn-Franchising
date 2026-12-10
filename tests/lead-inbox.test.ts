@@ -18,6 +18,8 @@ import { processOutbox, queuePrivateDraft } from "../server/mail-outbox";
 import { checkPrivateReminders } from "../server/staff-mailboxes/outbox";
 import { staffMailboxSchema } from "../server/staff-mailboxes/schema";
 import { seal, tokenBinding, type MailAccess } from "../server/staff-mailboxes/access";
+import { getSharedMailboxPassword } from "../server/email-service";
+import { saveVerifiedGmailPassword } from "../server/staff-mailboxes/app-password-store";
 import { validateMailDelivery } from "../server/mail-compose";
 const dsn = process.env.DESK_TEST_DATABASE_URL;
 if (!dsn)
@@ -63,6 +65,8 @@ try {
         ")",
     );
   }
+  for (const stmt of staffMailboxSchema) await sql(stmt);
+  process.env.STAFF_MAILBOX_ENCRYPTION_KEY = Buffer.alloc(32, 41).toString("base64");
   const add = (table: string, v: Record<string, unknown>) =>
     sql(
       "insert into " +
@@ -549,11 +553,13 @@ try {
     0,
   );
   process.env.GMAIL_APP_PASSWORD_FRANCHISING = "fixture-password";
+  let expectedPassword = "fixture-password";
   const messages: any[] = [];
   nodemailer.createTransport = ((options: any) => {
     assert.equal(options.auth.user, mailbox);
     return {
       sendMail: async (mail: any) => {
+        assert.equal(options.auth.pass, expectedPassword);
         messages.push(mail);
         assert.match(mail.from, /<franchising@newdawnfranchising\.com>$/);
         assert.equal(mail.replyTo, mailbox);
@@ -581,6 +587,11 @@ try {
   assert.ok(delivered?.outgoing);
   assert.equal(delivered.sender, mailbox);
   assert.equal(delivered.body, direct.text);
+  expectedPassword = "abcdefghijklmnop";
+  await saveVerifiedGmailPassword(mailbox, expectedPassword, "admin@example.net");
+  assert.equal(await getSharedMailboxPassword(), expectedPassword);
+  delete process.env.GMAIL_APP_PASSWORD_FRANCHISING;
+  assert.equal((await invoke("GET", "/conversation", { key: direct.key })).data.senderConfigured, true);
   assert.equal(
     (
       await invoke("POST", "/send", {
@@ -973,8 +984,6 @@ try {
   console.log("PASS: standalone compose, all envelope recipients, Bcc privacy, attachment bytes, suppressed copies, forwarding and shared Sent history.");
 
   // Provider responses are entirely local. Each draft belongs to the account's actual owner.
-  for (const stmt of staffMailboxSchema) await sql(stmt);
-  process.env.STAFF_MAILBOX_ENCRYPTION_KEY = Buffer.alloc(32, 41).toString("base64");
   const ownerEmail = "owner@example.org";
   for (const provider of ["google", "microsoft"] as const) {
     const account = randomUUID(), draftId = "private-draft";

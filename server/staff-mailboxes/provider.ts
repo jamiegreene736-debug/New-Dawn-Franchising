@@ -1,4 +1,6 @@
 import { load } from "cheerio";
+import { automaticHeader } from "./automatic-headers";
+import { mailingListAction } from "../../shared/mail-list";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { simpleParser } from "mailparser";
 import type { MailAttachment, MailCompose, MailFolder, MailMessage } from "../../shared/staff-mailboxes";
@@ -10,6 +12,8 @@ import {
   imapFile,
   imapFolders,
   imapMarkRead,
+  imapStar,
+  imapTrash,
   imapThread,
   listImap,
   saveImapDraft,
@@ -88,6 +92,7 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
     threadId: m.threadId,
     draftId,
     subject: header(part, "subject"),
+    mailingList: mailingListAction(header(part, "list-unsubscribe")),
     from: header(part, "from"),
     to: header(part, "to"),
     cc: header(part, "cc"),
@@ -96,14 +101,19 @@ function summarizeGoogle(m: Json, draftId?: string): MailMessage {
     date: new Date(Number(m.internalDate || 0)).toISOString(),
     body: plain.join("\n") || html.join("\n") || m.snippet || "",
     unread: (m.labelIds || []).includes("UNREAD"),
+    starred: (m.labelIds || []).includes("STARRED"),
+    trashed: (m.labelIds || []).includes("TRASH"),
+    isDraft: Boolean(draftId || m.labelIds?.includes("DRAFT")),
+    sentByMailbox: Boolean(m.labelIds?.includes("SENT")),
+    automated: (part.headers || []).some((h: Json) => automaticHeader(h.name, h.value || "")),
     attachments,
     messageId: header(part, "message-id"),
     references: header(part, "references"),
   };
 }
 const graphFields =
-  "id,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,bodyPreview,hasAttachments,isRead,isDraft";
-function summarizeMicrosoft(m: Json): MailMessage {
+  "id,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,bodyPreview,hasAttachments,isRead,isDraft,flag,parentFolderId";
+function summarizeMicrosoft(m: Json, trashId?: string): MailMessage {
   const list = (people: Json[]) =>
     (people || [])
       .map((p) => p.emailAddress?.address)
@@ -114,6 +124,7 @@ function summarizeMicrosoft(m: Json): MailMessage {
     threadId: m.conversationId || m.id,
     draftId: m.isDraft ? m.id : undefined,
     subject: m.subject || "",
+    mailingList: mailingListAction(header({ headers: m.internetMessageHeaders }, "list-unsubscribe")),
     from: m.from?.emailAddress?.address || "",
     to: list(m.toRecipients),
     cc: list(m.ccRecipients),
@@ -122,12 +133,21 @@ function summarizeMicrosoft(m: Json): MailMessage {
     date: m.receivedDateTime || "",
     body: m.body?.content ?? m.bodyPreview ?? "",
     unread: !m.isRead,
+    starred: m.flag?.flagStatus === "flagged",
+    trashed: Boolean(trashId && m.parentFolderId === trashId),
+    isDraft: Boolean(m.isDraft),
+    automated: (m.internetMessageHeaders || []).some((h: Json) => automaticHeader(h.name, h.value || "")),
     attachments: (m.attachments || [])
       .filter((v: Json) => v["@odata.type"] === "#microsoft.graph.fileAttachment")
       .map((v: Json) => ({ id: v.id, name: v.name, size: v.size })),
   };
 }
-const folders = { inbox: "inbox", sent: "sentitems", drafts: "drafts", all: "" } as const;
+const folders = { inbox: "inbox", sent: "sentitems", drafts: "drafts", trash: "deleteditems" } as const;
+async function graphTrashId(a: MailAccess) {
+  const { id } = await providerRequest(a, "/mailFolders/deleteditems?$select=id");
+  if (!id) throw new MailError(502, "Could not identify the mailbox Trash folder");
+  return String(id);
+}
 function cursorBinding(a: MailAccess, folder: string, q: string) {
   return JSON.stringify(["mailpage", a.email, a.provider, folder, q]);
 }
@@ -175,6 +195,7 @@ export async function listMail(
     });
     if (nativeFolder) query.set("labelIds", nativeFolder);
     else if (!drafts && folder !== "all") query.set("labelIds", folder.toUpperCase());
+    if (query.get("labelIds") === "TRASH") query.set("includeSpamTrash", "true");
     const items = await providerRequest(a, (drafts ? "/drafts?" : "/messages?") + query);
     const rows: Json[] = drafts ? items.drafts || [] : items.messages || [];
     for (let i = 0; i < rows.length; i += 4) {
@@ -197,16 +218,26 @@ export async function listMail(
     next = items.nextPageToken;
   } else {
     const query = new URLSearchParams({ $top: "25", $select: graphFields });
+    const starred = !nativeFolder && folder === "starred";
     if (q) query.set("$search", '"' + q.replace(/["\\]/g, " ") + '"');
+    else if (starred) query.set("$filter", "flag/flagStatus eq 'flagged'");
     else query.set("$orderby", "receivedDateTime desc");
     const folderPath = nativeFolder
       ? "/mailFolders/" + enc(nativeFolder)
-      : folder === "all"
+      : folder === "all" || folder === "starred"
         ? ""
         : "/mailFolders/" + folders[folder];
     const path = folderPath + "/messages?" + query;
     const data = await providerRequest(a, page ? graphPath(page) : path);
-    messages = data.value.map(summarizeMicrosoft);
+    // Graph does not combine message $search with $filter. Apply the flag condition to each search page.
+    const rows: Json[] = starred ? data.value.filter((m: Json) => m.flag?.flagStatus === "flagged") : data.value;
+    const lookupTrash = nativeFolder || folder === "all" || starred;
+    const trashId = lookupTrash && rows.some((m) => m.parentFolderId) ? await graphTrashId(a) : undefined;
+    messages = rows.map((m) => {
+      const result = summarizeMicrosoft(m, trashId);
+      if (!nativeFolder && folder === "trash") result.trashed = true;
+      return result;
+    }).filter((m) => !starred || !m.trashed);
     next = data["@odata.nextLink"];
   }
   return { messages, next: next ? seal(next, binding) : null };
@@ -219,18 +250,19 @@ export async function readMailThread(a: MailAccess, threadId: string): Promise<M
   }
   const params = new URLSearchParams({
     $filter: "conversationId eq '" + threadId.replace(/'/g, "''") + "'",
-    $select: graphFields + ",body",
+    $select: graphFields + ",body,internetMessageHeaders",
     $top: "50",
     $expand: "attachments($select=id,name,size)",
   });
-  const all: MailMessage[] = [];
+  const all: Json[] = [];
   let path = "/messages?" + params;
   while (path) {
     const data = await providerRequest(a, path);
-    all.push(...data.value.map(summarizeMicrosoft));
+    all.push(...data.value);
     path = data["@odata.nextLink"] ? graphPath(data["@odata.nextLink"]) : "";
   }
-  return all.sort((a, b) => a.date.localeCompare(b.date));
+  const trashId = all.some((m) => m.parentFolderId) ? await graphTrashId(a) : undefined;
+  return all.map((m) => summarizeMicrosoft(m, trashId)).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 const recipients = (list: string[]) => list.map((address) => ({ emailAddress: { address } }));
@@ -332,6 +364,40 @@ export async function markMailRead(a: MailAccess, id: string, read: boolean) {
       read ? { removeLabelIds: ["UNREAD"] } : { addLabelIds: ["UNREAD"] },
     );
   else await providerRequest(a, "/messages/" + enc(id), "PATCH", { isRead: read });
+}
+export async function starMail(a: MailAccess, id: string, starred: boolean) {
+  if (a.transport === "imap") return imapStar(a, id, starred);
+  const path = "/messages/" + enc(id);
+  if (a.provider === "google") {
+    await providerRequest(a, path + "/modify", "POST", starred ? { addLabelIds: ["STARRED"] } : { removeLabelIds: ["STARRED"] });
+  } else {
+    await providerRequest(a, path, "PATCH", { flag: { flagStatus: starred ? "flagged" : "notFlagged" } });
+  }
+}
+export async function trashMail(a: MailAccess, id: string, trashed: boolean) {
+  if (a.transport === "imap") return imapTrash(a, id, trashed);
+  const path = "/messages/" + enc(id);
+  if (a.provider === "google") {
+    const { labelIds = [] } = await providerRequest(a, path + "?format=minimal");
+    if (labelIds.includes("DRAFT")) throw new MailError(409, "Drafts cannot be moved to Trash from this view.");
+    if (trashed) {
+      if (!labelIds.includes("TRASH")) await providerRequest(a, path + "/trash", "POST");
+    } else {
+      const labels = labelIds.includes("TRASH")
+        ? (await providerRequest(a, path + "/untrash", "POST")).labelIds || []
+        : labelIds;
+      if (!labels.includes("INBOX")) await providerRequest(a, path + "/modify", "POST", { addLabelIds: ["INBOX"] });
+    }
+    return;
+  }
+  const [message, trashId] = await Promise.all([
+    providerRequest(a, path + "?$select=isDraft,parentFolderId"),
+    graphTrashId(a),
+  ]);
+  if (message.isDraft) throw new MailError(409, "Drafts cannot be moved to Trash from this view.");
+  if ((message.parentFolderId === trashId) !== trashed) {
+    await providerRequest(a, path + "/move", "POST", { destinationId: trashed ? "deleteditems" : "inbox" });
+  }
 }
 export async function attachmentBytes(a: MailAccess, message: string, id: string) {
   if (a.transport === "imap") return imapAttachment(a, message, id);

@@ -22,7 +22,7 @@ import cron from "node-cron";
 import { storage } from "./storage";
 import { addToDnc, isOnDnc } from "./agent-service";
 import { isAutomatedOrBulkEmail } from "./crm-email-filter";
-import { sendEmail, ALL_SENDER_PROFILES, getSenderPassword, DEFAULT_SENDER } from "./email-service";
+import { sendEmail, ALL_SENDER_PROFILES, getSenderPassword, getSharedMailboxPassword, FRANCHISING_MAILBOX, DEFAULT_SENDER } from "./email-service";
 import { getDeliverabilitySettings } from "./deliverability-settings-service";
 
 const PRIMARY_EMAIL = DEFAULT_SENDER;
@@ -401,24 +401,25 @@ export function scheduleGmailSync(): void {
   console.log("[GmailSync] Dylan inbox sync scheduled (every 2 min)");
 }
 
-// ─── Full sync for the OTHER sender inboxes ────────────────────────────────────
-// franchising@ gets the frequent (2-min) sync above. With sender rotation on,
-// dylan@/info@/support@ send cold drip mail too — so their inboxes need the SAME
-// full treatment (personal replies pause campaigns + alert the team + land on
-// the CRM record, bounces suppress), just on a gentler cadence.
-
+// The primary inbox is polled more frequently above. Other credentialed CRM
+// sender profiles, including the shared franchising inbox, are polled here.
 let allInboxScheduled = false;
 
-/** Register a recurring full reply+bounce sync of the non-franchising sender inboxes. */
 export function scheduleAllInboxBounceScan(): void {
   if (allInboxScheduled) return;
   allInboxScheduled = true;
-  const others = () => ALL_SENDER_PROFILES.filter((p) => p.email !== PRIMARY_EMAIL && !!getSenderPassword(p));
   cron.schedule("*/15 * * * *", async () => {
-    for (const p of others()) {
-      const pass = getSenderPassword(p);
-      if (pass) await syncSenderInbox(p.email, pass).catch((e) => console.error("[GmailSync] all-inbox sync error:", e?.message || e));
+    for (const profile of ALL_SENDER_PROFILES) {
+      if (profile.email === PRIMARY_EMAIL) continue;
+      try {
+        const password = profile.email === FRANCHISING_MAILBOX
+          ? await getSharedMailboxPassword()
+          : getSenderPassword(profile);
+        if (password) await syncSenderInbox(profile.email, password);
+      } catch (error) {
+        console.error(`[GmailSync] all-inbox sync failed for ${profile.email}`, error instanceof Error ? error.message : "Unknown error");
+      }
     }
   });
-  console.log(`[GmailSync] all-inbox reply+bounce sync scheduled (every 15 min) for ${others().length} other sender(s)`);
+  console.log("[GmailSync] other sender inboxes scheduled for reply+bounce sync (every 15 min)");
 }

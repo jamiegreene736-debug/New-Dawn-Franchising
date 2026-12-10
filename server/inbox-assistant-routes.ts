@@ -8,6 +8,7 @@ import {
   getStaffMailboxAccess,
   staffMailboxOwner,
 } from "./staff-mailboxes/access";
+import { autoDraftRoutes } from "./inbox-auto-drafts";
 import { listMail, readMailThread } from "./staff-mailboxes/provider";
 import {
   brief,
@@ -165,6 +166,7 @@ export function inboxAssistantRouter() {
     res.set("Cache-Control", "no-store");
     next();
   });
+  router.use(autoDraftRoutes());
   router.get("/preferences", async (req, res) => {
     const { accountId } = z
       .object({ accountId: z.uuid().optional() })
@@ -357,7 +359,7 @@ export function inboxAssistantRouter() {
         (issue) =>
           issue.path[0] === "target" ||
           [
-            "setting",
+            "setting", "writingStyle", "sourceId", "threadId", "expectedVersion",
             "enabled",
             "automatic",
             "mode",

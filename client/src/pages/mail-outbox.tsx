@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import type { OutboxItem, OutboxState } from "@shared/mail-outbox";
+import { OfflineSendQueue } from "./offline-send";
 import "./mail-outbox.css";
 
 const base = "/api/crm/inbox/outbox";
@@ -78,7 +79,7 @@ async function request<T>(
   return data;
 }
 
-export default function MailOutbox() {
+export default function MailOutbox({email}: {email:string}) {
   const [view, setView] = useState<(typeof views)[number]["id"]>("scheduled");
   const [offset, setOffset] = useState(0);
   const [notice, setNotice] = useState("");
@@ -141,6 +142,7 @@ export default function MailOutbox() {
         </div>
         <h1>Outbox</h1>
       </header>
+      <OfflineSendQueue email={email} />
       <nav className="mo-tabs" aria-label="Outbox views">
         {views.map(({ id, name, icon: Icon }) => (
           <button

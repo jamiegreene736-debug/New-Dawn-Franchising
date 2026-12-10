@@ -45,7 +45,7 @@ type Envelope = {
   threadId?: string;
   version?: string;
 };
-type QueuedDraft = PrivateDraft & { requestId: string; trackReads?: boolean };
+type QueuedDraft = PrivateDraft & { requestId: string; trackReads?: boolean; expectedVersion?: string };
 
 export function queueMail(
   owner: string,
@@ -66,6 +66,8 @@ export function queuePrivateDraft(
     options,
     async () => {
       const snapshot = await inspectPrivateDraft(access, draft);
+      if (draft.expectedVersion && draft.expectedVersion !== snapshot.version)
+        throw new MailError(409, "The draft changed. Review it before scheduling.");
       if (draft.trackReads && snapshot.recipients.length !== 1)
         throw new MailError(400, "Choose one recipient for read tracking.");
       await checkPrivateRecipients(snapshot.recipients);

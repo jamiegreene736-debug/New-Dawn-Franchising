@@ -134,6 +134,14 @@ test(
     );
     assert.equal((await call(owner, "PUT", "/" + id, snippet)).status, 200);
     assert.deepEqual(await (await call(owner)).json(), [{ ...snippet, id }]);
+    const shared = { ...snippet, visibility: "team" };
+    await call(owner, "PUT", "/" + id, shared);
+    assert.deepEqual(await (await call(another)).json(), [{ ...shared, id, sharedBy: "owner@example.test" }]);
+    await call(another, "PUT", "/" + id, { ...snippet, name: "Personal" });
+    await call(another, "DELETE", "/" + id);
+    assert.deepEqual(await (await call(owner)).json(), [{ ...shared, id }]);
+    await call(owner, "PUT", "/" + id, snippet);
+    assert.deepEqual(await (await call(another)).json(), []);
     assert.equal((await call(owner, "DELETE", "/" + id)).status, 204);
     assert.deepEqual(await (await call(owner)).json(), []);
   },

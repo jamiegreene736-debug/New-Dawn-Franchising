@@ -214,3 +214,10 @@
   margin-top: 4px;
   width: 100%;
 }
+.ia-draft-prefs { display: grid; margin: 10px 0; }
+.ia-draft-prefs label:has(textarea) { display: grid; }
+.ia-draft-prefs textarea { width: 100%; }
+.ia-draft-prefs button { justify-self: start; }
+.ia-auto-draft { background: #f6f3f9; border: 1px solid #e5deed; border-radius: 8px; padding: 12px; margin: 8px 0; }
+.ia-auto-draft small { display: block; margin-top: 2px; }
+.ia-auto-draft button + button { margin-left: 6px; }

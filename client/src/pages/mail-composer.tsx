@@ -1,3 +1,4 @@
+import { useReplyPresence } from "./reply-presence";
 import { useCallback, useId, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -23,6 +24,7 @@ import type { OutboxItem } from "@shared/mail-outbox";
 import { leadEmailTemplates, templateBody } from "./lead-email-templates";
 import { SnippetPicker } from "./mail-personalization";
 import { InboxAssistant } from "./inbox-assistant";
+import { SendTimeSuggestion } from "./send-time-suggestion";
 
 export const canReply = (event: InboxEvent) =>
   event.id.startsWith("inst:") ||
@@ -228,6 +230,8 @@ export function MailComposer({
     .reverse()
     .find((event) => !event.outgoing && canReply(event));
   const parent = conv?.events.find((event) => event.id === draft.chosen);
+  const presence = useReplyPresence(conv?.replyTicket,
+    expanded && !!parent && (draft.mode === "reply" || draft.mode === "replyAll"));
   const instant = !!parent?.id.startsWith("inst:") && draft.mode !== "forward";
   const edit = (updates: Partial<Draft>) => {
     setNotice("");
@@ -472,6 +476,7 @@ export function MailComposer({
     ) : null;
   return (
     <>
+      {presence.indicator}
       <InboxAssistant
         key={conv?.lead.key ?? "compose"}
         version={conv?.events.at(-1)?.id}
@@ -541,6 +546,8 @@ export function MailComposer({
           </div>
         ) : (
           <form
+            onFocusCapture={presence.noteActivity}
+            onInputCapture={presence.noteActivity}
             onSubmit={(event) => {
               event.preventDefault();
               if (usable && draft.body.trim()) queue.mutate(draft);
@@ -798,6 +805,13 @@ export function MailComposer({
                       onChange={(event) => edit({ sendAt: event.target.value })}
                     />
                   </label>
+                  <SendTimeSuggestion
+                    recipient={[draft.to, draft.cc, draft.bcc].filter(Boolean).join(",")}
+                    activity={(conv?.events ?? [])
+                      .filter(event => !event.outgoing && (event.source === "Email" || event.source === "Cold email"))
+                      .map(event => ({ from: event.email, date: event.at }))}
+                    choose={value => edit({ sendAt: value })}
+                  />
                   <label>
                     Remind me if no reply
                     <input

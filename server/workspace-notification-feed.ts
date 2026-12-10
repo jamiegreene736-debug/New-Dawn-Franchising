@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { pool } from "./db";
 import { prepareInbox } from "./lead-inbox-store";
-import { configuredImapAccounts } from "./staff-mailboxes/imap-access";
+import { listStaffAccounts } from "./staff-mailboxes/imap-access";
 import { getStaffMailboxAccess } from "./staff-mailboxes/access";
 import { listMail, providerRequest } from "./staff-mailboxes/provider";
 import { TextProvider } from "./workspace-text-provider";
@@ -103,11 +103,7 @@ export async function notificationSnapshot(
     );
     pending.push(
       recent("private:" + ownerEmail, async (): Promise<Snapshot> => {
-        const { rows } = await pool.query(
-          "SELECT id FROM staff_mailboxes WHERE owner_id=$1",
-          [ownerEmail],
-        );
-        const accounts = [...rows, ...configuredImapAccounts(ownerEmail)];
+        const accounts = await listStaffAccounts(ownerEmail);
         const results = await Promise.allSettled(
           accounts.map(async ({ id }) => {
             const access = await getStaffMailboxAccess(ownerEmail, id);

@@ -121,3 +121,9 @@
     overflow: auto;
   }
 }
+.of-compose, .of-send-queue { margin: 12px 0; }
+.of-compose form, .of-compose label { display: grid; gap: 4px; }
+.of-compose form { max-width: 38em; gap: 8px; padding-top: 10px; }
+.of-compose select, .of-compose input, .of-compose textarea { padding: 6px; border: 1px solid #d9d4e1; border-radius: 6px; font: inherit; }
+.of-send-queue article { background: #f7f5fa; padding: 10px; margin: 5px 0; overflow-wrap: anywhere; }
+.of-message-text { white-space: pre-wrap; }

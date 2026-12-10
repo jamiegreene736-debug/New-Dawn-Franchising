@@ -36,6 +36,16 @@ declare module "express-session" {
 const parseJson = express.json({
   verify: (req, _res, buf) => { req.rawBody = buf; },
 });
+// Parser errors can carry the original input. Keep credential payloads out of rawBody and error logs.
+const parseMailboxCredential = express.json({ limit: "1kb", inflate: false });
+app.post("/api/crm/mailboxes/google-app-password", (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!req.is("application/json")) return res.status(415).json({ message: "Send the mailbox settings as JSON." });
+  parseMailboxCredential(req, res, (error) => {
+    if (error) return res.status(error.status || 400).json({ message: "Invalid mailbox settings." });
+    next();
+  });
+});
 app.use((req,res,next)=>{
   // These authenticated routes parse their own upload-bearing JSON after the session check.
   if (req.method==="POST" && /^\/api\/crm\/inbox\/(?:send|outbox)\/?$/i.test(req.path)) return next();

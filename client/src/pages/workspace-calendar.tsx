@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-import { availableTimes, type AgendaEvent, type MeetingRequest } from "@shared/workspace-calendar";
+import { availableTimes, type AgendaEvent, type MeetingRequest, type TeamAvailability, type CalendarDirectory } from "@shared/workspace-calendar";
 import "./workspace-calendar.css";
 
 interface Account { id: string; email: string; transport?: string }
@@ -26,15 +26,16 @@ async function api<T>(url: string, body?: unknown): Promise<T> {
   return reply.json();
 }
 
-function MeetingForm({accounts, selected, initialTime, close, saved}: {
-  accounts:Account[]; selected:string; initialTime:Date; close:()=>void; saved:()=>void;
+type MeetingChoice = {time:Date; minutes:number; attendees:string[]; accountId:string};
+function MeetingForm({accounts, choice, close, saved}: {
+  accounts:Account[]; choice:MeetingChoice; close:()=>void; saved:()=>void;
 }) {
-  const [account,setAccount]=useState(selected || accounts[0]?.id);
-  const [start,setStart]=useState(dateTime(initialTime));
-  const [end,setEnd]=useState(dateTime(new Date(initialTime.getTime()+30*60000)));
+  const [account,setAccount]=useState(choice.accountId || accounts[0]?.id);
+  const [start,setStart]=useState(dateTime(choice.time));
+  const [end,setEnd]=useState(dateTime(new Date(choice.time.getTime()+choice.minutes*60000)));
   const [title,setTitle]=useState("");
   const [location,setLocation]=useState("");
-  const [invites,setInvites]=useState("");
+  const [invites,setInvites]=useState(choice.attendees.join(", "));
   const [saving,setSaving]=useState(false);
   const [failure,setFailure]=useState("");
   const [requestId,setRequestId]=useState(()=>crypto.randomUUID());
@@ -58,19 +59,71 @@ function MeetingForm({accounts, selected, initialTime, close, saved}: {
     </form></DialogContent></Dialog>;
 }
 
-export default function WorkspaceCalendar() {
+function TeamFinder({userId, day, minutes, accounts, initialAccount, propose}: {
+  userId:string; day:string; minutes:number; accounts:Account[]; initialAccount:string; propose:(choice:MeetingChoice)=>void;
+}) {
+  const [account,setAccount] = useState(initialAccount || accounts[0].id);
+  const [members,setMembers] = useState<string[]>([]);
+  const [search,setSearch] = useState(false);
+  const [saving,setSaving] = useState(false);
+  const [error,setError] = useState("");
+  const settings = useQuery({queryKey:["calendar-team-settings",userId], queryFn:()=>api<CalendarDirectory>("/api/crm/calendar/team/settings")});
+  const availability = useQuery({
+    queryKey:["calendar-team-availability",userId,account,day,...members],
+    enabled:search && members.length>0, staleTime:0, gcTime:0, refetchInterval:60000, retry:false,
+    queryFn:()=>api<TeamAvailability>("/api/crm/calendar/"+encodeURIComponent(account)+"/availability",{
+      start:dayStart(day).toISOString(), end:dayStart(shiftDay(day,1)).toISOString(), members,
+    }),
+  });
+  const result = search && availability.isSuccess && !availability.isFetching ? availability.data : undefined;
+  const times = result && !result.unavailable.length ? availableTimes(dayStart(day),result.busy.map(r=>({...r,busy:true,allDay:false})),minutes) : [];
+  return <section className="wc-team"><h2>Find a time with teammates</h2>
+    {settings.isError && <p role="alert">{settings.error.message} <button onClick={()=>settings.refetch()}>Retry</button></p>}
+    {settings.isPending && <p role="status">Loading staff directory…</p>}
+    {settings.data && <>
+      <label className="wc-check"><input type="checkbox" checked={settings.data.sharing} disabled={saving}
+        onChange={async e=>{
+          const sharing=e.target.checked;
+          setSaving(true);setError("");
+          try {await api("/api/crm/calendar/team/settings",{sharing});await settings.refetch();}
+          catch(err){setError((err as Error).message);} finally {setSaving(false);}
+        }}/>Share my workspace calendar’s busy times with staff</label>
+      {error && <p role="alert">{error}</p>}
+      <label>Check availability on <select value={account} onChange={e=>{setAccount(e.target.value);setSearch(false);}}>
+        {accounts.map(a=><option key={a.id} value={a.id}>{a.id==="workspace"?"Staff workspace calendars":a.email}</option>)}
+      </select></label>
+      <fieldset><legend>Teammates</legend>{settings.data.members.map(email=><label className="wc-check" key={email}>
+        <input type="checkbox" checked={members.includes(email)} disabled={!members.includes(email) && members.length>=19} onChange={e=>{
+          setMembers(e.target.checked ? [...members,email].sort() : members.filter(item=>item!==email));setSearch(false);
+        }}/>{email}</label>)}</fieldset>
+      <button disabled={!members.length || availability.isFetching} onClick={()=>{if(search)void availability.refetch();else setSearch(true);}}>Find time</button>
+      {search && availability.isFetching && <p role="status">Checking availability…</p>}
+      {search && availability.isError && <p role="alert">{availability.error.message} {account!=="workspace" && <Link href="/crm/mailboxes?manage=1">Manage mailbox connections</Link>}</p>}
+      {!!result?.unavailable.length && <p role="status">Availability is unknown for {result.unavailable.join(", ")}. {account==="workspace"?"They can share their workspace busy times in Calendar.":"Ask them to share availability through their calendar provider."}</p>}
+      {result && !result.unavailable.length && <>
+        <p>{times.length ? "Choose a time to review the event." : "No shared opening for this group and meeting length."}</p>
+        <div className="wc-slots">{times.map(time=><button key={time.toISOString()} onClick={()=>propose({
+          time,minutes,attendees:members,accountId:account==="workspace" ? accounts.find(a=>a.id!=="workspace")?.id || account : account,
+        })}>{clock(time)}</button>)}</div>
+        {account==="workspace" && times.length>0 && !accounts.some(a=>a.id!=="workspace") && <small>Save a workspace hold or connect a calendar to send invitations.</small>}
+      </>}
+    </>}
+  </section>;
+}
+
+export default function WorkspaceCalendar({userId}:{userId:string}) {
   const [day,setDay]=useState(()=>dateKey(new Date()));
   const [selected,setSelected]=useState("");
   const [minutes,setMinutes]=useState(30);
   const [picks,setPicks]=useState<number[]>([]);
-  const [meeting,setMeeting]=useState<Date|null>(null);
+  const [meeting,setMeeting]=useState<MeetingChoice|null>(null);
   const [notice,setNotice]=useState("");
   const [copyText,setCopyText]=useState("");
-  const accounts=useQuery({queryKey:["staff-calendar-accounts"],queryFn:()=>api<{accounts:Account[]}>("/api/crm/mailboxes"),staleTime:0});
+  const accounts=useQuery({queryKey:["staff-calendar-accounts",userId],queryFn:()=>api<{accounts:Account[]}>("/api/crm/mailboxes"),staleTime:0});
   const external=(accounts.data?.accounts ?? []).filter(a=>a.transport!=="imap");
   const connected=accounts.data ? [...external,localCalendar] : [];
   const visible=selected ? connected.filter(a=>a.id===selected):connected;
-  const agenda=useQuery({queryKey:["staff-calendar-agenda",day,...visible.map(a=>a.id)],enabled:!!visible.length,
+  const agenda=useQuery({queryKey:["staff-calendar-agenda",userId,day,...visible.map(a=>a.id)],enabled:!!visible.length,
     staleTime:15000,refetchInterval:60000,refetchOnWindowFocus:true,
     queryFn:()=>Promise.all(visible.map(async account=>{
       const params=new URLSearchParams({start:dayStart(day).toISOString(),end:dayStart(shiftDay(day,1)).toISOString()});
@@ -83,7 +136,7 @@ export default function WorkspaceCalendar() {
   function changeDay(date:string) { if(!date)return;setDay(date);setPicks([]);setCopyText("");setNotice(""); }
   const heading=dayStart(day).toLocaleDateString([], {weekday:"long",month:"long",day:"numeric",year:"numeric"});
   return <section className="wc-page"><header><div><h1>Calendar</h1><p>{timeZone}</p></div>
-    {!!connected.length && <button className="wc-primary" onClick={()=>setMeeting(slots[0] || new Date(day+"T09:00"))}><Plus size={16}/>New event</button>}</header>
+    {!!connected.length && <button className="wc-primary" onClick={()=>setMeeting({time:slots[0] || new Date(day+"T09:00"), minutes, attendees:[], accountId:selected})}><Plus size={16}/>New event</button>}</header>
     {accounts.isPending && <p role="status">Loading calendars…</p>}
     {accounts.isError && <p role="alert">{accounts.error.message} <button onClick={()=>accounts.refetch()}>Retry</button></p>}
     {accounts.data && !external.length && <p className="wc-connect">Showing your private workspace events. <Link href="/crm/mailboxes?manage=1">Connect Google or Microsoft</Link> to include your outside calendar and send invitations.</p>}
@@ -112,8 +165,10 @@ export default function WorkspaceCalendar() {
               try{await navigator.clipboard.writeText(value);setNotice("Availability copied.");}catch{setCopyText(value);}
             }}><Copy size={15}/>Copy selected times</button>
             {copyText && <textarea readOnly aria-label="Availability to copy" value={copyText} onFocus={e=>e.target.select()}/>}</>}
-        </section></div></>}
+        </section>
+        <TeamFinder key={day+":"+selected} userId={userId} day={day} minutes={minutes} accounts={connected} initialAccount={selected} propose={setMeeting}/>
+      </div></>}
     {notice && <p role="status">{notice}</p>}
-    {meeting && <MeetingForm accounts={connected} selected={selected} initialTime={meeting} close={()=>setMeeting(null)} saved={()=>{setMeeting(null);setNotice("Calendar event created.");void agenda.refetch();}}/>}
+    {meeting && <MeetingForm accounts={connected} choice={meeting} close={()=>setMeeting(null)} saved={()=>{setMeeting(null);setNotice("Calendar event created.");void agenda.refetch();}}/>}
   </section>;
 }

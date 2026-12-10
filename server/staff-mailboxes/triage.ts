@@ -4,6 +4,8 @@ import type { MailMessage } from "../../shared/staff-mailboxes";
 import { MailError, type MailAccess } from "./access";
 import { readMailThread } from "./provider";
 
+import { applyArchiveRules, incomingMessages, rememberRestore, withTriageLock } from "./archive-rules";
+
 type Folder = "done"|"snoozed";
 export const privateTriageSchema = `CREATE TABLE IF NOT EXISTS staff_mailbox_triage (
   owner_id text NOT NULL, account_id uuid NOT NULL, thread_id text NOT NULL,
@@ -27,16 +29,19 @@ export async function changeFolder(owner:string,account:string,access:MailAccess
   const messages = input.folder !== "inbox" || input.latestMessageId ? await readMailThread(access,input.threadId) : [];
   if (input.latestMessageId && messages.at(-1)?.id !== input.latestMessageId) throw new MailError(409,"This conversation changed while you were offline.");
   if(input.folder==="inbox"){
-    await pool.query("DELETE FROM staff_mailbox_triage WHERE owner_id=$1 AND account_id=$2 AND thread_id=$3",[owner,account,input.threadId]);
+    await withTriageLock(owner, account, async client => {
+      await rememberRestore(client, owner, account, input.threadId);
+      await client.query("DELETE FROM staff_mailbox_triage WHERE owner_id=$1 AND account_id=$2 AND thread_id=$3", [owner, account, input.threadId]);
+    });
     return;
   }
   const latest=messages.at(-1);
   if(!latest)throw new MailError(404,"Conversation unavailable");
   const activity=Math.max(...messages.map(m=>Date.parse(m.date)||0));
-  await pool.query(`INSERT INTO staff_mailbox_triage(owner_id,account_id,thread_id,folder,wake_at,activity_at,latest_ids,summary)
+  await withTriageLock(owner, account, client => client.query(`INSERT INTO staff_mailbox_triage(owner_id,account_id,thread_id,folder,wake_at,activity_at,latest_ids,summary)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb) ON CONFLICT(owner_id,account_id,thread_id) DO UPDATE SET folder=excluded.folder,
     wake_at=excluded.wake_at,activity_at=excluded.activity_at,latest_ids=excluded.latest_ids,summary=excluded.summary,changed_at=now()`,
-    [owner,account,input.threadId,input.folder,input.folder==="snoozed"?input.wakeAt:null,new Date(activity),messages.filter(m=>(Date.parse(m.date)||0)===activity).map(m=>m.messageId || m.id),JSON.stringify(mediaFreeSummary(latest))]);
+    [owner,account,input.threadId,input.folder,input.folder==="snoozed"?input.wakeAt:null,new Date(activity),messages.filter(m=>(Date.parse(m.date)||0)===activity).map(m=>m.messageId || m.id),JSON.stringify(mediaFreeSummary(latest))]));
 }
 
 export async function folderMessages(owner:string,account:string,folder:Folder,query:string,offset:number) {
@@ -47,12 +52,15 @@ export async function folderMessages(owner:string,account:string,folder:Folder,q
 }
 
 export async function personalInboxPage(owner:string,account:string,email:string,page:MailMessage[],showDue:boolean) {
-  const incoming=page.filter(m=>!m.draftId && (m.from.match(/<([^<>]+)>/)?.[1] || m.from).trim().toLowerCase() !== email.toLowerCase());
-  // Compare and delete in one database statement, preserving a concurrent newer triage action.
-  if(incoming.length) await pool.query(`DELETE FROM staff_mailbox_triage t USING jsonb_to_recordset($3::jsonb) AS m(thread text,at timestamptz,id text)
-    WHERE t.owner_id=$1 AND t.account_id=$2 AND t.thread_id=m.thread AND (m.at>t.activity_at OR
-    (m.at=t.activity_at AND NOT(m.id=ANY(t.latest_ids))))`,
-    [owner,account,JSON.stringify(incoming.filter(m=>Number.isFinite(Date.parse(m.date))).map(m=>({thread:m.threadId,at:m.date,id:m.messageId||m.id})))]);
+  const incoming = incomingMessages(page, email);
+  if (incoming.length) await withTriageLock(owner, account, async client => {
+    const wake = await applyArchiveRules(client, owner, account, incoming);
+    if (!wake.length) return;
+    await client.query(`DELETE FROM staff_mailbox_triage t USING jsonb_to_recordset($3::jsonb) AS m(thread text,at timestamptz,id text)
+      WHERE t.owner_id=$1 AND t.account_id=$2 AND t.thread_id=m.thread AND (m.at>t.activity_at OR
+      (m.at=t.activity_at AND NOT(m.id=ANY(t.latest_ids))))`,
+      [owner,account,JSON.stringify(wake.map(m=>({thread:m.threadId,at:m.date,id:m.messageId||m.id})))]);
+  });
   const hidden=await pool.query(`SELECT thread_id FROM staff_mailbox_triage WHERE owner_id=$1 AND account_id=$2
     AND (wake_at IS NULL OR wake_at>now()) AND thread_id=ANY($3)`,[owner,account,page.map(m=>m.threadId)]);
   const hiddenIds=new Set(hidden.rows.map(r=>r.thread_id));

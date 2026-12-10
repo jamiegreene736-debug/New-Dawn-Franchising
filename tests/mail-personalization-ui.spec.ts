@@ -78,7 +78,7 @@ test("a staff member can save an inbox split, jump to it, and insert a personal 
   const compose = page.getByRole("dialog", { name: "Compose email" });
   await expect(compose).toBeVisible();
   await compose
-    .getByLabel("Personal snippet")
+    .getByLabel("Email snippet")
     .selectOption({ label: "Introduction" });
   await expect(
     compose.getByRole("textbox", { name: "Email message" }),
@@ -123,6 +123,10 @@ test("personal mailbox commands and snippets stay in the connected account", asy
           name: "Introduction",
           body: "From {{sender_name}}.",
         },
+        {
+          kind: "snippet", id: snippetId, name: "Team response", visibility: "team",
+          sharedBy: "author@example.test", body: "Thanks from {{sender_name}}.",
+        },
       ]);
     if (path === base)
       return json({
@@ -147,7 +151,10 @@ test("personal mailbox commands and snippets stay in the connected account", asy
   await page.keyboard.press("Enter");
   const body = page.getByRole("textbox", { name: "Message body" });
   await expect(body).toBeVisible();
-  await page.getByLabel("Personal snippet").selectOption(snippetId);
+  await page.getByLabel("Email snippet").selectOption({ label: "Team response · Team" });
+  await expect(body).toHaveValue("Thanks from Dylan.");
+  await body.fill("");
+  await page.getByLabel("Email snippet").selectOption(snippetId);
   await expect(body).toHaveValue("From Dylan.");
   await expect(page).toHaveURL(/\/crm\/mailboxes/);
   await page.context().setOffline(true);

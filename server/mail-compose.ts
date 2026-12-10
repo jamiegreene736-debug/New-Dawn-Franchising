@@ -11,8 +11,7 @@ import { pool } from "./db";
 import {
   FRANCHISING_MAILBOX,
   SIGNATURE_SENTINEL,
-  getSenderPassword,
-  getSenderProfile,
+  getSharedMailboxPassword,
   sendEmailFromSender,
 } from "./email-service";
 import {
@@ -187,8 +186,7 @@ export async function validateMailDelivery(input: MailSendInput) {
       400,
       "Use New email to send attachments from the franchising mailbox.",
     );
-  const profile = getSenderProfile(FRANCHISING_MAILBOX);
-  if (!instant && (!profile || !getSenderPassword(profile)))
+  if (!instant && !(await getSharedMailboxPassword()))
     throw new InboxError(
       503,
       "Connect the franchising mailbox before sending.",

@@ -54,6 +54,7 @@ import {
   privateSessionChanged,
   rememberVerifiedStaff,
   replayOfflineMoves,
+  replayOfflineSends,
   rotateStaffSession,
 } from "@/lib/offline-mail";
 import "./admin-workspace.css";
@@ -63,6 +64,7 @@ const TeamWorkspace = lazy(() => import("./team-workspace"));
 
 const MailOutbox = lazy(() => import("./mail-outbox"));
 const TextWorkspace = lazy(() => import("./text-workspace"));
+const SharedDraftPage = lazy(() => import("./shared-drafts"));
 const StaffMailboxes = lazy(() => import("./staff-mailboxes"));
 const WorkspaceCalendar = lazy(() => import("./workspace-calendar"));
 
@@ -202,7 +204,16 @@ function SignedInWorkspace({
         .catch(() => {});
     }
     let active = true;
+    const syncSends = (notifyOnError: boolean) => {
+      void replayOfflineSends(email).then(({queued, review}) => {
+        if (!active || (!queued && !review)) return;
+        void cache.invalidateQueries({queryKey:["/api/crm/inbox/outbox"]});
+        toast({title: review ? "Review offline email in Outbox" : "Offline email synced to Outbox",
+          description: [queued && queued + " confirmed by Outbox.", review && review + " need review."].filter(Boolean).join(" ")});
+      }).catch(() => { if (active && notifyOnError) toast({title:"Offline email is waiting for outbox confirmation."}); });
+    };
     const sync = () => {
+      syncSends(true);
       void replayOfflineMoves(email)
         .then(({ applied, skipped }) => {
           if (!active || (!applied && !skipped)) return;
@@ -227,8 +238,10 @@ function SignedInWorkspace({
     };
     sync();
     window.addEventListener("focus", sync);
+    const confirmationTimer = window.setInterval(() => syncSends(false), 30000);
     return () => {
       active = false;
+      window.clearInterval(confirmationTimer);
       window.removeEventListener("focus", sync);
     };
   }, [email, cache, toast]);
@@ -516,10 +529,11 @@ function SignedInWorkspace({
               {children ??
                 {
                   "/crm/team": <TeamWorkspace userId={email} />,
-                  "/crm/outbox": <MailOutbox />,
+                  "/crm/outbox": <MailOutbox email={email} />,
                   "/crm/texts": <TextWorkspace userId={email} />,
+                  "/crm/shared-drafts": <SharedDraftPage userId={email} />,
                   "/crm/mailboxes": <StaffMailboxes userId={email} />,
-                  "/crm/calendar": <WorkspaceCalendar />,
+                  "/crm/calendar": <WorkspaceCalendar userId={email} />,
                   "/crm/mail-preferences": <MailSettings userId={email} />,
                 }[path] ?? (
                   <LeadInbox

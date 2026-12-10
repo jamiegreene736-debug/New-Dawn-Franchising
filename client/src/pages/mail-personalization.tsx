@@ -32,6 +32,7 @@ import NotificationPreferences from "./notification-preferences";
 import "./mail-personalization.css";
 
 const endpoint = "/api/crm/mail-preferences";
+const settingKey = (item: PersonalSetting) => item.sharedBy ? item.sharedBy + "/" + item.id : item.id;
 export function useMailPreferences(userId: string) {
   return useQuery<PersonalSetting[]>({
     queryKey: ["mail-preferences", userId],
@@ -110,7 +111,7 @@ export function SettingEditor({
       cache.setQueryData<PersonalSetting[]>(
         ["mail-preferences", userId],
         (prev) =>
-          [...(prev ?? []).filter((entry) => entry.id !== item.id), item].sort(
+          [...(prev ?? []).filter((entry) => settingKey(entry) !== item.id), item].sort(
             (a, b) => a.name.localeCompare(b.name),
           ),
       );
@@ -244,6 +245,9 @@ export function SettingEditor({
                   </button>
                 ))}
               </div>
+              <Field label="Who can use this snippet?" options={[["private", "Just me"], ["team", "All New Dawn staff"]]}
+                value={draft.visibility ?? "private"}
+                change={(v) => setDraft({ ...draft, visibility: v === "team" ? "team" : "private" })} />
             </>
           )}
           {mutation.isError && <p role="alert">{mutation.error.message}</p>}
@@ -286,7 +290,7 @@ export function MailSettings({ userId }: { userId: string }) {
     onSuccess: (id) => {
       cache.setQueryData<PersonalSetting[]>(
         ["mail-preferences", userId],
-        (prev) => (prev ?? []).filter((p) => p.id !== id),
+        (prev) => (prev ?? []).filter((p) => settingKey(p) !== id),
       );
       setDeleting(null);
     },
@@ -342,9 +346,12 @@ export function MailSettings({ userId }: { userId: string }) {
               </p>
             ) : (
               items.map((item) => (
-                <div key={item.id} className="mp-item">
+                <div key={settingKey(item)} className="mp-item">
                   <div>
                     <strong>{item.name}</strong>
+                    {item.kind === "snippet" && item.visibility === "team" && (
+                      <small>{item.sharedBy ? "Shared by " + item.sharedBy : "Shared with all staff"}</small>
+                    )}
                     <small>
                       {item.kind === "snippet"
                         ? item.body
@@ -371,23 +378,27 @@ export function MailSettings({ userId }: { userId: string }) {
                       <ChevronRight size={16} />
                     </button>
                   )}
-                  <button
-                    title="Edit"
-                    aria-label={"Edit " + item.name}
-                    onClick={() => setEditing(item)}
-                  >
-                    <Pencil size={15} />
-                  </button>
-                  <button
-                    title="Delete"
-                    aria-label={"Delete " + item.name}
-                    onClick={() => {
-                      remove.reset();
-                      setDeleting(item);
-                    }}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                  {!item.sharedBy && (
+                    <>
+                      <button
+                        title="Edit"
+                        aria-label={"Edit " + item.name}
+                        onClick={() => setEditing(item)}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        title="Delete"
+                        aria-label={"Delete " + item.name}
+                        onClick={() => {
+                          remove.reset();
+                          setDeleting(item);
+                        }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  )}
                 </div>
               ))
             )}
@@ -484,9 +495,9 @@ export function SnippetPicker({
   return (
     <>
       <label className="li-template">
-        Personal snippet
+        Email snippet
         <select
-          aria-label="Personal snippet"
+          aria-label="Email snippet"
           value=""
           onChange={(e) => {
             if (e.target.value === "+")
@@ -497,15 +508,15 @@ export function SnippetPicker({
                 id: crypto.randomUUID(),
               });
             else {
-              const chosen = snippets.find((s) => s.id === e.target.value);
+              const chosen = snippets.find((s) => settingKey(s) === e.target.value);
               if (chosen) insert(chosen);
             }
           }}
         >
           <option value="">Insert a snippet…</option>
           {snippets.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
+            <option key={settingKey(s)} value={settingKey(s)}>
+              {s.name}{s.visibility === "team" ? " · Team" : ""}
             </option>
           ))}
           <option value="+">Create snippet…</option>

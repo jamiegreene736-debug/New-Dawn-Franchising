@@ -151,6 +151,6 @@ test("a rejected Gmail app password gives staff an actionable account-specific e
   t.mock.method(ImapFlow.prototype,"close",()=>{});
   t.mock.method(ImapFlow.prototype,"logout",async()=>{});
   await assert.rejects(imapFolders({provider:"google",email,transport:"imap",accessToken:""}),{
-    status:409,message:/Google rejected the saved credentials for franchising@newdawnfranchising\.com/,
+    status:409,code:"gmail_credentials_rejected",message:/Google rejected the app password for franchising@newdawnfranchising\.com/,
   });
 });

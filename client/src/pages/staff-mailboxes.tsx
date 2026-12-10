@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  Star,
 } from "lucide-react";
 import type {
   MailCompose,
@@ -20,12 +21,18 @@ import type {
   MailProvider,
   StaffAccount,
 } from "@shared/staff-mailboxes";
+import { useReplyPresence } from "./reply-presence";
+import { AutoReplyDraft } from "./auto-reply-draft";
 import { InboxAssistant, InboxAiSearch } from "./inbox-assistant";
 import { SnippetPicker } from "./mail-personalization";
 import { MailCommandsContext } from "./mail-commands";
+import { SendTimeSuggestion } from "./send-time-suggestion";
+import { SharedDraftDialog, type SharedView } from "./shared-drafts";
+import { MailArchiveRules } from "./mail-archive-rules";
 import {
   mailboxThreadKey,
   rememberMailboxThread,
+  rememberMailboxList,
   storedMailboxEditor,
   storeMailboxEditor,
 } from "@/lib/offline-mail";
@@ -35,25 +42,42 @@ const prefix = "/api/crm/mailboxes";
 type LocalFolder = MailFolder | "done" | "snoozed";
 const folders: [LocalFolder, string][] = [
   ["inbox", "Inbox"],
+  ["starred", "Starred"],
   ["snoozed", "Snoozed"],
   ["done", "Done"],
   ["sent", "Sent"],
   ["drafts", "Drafts"],
   ["all", "All mail"],
+  ["trash", "Trash"],
 ];
 const providers: MailProvider[] = ["google", "microsoft"];
 const name = (p: MailProvider) => (p === "google" ? "Gmail" : "Outlook");
 const enc = encodeURIComponent;
-type Accounts = { accounts: StaffAccount[]; configured: Record<MailProvider, boolean> };
+type PasswordTarget = "personal" | "shared";
+type PasswordOptions = { available: boolean; personalEmail: string; sharedEmail: string };
+type Accounts = {
+  accounts: StaffAccount[];
+  configured: Record<MailProvider, boolean>;
+  appPassword?: PasswordOptions;
+};
+class MailboxRequestError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(prefix + path, {
     credentials: "same-origin",
+    cache: "no-store",
     method: body === undefined ? "GET" : "POST",
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "Mailbox unavailable");
+  if (!res.ok) throw new MailboxRequestError(data.message || "Mailbox unavailable", data.code);
   return data;
 }
 const errorText = (err: unknown) => (err instanceof Error ? err.message : "Mailbox unavailable");
@@ -87,18 +111,37 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
   const cache = useQueryClient();
   const [id, setId] = useState(() => new URLSearchParams(location.search).get("account") || "");
   const [manage, setManage] = useState(() => new URLSearchParams(location.search).has("manage"));
+  const [repair, setRepair] = useState<PasswordTarget | null>(() => {
+    const target = new URLSearchParams(location.search).get("repair");
+    return target === "personal" || target === "shared" ? target : null;
+  });
+  const [connectionMessage, setConnectionMessage] = useState("");
   const accounts = useQuery({ queryKey: ["staff-mailboxes", userId], queryFn: () => call<Accounts>("") });
+  useEffect(() => {
+    if (accounts.data) rememberMailboxList(userId, accounts.data.accounts);
+  }, [userId, accounts.data]);
   const choices = accounts.data?.accounts ?? [];
-  const selected = choices.find((a) => a.id === id)
-    ?? choices.find((a) => a.email.toLowerCase() === userId.toLowerCase())
-    ?? choices[0];
+  const selected =
+    choices.find((a) => a.id === id) ??
+    choices.find((a) => a.email.toLowerCase() === userId.toLowerCase()) ??
+    choices[0];
   const authorize = useMutation({
     mutationFn: (provider: MailProvider) => call<{ url: string }>("/connect", { provider }),
     onSuccess: (data) => window.location.assign(data.url),
   });
   const disconnect = useMutation({
-    mutationFn: (id: string) => call("/" + id + "/disconnect", {}),
-    onSuccess: () => {
+    mutationFn: (account: StaffAccount) =>
+      call<{ ok: boolean; environmentFallback?: boolean }>("/" + enc(account.id) + "/disconnect", {}),
+    onSuccess: (result, account) => {
+      if (account.transport === "imap") {
+        setConnectionMessage(
+          "Removed the saved app password for " +
+            account.email +
+            "." +
+            (result.environmentFallback ? " The workspace-configured connection is still available." : ""),
+        );
+        setRepair(null);
+      }
       cache.removeQueries({ queryKey: ["personal-mail", userId] });
       void accounts.refetch();
       setId("");
@@ -118,10 +161,22 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
               {accounts.data?.accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.email}
+                  {choices.some((other) => other.email === a.email && other.id !== a.id)
+                    ? a.transport === "imap"
+                      ? " (app password)"
+                      : " (provider sign-in)"
+                    : ""}
                 </option>
               ))}
             </select>
-            <button onClick={() => setManage(!manage)}>{manage ? "Back to mail" : "Manage accounts"}</button>
+            <button
+              onClick={() => {
+                setRepair(null);
+                setManage(!manage);
+              }}
+            >
+              {manage ? "Back to mail" : "Manage accounts"}
+            </button>
           </>
         )}
       </header>
@@ -139,20 +194,48 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
           }
         </p>
       )}
+      {connectionMessage && (
+        <p role="status" className="sm-notice">
+          {connectionMessage}
+        </p>
+      )}
       {accounts.isPending && <p role="status">Loading mailboxes…</p>}
       {accounts.isError && (
         <p role="alert">
           {errorText(accounts.error)} <button onClick={() => accounts.refetch()}>Retry</button>
         </p>
       )}
+      {accounts.data && !selected && new URLSearchParams(location.search).has("sharedDraft") &&
+        <p className="sm-notice" role="status">Connect a mailbox to copy this shared draft into your private composer.</p>}
       {accounts.data && (!selected || manage) && (
         <section className="sm-connect">
           <Mail size={28} />
-          <h2>Connect a work mailbox</h2>
-          <p>
-            Connect your account to read and send mail, manage drafts, and view and edit calendar events in
-            New Dawn.
-          </p>
+          <h2>Manage accounts</h2>
+          {accounts.data.appPassword && (
+            <GmailConnections
+              options={accounts.data.appPassword}
+              accounts={choices}
+              active={repair}
+              onActive={setRepair}
+              removing={disconnect.isPending}
+              onRemove={(account) => disconnect.mutate(account)}
+              onConnected={async (account) => {
+                await accounts.refetch();
+                await cache.invalidateQueries({ queryKey: ["personal-mail", userId, account.id] });
+                const url = new URL(location.href);
+                url.searchParams.set("account", account.id);
+                for (const param of ["manage", "repair", "connection", "thread"])
+                  url.searchParams.delete(param);
+                history.replaceState(history.state, "", url);
+                setId(account.id);
+                setRepair(null);
+                setManage(false);
+                setConnectionMessage("Google verified inbox and sending access for " + account.email + ".");
+              }}
+            />
+          )}
+          <h3>Provider sign-in</h3>
+          <p>Sign in with your provider to connect email and calendar.</p>
           {providers.map((p) => (
             <div className="sm-account-row" key={p}>
               <div>
@@ -175,45 +258,300 @@ export default function StaffMailboxes({ userId }: { userId: string }) {
           {(authorize.isError || disconnect.isError) && (
             <p role="alert">{errorText(authorize.error || disconnect.error)}</p>
           )}
-          {accounts.data.accounts.map((a) => (
-            <div className="sm-account-row" key={a.id}>
-              <div>
-                <strong>{a.email}</strong>
-                <small>{name(a.provider)}</small>
-              </div>
-              {a.transport === "imap" ? (
-                <small>{a.shared ? "Shared staff mailbox" : "Configured staff mailbox"}</small>
-              ) : (
-                <button
-                  disabled={disconnect.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Disconnect " +
-                          a.email +
-                          " from New Dawn? Your provider mailbox will remain available.",
+          {accounts.data.accounts
+            .filter((a) => !accounts.data?.appPassword || a.transport !== "imap")
+            .map((a) => (
+              <div className="sm-account-row" key={a.id}>
+                <div>
+                  <strong>{a.email}</strong>
+                  <small>{name(a.provider)}</small>
+                </div>
+                {a.transport === "imap" ? (
+                  <small>{a.shared ? "Shared staff mailbox" : "Configured staff mailbox"}</small>
+                ) : (
+                  <button
+                    disabled={disconnect.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Disconnect " +
+                            a.email +
+                            " from New Dawn? Your provider mailbox will remain available.",
+                        )
                       )
-                    )
-                      disconnect.mutate(a.id);
-                  }}
-                >
-                  Disconnect
-                </button>
-              )}
-            </div>
-          ))}
+                        disconnect.mutate(a);
+                    }}
+                  >
+                    Disconnect
+                  </button>
+                )}
+              </div>
+            ))}
         </section>
       )}
-      {selected && !manage && <Mailbox key={selected.id} account={selected} userId={userId} />}
+      {selected && !manage && (
+        <Mailbox
+          key={selected.id}
+          account={selected}
+          userId={userId}
+          onRepair={
+            accounts.data?.appPassword?.available && selected.transport === "imap"
+              ? () => {
+                  setConnectionMessage("");
+                  setRepair(selected.shared ? "shared" : "personal");
+                  setManage(true);
+                }
+              : undefined
+          }
+        />
+      )}
     </section>
   );
 }
 
-function Mailbox({ account, userId }: { account: StaffAccount; userId: string }) {
+function GmailConnections({
+  options,
+  accounts,
+  active,
+  onActive,
+  onConnected,
+  removing,
+  onRemove,
+}: {
+  removing: boolean;
+  onRemove: (account: StaffAccount) => void;
+  options: PasswordOptions;
+  accounts: StaffAccount[];
+  active: PasswordTarget | null;
+  onActive: (target: PasswordTarget | null) => void;
+  onConnected: (account: StaffAccount) => Promise<void>;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const triggers = useRef<Partial<Record<PasswordTarget, HTMLButtonElement | null>>>({});
+  const formId = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const [check, setCheck] = useState<{ target: PasswordTarget; pending: boolean; message: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (active) input.current?.focus();
+  }, [active]);
+  return (
+    <section className="sm-gmail" aria-label="Gmail app passwords">
+      <h3>Gmail app passwords</h3>
+      <p>Connect a Gmail inbox to read and send email from the portal.</p>
+      {!options.available && <p>Ask your administrator to enable app password connections.</p>}
+      {(["personal", "shared"] as const).map((target) => {
+        const email = target === "shared" ? options.sharedEmail : options.personalEmail;
+        if (!email || (target === "personal" && email === options.sharedEmail)) return null;
+        const existing = accounts.find(
+          (a) =>
+            a.provider === "google" &&
+            a.transport === "imap" &&
+            a.email.toLowerCase() === email.toLowerCase(),
+        );
+        const open = active === target && options.available;
+        const label = target === "shared" ? "Shared franchising mailbox" : "Your Gmail mailbox";
+        return (
+          <section className="sm-gmail-account" key={target} aria-label={label}>
+            <div className="sm-account-row">
+              <div>
+                <strong>{label}</strong>
+                <small>{email}</small>
+              </div>
+              <div className="sm-account-controls">
+                {existing?.transport === "imap" && (
+                  <button
+                    type="button"
+                    disabled={!!check?.pending || busy || removing}
+                    onClick={async () => {
+                      setCheck({ target, pending: true, message: "Checking inbox access…" });
+                      try {
+                        await call("/" + enc(existing.id) + "/folders");
+                        setCheck({
+                          target,
+                          pending: false,
+                          message: "Google confirmed inbox access for " + email + ".",
+                        });
+                      } catch (cause) {
+                        setCheck({ target, pending: false, message: errorText(cause) });
+                        if (
+                          options.available &&
+                          cause instanceof MailboxRequestError &&
+                          cause.code === "gmail_credentials_rejected"
+                        ) {
+                          setError("");
+                          onActive(target);
+                        }
+                      }
+                    }}
+                  >
+                    Check inbox access
+                  </button>
+                )}
+                <button
+                  ref={(button) => {
+                    triggers.current[target] = button;
+                  }}
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={open ? formId : undefined}
+                  disabled={!options.available || busy || !!check?.pending || removing}
+                  onClick={() => {
+                    setError("");
+                    setCheck(null);
+                    setConfirmRemoval(false);
+                    onActive(open ? null : target);
+                  }}
+                >
+                  {existing ? "Update app password" : "Connect Gmail"}
+                </button>
+                {target === "personal" && existing?.credentialSource === "managed" && !existing.shared && (
+                  <button
+                    type="button"
+                    disabled={busy || !!check?.pending || removing}
+                    onClick={() => {
+                      setCheck(null);
+                      onActive(null);
+                      setConfirmRemoval(true);
+                    }}
+                  >
+                    Remove saved app password
+                  </button>
+                )}
+              </div>
+            </div>
+            {target === "personal" && confirmRemoval && existing?.credentialSource === "managed" && !existing.shared && (
+              <section className="sm-password-form" aria-label="Confirm password removal">
+                <p>Remove the saved app password for <strong>{email}</strong>? {existing.environmentFallback
+                  ? "The workspace-configured connection will still be available."
+                  : "Email access through this app password will stop in New Dawn."}</p>
+                <div className="sm-password-actions">
+                  <button onClick={() => { setConfirmRemoval(false); onRemove(existing); }}>Confirm removal</button>
+                  <button onClick={() => setConfirmRemoval(false)}>Cancel removal</button>
+                </div>
+              </section>
+            )}
+            {check?.target === target && (
+              <p className="sm-check-result" role="status">
+                {check.message}
+              </p>
+            )}
+            {open && (
+              <form
+                id={formId}
+                className="sm-password-form"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  const field = input.current;
+                  if (!field || busy) return;
+                  const password = field.value.replace(/\s/g, "");
+                  field.value = "";
+                  if (!/^[a-zA-Z0-9]{16}$/.test(password)) {
+                    setError("Enter the 16 characters from Google’s app password screen.");
+                    field.focus();
+                    return;
+                  }
+                  setError("");
+                  setBusy(true);
+                  try {
+                    const result = await call<{ account: StaffAccount }>("/google-app-password", {
+                      target,
+                      appPassword: password,
+                    });
+                    await onConnected(result.account);
+                  } catch (cause) {
+                    setError(errorText(cause));
+                    field.focus();
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <p>
+                  With 2-Step Verification enabled, sign in to Google as <strong>{email}</strong> and{" "}
+                  <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">
+                    create an app password
+                  </a>{" "}
+                  for New Dawn.
+                </p>
+                {target === "shared" && (
+                  <p>This connection is used by everyone with staff access to the shared mailbox.</p>
+                )}
+                <label htmlFor={formId + "-password"}>Google app password</label>
+                <input
+                  key={target}
+                  ref={input}
+                  id={formId + "-password"}
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  readOnly={busy}
+                  aria-describedby={formId + "-help"}
+                />
+                <small id={formId + "-help"}>
+                  Paste the 16-character app password. New Dawn checks inbox and sending access before saving
+                  it.
+                </small>
+                {error && <p role="alert">{error}</p>}
+                <div className="sm-password-actions">
+                  <button type="submit" className="sm-primary" disabled={busy}>
+                    {busy ? "Verifying…" : "Verify and connect"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setError("");
+                      onActive(null);
+                      triggers.current[target]?.focus();
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
+function Mailbox({
+  account,
+  userId,
+  onRepair,
+}: {
+  account: StaffAccount;
+  userId: string;
+  onRepair?: () => void;
+}) {
+  const repairButton = (error: unknown) =>
+    onRepair &&
+    error instanceof MailboxRequestError &&
+    error.code === "gmail_credentials_rejected" && <button onClick={onRepair}>Reconnect Gmail</button>;
   const cache = useQueryClient();
   const base = "/" + enc(account.id);
   const commands = useContext(MailCommandsContext);
   const bodyInput = useRef<HTMLTextAreaElement>(null);
+  const [sharedDraft, setSharedDraft] = useState<SharedView | null>(() => {
+    const id = new URLSearchParams(location.search).get("sharedDraft");
+    return id ? {kind:"draft",id} : null;
+  });
+  const closeSharedDraft = () => {
+    setSharedDraft(null);
+    const url = new URL(location.href);
+    if (url.searchParams.has("sharedDraft")) {
+      url.searchParams.delete("sharedDraft");
+      history.replaceState(history.state, "", url);
+    }
+  };
   const key = ["personal-mail", userId, account.id];
   const [folder, setFolder] = useState<LocalFolder>("inbox"),
     [term, setTerm] = useState(""),
@@ -225,7 +563,12 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
   });
   const [pages, setPages] = useState<string[]>([""]),
     cursor = pages[pages.length - 1];
-  const [selection, select] = useState<{ threadId: string; id?: string; draftId?: string } | null>(() => {
+  const [selection, select] = useState<{
+    threadId: string;
+    id?: string;
+    messageId?: string;
+    draftId?: string;
+  } | null>(() => {
     const params = new URLSearchParams(location.search);
     const thread = params.get("thread");
     return params.get("account") === account.id && thread ? { threadId: thread } : null;
@@ -282,8 +625,12 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
   const thread = useQuery({
     queryKey: [...key, "thread", selection?.threadId],
     enabled: !!selection,
-    queryFn: () => call<{ messages: MailMessage[] }>(base + "/threads/" + enc(selection!.threadId)),
+    queryFn: () => call<{ messages: MailMessage[]; replyTicket?: string }>(base + "/threads/" + enc(selection!.threadId)),
   });
+  const presence = useReplyPresence(
+    account.shared && selection ? thread.data?.replyTicket : undefined,
+    Boolean(editor?.replyId),
+  );
   const draftKey = mailboxThreadKey(account.id, selection?.threadId || "new");
   useEffect(() => {
     if (thread.data && selection)
@@ -332,6 +679,72 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
       call(base + "/read", { messageId: id, read }),
     onSuccess: () => void refresh(),
   });
+  const messageAction = useMutation({
+    mutationFn: ({
+      message,
+      action,
+      value,
+    }: {
+      message: MailMessage;
+      action: "star" | "trash";
+      value: boolean;
+    }) =>
+      call(base + "/" + action, {
+        messageId: message.id,
+        [action === "star" ? "starred" : "trashed"]: value,
+      }),
+    onSuccess: async (_, { message, action, value }) => {
+      if (action === "trash") {
+        const detail = cache.getQueryData<{ messages: MailMessage[] }>([...key, "thread", message.threadId]);
+        if (detail)
+          rememberMailboxThread(
+            userId,
+            account,
+            message.threadId,
+            detail.messages.map((m) => (m.id === message.id ? { ...m, trashed: value } : m)),
+            folder === "done" || folder === "snoozed" ? folder : "inbox",
+          );
+      }
+      const leavesFolder = action === "trash" || (folder === "starred" && !value);
+      if (leavesFolder) {
+        const url = new URL(window.location.href);
+        if (
+          url.searchParams.get("account") === account.id &&
+          url.searchParams.get("thread") === message.threadId
+        ) {
+          url.searchParams.delete("thread");
+          history.replaceState(history.state, "", url);
+        }
+        select((current) => (current?.threadId === message.threadId ? null : current));
+        setSnoozeOpen(false);
+      }
+      setNotice(
+        action === "star"
+          ? value
+            ? "Message starred."
+            : "Star removed."
+          : value
+            ? "Message moved to Trash."
+            : "Message restored to Inbox.",
+      );
+      await refresh();
+    },
+  });
+  const changeMessage = (message: MailMessage, action: "star" | "trash") => {
+    if (messageAction.isPending) return;
+    const value = action === "star" ? !message.starred : !message.trashed;
+    if (
+      action === "trash" &&
+      account.shared &&
+      !window.confirm(
+        value
+          ? "Move this message to Trash for everyone using the shared mailbox?"
+          : "Restore this message to Inbox for everyone using the shared mailbox?",
+      )
+    )
+      return;
+    messageAction.mutate({ message, action, value });
+  };
   const filing = useMutation({
     mutationFn: ({ id, folder }: { id: string; folder: string }) => call(base + "/file", { id, folder }),
     onSuccess: () => {
@@ -490,6 +903,13 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
     });
   };
   const latest = thread.data?.messages.at(-1);
+  const selectedMessage = selection?.id
+    ? thread.data?.messages.find((m) => m.id === selection.id || (m.messageId && m.messageId === selection.messageId))
+    : latest;
+  const actionableMessage =
+    !editor && !selection?.draftId && selectedMessage && !selectedMessage.draftId && !selectedMessage.isDraft
+      ? selectedMessage
+      : null;
   const savedEditor = editor ? undefined : storedMailboxEditor<Editor>(userId, draftKey);
   useEffect(() => {
     if (!commands) return;
@@ -497,6 +917,20 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
       { label: "Compose email", shortcut: "C", execute: () => openEditor(empty()) },
       { label: "Search mailbox", shortcut: "/", execute: () => input.current?.focus() },
       { label: "Refresh mailbox", execute: () => void refresh() },
+      ...(actionableMessage && !messageAction.isPending
+        ? [
+            {
+              label: actionableMessage.starred ? "Unstar message" : "Star message",
+              shortcut: "S",
+              execute: () => changeMessage(actionableMessage, "star"),
+            },
+            {
+              label: actionableMessage.trashed ? "Restore message to Inbox" : "Move message to Trash",
+              shortcut: "#",
+              execute: () => changeMessage(actionableMessage, "trash"),
+            },
+          ]
+        : []),
       ...(latest && !editor
         ? [
             {
@@ -547,6 +981,11 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
         (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true]"))
       )
         return;
+      if (actionableMessage && (e.key === "s" || e.key === "#")) {
+        e.preventDefault();
+        changeMessage(actionableMessage, e.key === "s" ? "star" : "trash");
+        return;
+      }
       const mode = ({ r: "reply", a: "all", f: "forward" } as const)[e.key as "r" | "a" | "f"];
       if (mode) {
         e.preventDefault();
@@ -558,11 +997,26 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
   });
   return (
     <>
+      {sharedDraft && <SharedDraftDialog userId={userId} initial={sharedDraft} onClose={closeSharedDraft}
+        needsCopyConfirmation={text => {
+          const current = editor || savedEditor;
+          return !!current && (current.subject !== text.subject || current.body !== text.body);
+        }}
+        onCopy={(text) => {
+          if (action.isPending) return false;
+          if (editor) edit({...editor, ...text});
+          else openEditor({...empty(), ...savedEditor, ...text});
+          setNotice("Copied into your private composer. Review recipients and content before sending.");
+          closeSharedDraft();
+          requestAnimationFrame(() => bodyInput.current?.focus());
+          return true;
+        }} />}
       <div className="sm-toolbar">
         <button className="sm-primary" onClick={() => openEditor(empty())}>
           <Pencil size={15} />
           Compose
         </button>
+        <button onClick={() => setSharedDraft({kind:"list"})}>Shared drafts</button>
         {savedEditor?.body && (
           <button onClick={() => openEditor({ ...empty(), ...savedEditor })}>Resume local draft</button>
         )}
@@ -585,7 +1039,7 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
         <button onClick={() => void refresh()} aria-label="Refresh mailbox">
           <RefreshCw size={15} />
         </button>
-        <InboxAiSearch accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
+        <InboxAiSearch ownerId={userId} accountId={account.id} onOpen={(threadId: string) => select({ threadId })} />
       </div>
       <div className="sm-folders">
         {folders.map(([value, label]) => (
@@ -622,9 +1076,14 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
           </select>
         )}
       </div>
+      <MailArchiveRules accountId={account.id} userId={userId} sender={latest?.from} />
+      {messageAction.error && (
+        <p className="sm-notice" role="alert">{errorText(messageAction.error)} {repairButton(messageAction.error)}</p>
+      )}
       {(notice || mark.error || filing.error) && (
         <p role="status" className="sm-notice">
-          {mark.error || filing.error ? errorText(mark.error || filing.error) : notice}
+          {mark.error || filing.error ? errorText(mark.error || filing.error) : notice}{" "}
+          {repairButton(mark.error || filing.error)}
         </p>
       )}
       {undo && (
@@ -655,7 +1114,8 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
           {list.isPending && <p role="status">Loading messages…</p>}
           {list.error && (
             <p role="alert">
-              {errorText(list.error)} <button onClick={() => list.refetch()}>Retry</button>
+              {errorText(list.error)} {repairButton(list.error)}{" "}
+              <button onClick={() => list.refetch()}>Retry</button>
             </p>
           )}
           {list.data && !list.data.messages.length && (
@@ -665,22 +1125,31 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
             </div>
           )}
           {list.data?.messages.map((m) => (
-            <button
-              key={m.id}
-              className={
-                "sm-row" +
-                (m.unread ? " is-unread" : "") +
-                (selection?.threadId === m.threadId ? " is-active" : "")
-              }
-              onClick={() => open(m)}
-            >
-              <span>
-                {folder === "sent" || folder === "drafts" ? m.to || "No recipient" : m.from || account.email}
-              </span>
-              <small>{formatDate(m.date)}</small>
-              <strong>{m.subject || "(No subject)"}</strong>
-              <em>{m.body}</em>
-            </button>
+            <div className="sm-list-entry" key={m.id}>
+              <button
+                className={
+                  "sm-row" +
+                  (m.unread ? " is-unread" : "") +
+                  ((selection?.id ? selection.id === m.id : selection?.threadId === m.threadId) ? " is-active" : "")
+                }
+                onClick={() => open(m)}
+              >
+                <span>
+                  {folder === "sent" || folder === "drafts" ? m.to || "No recipient" : m.from || account.email}
+                </span>
+                <small>{formatDate(m.date)}</small>
+                <strong>{m.subject || "(No subject)"}</strong>
+                <em>{m.body}</em>
+              </button>
+              {!m.isDraft && !m.draftId && (
+                <button className="sm-row-star" disabled={messageAction.isPending}
+                  aria-pressed={!!m.starred} aria-label={"Star " + (m.subject || "untitled message")}
+                  title={m.starred ? "Unstar message" : "Star message"}
+                  onClick={() => changeMessage(m, "star")}>
+                  <Star size={16} fill={m.starred ? "currentColor" : "none"} />
+                </button>
+              )}
+            </div>
           ))}
           {(pages.length > 1 || list.data?.next) && (
             <div className="sm-pagination">
@@ -694,8 +1163,9 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
           )}
         </div>
         <div className="sm-reader">
+          {presence.indicator}
           {editor ? (
-            <div className="sm-editor">
+            <div className="sm-editor" onFocusCapture={presence.noteActivity} onInputCapture={presence.noteActivity}>
               <header>
                 <h2>{editor.draftId ? "Edit draft" : "New message"}</h2>
                 <button
@@ -711,6 +1181,10 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
                 </button>
               </header>
               <p className="sm-from">From {account.email}</p>
+              <button type="button" disabled={action.isPending}
+                onClick={() => setSharedDraft({kind:"new", text:{subject:editor.subject, body:editor.body}})}>
+                Share draft text
+              </button>
               {(["to", "cc", "bcc", "subject"] as const).map((k) => (
                 <label key={k}>
                   {k === "subject" ? "Subject" : k === "to" ? "To" : k === "cc" ? "Cc" : "Bcc"}
@@ -764,6 +1238,8 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
                   Send later{" "}
                   <input type="datetime-local" value={sendAt} onChange={(e) => schedule(e.target.value)} />
                 </label>
+                <SendTimeSuggestion recipient={addresses([editor.to, editor.cc, editor.bcc].join(",")).join(",")}
+                  activity={thread.data?.messages ?? []} choose={schedule} />
                 <label>
                   Remind if no reply{" "}
                   <input type="datetime-local" value={remindAt} onChange={(e) => remind(e.target.value)} />
@@ -789,7 +1265,11 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
                   Save draft
                 </button>
               </div>
-              {action.error && <p role="alert">{errorText(action.error)}</p>}
+              {action.error && (
+                <p role="alert">
+                  {errorText(action.error)} {repairButton(action.error)}
+                </p>
+              )}
               {
                 <InboxAssistant
                   version={thread.data?.messages.at(-1)?.id}
@@ -867,11 +1347,16 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
                   </button>
                 </form>
               )}
-              {triage.error && <p role="alert">{errorText(triage.error)}</p>}
+              {triage.error && (
+                <p role="alert">
+                  {errorText(triage.error)} {repairButton(triage.error)}
+                </p>
+              )}
               {thread.isPending && <p role="status">Loading conversation…</p>}
               {thread.error && (
                 <p role="alert">
-                  {errorText(thread.error)} <button onClick={() => thread.refetch()}>Retry</button>
+                  {errorText(thread.error)} {repairButton(thread.error)}{" "}
+                  <button onClick={() => thread.refetch()}>Retry</button>
                 </p>
               )}
               {thread.data && (
@@ -892,6 +1377,17 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
                         />
                       )}
                       <p className="sm-body">{m.body}</p>
+                      {m.mailingList?.kind === "website" && (
+                        <a href={m.mailingList.href} target="_blank" rel="noopener noreferrer">
+                          Manage subscription at {m.mailingList.host}
+                        </a>
+                      )}
+                      {m.mailingList?.kind === "email" && (
+                        <button type="button" onClick={() => {
+                          const list = m.mailingList;
+                          if (list?.kind === "email") openEditor({ ...empty(), to: list.address, subject: list.subject, body: list.body });
+                        }}>Draft unsubscribe request</button>
+                      )}
                       {m.attachments.map((f) => (
                         <a
                           key={f.id}
@@ -918,6 +1414,20 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
                             <button onClick={() => reply(m, "reply")}>Reply</button>
                             <button onClick={() => reply(m, "all")}>Reply all</button>
                             <button onClick={() => reply(m, "forward")}>Forward</button>
+                            <button
+                              disabled={messageAction.isPending}
+                              onClick={() => changeMessage(m, "star")}
+                            >
+                              {m.starred ? "Unstar message" : "Star message"}
+                            </button>
+                            {!m.isDraft && (
+                              <button
+                                disabled={messageAction.isPending}
+                                onClick={() => changeMessage(m, "trash")}
+                              >
+                                {m.trashed ? "Restore message to Inbox" : "Move message to Trash"}
+                              </button>
+                            )}
                             <button onClick={() => mark.mutate({ id: m.id, read: m.unread })}>
                               Mark {m.unread ? "read" : "unread"}
                             </button>
@@ -942,6 +1452,25 @@ function Mailbox({ account, userId }: { account: StaffAccount; userId: string })
                       </div>
                     </article>
                   ))}
+                  {folder === "inbox" && !savedEditor && thread.data.messages.length > 0 &&
+                    !thread.data.messages.some(m => m.isDraft || m.draftId) && (
+                    <AutoReplyDraft
+                      key={JSON.stringify([userId, account.id, selection.threadId, thread.data.messages.at(-1)!.id])}
+                      owner={userId}
+                      accountId={account.id}
+                      threadId={selection.threadId}
+                      sourceId={thread.data.messages.at(-1)!.id}
+                      subject={thread.data.messages.at(-1)!.subject}
+                      onUse={(text) => {
+                        if (storedMailboxEditor<Editor>(userId, draftKey)) {
+                          setNotice("You have a saved draft for this conversation.");
+                          return;
+                        }
+                        reply(thread.data.messages.at(-1)!, "reply");
+                        edit(current => current && !current.body && !current.draftId ? { ...current, body:text } : current);
+                      }}
+                    />
+                  )}
                   <InboxAssistant
                     version={thread.data?.messages.at(-1)?.id}
                     target={{ accountId: account.id, threadId: selection.threadId }}

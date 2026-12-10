@@ -123,31 +123,31 @@ test("offline cache and drafts are bounded and session-scoped; replay validates 
     },
   ]);
   assert.equal(offlineMail()?.moves.length, 0);
-  rememberMailboxThread(
-    user,
-    { id: "mine", provider: "google", email: user },
-    "th",
-    [
-      {
-        id: "m1",
-        from: "Casey <casey@example.test>",
-        to: user,
-        cc: "",
-        bcc: "",
-        date: "2026-10-11T12:00:00Z",
-        replyTo: "",
-        threadId: "th",
-        subject: "Private",
-        unread: false,
-        body: "Message body",
-        attachments: [],
-      },
-    ],
-  );
+  const mailbox = { id: "mine", provider: "google" as const, email: user };
+  const privateMessage = {
+    id: "m1",
+    from: "Casey <casey@example.test>",
+    to: user,
+    cc: "",
+    bcc: "",
+    date: "2026-10-11T12:00:00Z",
+    replyTo: "",
+    threadId: "th",
+    subject: "Private",
+    unread: false,
+    body: "Message body",
+    attachments: [],
+  };
+  const trashed = { ...privateMessage, id: "m2", body: "Trashed text", trashed: true };
+  rememberMailboxThread(user, mailbox, "th", [privateMessage, trashed]);
   const linked = offlineMail()!.threads[0];
   assert.equal(linked.email, "casey@example.test");
   assert.equal(linked.mailbox?.accountId, "mine");
   assert.equal(saveOfflineDraft(user, linked, "Draft to Casey"), true);
+  assert.equal(offlineDraft(user, linked), "Draft to Casey");
+  assert.deepEqual(linked.events.map((event) => event.id), ["m1"]);
+  rememberMailboxThread(user, mailbox, "th", [{ ...privateMessage, trashed: true }, trashed]);
+  assert.equal(offlineMail()!.threads.some((item) => item.key === linked.key), false);
   assert.equal(offlineDraft(user, linked), "Draft to Casey");
   queueOfflineMove(user, latest, "done");
   identity = "someone-else@example.test";

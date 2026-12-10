@@ -16,3 +16,7 @@
 .wc-form [role=alert],.wc-page [role=alert]{color:#a03840}.wc-empty{display:grid;gap:8px;justify-items:start}
 @media(max-width:760px){.wc-grid{grid-template-columns:1fr}.wc-pair{grid-template-columns:1fr}.wc-page h1{font-size:24px}}
 .wc-connect{margin-bottom:18px}.wc-page article button{justify-self:start;font-size:12px}
+.wc-team {grid-column:1/-1}
+.wc-team fieldset {display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0}
+.wc-team legend {font-weight:600;margin-bottom:6px}
+.wc-team .wc-check {display:flex;align-items:center;gap:8px;margin-bottom:8px}

@@ -1,11 +1,13 @@
 export type MailProvider = "google" | "microsoft";
-export type MailFolder = "inbox" | "sent" | "drafts" | "all";
+export type MailFolder = "inbox" | "sent" | "drafts" | "all" | "starred" | "trash";
 export interface StaffAccount {
   id: string;
   provider: MailProvider;
   email: string;
   transport?: "imap" | "oauth";
   shared?: boolean;
+  credentialSource?: "managed" | "environment";
+  environmentFallback?: boolean;
 }
 export interface MailAttachment {
   id: string;
@@ -13,6 +15,7 @@ export interface MailAttachment {
   size: number;
 }
 export interface MailMessage {
+  mailingList?: import("./mail-list").MailingListAction;
   id: string;
   threadId: string;
   draftId?: string;
@@ -25,6 +28,11 @@ export interface MailMessage {
   date: string;
   body: string;
   unread: boolean;
+  starred?: boolean;
+  trashed?: boolean;
+  isDraft?: boolean;
+  automated?: boolean;
+  sentByMailbox?: boolean;
   attachments: MailAttachment[];
   messageId?: string;
   references?: string;

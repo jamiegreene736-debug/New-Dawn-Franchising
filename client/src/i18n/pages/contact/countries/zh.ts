@@ -1,0 +1,37 @@
+import type { CountryNames } from "./en";
+
+const zh: CountryNames = {
+  Mexico: "墨西哥",
+  Canada: "加拿大",
+  Colombia: "哥伦比亚",
+  Argentina: "阿根廷",
+  Brazil: "巴西",
+  Chile: "智利",
+  Peru: "秘鲁",
+  Venezuela: "委内瑞拉",
+  Spain: "西班牙",
+  Germany: "德国",
+  France: "法国",
+  "United Kingdom": "英国",
+  Italy: "意大利",
+  Portugal: "葡萄牙",
+  Netherlands: "荷兰",
+  Belgium: "比利时",
+  Turkey: "土耳其",
+  "South Korea": "韩国",
+  Japan: "日本",
+  China: "中国",
+  India: "印度",
+  Pakistan: "巴基斯坦",
+  Australia: "澳大利亚",
+  "New Zealand": "新西兰",
+  "South Africa": "南非",
+  Nigeria: "尼日利亚",
+  Kenya: "肯尼亚",
+  UAE: "阿联酋",
+  "Saudi Arabia": "沙特阿拉伯",
+  Israel: "以色列",
+  Other: "其他",
+};
+
+export default zh;

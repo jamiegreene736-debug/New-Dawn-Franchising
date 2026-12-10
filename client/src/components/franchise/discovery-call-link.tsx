@@ -1,4 +1,6 @@
 import { trackEvent } from "@/lib/analytics";
+import { useCopy } from "@/i18n";
+import { shellCopy } from "@/i18n/shell";
 
 export const DISCOVERY_CALL_URL =
   "https://calendly.com/dylan-newdawnfranchising/30min";
@@ -29,6 +31,7 @@ export function DiscoveryCallLink({
   hideArrow = false,
   variant = "primary",
 }: DiscoveryCallLinkProps) {
+  const t = useCopy(shellCopy);
   return (
     <a
       className={
@@ -46,8 +49,8 @@ export function DiscoveryCallLink({
     >
       {label ??
         (placement === "dylan"
-          ? "Choose a time with Dylan"
-          : "Book a discovery call")}
+          ? t.discoveryCall.chooseTimeWithDylan
+          : t.common.bookDiscoveryCall)}
       {!hideArrow && <span aria-hidden="true">↗</span>}
     </a>
   );

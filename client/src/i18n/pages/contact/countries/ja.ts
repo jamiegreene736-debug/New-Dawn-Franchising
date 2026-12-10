@@ -1,0 +1,37 @@
+import type { CountryNames } from "./en";
+
+const ja: CountryNames = {
+  Mexico: "メキシコ",
+  Canada: "カナダ",
+  Colombia: "コロンビア",
+  Argentina: "アルゼンチン",
+  Brazil: "ブラジル",
+  Chile: "チリ",
+  Peru: "ペルー",
+  Venezuela: "ベネズエラ",
+  Spain: "スペイン",
+  Germany: "ドイツ",
+  France: "フランス",
+  "United Kingdom": "イギリス",
+  Italy: "イタリア",
+  Portugal: "ポルトガル",
+  Netherlands: "オランダ",
+  Belgium: "ベルギー",
+  Turkey: "トルコ",
+  "South Korea": "韓国",
+  Japan: "日本",
+  China: "中国",
+  India: "インド",
+  Pakistan: "パキスタン",
+  Australia: "オーストラリア",
+  "New Zealand": "ニュージーランド",
+  "South Africa": "南アフリカ",
+  Nigeria: "ナイジェリア",
+  Kenya: "ケニア",
+  UAE: "アラブ首長国連邦",
+  "Saudi Arabia": "サウジアラビア",
+  Israel: "イスラエル",
+  Other: "その他",
+};
+
+export default ja;

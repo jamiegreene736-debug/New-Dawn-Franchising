@@ -9,6 +9,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "wouter";
+import { useCopy, usePageMeta } from "@/i18n";
+import { realEstateCopy } from "@/i18n/pages/real-estate";
+import realEstateMeta from "@/i18n/pages/real-estate/meta";
 
 const COMPANY = {
   email: "franchising@newdawnfranchising.com",
@@ -18,106 +21,29 @@ const COMPANY = {
   mapsUrl: "https://www.google.com/maps/search/?api=1&query=2601+N+Zaragoza+Rd+El+Paso+TX+79938",
 };
 
-const PATHS = [
-  {
-    tag: "Agent",
-    title: "Become a licensed real estate agent",
-    desc: "Join our brokerage and get your real estate license with our support. You will have access to experienced mentors, marketing tools, and a proven system to start earning commissions on home sales in the El Paso area and beyond.",
-    highlight: true,
-    id: "become-agent",
-  },
-  {
-    tag: "Referral",
-    title: "Refer leads and earn commissions",
-    desc: "Not interested in getting licensed? Simply refer buyers and sellers to our brokerage and earn a referral commission on every closed deal. Our marketing academy can help you find leads — you just send them our way.",
-    highlight: false,
-    id: "refer-leads",
-  },
-];
+// All page text lives in client/src/i18n/pages/real-estate/. The lists below hold only the
+// non-text data (ids, icons, step numbers) and fix the order; copy is looked up by id.
 
-// Stat strip — facts repeated from the brokerage tiles below.
-const BROKERAGE_STATS = [
-  { value: "Over 10 years", label: "Of experience in the Texas real estate market" },
-  { value: "Dozens", label: "Of experienced agents on the team" },
-  { value: "Two paths", label: "Become a licensed agent, or refer leads" },
-];
+const PATHS = [
+  { id: "become-agent", highlight: true },
+  { id: "refer-leads", highlight: false },
+] as const;
 
 const BROKERAGE_BENEFITS = [
-  {
-    icon: Award,
-    title: "Star Spangled Banner Realty",
-    desc: "Our brokerage, Star Spangled Banner Realty, has over 10 years of experience in the Texas real estate market, with a proven track record of successful transactions.",
-    id: "experience",
-  },
-  {
-    icon: Users,
-    title: "Dozens of experienced agents",
-    desc: "Join a team of seasoned professionals who can mentor you, share strategies, and help you grow your real estate career from day one.",
-    id: "agents",
-  },
-  {
-    icon: GraduationCap,
-    title: "Licensing support",
-    desc: "Want to become a licensed agent? We provide guidance and support through the licensing process so you can get started as quickly as possible.",
-    id: "licensing",
-  },
-  {
-    icon: Megaphone,
-    title: "Marketing academy access",
-    desc: "Use the same powerful marketing academy included with your franchise to generate real estate leads — buyers and sellers in El Paso and surrounding areas.",
-    id: "marketing",
-  },
-  {
-    icon: TrendingUp,
-    title: "Additional revenue stream",
-    desc: "Real estate sales create a second income stream alongside your property management franchise. Diversify your earnings and grow your business.",
-    id: "revenue",
-  },
-  {
-    icon: Handshake,
-    title: "Referral commissions",
-    desc: "Even without a license, you earn a referral commission every time a lead you provide results in a closed transaction.",
-    id: "referral-commission",
-  },
-];
+  { icon: Award, id: "experience" },
+  { icon: Users, id: "agents" },
+  { icon: GraduationCap, id: "licensing" },
+  { icon: Megaphone, id: "marketing" },
+  { icon: TrendingUp, id: "revenue" },
+  { icon: Handshake, id: "referral-commission" },
+] as const;
 
 const HOW_IT_WORKS = [
-  {
-    step: "01",
-    tag: "Choose",
-    title: "Choose your path",
-    desc: "Decide if you want to become a licensed agent through our brokerage or simply refer leads for a commission.",
-    id: "step-choose",
-  },
-  {
-    step: "02",
-    tag: "Set up",
-    title: "Get set up",
-    desc: "If you choose the agent path, we help you through the licensing process. If you choose referrals, you can start immediately.",
-    id: "step-setup",
-  },
-  {
-    step: "03",
-    tag: "Market",
-    title: "Use the marketing academy",
-    desc: "Generate leads for buyers and sellers in the El Paso area and surrounding markets using your franchise marketing academy.",
-    id: "step-portal",
-  },
-  {
-    step: "04",
-    tag: "Close or refer",
-    title: "Close deals or refer leads",
-    desc: "As an agent, handle transactions and earn full commissions. As a referral partner, send leads to our brokerage and earn a referral fee on every closed deal.",
-    id: "step-earn",
-  },
-];
-
-// Generic illustration for the marketing-academy tile — no real data.
-const CAMPAIGN_PANEL: Array<[string, string]> = [
-  ["Email drip campaign", "Running"],
-  ["PPC ads", "Running"],
-  ["Social media", "Scheduled"],
-];
+  { step: "01", id: "step-choose" },
+  { step: "02", id: "step-setup" },
+  { step: "03", id: "step-portal" },
+  { step: "04", id: "step-earn" },
+] as const;
 
 // ─── Presentation helpers ────────────────────────────────────────────────────
 const TILE_TITLE = "text-[17px] font-medium leading-snug tracking-[-0.012em] text-[color:var(--nd-ink)]";
@@ -176,15 +102,23 @@ function Tile({
 }
 
 // Small white "product UI" panel. Purely illustrative: generic rows + status chips.
-function MockPanel({ title, rows }: { title: string; rows: Array<[string, string]> }) {
+function MockPanel({
+  title,
+  illustrative,
+  rows,
+}: {
+  title: string;
+  illustrative: string;
+  rows: Array<{ label: string; chip: string }>;
+}) {
   return (
     <div className="nd-panel w-full" aria-hidden="true">
       <div className="flex items-center justify-between gap-3 text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--nd-ink-50)]">
         <span>{title}</span>
-        <span>Illustrative</span>
+        <span>{illustrative}</span>
       </div>
       <ul className="mt-2 divide-y divide-[color:var(--nd-line)]">
-        {rows.map(([label, chip]) => (
+        {rows.map(({ label, chip }) => (
           <li key={label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5">
             <span className="min-w-0">{label}</span>
             <span className="nd-chip">{chip}</span>
@@ -196,35 +130,41 @@ function MockPanel({ title, rows }: { title: string; rows: Array<[string, string
 }
 
 export default function RealEstatePage() {
+  const t = useCopy(realEstateCopy);
+  usePageMeta(realEstateMeta);
+
   return (
     <div data-testid="page-real-estate" className="min-h-screen">
       {/* ── HERO ── */}
       <section data-testid="section-re-hero" className="nd-section">
         <div className="nd-container">
           <div className="nd-center max-w-[920px] gap-6">
-            <SectionEyebrow>For franchise owners</SectionEyebrow>
+            <SectionEyebrow>{t.hero.eyebrow}</SectionEyebrow>
             <h1 data-testid="re-hero-title" className="nd-display text-[length:clamp(38px,5.2vw,60px)]">
-              Real estate sales, through our brokerage.
-              <span className="nd-soft">Become a licensed agent, or refer leads.</span>
+              {t.hero.title}
+              <span className="nd-soft">{t.hero.titleSoft}</span>
             </h1>
             <p data-testid="re-hero-subtitle" className="nd-lead">
-              As a <span translate="no">New Dawn</span> franchise owner, you can earn additional income through real
-              estate sales with <span translate="no">Star Spangled Banner Realty</span> — the brokerage arm of the{" "}
-              <span translate="no">New Dawn Franchising Group of Companies&trade;</span>. Become a licensed agent or
-              simply refer buyer and seller leads and earn a commission on every closed deal.
+              {t.hero.subtitle.beforeNewDawn}
+              <span translate="no">New Dawn</span>
+              {t.hero.subtitle.beforeRealty}
+              <span translate="no">Star Spangled Banner Realty</span>
+              {t.hero.subtitle.beforeGroup}
+              <span translate="no">New Dawn Franchising Group of Companies&trade;</span>
+              {t.hero.subtitle.afterGroup}
             </p>
             <div className="nd-actions mt-2 justify-center">
               <a href="#how-it-works" className="nd-btn nd-btn-ghost">
-                See how it works <span aria-hidden="true">→</span>
+                {t.hero.howItWorks} <span aria-hidden="true">→</span>
               </a>
               <Link href="/contact" data-testid="button-re-contact" className="nd-btn nd-btn-primary">
-                Contact our team <span aria-hidden="true">→</span>
+                {t.hero.contact} <span aria-hidden="true">→</span>
               </Link>
             </div>
             <p className="nd-fine">
-              Prefer the phone?{" "}
+              {t.hero.preferPhone}{" "}
               <a data-testid="button-re-call" href={`tel:${COMPANY.phoneTel}`} className={INLINE_LINK}>
-                Call {COMPANY.phone}
+                {t.call(COMPANY.phone)}
               </a>
             </p>
           </div>
@@ -235,26 +175,29 @@ export default function RealEstatePage() {
       <section data-testid="section-re-paths" className="nd-section-alt">
         <div className="nd-container">
           <SectionIntro
-            eyebrow="Two paths"
+            eyebrow={t.paths.eyebrow}
             titleTestId="re-paths-title"
-            title="Choose how you take part."
-            soft="Get licensed, or refer leads."
+            title={t.paths.title}
+            soft={t.paths.titleSoft}
           >
-            Whether you want to become a licensed agent or simply refer leads, there is a path that fits your goals.
+            {t.paths.lead}
           </SectionIntro>
 
           <div className="nd-bento nd-bento-2 mt-14">
-            {PATHS.map((path, i) => (
-              <div key={path.id} data-testid={`card-path-${path.id}`} className="nd-card flex flex-col items-start">
-                <span className="nd-step-tag">
-                  <span>{String(i + 1).padStart(2, "0")}</span>
-                  {path.tag}
-                </span>
-                <h3 className="nd-subtitle mt-5">{path.title}</h3>
-                <p className="nd-body mt-3">{path.desc}</p>
-                {path.highlight && <span className="nd-chip mt-5">We help you get licensed</span>}
-              </div>
-            ))}
+            {PATHS.map((path, i) => {
+              const copy = t.paths.items[path.id];
+              return (
+                <div key={path.id} data-testid={`card-path-${path.id}`} className="nd-card flex flex-col items-start">
+                  <span className="nd-step-tag">
+                    <span>{String(i + 1).padStart(2, "0")}</span>
+                    {copy.tag}
+                  </span>
+                  <h3 className="nd-subtitle mt-5">{copy.title}</h3>
+                  <p className="nd-body mt-3">{copy.desc}</p>
+                  {path.highlight && <span className="nd-chip mt-5">{t.paths.licensingChip}</span>}
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -263,17 +206,18 @@ export default function RealEstatePage() {
       <section data-testid="section-re-brokerage" className="nd-section">
         <div className="nd-container">
           <SectionIntro
-            eyebrow="Our brokerage"
+            eyebrow={t.brokerage.eyebrow}
             titleTestId="re-brokerage-title"
-            title="Join an established brokerage."
-            soft={<span translate="no">Star Spangled Banner Realty.</span>}
+            title={t.brokerage.title}
+            soft={<span translate="no">{t.brokerage.titleSoft}</span>}
           >
-            <span translate="no">Star Spangled Banner Realty</span> brings over a decade of experience, dozens of
-            experienced agents, and the proprietary tools you need to succeed in Texas real estate.
+            {t.brokerage.lead.beforeRealty}
+            <span translate="no">Star Spangled Banner Realty</span>
+            {t.brokerage.lead.afterRealty}
           </SectionIntro>
 
           <div className="nd-stats mt-14">
-            {BROKERAGE_STATS.map((s) => (
+            {t.brokerage.stats.map((s) => (
               <div key={s.value}>
                 <div className="nd-stat-value">{s.value}</div>
                 <div className="nd-stat-label">{s.label}</div>
@@ -283,7 +227,13 @@ export default function RealEstatePage() {
 
           <div className="nd-bento nd-bento-3 mt-14">
             {BROKERAGE_BENEFITS.map((b) => (
-              <Tile key={b.id} testId={`card-brokerage-${b.id}`} icon={b.icon} title={b.title} desc={b.desc} />
+              <Tile
+                key={b.id}
+                testId={`card-brokerage-${b.id}`}
+                icon={b.icon}
+                title={t.brokerage.benefits[b.id].title}
+                desc={t.brokerage.benefits[b.id].desc}
+              />
             ))}
           </div>
         </div>
@@ -292,21 +242,24 @@ export default function RealEstatePage() {
       {/* ── HOW IT WORKS ── */}
       <section id="how-it-works" data-testid="section-re-how" className="nd-section-alt scroll-mt-20">
         <div className="nd-container">
-          <SectionIntro eyebrow="Getting started" titleTestId="re-how-title" title="How it works," soft="on either path." />
+          <SectionIntro eyebrow={t.how.eyebrow} titleTestId="re-how-title" title={t.how.title} soft={t.how.titleSoft} />
 
           <ol className="nd-steps mx-auto mt-14 max-w-[880px]">
-            {HOW_IT_WORKS.map((s) => (
-              <li key={s.id} data-testid={s.id} className="nd-step">
-                <span className="nd-step-tag">
-                  <span>{s.step}</span>
-                  {s.tag}
-                </span>
-                <div>
-                  <h3 className={TILE_TITLE}>{s.title}</h3>
-                  <p className="nd-body mt-2">{s.desc}</p>
-                </div>
-              </li>
-            ))}
+            {HOW_IT_WORKS.map((s) => {
+              const copy = t.how.steps[s.id];
+              return (
+                <li key={s.id} data-testid={s.id} className="nd-step">
+                  <span className="nd-step-tag">
+                    <span>{s.step}</span>
+                    {copy.tag}
+                  </span>
+                  <div>
+                    <h3 className={TILE_TITLE}>{copy.title}</h3>
+                    <p className="nd-body mt-2">{copy.desc}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         </div>
       </section>
@@ -316,22 +269,21 @@ export default function RealEstatePage() {
         <div className="nd-container">
           <div className="nd-card grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)] md:gap-12">
             <div>
-              <SectionEyebrow>Marketing academy</SectionEyebrow>
+              <SectionEyebrow>{t.marketing.eyebrow}</SectionEyebrow>
               <h2 className="nd-title mt-5">
-                Your marketing academy
-                <span className="nd-soft">works for real estate too.</span>
+                {t.marketing.title}
+                <span className="nd-soft">{t.marketing.titleSoft}</span>
               </h2>
-              <p className="nd-body mt-4">
-                The same franchise marketing academy that helps you find property management clients can also generate
-                leads for people looking to buy or sell homes in El Paso and the surrounding areas. Use email drip
-                campaigns, PPC ads, social media, and more to find motivated buyers and sellers — all from the same
-                dashboard.
-              </p>
+              <p className="nd-body mt-4">{t.marketing.body}</p>
               <Link href="/marketing" data-testid="button-re-marketing" className="nd-btn nd-btn-outline mt-6">
-                Explore the marketing academy <span aria-hidden="true">→</span>
+                {t.marketing.cta} <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <MockPanel title="Campaigns" rows={CAMPAIGN_PANEL} />
+            <MockPanel
+              title={t.marketing.panelTitle}
+              illustrative={t.marketing.illustrative}
+              rows={t.marketing.panelRows}
+            />
           </div>
         </div>
       </section>
@@ -340,21 +292,19 @@ export default function RealEstatePage() {
       <section data-testid="section-re-cta" className="nd-section pt-0">
         <div className="nd-container">
           <div className="nd-card flex flex-col items-center gap-5 py-12 text-center md:py-16">
-            <SectionEyebrow>Next step</SectionEyebrow>
+            <SectionEyebrow>{t.cta.eyebrow}</SectionEyebrow>
             <h2 data-testid="re-cta-title" className="nd-title max-w-[820px]">
-              Add real estate to your franchise.
-              <span className="nd-soft">As an agent, or by referring leads.</span>
+              {t.cta.title}
+              <span className="nd-soft">{t.cta.titleSoft}</span>
             </h2>
-            <p className="nd-lead">
-              Whether you want to become an agent or refer leads for a commission, our team will help you get started.
-            </p>
+            <p className="nd-lead">{t.cta.lead}</p>
             <div className="nd-actions mt-2 justify-center">
               <Link href="/contact" data-testid="button-re-cta-contact" className="nd-btn nd-btn-primary">
-                Get started <span aria-hidden="true">→</span>
+                {t.cta.getStarted} <span aria-hidden="true">→</span>
               </Link>
               <a data-testid="button-re-cta-call" href={`tel:${COMPANY.phoneTel}`} className="nd-btn nd-btn-ghost">
                 <Phone className="size-4" strokeWidth={1.6} aria-hidden="true" />
-                Call {COMPANY.phone}
+                {t.call(COMPANY.phone)}
               </a>
             </div>
           </div>

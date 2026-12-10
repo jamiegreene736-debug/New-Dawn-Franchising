@@ -3,16 +3,16 @@ import { Link } from "wouter";
 import { ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import type { BlogPost } from "@shared/schema";
+import { useCopy, useFormatDate, usePageMeta } from "@/i18n";
+import { blogCopy } from "@/i18n/pages/blog";
+import blogMeta from "@/i18n/pages/blog/meta";
 
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
-
+// Posts come from the database in English, so their titles and excerpts carry lang="en";
+// only the page chrome around them is translated.
 export default function BlogPage() {
+  const t = useCopy(blogCopy);
+  const formatDate = useFormatDate();
+  usePageMeta(blogMeta);
   const { data: posts, isLoading } = useQuery<BlogPost[]>({
     queryKey: ["/api/posts"],
   });
@@ -22,14 +22,19 @@ export default function BlogPage() {
       <section data-testid="section-blog-hero" className="nd-section">
         <div className="nd-container">
           <div className="nd-center">
-            <span className="nd-eyebrow">Insights</span>
+            <span className="nd-eyebrow">{t.eyebrow}</span>
             <h1 data-testid="blog-title" className="nd-display">
-              Insights and resources.{" "}
-              <span className="nd-soft">Read before you decide.</span>
+              {t.title}{" "}
+              <span className="nd-soft">{t.titleSoft}</span>
             </h1>
             <p data-testid="blog-subtitle" className="nd-lead">
-              Articles on property management franchising, E-2 visa investment, and real estate in Texas.
+              {t.subtitle}
             </p>
+            {t.englishNote ? (
+              <p data-testid="text-blog-english-note" className="text-[13px] text-[color:var(--nd-ink-50)]">
+                {t.englishNote}
+              </p>
+            ) : null}
           </div>
         </div>
       </section>
@@ -72,10 +77,10 @@ export default function BlogPage() {
                     <time className="text-[13px] text-[color:var(--nd-ink-50)]">
                       {formatDate(post.publishedAt as unknown as string)}
                     </time>
-                    <h2 className="mt-3 text-[24px]">{post.title}</h2>
-                    <p className="nd-body mt-3 line-clamp-3 flex-1">{post.excerpt}</p>
+                    <h2 lang="en" className="mt-3 text-[24px]">{post.title}</h2>
+                    <p lang="en" className="nd-body mt-3 line-clamp-3 flex-1">{post.excerpt}</p>
                     <div className="mt-6 flex items-center gap-1.5 text-[14px] font-medium text-[color:var(--nd-ink)]">
-                      Read the article
+                      {t.readArticle}
                       <ArrowRight
                         className="size-3.5 transition-transform group-hover:translate-x-0.5"
                         aria-hidden="true"
@@ -89,15 +94,15 @@ export default function BlogPage() {
             <div className="nd-card">
               <div className="nd-center py-6 md:py-10">
                 <h2 className="nd-title">
-                  Articles are on the way.{" "}
-                  <span className="nd-soft">Check back soon.</span>
+                  {t.empty.title}{" "}
+                  <span className="nd-soft">{t.empty.titleSoft}</span>
                 </h2>
                 <p className="nd-lead">
-                  We're preparing articles about property management franchising and E-2 visa investment.
+                  {t.empty.body}
                 </p>
                 <div className="nd-actions mt-2 justify-center">
                   <Link href="/contact" data-testid="button-blog-cta" className="nd-btn nd-btn-primary">
-                    Contact us
+                    {t.empty.contact}
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
                 </div>
@@ -111,22 +116,21 @@ export default function BlogPage() {
         <div className="nd-container">
           <div className="nd-card">
             <div className="nd-center py-4 md:py-8">
-              <span className="nd-eyebrow">Next step</span>
+              <span className="nd-eyebrow">{t.cta.eyebrow}</span>
               <h2 className="nd-title">
-                Considering franchise ownership?{" "}
-                <span className="nd-soft">Start with a conversation.</span>
+                {t.cta.title}{" "}
+                <span className="nd-soft">{t.cta.titleSoft}</span>
               </h2>
               <p className="nd-lead">
-                Learn how the property management franchise works and how owners direct it. Your attorney decides what is
-                right for your visa application.
+                {t.cta.body}
               </p>
               <div className="nd-actions mt-2 justify-center">
                 <Link href="/request-fdd" data-testid="button-blog-request-fdd" className="nd-btn nd-btn-ghost">
-                  Request the FDD
+                  {t.cta.requestFdd}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
                 <Link href="/contact" data-testid="button-blog-bottom-cta" className="nd-btn nd-btn-primary">
-                  Request information
+                  {t.cta.requestInfo}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </div>

@@ -4,150 +4,39 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Link } from "wouter";
+import { useCopy, usePageMeta } from "@/i18n";
+import { quizCopy, type QuizQuestionId, type QuizTier } from "@/i18n/pages/quiz";
+import quizMeta from "@/i18n/pages/quiz/meta";
 
-type Answer = {
-  label: string;
-  points: number;
-};
-
+// Scoring lives here, on stable ids; the question and answer text comes from copy
+// (`t.questions[id]`), matched to these points by index.
 type Question = {
-  id: string;
-  question: string;
-  subtitle?: string;
-  answers: Answer[];
+  id: QuizQuestionId;
+  points: number[];
 };
 
 const QUESTIONS: Question[] = [
-  {
-    id: "investment",
-    question: "How much capital are you prepared to invest in a U.S. business?",
-    subtitle: "This helps us understand which franchise tier fits your situation.",
-    answers: [
-      { label: "Under $100,000", points: 1 },
-      { label: "$100,000 – $200,000", points: 3 },
-      { label: "$200,000 – $400,000", points: 4 },
-      { label: "Over $400,000", points: 4 },
-    ],
-  },
-  {
-    id: "timeline",
-    question: "When are you looking to start your U.S. business?",
-    answers: [
-      { label: "Within the next 3 months", points: 4 },
-      { label: "3 to 6 months", points: 4 },
-      { label: "6 to 12 months", points: 3 },
-      { label: "More than 12 months out", points: 1 },
-    ],
-  },
-  {
-    id: "visa",
-    question: "What is your current U.S. immigration status?",
-    subtitle: "Select the option that best describes your situation.",
-    answers: [
-      { label: "I need an E-2 visa to enter/stay in the U.S.", points: 4 },
-      { label: "I have a different visa and want to switch to E-2", points: 3 },
-      { label: "I'm a U.S. citizen or permanent resident", points: 3 },
-      { label: "I'm not sure yet", points: 2 },
-    ],
-  },
-  {
-    id: "involvement",
-    question: "How involved do you want to be in day-to-day operations?",
-    answers: [
-      { label: "Director-led — I want an expert team to handle execution", points: 4 },
-      { label: "Oversight only — I'll review reports and make key decisions", points: 4 },
-      { label: "Somewhat involved — I'd help with some tasks", points: 2 },
-      { label: "Fully hands-on — I want to do everything myself", points: 1 },
-    ],
-  },
-  {
-    id: "experience",
-    question: "Do you have experience in property management or real estate?",
-    answers: [
-      { label: "Yes, significant experience", points: 4 },
-      { label: "Some experience or related industry", points: 3 },
-      { label: "No, but I'm eager to learn", points: 3 },
-      { label: "No, and I prefer not to learn — I want it handled for me", points: 4 },
-    ],
-  },
-  {
-    id: "location",
-    question: "Are you open to a franchise territory in Texas?",
-    answers: [
-      { label: "Yes, Texas is my top choice", points: 4 },
-      { label: "Yes, I'm open to Texas", points: 4 },
-      { label: "I'd consider it, but prefer other states", points: 2 },
-      { label: "No, I'm only interested in other states", points: 0 },
-    ],
-  },
-  {
-    id: "goal",
-    question: "What's your primary goal with this investment?",
-    answers: [
-      { label: "Build a business that qualifies for an E-2 visa", points: 4 },
-      { label: "Generate steady income through property management", points: 4 },
-      { label: "Diversify my investments into the U.S. market", points: 3 },
-      { label: "I'm still exploring options", points: 2 },
-    ],
-  },
+  { id: "investment", points: [1, 3, 4, 4] },
+  { id: "timeline", points: [4, 4, 3, 1] },
+  { id: "visa", points: [4, 3, 3, 2] },
+  { id: "involvement", points: [4, 4, 2, 1] },
+  { id: "experience", points: [4, 3, 3, 4] },
+  { id: "location", points: [4, 4, 2, 0] },
+  { id: "goal", points: [4, 4, 3, 2] },
 ];
 
-type Result = {
-  tier: "strong" | "good" | "early";
-  title: string;
-  subtitle: string;
-  details: string[];
-};
-
-function getResult(score: number): Result {
+function getResultTier(score: number): QuizTier {
   const max = QUESTIONS.length * 4;
   const pct = score / max;
 
-  if (pct >= 0.78) {
-    return {
-      tier: "strong",
-      title: "Strong fit",
-      subtitle:
-        "Based on your answers, you appear to be a strong candidate for the New Dawn franchise model.",
-      details: [
-        "Your investment range and timeline align well with our franchise requirements.",
-        "Your preference for director-led operations with professional execution matches our territory representative model.",
-        "Texas is a great market for long-term rental management — and you're open to it.",
-        "We recommend requesting the overview deck and scheduling an intro call.",
-      ],
-    };
-  }
-
-  if (pct >= 0.55) {
-    return {
-      tier: "good",
-      title: "Potential fit",
-      subtitle:
-        "You share several qualities with our ideal franchise investors. A few areas may need further discussion.",
-      details: [
-        "Some of your preferences or circumstances may need alignment with our model.",
-        "A conversation with our team can help clarify whether this is the right path.",
-        "We're happy to walk you through the operating model and answer questions.",
-        "Request the overview deck to learn more about how the franchise works.",
-      ],
-    };
-  }
-
-  return {
-    tier: "early",
-    title: "Early stage",
-    subtitle:
-      "It looks like you may be in the early stages of exploring franchise options. That's completely fine.",
-    details: [
-      "Our franchise requires a meaningful capital commitment and openness to the Texas market.",
-      "The model is designed for investors who want to direct a professionally operated business.",
-      "If your circumstances change, we'd love to hear from you.",
-      "In the meantime, explore our Why E-2 page to learn more about the visa and model.",
-    ],
-  };
+  if (pct >= 0.78) return "strong";
+  if (pct >= 0.55) return "good";
+  return "early";
 }
 
 export default function QuizPage() {
+  const t = useCopy(quizCopy);
+  usePageMeta(quizMeta);
   const [step, setStep] = useState(0);
   const [selectedIndices, setSelectedIndices] = useState<(number | null)[]>(
     () => new Array(QUESTIONS.length).fill(null)
@@ -155,6 +44,7 @@ export default function QuizPage() {
   const [showResult, setShowResult] = useState(false);
 
   const current = QUESTIONS[step];
+  const currentCopy = t.questions[current.id];
   const progress = showResult ? 100 : ((step + 1) / QUESTIONS.length) * 100;
   const canGoNext = selectedIndices[step] !== null;
   const isLast = step === QUESTIONS.length - 1;
@@ -190,10 +80,11 @@ export default function QuizPage() {
   }
 
   const totalScore = selectedIndices.reduce<number>(
-    (sum, idx, qIdx) => sum + (idx !== null ? QUESTIONS[qIdx].answers[idx].points : 0),
+    (sum, idx, qIdx) => sum + (idx !== null ? QUESTIONS[qIdx].points[idx] : 0),
     0
   );
-  const result = getResult(totalScore);
+  const tier = getResultTier(totalScore);
+  const result = { tier, ...t.tiers[tier] };
 
   // Monochrome tier marker: the one warm accent is reserved for the strongest tier.
   const tierDot = {
@@ -207,13 +98,13 @@ export default function QuizPage() {
       <section className="nd-section">
         <div className="nd-container">
           <div className="nd-center max-w-[640px]">
-            <span className="nd-eyebrow">Readiness quiz</span>
+            <span className="nd-eyebrow">{t.eyebrow}</span>
             <h1 data-testid="quiz-title" className="nd-display text-[clamp(36px,4.8vw,56px)]">
-              Franchise readiness quiz.{" "}
-              <span className="nd-soft">See where you stand.</span>
+              {t.title}{" "}
+              <span className="nd-soft">{t.titleSoft}</span>
             </h1>
             <p className="nd-lead">
-              Answer {QUESTIONS.length} questions to see how well you align with the New Dawn franchise model.
+              {t.lead(QUESTIONS.length)}
             </p>
           </div>
 
@@ -221,15 +112,15 @@ export default function QuizPage() {
             <div className="mb-3 flex items-center justify-between text-[13px] text-[color:var(--nd-ink-70)]">
               <span>
                 {showResult
-                  ? "Results"
-                  : `Question ${step + 1} of ${QUESTIONS.length}`}
+                  ? t.results
+                  : t.questionOf(step + 1, QUESTIONS.length)}
               </span>
               <span className="tabular-nums text-[color:var(--nd-ink-50)]">{Math.round(progress)}%</span>
             </div>
             <Progress
               data-testid="quiz-progress"
               value={progress}
-              aria-label="Quiz progress"
+              aria-label={t.progressLabel}
               className="h-[3px] bg-[color:var(--nd-line)]"
             />
           </div>
@@ -269,21 +160,21 @@ export default function QuizPage() {
                     onClick={restart}
                   >
                     <RotateCcw className="size-4" aria-hidden="true" />
-                    Retake the quiz
+                    {t.retake}
                   </Button>
                   <Link href="/contact" data-testid="quiz-cta" className="nd-btn nd-btn-primary">
-                    Request the overview deck
+                    {t.cta}
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
                 </div>
               </Card>
             ) : (
               <div data-testid={`quiz-question-${current.id}`}>
-                <h2 className="nd-subtitle text-[clamp(23px,2.6vw,28px)]">{current.question}</h2>
-                {current.subtitle && <p className="nd-body mt-2">{current.subtitle}</p>}
+                <h2 className="nd-subtitle text-[clamp(23px,2.6vw,28px)]">{currentCopy.question}</h2>
+                {currentCopy.subtitle && <p className="nd-body mt-2">{currentCopy.subtitle}</p>}
 
-                <div className="mt-7 grid gap-2" role="group" aria-label={current.question}>
-                  {current.answers.map((a, i) => {
+                <div className="mt-7 grid gap-2" role="group" aria-label={currentCopy.question}>
+                  {current.points.map((_, i) => {
                     const isSelected = selectedIndices[step] === i;
                     return (
                       <button
@@ -310,7 +201,7 @@ export default function QuizPage() {
                         >
                           {isSelected && <span className="size-1.5 rounded-full bg-white" />}
                         </span>
-                        {a.label}
+                        {currentCopy.answers[i]}
                       </button>
                     );
                   })}
@@ -325,7 +216,7 @@ export default function QuizPage() {
                     disabled={step === 0}
                   >
                     <ArrowLeft className="size-4" aria-hidden="true" />
-                    Back
+                    {t.back}
                   </Button>
                   <Button
                     data-testid="quiz-next"
@@ -333,7 +224,7 @@ export default function QuizPage() {
                     onClick={goNext}
                     disabled={!canGoNext}
                   >
-                    {isLast ? "See results" : "Next"}
+                    {isLast ? t.seeResults : t.next}
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </Button>
                 </div>
@@ -341,7 +232,7 @@ export default function QuizPage() {
             )}
 
             <p className="nd-fine mt-10 text-center">
-              This quiz is a general guide to fit with the franchise model. It is not legal or immigration advice.
+              {t.disclaimer}
             </p>
           </div>
         </div>

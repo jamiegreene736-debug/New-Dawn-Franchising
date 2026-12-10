@@ -1,41 +1,38 @@
-import { useEffect } from "react";
 import { ArrowRight } from "lucide-react";
 import { Link } from "wouter";
+import { useCopy, usePageMeta } from "@/i18n";
+import { partnerReviewCopy } from "@/i18n/pages/partner-review";
+import partnerReviewMeta from "@/i18n/pages/partner-review/meta";
 
-const topics = [
-  ["Investment and ongoing costs", "Request the current FDD and review Items 5–7 for fees, estimated initial investment and additional capital. Confirm territory-specific costs and working-capital assumptions in writing."],
-  ["Owner responsibilities", "Compare the franchise agreement and operating requirements with the proposed owner's actual authority, time commitment, staffing and local licensing needs. Evaluate the business as an operating investment."],
-  ["Operating and financial evidence", "Review any financial performance representations in the current FDD Item 19, their scope and assumptions. Ask for supporting records and speak with current and former franchisees identified in Item 20."],
-  ["Escrow and exit terms", "Request the actual agreements, release and refund conditions, exclusions, deadlines, counterparties and funding obligations. Evaluate any proposed buyback on its written conditions and counterparty capacity."],
-  ["Immigration suitability", "Independent immigration counsel should assess treaty nationality, lawful funds, investment commitment, control and the proposed operating plan for the individual applicant. A franchise purchase does not establish visa eligibility or assure approval."],
-  ["Referral arrangements", "Request written eligibility, disclosure, compensation and payment-trigger terms separately. Counsel and other regulated professionals should assess applicable conflict and professional rules before entering an arrangement."],
-];
+// Stable keys for the six review topics; their text comes from copy, in this order.
+const TOPIC_IDS = ["costs", "owner", "evidence", "escrow", "immigration", "referral"];
 
 const INLINE_LINK =
   "text-[color:var(--nd-ink)] underline decoration-[color:var(--nd-ink-50)] underline-offset-4 hover:decoration-[color:var(--nd-ink)]";
 
 export default function PartnerReviewPage() {
-  useEffect(() => { const previous = document.title; document.title = "Professional review guide | New Dawn Franchising"; return () => { document.title = previous; }; }, []);
+  const t = useCopy(partnerReviewCopy);
+  usePageMeta(partnerReviewMeta);
+  const topics = TOPIC_IDS.map((id, i) => ({ id, ...t.topics[i] }));
   return (
     <div data-testid="partner-review" className="min-h-screen">
       <section className="nd-section">
         <div className="nd-container">
           <div className="nd-center">
-            <p className="nd-eyebrow">For attorneys and referral partners</p>
+            <p className="nd-eyebrow">{t.eyebrow}</p>
             <h1 className="nd-display">
-              Evaluate New Dawn <span className="nd-soft">for a client.</span>
+              {t.title} <span className="nd-soft">{t.titleSoft}</span>
             </h1>
             <p className="nd-lead">
-              Use this review guide to decide what information you need before considering a referral. It is a starting
-              point for diligence; the current disclosure documents and signed agreements contain the terms.
+              {t.lead}
             </p>
             <div className="nd-actions mt-2 justify-center">
               <a href="#review-topics" className="nd-btn nd-btn-ghost">
-                See what to review
+                {t.seeTopics}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </a>
               <a href="#request-documents" className="nd-btn nd-btn-primary">
-                Request documents
+                {t.requestDocuments}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </a>
             </div>
@@ -46,15 +43,15 @@ export default function PartnerReviewPage() {
       <section id="review-topics" className="nd-section-alt scroll-mt-20" aria-labelledby="review-topics-title">
         <div className="nd-container">
           <div className="nd-center">
-            <span className="nd-eyebrow">Diligence</span>
+            <span className="nd-eyebrow">{t.topicsEyebrow}</span>
             <h2 id="review-topics-title" className="nd-title">
-              Six areas to review.{" "}
-              <span className="nd-soft">Ask for each one in writing.</span>
+              {t.topicsTitle}{" "}
+              <span className="nd-soft">{t.topicsTitleSoft}</span>
             </h2>
           </div>
           <div className="nd-bento nd-bento-2 mt-10 md:mt-14">
-            {topics.map(([title, body], i) => (
-              <section className="nd-card flex flex-col items-start gap-3" key={title}>
+            {topics.map(({ id, title, body }, i) => (
+              <section className="nd-card flex flex-col items-start gap-3" key={id}>
                 <span className="nd-step-tag">
                   <span>{String(i + 1).padStart(2, "0")}</span>
                 </span>
@@ -72,24 +69,23 @@ export default function PartnerReviewPage() {
         <div className="nd-container">
           <div className="nd-card">
             <div className="nd-center py-4 md:py-8">
-              <span className="nd-eyebrow">Next step</span>
-              <h2 className="nd-title">Request documents for professional review</h2>
+              <span className="nd-eyebrow">{t.nextEyebrow}</span>
+              <h2 className="nd-title">{t.nextTitle}</h2>
               <p className="nd-lead">
-                Email Dylan with your firm, role and the materials you want to review. You do not need to provide a
-                client's identity, citizenship or investment timeline to start this conversation.
+                {t.nextLead}
               </p>
               <div className="nd-actions mt-2 justify-center">
                 <a
                   className="nd-btn nd-btn-primary"
                   href="mailto:dylan@newdawnfranchising.com?subject=Professional%20review%20materials"
                 >
-                  Email Dylan
+                  {t.emailDylan}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
               </div>
               <p className="nd-fine mt-2 text-[13.5px]">
-                <Link href="/property-management" className={INLINE_LINK}>Property management overview</Link> ·{" "}
-                <Link href="/other-businesses" className={INLINE_LINK}>Other business options</Link>
+                <Link href="/property-management" className={INLINE_LINK}>{t.propertyManagementLink}</Link> ·{" "}
+                <Link href="/other-businesses" className={INLINE_LINK}>{t.otherBusinessesLink}</Link>
               </p>
             </div>
           </div>

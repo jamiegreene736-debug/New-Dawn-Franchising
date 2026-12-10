@@ -1,51 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import {
-  PARTNER_HOME_TITLE,
-  PARTNER_HOME_DESCRIPTION,
-} from "@shared/partner-homepage";
+import { useCopy } from "@/i18n";
+import { shellCopy } from "@/i18n/shell";
 import { DiscoveryCallLink } from "./discovery-call-link";
 import "./franchise-site.css";
 
-function useLandingMetadata(isHome: boolean) {
-  useEffect(() => {
-    const title = isHome
-      ? PARTNER_HOME_TITLE
-      : "Other Supported Businesses | New Dawn Franchising";
-    const description = isHome
-      ? PARTNER_HOME_DESCRIPTION
-      : "Explore New Dawn’s other supported business verticals, Telecom and Insurance, with training, systems, and operational support. Book a discovery call.";
-    const previousTitle = document.title;
-    document.title = title;
-    const tags = [
-      ["name", "description", description],
-      ["property", "og:title", title],
-      ["property", "og:description", description],
-      ["name", "twitter:title", title],
-      ["name", "twitter:description", description],
-    ] as const;
-    const cleanups = tags.map(([attribute, key, content]) => {
-      const existing = document.head.querySelector<HTMLMetaElement>(
-        `meta[${attribute}="${key}"]`,
-      );
-      const element = existing ?? document.createElement("meta");
-      const previous = element.getAttribute("content");
-      element.setAttribute(attribute, key);
-      element.setAttribute("content", content);
-      if (!existing) document.head.appendChild(element);
-      return () => {
-        if (!existing) element.remove();
-        else if (previous === null) element.removeAttribute("content");
-        else element.setAttribute("content", previous);
-      };
-    });
-    return () => {
-      document.title = previousTitle;
-      cleanups.forEach((cleanup) => cleanup());
-    };
-  }, [isHome]);
-}
-
 function MobileHomeCallBar() {
+  const t = useCopy(shellCopy).layout;
   const [isMobile, setIsMobile] = useState(false);
   const [visible, setVisible] = useState(false);
 
@@ -91,7 +51,7 @@ function MobileHomeCallBar() {
         href="#contact"
         tabIndex={visible ? 0 : -1}
       >
-        Talk with our team <span aria-hidden="true">→</span>
+        {t.talkWithTeam} <span aria-hidden="true">→</span>
       </a>
     </div>
   );
@@ -109,7 +69,7 @@ export function FranchiseLayout({
   header: ReactNode;
   footer: ReactNode;
 }) {
-  useLandingMetadata(isHome);
+  const t = useCopy(shellCopy);
   return (
     <div
       className={`franchise-site${isHome ? " is-home" : ""}`}
@@ -119,7 +79,7 @@ export function FranchiseLayout({
         className="franchise-skip-link fixed left-3 top-3 z-[70] -translate-y-[calc(100%+20px)] rounded-full bg-[var(--nd-ink)] px-[18px] py-2.5 text-sm text-white focus:translate-y-0"
         href="#main-content"
       >
-        Skip to content
+        {t.layout.skipToContent}
       </a>
       {header}
       <main id="main-content" tabIndex={-1}>
@@ -129,7 +89,7 @@ export function FranchiseLayout({
       {isHome ? (
         <MobileHomeCallBar />
       ) : (
-        <div className="v5-mobile-cta" aria-label="Book a discovery call">
+        <div className="v5-mobile-cta" aria-label={t.common.bookDiscoveryCall}>
           <DiscoveryCallLink placement="mobile" />
         </div>
       )}

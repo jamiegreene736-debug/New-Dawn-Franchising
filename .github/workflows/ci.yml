@@ -55,6 +55,9 @@ jobs:
       - name: Homepage search content regression tests
         run: npx tsx --test tests/homepage-shell.test.ts
 
+      - name: Translated site routes, copy and SEO tests
+        run: npx tsx --test tests/i18n.test.ts
+
       - name: Mobile foundation and security tests
         run: npm run test:mobile-foundation
 

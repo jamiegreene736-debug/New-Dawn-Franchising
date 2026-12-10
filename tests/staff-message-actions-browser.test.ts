@@ -144,7 +144,7 @@ test(
     page.once("dialog", (d) => d.accept());
     await page.keyboard.press("#");
     await first.waitFor({ state: "hidden" });
-    assert.ok(!new URL(page.url()).searchParams.has("thread"));
+    await page.waitForURL(url => !url.searchParams.has("thread"));
     await folder("Trash");
     await openFirst();
     await page.keyboard.press("Control+k");
@@ -152,11 +152,13 @@ test(
     await palette.getByRole("combobox").fill("Restore message to Inbox");
     page.once("dialog", (d) => d.accept());
     await page.keyboard.press("Enter");
+    await page.waitForURL(url => !url.searchParams.has("thread"));
     await first.waitFor({ state: "hidden" });
 
     await folder("Starred");
     await openFirst();
     await reader.getByRole("button", { name: "Unstar message" }).click();
+    await page.waitForURL(url => !url.searchParams.has("thread"));
     await first.waitFor({ state: "hidden" });
     await folder("Inbox");
     await first.waitFor();

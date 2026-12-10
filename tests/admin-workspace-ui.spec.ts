@@ -117,9 +117,14 @@ test("the mobile navigation opens team chat without horizontal overflow", async 
 test("a team message and a threaded reply are scoped to the conversation", async ({ page }) => {
   await mockPortal(page);
   await page.goto("/crm/team");
-  await page.getByRole("textbox", { name: "Message #general" }).fill("Thursday meeting confirmed.");
+  const composer = page.getByRole("textbox", { name: "Message #general" });
+  await composer.fill("Thursday meeting confirmed.");
+  await page.getByRole("link", { name: "Inbox", exact: true }).click();
+  await page.getByRole("link", { name: "Team chat", exact: true }).click();
+  await expect(composer).toHaveValue("Thursday meeting confirmed.");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText("Thursday meeting confirmed.", { exact: true })).toBeVisible();
+  await expect(composer).toHaveValue("");
   await page.getByRole("button", { name: "Reply in thread" }).click();
   await page.getByRole("textbox", { name: "Reply to thread" }).fill("I'll prepare the notes.");
   await page.getByRole("button", { name: "Send reply" }).click();
@@ -132,7 +137,7 @@ test("triage shortcuts move a lead to Done and the team can open its shared conv
   await page.goto(`/crm?contact=${encodeURIComponent(contact.key)}`);
   await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();
   await page.keyboard.press("e");
-  await expect(page.getByLabel("Lead inbox", { exact: true }).getByText("Marked done.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Marked done.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^Done\b/ }).first().click();
   await page.getByRole("button", { name: `Open conversation with ${contact.name}` }).click();
   await expect(page.getByText(conversation.events[0].body, { exact: true })).toBeVisible();

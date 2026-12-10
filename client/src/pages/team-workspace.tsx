@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { ArrowDown, ArrowUpRight, ChevronRight, Hash, Link2, LoaderCircle, LockKeyhole, MessageCircle, MessageSquare, MessagesSquare, PanelLeftOpen, Plus, Search, Send, Users, X } from "lucide-react";
@@ -10,8 +10,41 @@ import "./team-workspace.css";
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const calendar = new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: "numeric" });
 const colors = ["lilac", "peach", "mint", "blue", "rose"];
-type Draft = { text: string; clientId?: string; attemptedBody?: string };
+type Draft = { text: string; clientId?: string; attemptedBody?: string; lead?: Lead };
 type Lead = { id: string; name: string };
+
+// Per-tab drafts survive workspace navigation. The memory fallback also covers blocked or full storage.
+const tabDrafts = new Map<string, string>();
+const draftListeners = new Set<() => void>();
+
+function subscribeToDrafts(listener: () => void) {
+  draftListeners.add(listener);
+  return () => { draftListeners.delete(listener); };
+}
+
+function readDraft(key: string) {
+  if (tabDrafts.has(key)) return tabDrafts.get(key)!;
+  try { return sessionStorage.getItem(key) ?? ""; } catch { return ""; }
+}
+
+function parseDraft(raw: string): Draft {
+  if (raw) {
+    try {
+      const value = JSON.parse(raw);
+      if (typeof value?.text === "string") return value;
+    } catch { /* Ignore a stale or incomplete draft. */ }
+  }
+  return { text: "" };
+}
+
+function writeDraft(key: string, draft?: Draft) {
+  const raw = draft ? JSON.stringify(draft) : "";
+  try {
+    if (raw) sessionStorage.setItem(key, raw); else sessionStorage.removeItem(key);
+    tabDrafts.delete(key);
+  } catch { tabDrafts.set(key, raw); }
+  draftListeners.forEach(notify => notify());
+}
 
 function Avatar({ name }: { name: string }) {
   const letters = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("");
@@ -123,23 +156,27 @@ function Transcript({ userId, room, parent, match, onThread, markRead }: {
   </div>;
 }
 
-function Composer({ room, parentId, draft, updateDraft, onSent, userId, lead, removeLead }: {
-  room: TeamChatRoom; parentId?: number; draft: Draft; updateDraft: (draft: Draft) => void;
-  onSent: (clientId: string) => void; userId: string; lead?: Lead; removeLead?: () => void;
+function Composer({ room, parentId, onSent, userId, lead, removeLead }: {
+  room: TeamChatRoom; parentId?: number; onSent: () => void; userId: string; lead?: Lead; removeLead?: () => void;
 }) {
   const client = useQueryClient();
+  const draftKey = "ndw-team-draft:" + JSON.stringify([userId, room.id, parentId ?? null]);
+  const saved = useSyncExternalStore(subscribeToDrafts, () => readDraft(draftKey), () => "");
+  const draft = parseDraft(saved);
   const field = useRef<HTMLTextAreaElement>(null);
   const pending = useRef(false);
   const label = parentId ? "Reply to thread" : `Message ${roomLabel(room)}`;
-  const leadUrl = lead ? new URL("/crm", window.location.origin) : null;
-  if (leadUrl && lead) leadUrl.searchParams.set("lead", lead.id);
-  const body = [draft.text.trim(), lead && `${lead.name}\n${leadUrl}`].filter(Boolean).join("\n\n");
+  const attachment = lead ?? draft.lead;
+  const leadUrl = attachment ? new URL("/crm", window.location.origin) : null;
+  if (leadUrl && attachment) leadUrl.searchParams.set("lead", attachment.id);
+  const body = [draft.text.trim(), attachment && `${attachment.name}\n${leadUrl}`].filter(Boolean).join("\n\n");
   const send = useMutation({
     mutationFn: (payload: { body: string; clientId: string }) => chatRequest<TeamChatMessage>(
       `/rooms/${encodeURIComponent(room.id)}/messages`, { ...payload, parentId }
     ),
     onSuccess: (_msg, payload) => {
-      onSent(payload.clientId);
+      if (parseDraft(readDraft(draftKey)).clientId === payload.clientId) writeDraft(draftKey);
+      onSent();
       void client.invalidateQueries({ queryKey: roomMessagesKey(userId, room.id) });
       void client.invalidateQueries({ queryKey: teamWorkspaceKey(userId) });
       requestAnimationFrame(() => field.current?.focus());
@@ -150,16 +187,19 @@ function Composer({ room, parentId, draft, updateDraft, onSent, userId, lead, re
     if (!body || body.length > 8000 || pending.current) return;
     pending.current = true;
     const clientId = draft.clientId && draft.attemptedBody === body ? draft.clientId : crypto.randomUUID();
-    updateDraft({ ...draft, clientId, attemptedBody: body });
+    writeDraft(draftKey, { text: draft.text, lead: attachment, clientId, attemptedBody: body });
     send.mutate({ body, clientId });
   };
   return <div className="tw-compose-wrap">
     {send.isError && <ErrorNote>{send.error.message} Your draft is still here.</ErrorNote>}
     {body.length > 8000 && <ErrorNote>Shorten your message to 8,000 characters.</ErrorNote>}
-    {lead && <div className="tw-attachment"><Link2 size={15}/><span>Share lead <strong>{lead.name}</strong></span><button type="button" className="tw-icon" aria-label="Remove lead attachment" onClick={removeLead} disabled={send.isPending}><X size={14}/></button></div>}
+    {attachment && <div className="tw-attachment"><Link2 size={15}/><span>Share lead <strong>{attachment.name}</strong></span><button type="button" className="tw-icon" aria-label="Remove lead attachment" onClick={() => {
+      writeDraft(draftKey, draft.text ? { text: draft.text } : undefined);
+      removeLead?.();
+    }} disabled={send.isPending}><X size={14}/></button></div>}
     <form className="tw-compose" onSubmit={event => { event.preventDefault(); submit(); }}>
       <textarea ref={field} aria-label={label} placeholder={label + "…"} value={draft.text} rows={2} readOnly={send.isPending}
-        onChange={event => { updateDraft({ text: event.target.value }); if (send.isError) send.reset(); }}
+        onChange={event => { writeDraft(draftKey, event.target.value || attachment ? { text: event.target.value, lead: attachment } : undefined); if (send.isError) send.reset(); }}
         onKeyDown={event => {
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
             event.preventDefault(); submit();
@@ -245,7 +285,6 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [startKind, setStartKind] = useState<"channel" | "dm" | null>(null);
   const [thread, setThread] = useState<TeamChatMessage | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const threadOpener = useRef<HTMLElement | null>(null);
   const lastRead = useRef(new Map<string, number>());
   const [readError, setReadError] = useState<string | null>(null);
@@ -311,14 +350,9 @@ function SignedInTeamWorkspace({ userId }: { userId: string }) {
   function composer(target: TeamChatRoom, parentId?: number) {
     const key = target.id + "/" + (parentId ?? "main");
     const attachment = parentId ? undefined : lead;
-    return <Composer key={key} room={target} parentId={parentId} userId={userId} draft={drafts[key] ?? { text: "" }}
+    return <Composer key={key} room={target} parentId={parentId} userId={userId}
       lead={attachment} removeLead={attachment ? () => clearLead(attachment.id) : undefined}
-      updateDraft={value => setDrafts(previous => ({ ...previous, [key]: value }))}
-      onSent={clientId => {
-        setDrafts(previous => {
-          if (previous[key]?.clientId !== clientId) return previous;
-          const next = { ...previous }; delete next[key]; return next;
-        });
+      onSent={() => {
         if (attachment) clearLead(attachment.id);
       }}/>;
   }

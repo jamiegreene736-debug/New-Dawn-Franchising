@@ -1,3 +1,4 @@
+import { checkLeadHistory, recordMailboxResult } from "./lead-mail-reconcile";
 import { importManualReply } from "./manual-lead-mail";
 import { isStaffRecoveryMail } from "../shared/staff-recovery-mail";
 import { replyFolders, originalMessageIds } from "./mailbox-evidence";
@@ -132,6 +133,7 @@ function classifyBounce(raw: string): "hard" | "soft" {
 export async function syncFranchisingInbox(): Promise<SyncResult> {
   const password = getAppPassword();
   if (!password) {
+    recordMailboxResult(PRIMARY_EMAIL,false);
     lastResult = { scanned: 0, matched: 0, stored: 0, bounced: 0, error: "GMAIL_APP_PASSWORD_DYLAN not set", lastRunAt: new Date() };
     return lastResult;
   }
@@ -171,8 +173,9 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
     }, "GmailSync");
 
     await client.connect();
-    const folders = replyFolders(await client.list());
-    if (senderEmail === FRANCHISING_MAILBOX) await prepareInbox();
+    const boxes = await client.list();
+    const folders = replyFolders(boxes);
+    await prepareInbox();
     for (const folder of folders) {
       const lock = await client.getMailboxLock(folder, { readOnly: true });
 
@@ -234,7 +237,6 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
 
           // From here on it's a normal message — apply the dedup cache.
           if (processedMessageIds.has(msgId)) continue;
-
           // Skip our own messages / anything without a sender.
           if (!fromAddr || fromAddr === senderEmail) {
             processedMessageIds.add(msgId);
@@ -293,6 +295,15 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
                 undefined, undefined, { skipUnsubscribe: true });
               if (!alert.success) console.error("[GmailSync] Reply saved but team alert failed:", alert.error);
             }
+          }
+
+          // Reconciliation may have recovered this message before a CRM contact
+          // was added. Do not create a second timeline entry after restart.
+          if ((await pool.query(
+            "SELECT 1 FROM lead_inbox_events WHERE id LIKE 'gmail:%' AND message_id=$1 LIMIT 1", [msgId],
+          )).rowCount) {
+            processedMessageIds.add(msgId);
+            continue;
           }
 
           const addresses = (header: typeof parsed.to) =>
@@ -390,7 +401,14 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
         lock.release();
       }
     }
+    if (senderEmail === FRANCHISING_MAILBOX || senderEmail === PRIMARY_EMAIL) {
+      const all = boxes.find(box => box.specialUse === "\\All");
+      if (!all) throw Error("All Mail is unavailable");
+      stored += await checkLeadHistory(client, senderEmail, all.path);
+    }
+    recordMailboxResult(senderEmail,true);
   } catch (e: any) {
+    recordMailboxResult(senderEmail,false);
     const error = e?.message || "IMAP sync error";
     console.error(`[GmailSync] ${senderEmail} poll error:`, error);
     return { scanned, matched, stored, bounced, error, lastRunAt: new Date() };
@@ -437,7 +455,9 @@ export function scheduleAllInboxBounceScan(): void {
           ? await getSharedMailboxPassword()
           : getSenderPassword(profile);
         if (password) await syncSenderInbox(profile.email, password);
+        else if (profile.email === FRANCHISING_MAILBOX) recordMailboxResult(profile.email,false);
       } catch (error) {
+        recordMailboxResult(profile.email,false);
         console.error(`[GmailSync] all-inbox sync failed for ${profile.email}`, error instanceof Error ? error.message : "Unknown error");
       }
     }

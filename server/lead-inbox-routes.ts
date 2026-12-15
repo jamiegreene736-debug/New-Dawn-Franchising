@@ -1,3 +1,4 @@
+import { leadMailWarning } from "./lead-mail-reconcile";
 import { findLeadPhones } from "./lead-phone-lookup";
 import type { InboxLead, LeadPhoneResult } from "../shared/lead-inbox";
 import { directText, TextProvider } from "./workspace-text-provider";
@@ -191,7 +192,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
         req.session.adminId!,
         folder,
       );
-      res.json({ ...list, status: feedStatus });
+      res.json({ ...list, status: { ...feedStatus, gmailWarning: leadMailWarning() } });
     }),
   );
   app.post(

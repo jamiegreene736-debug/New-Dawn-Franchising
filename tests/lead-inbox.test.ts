@@ -1,3 +1,5 @@
+import { matchLeadMail, reconcileLeadMail } from "../server/lead-mail-reconcile";
+import { leadMailIndex } from "../server/lead-inbox-store";
 import { importManualReply } from "../server/manual-lead-mail";
 import nodemailer from "nodemailer";
 import { Pool } from "pg";
@@ -1183,6 +1185,30 @@ try {
   assert.equal(manualThread?.events.length, 3);
   assert.deepEqual(manualThread?.events.find(e => e.name === "Partner")?.replyTo, [other.from]);
   console.log("PASS: manual lead, duplicate prevention, copied participant and reply addressing.");
+  const from = "franchising@newdawnfranchising.com";
+  const proposalMessage = { uid: 9, seq: 9, labels: new Set(["\\Sent"]), flags: new Set<string>(),
+    envelope: { from: [{address:from}], to:[{address:email}], date:new Date(), subject:"Proposal",
+      messageId:"<proposal@example.org>" } };
+  const idx = await leadMailIndex();
+  assert.equal(matchLeadMail(proposalMessage,from,idx)?.email,email);
+  assert.equal(matchLeadMail({...proposalMessage,labels:new Set()},from,idx),undefined);
+  assert.equal(matchLeadMail({...proposalMessage,flags:new Set(["\\Draft"])},from,idx),undefined);
+  assert.equal(matchLeadMail({...proposalMessage,envelope:{...proposalMessage.envelope,to:[{address:"unrelated@example.org"}]}},from,idx),undefined);
+  assert.equal(matchLeadMail({...proposalMessage,envelope:{...proposalMessage.envelope,messageId:mail.messageId}},from,idx),undefined);
+  assert.equal(matchLeadMail({...proposalMessage,envelope:{...proposalMessage.envelope,subject:"New Dawn staff portal password reset"}},from,idx),undefined);
+  const fakeMail = {
+    async *fetch(_range: unknown, opts: {source?:boolean}) {
+      if (opts.source) yield {uid:9,source:Buffer.from([
+        "From: "+from,"To: "+email,"Subject: Proposal","Message-ID: <proposal@example.org>","","Full text"
+      ].join("\r\n"))};
+      else yield proposalMessage;
+    }
+  } as unknown as import("imapflow").ImapFlow;
+  assert.equal(await reconcileLeadMail(fakeMail,from,true),1);
+  assert.equal(await reconcileLeadMail(fakeMail,from,true),0);
+  assert.equal((await readLead("email:"+email))?.events.find(e=>e.messageId===proposalMessage.envelope.messageId)?.body,"Full text");
+  console.log("PASS: historical sent recovery, safe exclusions and idempotent replay.");
+
 } finally {
   await conn.query("ROLLBACK");
   conn.release();

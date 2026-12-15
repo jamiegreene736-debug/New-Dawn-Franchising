@@ -241,6 +241,17 @@ const timeline = `, clean AS (
 ), timeline AS (
   SELECT *,CASE WHEN address<>'' THEN 'email:'||address WHEN digits<>'' THEN 'tel:'||digits ELSE 'record:'||id END key FROM resolved
 )`;
+// Use the same resolved identities as the inbox, excluding directory-only prospects.
+export async function leadMailIndex() {
+  await prepareInbox();
+  const { rows } = await pool.query<{
+    address: string; outgoing: boolean; subject: string; at: Date;
+    messageId: string; sender: string; id: string;
+  }>(raw + timeline + `
+    SELECT address,outgoing,subject,at,"messageId",sender,id FROM timeline
+    WHERE address<>'' AND key IN (SELECT key FROM timeline WHERE NOT outgoing)`);
+  return rows;
+}
 const ranking = `, incoming AS (
   SELECT DISTINCT ON (t.key) t.key,
     first_value(t.id) OVER (PARTITION BY t.key ORDER BY (t.id LIKE 'dir:%'),t.at DESC NULLS LAST,t.id DESC) AS "latestInboundId",
@@ -256,7 +267,7 @@ const ranking = `, incoming AS (
     first_value(nullif(t.name,'')) OVER (PARTITION BY t.key ORDER BY (t.name<>'') DESC,(t.id LIKE 'gmail:%'),t.at DESC,t.id) name,
     first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (t.phone<>'') DESC,t.at DESC,t.id) phone
   FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
-  ORDER BY t.key,(t.id LIKE 'dir:%'),t.at DESC,t.id DESC
+  ORDER BY t.key,(t.id LIKE 'dir:%'),(t.id LIKE 'gmail:ack:%'),t.at DESC,t.id DESC
 ), tagged AS (
   SELECT DISTINCT ON (t.key) t.key, a.lead_type FROM lead_inbox_types a JOIN timeline t ON a.event_id IN (t.id,'directory:'||t.key)
     ORDER BY t.key,a.updated_at DESC,a.event_id

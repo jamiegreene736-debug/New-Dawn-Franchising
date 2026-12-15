@@ -100,6 +100,7 @@ type Feed = {
     lastSync: string | null;
     warning: string | null;
     backfilling: boolean;
+    gmailWarning?: string | null;
   };
 };
 async function api<T>(url: string, data?: unknown): Promise<T> {
@@ -691,6 +692,12 @@ function Reader({
           {conv.warning}
         </div>
       )}
+      {events.some(e => e.id.startsWith("entry:") && e.source === "Other") &&
+        !events.some(e => e.source === "Email" || e.source === "Cold email") && (
+          <div className="li-alert" role="status">
+            Manual record. No email history is linked to this lead yet.
+          </div>
+        )}
       <div className="li-history" ref={history} key={lead.key}>
         {displayed.map((m) => {
           const { current, quoted } = m.source === "Email" || m.source === "Cold email"
@@ -1292,6 +1299,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
             ))}
           </div>
         </header>
+        {status?.gmailWarning && <div className="li-alert" role="status">{status.gmailWarning}</div>}
         {status?.warning && (
           <div className="li-alert" role="status">
             {status.warning}{" "}

@@ -9,7 +9,7 @@ const DETAILS = [
   "eligibility-details",
 ];
 const PRIVATE_FIGURES =
-  /31,250|31250|12[.]5|250,000|generous referral fee|earn up to/i;
+  /29,500|29500|103,500|103500|31,250|31250|12[.]5|250,000|generous referral fee|earn up to/i;
 
 test("E-2 investment guidance explains visa-contingent escrow", async ({ page }) => {
   await page.goto("/e-2-visa-process");

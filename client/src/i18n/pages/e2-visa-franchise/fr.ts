@@ -19,7 +19,7 @@ const fr: E2VisaFranchiseCopy = {
     requirements: {
       substantial: {
         title: "Un investissement substantiel",
-        desc: "L'investissement dans la franchise commence à $225,000 — un montant structuré et calibré pour satisfaire au critère de substantialité du E-2.",
+        desc: "L'investissement dans la franchise commence à $295,000 — un montant structuré et calibré pour satisfaire au critère de substantialité du E-2.",
       },
       "at-risk": {
         title: "Un capital réellement à risque",
@@ -88,7 +88,7 @@ const fr: E2VisaFranchiseCopy = {
       },
       invest: {
         q: "Combien dois-je investir ?",
-        a: "L'investissement dans la franchise commence à $225,000 et est structuré pour satisfaire à l'exigence d'investissement substantiel du E-2. Des options de financement sont disponibles.",
+        a: "L'investissement dans la franchise commence à $295,000 et est structuré pour satisfaire à l'exigence d'investissement substantiel du E-2. Des options de financement sont disponibles.",
       },
       "who-directs": {
         q: "Qui dirige l'entreprise : le franchisé ou New Dawn ?",

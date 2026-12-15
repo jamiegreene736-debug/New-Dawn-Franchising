@@ -25,7 +25,7 @@ const zh: ContactCopy = {
     timelineLabel: "投资时间规划",
     timelinePlaceholder: "例如：3–6 个月",
     capitalLabel: "投资金额范围",
-    capitalPlaceholder: "例如：$225k–$350k",
+    capitalPlaceholder: "例如：$295k–$350k",
     messageLabel: "备注（选填）",
     messageLabelAttorney: "我们可以如何协助您的客户？",
     messagePlaceholder: "您希望从特许经营中获得什么？",

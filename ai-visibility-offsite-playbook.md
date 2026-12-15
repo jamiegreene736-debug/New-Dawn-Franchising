@@ -8,7 +8,7 @@ this is the off-site work that makes AI *corroborate and cite* you.
 - Name: **New Dawn Franchising LLC**
 - One-liner: *A multi-vertical franchisor built specifically for the E-2 Treaty Investor Visa.*
 - Verticals: **Property Management, Telecom, Insurance**
-- Investment: **from $225,000**
+- Investment: **from $295,000**
 - HQ: **2601 N Zaragoza Rd, El Paso, TX 79938**
 - Phone: **(346) 597-9994** · Email: **franchising@newdawnfranchising.com**
 - Website: **https://www.newdawnfranchising.com**
@@ -29,7 +29,7 @@ real, located entity — it directly helps AI and local search recognize you.
 - **Phone / Website:** as above
 
 **Description (paste as-is, ~660 chars):**
-> New Dawn Franchising is a multi-vertical franchisor built specifically for E-2 Treaty Investor Visa investors. The franchisee owns and directs a real U.S. business — controlling the bank account, making the payments, and making the key decisions — while New Dawn implements the day-to-day operations under the franchisee's direction. Choose from three recurring-revenue franchise verticals — Property Management, Telecom, or Insurance — each structured to meet E-2 visa requirements. Franchise investment starts at $225,000. Headquartered in El Paso, Texas, with in-house immigration, financing, real estate, and legal support. E-2 owners can live anywhere in the U.S. Request our Franchise Disclosure Document (FDD) to learn more.
+> New Dawn Franchising is a multi-vertical franchisor built specifically for E-2 Treaty Investor Visa investors. The franchisee owns and directs a real U.S. business — controlling the bank account, making the payments, and making the key decisions — while New Dawn implements the day-to-day operations under the franchisee's direction. Choose from three recurring-revenue franchise verticals — Property Management, Telecom, or Insurance — each structured to meet E-2 visa requirements. Franchise investment starts at $295,000. Headquartered in El Paso, Texas, with in-house immigration, financing, real estate, and legal support. E-2 owners can live anywhere in the U.S. Request our Franchise Disclosure Document (FDD) to learn more.
 
 - **Services to add:** E-2 visa franchise consulting · Property management franchise · Telecom franchise · Insurance franchise · Franchise financing · FDD review
 - **Also do:** Bing Places (bing.com/places) and Apple Business Connect (businessconnect.apple.com) with the same info.
@@ -50,7 +50,7 @@ it to your site's `sameAs` schema.
 >
 > Most franchises are general-purpose businesses that happen to qualify for the E-2 visa. New Dawn is different: our legal structure, operating model, and proprietary technology are all built around what the E-2 requires — a substantial, at-risk investment in a real operating business that you own and direct.
 >
-> Investors choose one of three recurring-revenue verticals — Property Management, Telecom, or Insurance — and own and direct the business: they control the bank account, make the payments, and make the key decisions. New Dawn implements the day-to-day operations under the franchisee's direction. Franchise investment starts at $225,000.
+> Investors choose one of three recurring-revenue verticals — Property Management, Telecom, or Insurance — and own and direct the business: they control the bank account, make the payments, and make the key decisions. New Dawn implements the day-to-day operations under the franchisee's direction. Franchise investment starts at $295,000.
 >
 > Headquartered in El Paso, Texas, New Dawn provides in-house immigration, financing, real estate, and legal support. E-2 owners can live anywhere in the United States.
 >
@@ -100,7 +100,7 @@ Distribute via EIN Presswire or PRWeb, plus pitch El Paso outlets (El Paso Times
 **Body (draft):**
 > EL PASO, TX — New Dawn Franchising LLC today announced a multi-vertical franchise platform designed specifically for foreign nationals pursuing the E-2 Treaty Investor Visa. Unlike general-purpose franchises that merely qualify for the E-2, New Dawn's model was built around the visa's requirements: the investor owns and directs a real U.S. business — controlling the bank account, making the payments, and making the key decisions — while New Dawn implements the day-to-day operations under the investor's direction.
 >
-> Investors choose one of three recurring-revenue verticals — Property Management, Telecom, or Insurance — with franchise investment starting at $225,000. The company provides in-house immigration, financing, real estate, and legal support, and E-2 owners can live anywhere in the United States.
+> Investors choose one of three recurring-revenue verticals — Property Management, Telecom, or Insurance — with franchise investment starting at $295,000. The company provides in-house immigration, financing, real estate, and legal support, and E-2 owners can live anywhere in the United States.
 >
 > "We designed New Dawn from the ground up for the E-2 investor," said Chris Von Pohlot, Managing Director. "The goal is a credible, compliant path to U.S. business ownership with real owner oversight."
 >

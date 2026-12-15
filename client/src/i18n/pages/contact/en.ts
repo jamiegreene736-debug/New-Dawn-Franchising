@@ -26,7 +26,7 @@ const en = {
     timelineLabel: "Investment timeline",
     timelinePlaceholder: "e.g., 3–6 months",
     capitalLabel: "Investment range",
-    capitalPlaceholder: "e.g., $225k–$350k",
+    capitalPlaceholder: "e.g., $295k–$350k",
     messageLabel: "Notes (optional)",
     messageLabelAttorney: "How can we help your client?",
     messagePlaceholder: "What are you looking for in a franchise?",

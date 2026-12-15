@@ -23,7 +23,7 @@ const en = {
     lead: "The New Dawn Property Management franchise manages residential rental properties on behalf of property owners under ongoing management agreements — handling leasing, rent collection, tenant relations, maintenance coordination, and owner reporting. It is a genuine operating enterprise with documented systems, staffing, supervisory control, and renewal-ready reporting.",
     // Facts repeated from the sections below.
     stats: [
-      { value: "From $225,000", label: "Franchise investment" },
+      { value: "From $295,000", label: "Franchise investment" },
       {
         value: "Monthly",
         label: "A management fee for each property under management, for as long as the owner stays a client",
@@ -209,7 +209,7 @@ const en = {
       },
       capital: {
         title: "Structured to meet E-2 capital requirements",
-        desc: "Franchise investment from $225,000, backed by in-house E-2 immigration, finance, real estate, and legal professionals.",
+        desc: "Franchise investment from $295,000, backed by in-house E-2 immigration, finance, real estate, and legal professionals.",
       },
     },
     complianceNote:
@@ -224,7 +224,7 @@ const en = {
       {
         tag: "Invest",
         title: "Invest in your property management franchise",
-        desc: "Acquire your New Dawn Property Management franchise starting at $225,000. The structured investment is designed to meet E-2 visa capital requirements and gives you a real, operating business.",
+        desc: "Acquire your New Dawn Property Management franchise starting at $295,000. The structured investment is designed to meet E-2 visa capital requirements and gives you a real, operating business.",
         panelTitle: "What it covers",
         panelRows: [
           { label: "Franchise license", chip: "Covered" },
@@ -277,8 +277,7 @@ const en = {
     titleSoft: "Structured for E-2.",
     amountLabel: "Franchise investment from",
     coversLabel: "What it covers",
-    coversBody:
-      "Your franchise license, training, technology platform access, and operational setup. Financing options are available through affiliated lending partners.",
+    coversBody: "Ten rental management contracts at $26,000 each cost $260,000. One $35,000 initial franchise fee brings the purchase price to $295,000. Budget separately for opening costs and working capital. See FDD Items 5 and 7.",
     e2Label: "E-2 requirement",
     e2Body:
       "The E-2 visa requires a substantial, at-risk investment in a U.S. business. The Property Management vertical is structured specifically to meet this requirement. Full details are provided in the Franchise Disclosure Document (FDD).",
@@ -332,7 +331,7 @@ const en = {
       },
       {
         q: "How much do I invest?",
-        a: "Property Management franchise investment starts at $225,000. The E-2 visa has no fixed minimum, but the investment must be substantial relative to the total cost of the business.",
+        a: "Property Management franchise investment starts at $295,000. The E-2 visa has no fixed minimum, but the investment must be substantial relative to the total cost of the business.",
       },
     ],
   },

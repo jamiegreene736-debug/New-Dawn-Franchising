@@ -386,7 +386,7 @@ const shells: Record<string, PageShell> = {
   "/e2-visa-franchise": {
     title: `The Franchisor Built for the E-2 Visa | ${SITE}`,
     description:
-      "New Dawn Franchising is a multi-vertical franchisor built specifically for the E-2 Treaty Investor Visa. Choose Property Management, Telecom, or Insurance — own and direct a real U.S. business from $225,000. FDD available upon request.",
+      "New Dawn Franchising is a multi-vertical franchisor built specifically for the E-2 Treaty Investor Visa. Choose Property Management, Telecom, or Insurance — own and direct a real U.S. business from $295,000. FDD available upon request.",
     html: `
 <main>
   <h1>The Franchisor Built for the E-2 Visa</h1>
@@ -396,7 +396,7 @@ const shells: Record<string, PageShell> = {
   <section>
     <h2>Designed Around the E-2 Requirements</h2>
     <ul>
-      <li><strong>A substantial investment:</strong> Franchise investment starts at $225,000, sized to meet the E-2 substantiality test.</li>
+      <li><strong>A substantial investment:</strong> Franchise investment starts at $295,000, sized to meet the E-2 substantiality test.</li>
       <li><strong>Capital genuinely at risk:</strong> Your investment funds a real, operating U.S. business, satisfying the E-2 "at-risk" requirement.</li>
       <li><strong>You direct and develop it:</strong> You own the franchise, control and manage the bank account, make the payments, approve hiring, and make the key decisions. New Dawn implements the day-to-day operations under your direction.</li>
       <li><strong>More than a marginal enterprise:</strong> All three verticals are recurring-revenue businesses built to generate real, ongoing activity.</li>
@@ -420,7 +420,7 @@ const shells: Record<string, PageShell> = {
     <h3>Which franchise verticals does New Dawn offer?</h3>
     <p>Three recurring-revenue industries chosen for E-2 fit: Property Management, Telecom, and Insurance.</p>
     <h3>How much do I need to invest?</h3>
-    <p>Franchise investment starts at $225,000, structured to meet the E-2 substantial-investment requirement. Financing options are available.</p>
+    <p>Franchise investment starts at $295,000, structured to meet the E-2 substantial-investment requirement. Financing options are available.</p>
     <h3>Who directs the business — the franchisee or New Dawn?</h3>
     <p>The franchisee directs the business. You control the bank account, make all payments, approve hiring and major decisions, and set strategy. New Dawn implements the day-to-day operations under your direction and reports to you; it does not own, control, or direct your business.</p>
     <h3>Do I have to run the business day-to-day?</h3>
@@ -452,7 +452,7 @@ const shells: Record<string, PageShell> = {
       {
         question: "How much do I need to invest?",
         answer:
-          "Franchise investment starts at $225,000, structured to meet the E-2 substantial-investment requirement. Financing options are available.",
+          "Franchise investment starts at $295,000, structured to meet the E-2 substantial-investment requirement. Financing options are available.",
       },
       {
         question: "Who directs the business — the franchisee or New Dawn?",
@@ -484,7 +484,7 @@ const shells: Record<string, PageShell> = {
   <section>
     <h2>E-2 Visa Requirements — and How We Satisfy Each One</h2>
     <ul>
-      <li><strong>Substantial investment:</strong> Our franchise packages start at $225,000 — a proven threshold that immigration attorneys consistently use for E-2 petitions.</li>
+      <li><strong>Substantial investment:</strong> Our franchise packages start at $295,000 — a proven threshold that immigration attorneys consistently use for E-2 petitions.</li>
       <li><strong>Capital at risk:</strong> Your franchise investment is a real, operating business. The capital is at commercial risk, satisfying the E-2 "at risk" requirement.</li>
       <li><strong>Ownership and direction:</strong> You are the franchise owner and director. You control the bank accounts, make all key business decisions, and oversee operations.</li>
       <li><strong>More than marginal enterprise:</strong> Our property management territories generate real revenue from day one, with a network of 300+ active management contracts.</li>
@@ -629,7 +629,7 @@ const shells: Record<string, PageShell> = {
     <h2>The New Dawn Process</h2>
     <ol>
       <li><strong>Discovery &amp; Information</strong> — Request our investor overview deck and FDD. Schedule an intro call with our team. Ask questions, review materials, and determine if New Dawn is the right fit.</li>
-      <li><strong>Franchise Agreement &amp; Investment</strong> — Sign the franchise agreement and place your investment starting at $225,000. This creates your legal franchise entity and activates your territory.</li>
+      <li><strong>Franchise Agreement &amp; Investment</strong> — Sign the franchise agreement and place your investment starting at $295,000. This creates your legal franchise entity and activates your territory.</li>
       <li><strong>E-2 Visa Application</strong> — Our partner immigration attorneys prepare and file your E-2 petition with all required documentation, including the FDD and proof of investment.</li>
       <li><strong>Approval &amp; Onboarding</strong> — Once approved, you complete our franchise onboarding program. Your territory manager is assigned and operations begin.</li>
       <li><strong>Ongoing Operations &amp; Growth</strong> — Your territory manager handles day-to-day management. You direct the business, review performance, and grow your portfolio.</li>
@@ -717,7 +717,7 @@ const shells: Record<string, PageShell> = {
   "/property-management": {
     title: `Property Management Franchise for E-2 Visa Investors — Long-Term Rentals | ${SITE}`,
     description:
-      "E-2 visa property management franchise. Own and direct a recurring-revenue long-term rental management business — you manage the bank account and make the payments — while New Dawn implements the day-to-day operations under your direction. Investment from $225,000. FDD available upon request.",
+      "E-2 visa property management franchise. Own and direct a recurring-revenue long-term rental management business — you manage the bank account and make the payments — while New Dawn implements the day-to-day operations under your direction. Investment from $295,000. FDD available upon request.",
     html: `
 <main>
   <h1>Property Management: Recurring Revenue You Direct, Operations We Run</h1>
@@ -746,7 +746,7 @@ const shells: Record<string, PageShell> = {
 
   <section>
     <h2>Investment overview</h2>
-    <p>Property Management franchise investment starts at $225,000, covering your franchise license, training, technology platform access, and operational setup. Financing options are available through affiliated lending partners. The E-2 visa requires a substantial, at-risk investment in a U.S. business; this vertical is structured to meet that requirement. Full details are in the Franchise Disclosure Document (FDD).</p>
+    <p>Ten rental management contracts at $26,000 each cost $260,000. One $35,000 initial franchise fee brings the purchase price to $295,000. Budget separately for opening costs and working capital. See FDD Items 5 and 7.</p>
   </section>
 
   <section>
@@ -758,7 +758,7 @@ const shells: Record<string, PageShell> = {
     <h3>Is this long-term rentals or short-term/vacation rentals?</h3>
     <p>Long-term rentals — annual leases with established tenants, which provide steadier monthly income and lower turnover.</p>
     <h3>How much do I invest?</h3>
-    <p>Property Management franchise investment starts at $225,000. The E-2 visa has no fixed minimum, but the investment must be substantial relative to the total cost of the business.</p>
+    <p>Property Management franchise investment starts at $295,000. The E-2 visa has no fixed minimum, but the investment must be substantial relative to the total cost of the business.</p>
   </section>
 
   <section>
@@ -789,7 +789,7 @@ const shells: Record<string, PageShell> = {
       {
         question: "How much do I invest?",
         answer:
-          "Property Management franchise investment starts at $225,000. The E-2 visa has no fixed minimum, but the investment must be substantial relative to the total cost of the business.",
+          "Property Management franchise investment starts at $295,000. The E-2 visa has no fixed minimum, but the investment must be substantial relative to the total cost of the business.",
       },
     ],
   },
@@ -890,7 +890,7 @@ const shells: Record<string, PageShell> = {
 
   <section>
     <h2>The substantial and at-risk investment requirement</h2>
-    <p>There is no fixed legal minimum, but the investment must be "substantial" relative to the total cost of the business and must be irrevocably committed and genuinely at commercial risk. A properly structured purchase contingent on E-2 visa approval can use escrow; your independent attorney should review the commitment, release and refund terms. This does not remove the risk of business losses. A New Dawn franchise investment from $225,000 funds a real, operating U.S. business across Property Management, Telecom, or Insurance — capital placed at risk in an active enterprise.</p>
+    <p>There is no fixed legal minimum, but the investment must be "substantial" relative to the total cost of the business and must be irrevocably committed and genuinely at commercial risk. A properly structured purchase contingent on E-2 visa approval can use escrow; your independent attorney should review the commitment, release and refund terms. This does not remove the risk of business losses. A New Dawn franchise investment from $295,000 funds a real, operating U.S. business across Property Management, Telecom, or Insurance — capital placed at risk in an active enterprise.</p>
   </section>
 
   <section>
@@ -918,7 +918,7 @@ const shells: Record<string, PageShell> = {
     <h3>Which countries are eligible for the E-2 visa?</h3>
     <p>Nationals of 80+ treaty countries. Examples include Mexico, Canada, Germany, Japan, South Korea, Spain, Italy, Turkey, and Israel. Confirm your country's current eligibility with a licensed immigration attorney.</p>
     <h3>How much do I need to invest?</h3>
-    <p>There is no fixed legal minimum; the investment must be substantial and at risk. New Dawn franchise investment starts at $225,000.</p>
+    <p>There is no fixed legal minimum; the investment must be substantial and at risk. New Dawn franchise investment starts at $295,000.</p>
     <h3>Does buying a franchise guarantee the E-2 visa?</h3>
     <p>No. A franchise can support a strong petition, but approval is decided solely by U.S. consular officers and USCIS.</p>
     <h3>Can my spouse and children come with me?</h3>
@@ -945,7 +945,7 @@ const shells: Record<string, PageShell> = {
       {
         question: "How much do I need to invest for the E-2 visa?",
         answer:
-          "There is no fixed legal minimum; the investment must be substantial relative to the total cost of the business and genuinely at risk. New Dawn franchise investment starts at $225,000.",
+          "There is no fixed legal minimum; the investment must be substantial relative to the total cost of the business and genuinely at risk. New Dawn franchise investment starts at $295,000.",
       },
       {
         question: "Does buying a franchise guarantee the E-2 visa?",
@@ -1026,7 +1026,7 @@ const shells: Record<string, PageShell> = {
   "/why-new-dawn": {
     title: `What Makes New Dawn Different | E-2 Visa Franchise Platform | ${SITE}`,
     description:
-      "What makes New Dawn Franchising different: a multi-vertical E-2 platform, owner control and oversight, proprietary technology, and the New Dawn Franchising Group of Companies. Investment from $225,000.",
+      "What makes New Dawn Franchising different: a multi-vertical E-2 platform, owner control and oversight, proprietary technology, and the New Dawn Franchising Group of Companies. Investment from $295,000.",
     html: `
 <main>
   <h1>What Makes New Dawn Different</h1>
@@ -1038,7 +1038,7 @@ const shells: Record<string, PageShell> = {
       <li>Owner control and oversight: you keep ownership, manage the bank account, make the payments, and make the key decisions.</li>
       <li>Proprietary technology and owner dashboards built for E-2 investor oversight.</li>
       <li>Backed by the New Dawn Franchising Group of Companies — real estate, financing, and legal teams.</li>
-      <li>Investment from $225,000, structured to meet E-2 requirements.</li>
+      <li>Investment from $295,000, structured to meet E-2 requirements.</li>
     </ul>
   </section>
 </main>`,
@@ -1047,7 +1047,7 @@ const shells: Record<string, PageShell> = {
   "/es/property-management": {
     title: `Franquicia de Administración de Propiedades para la Visa E-2 | ${SITE}`,
     description:
-      "Franquicia de administración de propiedades para inversionistas de la visa E-2. Usted dirige el negocio y controla las finanzas; nuestros equipos locales manejan las operaciones diarias. Inversión desde $225,000.",
+      "Franquicia de administración de propiedades para inversionistas de la visa E-2. Usted dirige el negocio y controla las finanzas; nuestros equipos locales manejan las operaciones diarias. Inversión desde $295,000.",
     html: `
 <main lang="es">
   <h1>Administración de Propiedades: Ingresos Recurrentes que Usted Dirige</h1>
@@ -1062,7 +1062,7 @@ const shells: Record<string, PageShell> = {
       <li>Usted es dueño y dirige un negocio operativo genuino.</li>
       <li>Tarifas de administración mensuales recurrentes.</li>
       <li>El negocio emplea a trabajadores en EE. UU.</li>
-      <li>Inversión desde $225,000, estructurada para los requisitos de la E-2.</li>
+      <li>Inversión desde $295,000, estructurada para los requisitos de la E-2.</li>
     </ul>
   </section>
   <p>La información de esta página es material de marketing y no constituye asesoría legal ni migratoria.</p>

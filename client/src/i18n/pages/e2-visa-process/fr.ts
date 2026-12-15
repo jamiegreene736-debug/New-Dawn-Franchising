@@ -11,7 +11,7 @@ const fr: E2VisaProcessCopy = {
     title: "Le processus du visa d'investisseur par traité E-2,",
     titleSoft: "étape par étape",
     subtitle:
-      "Un guide clair et approfondi du fonctionnement du visa E-2 — pays signataires de traités, investissement substantiel et à risque, exigence de détenir et diriger l'entreprise, marginalité et calendrier type — et de la manière dont une franchise New Dawn (à partir de $225,000) vous offre une véritable entreprise en activité aux États-Unis, à détenir et à diriger.",
+      "Un guide clair et approfondi du fonctionnement du visa E-2 — pays signataires de traités, investissement substantiel et à risque, exigence de détenir et diriger l'entreprise, marginalité et calendrier type — et de la manière dont une franchise New Dawn (à partir de $295,000) vous offre une véritable entreprise en activité aux États-Unis, à détenir et à diriger.",
     call: "Planifier un appel de présentation",
     fdd: "Demander le FDD",
   },
@@ -56,7 +56,7 @@ const fr: E2VisaProcessCopy = {
     statLabel: "Investissement dans la franchise à partir de",
     cardTitle: "Une véritable entreprise, pas un dépôt",
     cardBefore:
-      "Un investissement dans une franchise New Dawn à partir de $225,000 finance une véritable entreprise en activité — licence, formation, technologie et mise en place opérationnelle — afin que le capital soit engagé dans la création et l'exploitation d'une entreprise réelle plutôt que de rester inactif. Tous les détails, y compris les éventuelles options de financement, figurent dans le ",
+      "Un investissement dans une franchise New Dawn à partir de $295,000 finance une véritable entreprise en activité — licence, formation, technologie et mise en place opérationnelle — afin que le capital soit engagé dans la création et l'exploitation d'une entreprise réelle plutôt que de rester inactif. Tous les détails, y compris les éventuelles options de financement, figurent dans le ",
     cardLink: "Document d'information sur la franchise (FDD)",
     cardAfter: ".",
   },
@@ -97,7 +97,7 @@ const fr: E2VisaProcessCopy = {
       },
       {
         title: "Contrat de franchise et investissement",
-        desc: "Vous signez votre contrat de franchise et réalisez votre investissement structuré à partir de $225,000, en engageant de manière irrévocable le capital dans une véritable entreprise en activité.",
+        desc: "Vous signez votre contrat de franchise et réalisez votre investissement structuré à partir de $295,000, en engageant de manière irrévocable le capital dans une véritable entreprise en activité.",
       },
       {
         title: "Plan d'affaires",
@@ -149,7 +149,7 @@ const fr: E2VisaProcessCopy = {
       },
       {
         q: "Combien dois-je investir ?",
-        a: "Le E-2 ne prévoit aucun minimum légal fixe. L'investissement doit être substantiel par rapport au coût total de l'entreprise, engagé de manière irrévocable et exposé à un risque commercial. L'investissement dans une franchise New Dawn commence à $225,000 et est structuré pour financer une véritable entreprise en activité.",
+        a: "Le E-2 ne prévoit aucun minimum légal fixe. L'investissement doit être substantiel par rapport au coût total de l'entreprise, engagé de manière irrévocable et exposé à un risque commercial. L'investissement dans une franchise New Dawn commence à $295,000 et est structuré pour financer une véritable entreprise en activité.",
       },
       {
         q: "L'achat d'une franchise garantit-il le visa E-2 ?",

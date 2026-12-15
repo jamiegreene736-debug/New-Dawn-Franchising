@@ -59,7 +59,7 @@ Inside a locale route, wouter `<Link href="/contact">` and `navigate("/contact")
 
 ### Dates and numbers
 
-Use `useFormatDate()` for dates. Dollar amounts stay in USD as written (`$225,000`).
+Use `useFormatDate()` for dates. Dollar amounts stay in USD as written (`$295,000`).
 
 ### meta.ts
 

@@ -204,7 +204,7 @@ export default function E2VisaProcessPage() {
 
           <div className="nd-bento nd-bento-3 mt-12">
             <div data-testid="card-e2-investment-amount" className="nd-card flex flex-col justify-between gap-10">
-              <div className="nd-stat-value">$225,000</div>
+              <div className="nd-stat-value">$295,000</div>
               <div className="nd-stat-label">{t.investment.statLabel}</div>
             </div>
             <div data-testid="card-e2-investment-explain" className="nd-card md:col-span-2">

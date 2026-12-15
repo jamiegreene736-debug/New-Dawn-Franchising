@@ -194,7 +194,7 @@ export function generateBrochurePDF(res: Response) {
   gap(4);
   statBoxes([
     { stat: "300+", label: "Active Contracts" },
-    { stat: "$225K", label: "Starting Investment" },
+    { stat: "$295K", label: "Starting Investment" },
     { stat: "4–7 mo", label: "Visa Timeline" },
     { stat: "100%", label: "Hands-Off Model" },
   ]);
@@ -214,7 +214,7 @@ export function generateBrochurePDF(res: Response) {
 
   title("Perfect for E-2 Visa Investors");
   body("The E-2 Treaty Investor Visa requires a substantial, active investment in a real U.S. business. Our franchise checks every box:");
-  bullet("Substantial investment: Packages start at $225,000, meeting the E-2 threshold");
+  bullet("Ten management contracts at $26,000 each plus a $35,000 initial franchise fee");
   bullet("Real and operating: 300+ active contracts generating revenue immediately");
   bullet("Not marginal: The business has capacity to generate significant returns beyond personal living expenses");
   bullet("Active direction: You direct and develop the business — even in a hands-off capacity");
@@ -225,7 +225,7 @@ export function generateBrochurePDF(res: Response) {
   gap(2);
   table([
     ["Feature", "Details"],
-    ["Starting Investment", "$225,000 (franchise packages available)"],
+    ["Purchase price", "$295,000 before startup costs and working capital"],
     ["Financing", "Available — speak with our team about options"],
     ["Location", "El Paso, Texas (you don't need to live there)"],
     ["Business Type", "Long-term single-family rental management"],
@@ -254,7 +254,7 @@ export function generateBrochurePDF(res: Response) {
 
   gap(6);
   title("In-House Buy-Back Program");
-  body("Planning your exit? Our in-house buy-back program provides a clear pathway to recover your investment. Invest $225K, get your hands-off visa, live in the USA, build your business — and when you're ready (typically around 4 years), we have a program designed to help you transition out smoothly.");
+  body("Talk to our team about resale and transfer terms. Any future purchase by New Dawn would require a separate agreement. A resale price or buyback is not guaranteed.");
 
   gap(6);
   title("Our Protections");

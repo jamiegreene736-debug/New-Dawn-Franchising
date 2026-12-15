@@ -76,7 +76,7 @@ const en = {
       },
       substantial: {
         title: "A substantial, at-risk investment",
-        desc: "The franchise investment — starting at $225,000 — is structured to meet the E-2 substantiality requirement, with capital deployed into a real, operating enterprise rather than parked passively.",
+        desc: "The franchise investment — starting at $295,000 — is structured to meet the E-2 substantiality requirement, with capital deployed into a real, operating enterprise rather than parked passively.",
       },
       "renewal-ready": {
         title: "Renewal-ready by design",

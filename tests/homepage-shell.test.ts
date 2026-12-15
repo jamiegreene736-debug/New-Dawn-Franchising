@@ -39,7 +39,7 @@ test("homepage search content describes the approved offer without old visa prom
   assert.match(home.html, /does not protect against business losses/);
   assert.doesNotMatch(
     home.html + home.description,
-    /31,250|31250|12[.]5|250,000|generous referral|earn up to/i,
+    /29,500|29500|103,500|103500|31,250|31250|12[.]5|250,000|generous referral|earn up to/i,
   );
   assert.match(home.html, /New Dawn may compensate participating brokers/);
   assert.match(home.html, /Ask your broker who pays them/);
@@ -149,7 +149,7 @@ test("broker recruitment requests private terms while explaining the paid relati
   );
   assert.doesNotMatch(
     partners.html + partners.description,
-    /31,250|31250|12[.]5|250,000|same price|no added cost|no extra charge/i,
+    /29,500|29500|103,500|103500|31,250|31250|12[.]5|250,000|same price|no added cost|no extra charge/i,
   );
   assert.equal(partners.faq, undefined);
 });

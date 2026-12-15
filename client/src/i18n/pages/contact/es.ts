@@ -26,7 +26,7 @@ const es: ContactCopy = {
     timelineLabel: "Plazo de inversión",
     timelinePlaceholder: "p. ej., 3–6 meses",
     capitalLabel: "Rango de inversión",
-    capitalPlaceholder: "p. ej., $225k–$350k",
+    capitalPlaceholder: "p. ej., $295k–$350k",
     messageLabel: "Notas (opcional)",
     messageLabelAttorney: "¿Cómo podemos ayudar a su cliente?",
     messagePlaceholder: "¿Qué busca en una franquicia?",

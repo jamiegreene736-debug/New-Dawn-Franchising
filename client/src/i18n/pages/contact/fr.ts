@@ -27,7 +27,7 @@ const fr: ContactCopy = {
     timelineLabel: "Calendrier d’investissement",
     timelinePlaceholder: "ex. : 3 à 6 mois",
     capitalLabel: "Montant d’investissement",
-    capitalPlaceholder: "ex. : $225k–$350k",
+    capitalPlaceholder: "ex. : $295k–$350k",
     messageLabel: "Remarques (facultatif)",
     messageLabelAttorney: "Comment pouvons-nous aider votre client ?",
     messagePlaceholder: "Que recherchez-vous dans une franchise ?",

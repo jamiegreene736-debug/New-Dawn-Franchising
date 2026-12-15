@@ -25,7 +25,7 @@ const tr: PropertyManagementCopy = {
     titleSoft: "Yinelenen gelir üzerine kurulu.",
     lead: "New Dawn Mülk Yönetimi franchise'ı, süregelen yönetim sözleşmeleri kapsamında mülk sahipleri adına konut amaçlı kiralık mülkleri yönetir — kiralama, kira tahsilatı, kiracı ilişkileri, bakım koordinasyonu ve mülk sahiplerine raporlama işlerini üstlenir. Belgelenmiş sistemlere, personele, denetim kontrolüne ve vize yenilemelerine hazır raporlamaya sahip, gerçekten faaliyet gösteren bir işletmedir.",
     stats: [
-      { value: "$225,000'den başlayan", label: "Franchise yatırımı" },
+      { value: "$295,000'den başlayan", label: "Franchise yatırımı" },
       {
         value: "Aylık",
         label: "Yönetilen her mülk için, mülk sahibi müşteri olarak kaldığı sürece alınan yönetim ücreti",
@@ -209,7 +209,7 @@ const tr: PropertyManagementCopy = {
       },
       capital: {
         title: "E-2 sermaye gerekliliklerini karşılayacak şekilde yapılandırıldı",
-        desc: "$225,000'den başlayan franchise yatırımı; şirket içi E-2 göçmenlik, finans, gayrimenkul ve hukuk uzmanlarının desteğiyle.",
+        desc: "$295,000'den başlayan franchise yatırımı; şirket içi E-2 göçmenlik, finans, gayrimenkul ve hukuk uzmanlarının desteğiyle.",
       },
     },
     complianceNote:
@@ -224,7 +224,7 @@ const tr: PropertyManagementCopy = {
       {
         tag: "Yatırım",
         title: "Mülk yönetimi franchise'ınıza yatırım yapın",
-        desc: "New Dawn Mülk Yönetimi franchise'ınızı $225,000'den başlayan bir yatırımla edinin. Yapılandırılmış bu yatırım, E-2 vizesinin sermaye gerekliliklerini karşılayacak şekilde tasarlanmıştır ve size gerçek, faal bir işletme kazandırır.",
+        desc: "New Dawn Mülk Yönetimi franchise'ınızı $295,000'den başlayan bir yatırımla edinin. Yapılandırılmış bu yatırım, E-2 vizesinin sermaye gerekliliklerini karşılayacak şekilde tasarlanmıştır ve size gerçek, faal bir işletme kazandırır.",
         panelTitle: "Kapsadıkları",
         panelRows: [
           { label: "Franchise lisansı", chip: "Dahil" },
@@ -277,8 +277,7 @@ const tr: PropertyManagementCopy = {
     titleSoft: "E-2 için yapılandırıldı.",
     amountLabel: "Başlangıç franchise yatırımı",
     coversLabel: "Kapsadıkları",
-    coversBody:
-      "Franchise lisansınız, eğitim, teknoloji platformuna erişim ve operasyonel kurulum. Bağlı kredi ortakları aracılığıyla finansman seçenekleri mevcuttur.",
+    coversBody: "Her biri $26,000 olan 10 yönetim sözleşmesinin toplamı $260,000 tutar. Tek seferlik $35,000 başlangıç bedeli dahil satış fiyatı $295,000 olur. Açılış giderleri ve işletme sermayesi ayrıca hesaplanır. FDD madde 5 ve 7’ye bakın.",
     e2Label: "E-2 gerekliliği",
     e2Body:
       "E-2 vizesi, bir ABD işletmesine önemli ölçekte ve risk taşıyan bir yatırım yapılmasını gerektirir. Mülk Yönetimi sektörü bu gerekliliği karşılamak üzere özel olarak yapılandırılmıştır. Tüm ayrıntılar Franchise Açıklama Belgesi'nde (FDD) yer alır.",
@@ -332,7 +331,7 @@ const tr: PropertyManagementCopy = {
       },
       {
         q: "Ne kadar yatırım yapmam gerekiyor?",
-        a: "Mülk Yönetimi franchise yatırımı $225,000'den başlar. E-2 vizesinin sabit bir alt sınırı yoktur, ancak yatırımın işletmenin toplam maliyetine göre önemli ölçekte olması gerekir.",
+        a: "Mülk Yönetimi franchise yatırımı $295,000'den başlar. E-2 vizesinin sabit bir alt sınırı yoktur, ancak yatırımın işletmenin toplam maliyetine göre önemli ölçekte olması gerekir.",
       },
     ],
   },

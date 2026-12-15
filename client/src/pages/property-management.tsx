@@ -1,3 +1,4 @@
+import { RENTAL_PRICE } from "@shared/franchise-pricing";
 import { useEffect } from "react";
 import {
   BadgeCheck,
@@ -42,7 +43,7 @@ const COMPANY = {
 const SITE_URL = "https://www.newdawnfranchising.com";
 
 // Same in every language (USD as written).
-const INVESTMENT_FROM = "$225,000";
+const INVESTMENT_FROM = "$" + RENTAL_PRICE.toLocaleString("en-US");
 
 // Icons and ids for the tile grids. Their text lives in the copy, keyed by the same id.
 

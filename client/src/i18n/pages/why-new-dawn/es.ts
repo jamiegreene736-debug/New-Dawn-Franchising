@@ -75,7 +75,7 @@ const es: WhyNewDawnCopy = {
       },
       substantial: {
         title: "Una inversión sustancial y en riesgo",
-        desc: "La inversión en la franquicia —desde $225,000— está estructurada para cumplir el requisito de inversión sustancial de la E-2, con el capital invertido en una empresa real y en operación, en lugar de quedar inmovilizado de forma pasiva.",
+        desc: "La inversión en la franquicia —desde $295,000— está estructurada para cumplir el requisito de inversión sustancial de la E-2, con el capital invertido en una empresa real y en operación, en lugar de quedar inmovilizado de forma pasiva.",
       },
       "renewal-ready": {
         title: "Lista para la renovación desde el diseño",

@@ -20,7 +20,7 @@ const tr: E2VisaFranchiseCopy = {
     requirements: {
       substantial: {
         title: "Önemli miktarda yatırım",
-        desc: "Franchise yatırımı $225,000 ile başlar; bu, E-2'nin önemli miktar ölçütünü karşılayacak şekilde belirlenmiş, yapılandırılmış bir tutardır.",
+        desc: "Franchise yatırımı $295,000 ile başlar; bu, E-2'nin önemli miktar ölçütünü karşılayacak şekilde belirlenmiş, yapılandırılmış bir tutardır.",
       },
       "at-risk": {
         title: "Gerçekten risk altındaki sermaye",
@@ -89,7 +89,7 @@ const tr: E2VisaFranchiseCopy = {
       },
       invest: {
         q: "Ne kadar yatırım yapmam gerekiyor?",
-        a: "Franchise yatırımı $225,000 ile başlar ve E-2'nin önemli miktarda yatırım şartını karşılayacak şekilde yapılandırılmıştır. Finansman seçenekleri mevcuttur.",
+        a: "Franchise yatırımı $295,000 ile başlar ve E-2'nin önemli miktarda yatırım şartını karşılayacak şekilde yapılandırılmıştır. Finansman seçenekleri mevcuttur.",
       },
       "who-directs": {
         q: "İşletmeyi kim yönetir: franchise alan mı, New Dawn mı?",

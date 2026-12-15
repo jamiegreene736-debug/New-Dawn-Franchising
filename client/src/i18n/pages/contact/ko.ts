@@ -25,7 +25,7 @@ const ko: ContactCopy = {
     timelineLabel: "투자 예정 시기",
     timelinePlaceholder: "예: 3–6개월",
     capitalLabel: "투자 금액 범위",
-    capitalPlaceholder: "예: $225k–$350k",
+    capitalPlaceholder: "예: $295k–$350k",
     messageLabel: "메모(선택)",
     messageLabelAttorney: "고객을 위해 무엇을 도와드릴까요?",
     messagePlaceholder: "프랜차이즈에서 무엇을 기대하십니까?",

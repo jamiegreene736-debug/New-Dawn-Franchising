@@ -22,7 +22,7 @@ const es: PropertyManagementCopy = {
     titleSoft: "Basada en ingresos recurrentes.",
     lead: "La franquicia de Administración de Propiedades de New Dawn administra propiedades residenciales en alquiler en nombre de los propietarios, bajo acuerdos de administración continuos — gestionando contratos de arrendamiento, cobro de rentas, relación con inquilinos, coordinación de mantenimiento y reportería al propietario. Es una empresa genuina y en operación, con sistemas documentados, personal, control de supervisión y reportería lista para las renovaciones.",
     stats: [
-      { value: "Desde $225,000", label: "Inversión en la franquicia" },
+      { value: "Desde $295,000", label: "Inversión en la franquicia" },
       {
         value: "Mensual",
         label: "Un honorario de administración por cada propiedad administrada, mientras el propietario siga siendo cliente",
@@ -206,7 +206,7 @@ const es: PropertyManagementCopy = {
       },
       capital: {
         title: "Estructurada para cumplir los requisitos de capital de la E-2",
-        desc: "Inversión en la franquicia desde $225,000, con el respaldo de profesionales internos en inmigración E-2, finanzas, bienes raíces y asuntos legales.",
+        desc: "Inversión en la franquicia desde $295,000, con el respaldo de profesionales internos en inmigración E-2, finanzas, bienes raíces y asuntos legales.",
       },
     },
     complianceNote:
@@ -221,7 +221,7 @@ const es: PropertyManagementCopy = {
       {
         tag: "Invierta",
         title: "Invierta en su franquicia de administración de propiedades",
-        desc: "Adquiera su franquicia de Administración de Propiedades de New Dawn desde $225,000. La inversión estructurada está diseñada para cumplir los requisitos de capital de la visa E-2 y le brinda un negocio real y en operación.",
+        desc: "Adquiera su franquicia de Administración de Propiedades de New Dawn desde $295,000. La inversión estructurada está diseñada para cumplir los requisitos de capital de la visa E-2 y le brinda un negocio real y en operación.",
         panelTitle: "Qué cubre",
         panelRows: [
           { label: "Licencia de franquicia", chip: "Incluido" },
@@ -274,8 +274,7 @@ const es: PropertyManagementCopy = {
     titleSoft: "Estructurada para la E-2.",
     amountLabel: "Inversión en la franquicia desde",
     coversLabel: "Qué cubre",
-    coversBody:
-      "Su licencia de franquicia, la capacitación, el acceso a la plataforma tecnológica y la configuración operativa. Hay opciones de financiamiento disponibles a través de socios de crédito afiliados.",
+    coversBody: "Diez contratos de administración a $26,000 cada uno suman $260,000. Con la cuota inicial de franquicia de $35,000, el precio es de $295,000. Los gastos de apertura y el capital de trabajo son adicionales. Consulte los puntos 5 y 7 del FDD.",
     e2Label: "Requisito de la E-2",
     e2Body:
       "La visa E-2 requiere una inversión sustancial y en riesgo en un negocio en EE. UU. El sector de Administración de Propiedades está estructurado específicamente para cumplir este requisito. Los detalles completos se entregan en el Documento de Divulgación de la Franquicia (FDD).",
@@ -329,7 +328,7 @@ const es: PropertyManagementCopy = {
       },
       {
         q: "¿Cuánto debo invertir?",
-        a: "La inversión en la franquicia de Administración de Propiedades comienza desde $225,000. La visa E-2 no tiene un mínimo fijo, pero la inversión debe ser sustancial en relación con el costo total del negocio.",
+        a: "La inversión en la franquicia de Administración de Propiedades comienza desde $295,000. La visa E-2 no tiene un mínimo fijo, pero la inversión debe ser sustancial en relación con el costo total del negocio.",
       },
     ],
   },

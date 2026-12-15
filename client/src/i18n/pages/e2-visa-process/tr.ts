@@ -11,7 +11,7 @@ const tr: E2VisaProcessCopy = {
     title: "E-2 anlaşmalı yatırımcı vizesi süreci,",
     titleSoft: "adım adım",
     subtitle:
-      "E-2 vizesinin nasıl işlediğine dair açık ve ayrıntılı bir rehber: anlaşmalı ülkeler, önemli miktarda ve risk altındaki yatırım, sahip olma ve yönetme şartı, marjinallik ve tipik bir zaman çizelgesi. Ayrıca, başlangıç yatırımı $225,000 olan bir New Dawn franchise'ının size sahip olup yöneteceğiniz gerçek ve faal bir ABD işletmesini nasıl sağladığını anlatıyoruz.",
+      "E-2 vizesinin nasıl işlediğine dair açık ve ayrıntılı bir rehber: anlaşmalı ülkeler, önemli miktarda ve risk altındaki yatırım, sahip olma ve yönetme şartı, marjinallik ve tipik bir zaman çizelgesi. Ayrıca, başlangıç yatırımı $295,000 olan bir New Dawn franchise'ının size sahip olup yöneteceğiniz gerçek ve faal bir ABD işletmesini nasıl sağladığını anlatıyoruz.",
     call: "Tanışma görüşmesi planlayın",
     fdd: "FDD'yi talep edin",
   },
@@ -56,7 +56,7 @@ const tr: E2VisaProcessCopy = {
     statLabel: "Başlangıç franchise yatırımı",
     cardTitle: "Bir depozito değil, gerçek bir işletme",
     cardBefore:
-      "Başlangıç tutarı $225,000 olan bir New Dawn franchise yatırımı; lisans, eğitim, teknoloji ve operasyonel kurulumla gerçek, faal bir işletmeyi finanse eder. Böylece sermaye atıl kalmak yerine gerçek bir işletmenin kurulmasına ve yürütülmesine bağlanır. Olası finansman seçenekleri de dahil olmak üzere tüm ayrıntılar ",
+      "Başlangıç tutarı $295,000 olan bir New Dawn franchise yatırımı; lisans, eğitim, teknoloji ve operasyonel kurulumla gerçek, faal bir işletmeyi finanse eder. Böylece sermaye atıl kalmak yerine gerçek bir işletmenin kurulmasına ve yürütülmesine bağlanır. Olası finansman seçenekleri de dahil olmak üzere tüm ayrıntılar ",
     cardLink: "Franchise Açıklama Belgesi'nde (FDD)",
     cardAfter: " yer almaktadır.",
   },
@@ -97,7 +97,7 @@ const tr: E2VisaProcessCopy = {
       },
       {
         title: "Franchise sözleşmesi ve yatırım",
-        desc: "Franchise sözleşmenizi imzalar ve başlangıç tutarı $225,000 olan yapılandırılmış yatırımınızı yaparak sermayeyi geri dönülemez biçimde gerçek ve faal bir işletmeye bağlarsınız.",
+        desc: "Franchise sözleşmenizi imzalar ve başlangıç tutarı $295,000 olan yapılandırılmış yatırımınızı yaparak sermayeyi geri dönülemez biçimde gerçek ve faal bir işletmeye bağlarsınız.",
       },
       {
         title: "İş planı",
@@ -149,7 +149,7 @@ const tr: E2VisaProcessCopy = {
       },
       {
         q: "Ne kadar yatırım yapmam gerekiyor?",
-        a: "E-2 için yasal olarak sabit bir alt sınır yoktur. Yatırım, işletmenin toplam maliyetine göre önemli miktarda olmalı, geri dönülemez biçimde taahhüt edilmiş ve ticari risk altında bulunmalıdır. New Dawn franchise yatırımı $225,000 ile başlar ve gerçek, faal bir işletmeyi finanse edecek şekilde yapılandırılmıştır.",
+        a: "E-2 için yasal olarak sabit bir alt sınır yoktur. Yatırım, işletmenin toplam maliyetine göre önemli miktarda olmalı, geri dönülemez biçimde taahhüt edilmiş ve ticari risk altında bulunmalıdır. New Dawn franchise yatırımı $295,000 ile başlar ve gerçek, faal bir işletmeyi finanse edecek şekilde yapılandırılmıştır.",
       },
       {
         q: "Bir franchise satın almak E-2 vizesini garanti eder mi?",

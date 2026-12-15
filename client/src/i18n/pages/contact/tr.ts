@@ -26,7 +26,7 @@ const tr: ContactCopy = {
     timelineLabel: "Yatırım zaman planı",
     timelinePlaceholder: "ör. 3–6 ay",
     capitalLabel: "Yatırım aralığı",
-    capitalPlaceholder: "ör. $225k–$350k",
+    capitalPlaceholder: "ör. $295k–$350k",
     messageLabel: "Notlar (isteğe bağlı)",
     messageLabelAttorney: "Müvekkilinize nasıl yardımcı olabiliriz?",
     messagePlaceholder: "Bir franchise'ta ne arıyorsunuz?",

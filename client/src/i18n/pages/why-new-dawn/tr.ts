@@ -75,7 +75,7 @@ const tr: WhyNewDawnCopy = {
       },
       substantial: {
         title: "Önemli ve risk altındaki bir yatırım",
-        desc: "$225,000'den başlayan franchise yatırımı, E-2'nin önemli yatırım şartını karşılayacak şekilde yapılandırılmıştır; sermaye pasif olarak bekletilmek yerine gerçek, faal bir işletmeye yatırılır.",
+        desc: "$295,000'den başlayan franchise yatırımı, E-2'nin önemli yatırım şartını karşılayacak şekilde yapılandırılmıştır; sermaye pasif olarak bekletilmek yerine gerçek, faal bir işletmeye yatırılır.",
       },
       "renewal-ready": {
         title: "Tasarımı gereği yenilemeye hazır",

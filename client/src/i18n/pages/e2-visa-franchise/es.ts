@@ -19,7 +19,7 @@ const es: E2VisaFranchiseCopy = {
     requirements: {
       substantial: {
         title: "Una inversión sustancial",
-        desc: "La inversión en la franquicia comienza en $225,000, un monto estructurado y dimensionado para cumplir la prueba de sustancialidad de la E-2.",
+        desc: "La inversión en la franquicia comienza en $295,000, un monto estructurado y dimensionado para cumplir la prueba de sustancialidad de la E-2.",
       },
       "at-risk": {
         title: "Capital genuinamente en riesgo",
@@ -88,7 +88,7 @@ const es: E2VisaFranchiseCopy = {
       },
       invest: {
         q: "¿Cuánto necesito invertir?",
-        a: "La inversión en la franquicia comienza en $225,000 y está estructurada para cumplir el requisito de inversión sustancial de la E-2. Hay opciones de financiamiento disponibles.",
+        a: "La inversión en la franquicia comienza en $295,000 y está estructurada para cumplir el requisito de inversión sustancial de la E-2. Hay opciones de financiamiento disponibles.",
       },
       "who-directs": {
         q: "¿Quién dirige el negocio: el franquiciado o New Dawn?",

@@ -10,7 +10,7 @@ const en = {
     title: "The E-2 Treaty Investor Visa Process,",
     titleSoft: "Step by Step",
     subtitle:
-      "A clear, in-depth walkthrough of how the E-2 visa works — treaty countries, the substantial at-risk investment, the own-and-direct requirement, marginality, and a typical timeline — and how a New Dawn franchise (from $225,000) gives you a real, operating U.S. business to own and direct.",
+      "A clear, in-depth walkthrough of how the E-2 visa works — treaty countries, the substantial at-risk investment, the own-and-direct requirement, marginality, and a typical timeline — and how a New Dawn franchise (from $295,000) gives you a real, operating U.S. business to own and direct.",
     call: "Schedule an Intro Call",
     fdd: "Request the FDD",
   },
@@ -56,7 +56,7 @@ const en = {
     statLabel: "Franchise investment from",
     cardTitle: "A real business, not a deposit",
     cardBefore:
-      "A New Dawn franchise investment from $225,000 funds a genuine operating enterprise — license, training, technology, and operational setup — so the capital is committed to building and running a real business rather than sitting idle. Full details, including any financing options, are provided in the ",
+      "A New Dawn franchise investment from $295,000 funds a genuine operating enterprise — license, training, technology, and operational setup — so the capital is committed to building and running a real business rather than sitting idle. Full details, including any financing options, are provided in the ",
     cardLink: "Franchise Disclosure Document",
     cardAfter: ".",
   },
@@ -97,7 +97,7 @@ const en = {
       },
       {
         title: "Franchise agreement & investment",
-        desc: "You sign your franchise agreement and place your structured investment from $225,000, irrevocably committing capital to a real operating business.",
+        desc: "You sign your franchise agreement and place your structured investment from $295,000, irrevocably committing capital to a real operating business.",
       },
       {
         title: "Business plan",
@@ -149,7 +149,7 @@ const en = {
       },
       {
         q: "How much do I need to invest?",
-        a: "The E-2 has no fixed legal minimum. The investment must be substantial relative to the total cost of the business and must be irrevocably committed and at commercial risk. New Dawn's franchise investment starts at $225,000 and is structured to fund a real, operating enterprise.",
+        a: "The E-2 has no fixed legal minimum. The investment must be substantial relative to the total cost of the business and must be irrevocably committed and at commercial risk. New Dawn's franchise investment starts at $295,000 and is structured to fund a real, operating enterprise.",
       },
       {
         q: "Does buying a franchise guarantee the E-2 visa?",

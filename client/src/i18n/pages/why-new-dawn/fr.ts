@@ -75,7 +75,7 @@ const fr: WhyNewDawnCopy = {
       },
       substantial: {
         title: "Un investissement substantiel et à risque",
-        desc: "L’investissement dans la franchise, à partir de $225,000, est structuré pour satisfaire l’exigence d’investissement substantiel du visa E-2, le capital étant engagé dans une entreprise réelle et en activité plutôt que placé passivement.",
+        desc: "L’investissement dans la franchise, à partir de $295,000, est structuré pour satisfaire l’exigence d’investissement substantiel du visa E-2, le capital étant engagé dans une entreprise réelle et en activité plutôt que placé passivement.",
       },
       "renewal-ready": {
         title: "Prêt pour le renouvellement, par conception",

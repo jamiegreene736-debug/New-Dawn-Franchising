@@ -25,7 +25,7 @@ const ja: ContactCopy = {
     timelineLabel: "投資の予定時期",
     timelinePlaceholder: "例：3〜6か月",
     capitalLabel: "投資額の範囲",
-    capitalPlaceholder: "例：$225k–$350k",
+    capitalPlaceholder: "例：$295k–$350k",
     messageLabel: "備考（任意）",
     messageLabelAttorney: "クライアントのために、どのようなお手伝いができますか？",
     messagePlaceholder: "フランチャイズに何を求めていらっしゃいますか？",

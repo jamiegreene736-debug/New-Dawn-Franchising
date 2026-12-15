@@ -22,7 +22,7 @@ const fr: PropertyManagementCopy = {
     titleSoft: "Fondée sur des revenus récurrents.",
     lead: "La franchise de Gestion immobilière New Dawn gère des biens résidentiels locatifs pour le compte de leurs propriétaires, dans le cadre de mandats de gestion continus — location, encaissement des loyers, relations avec les locataires, coordination de l’entretien et reporting aux propriétaires. C’est une véritable entreprise en activité, dotée de systèmes documentés, de personnel, d’un contrôle de supervision et d’un reporting prêt pour les renouvellements.",
     stats: [
-      { value: "À partir de $225,000", label: "Investissement dans la franchise" },
+      { value: "À partir de $295,000", label: "Investissement dans la franchise" },
       {
         value: "Mensuels",
         label: "Des honoraires de gestion pour chaque bien géré, aussi longtemps que le propriétaire reste client",
@@ -206,7 +206,7 @@ const fr: PropertyManagementCopy = {
       },
       capital: {
         title: "Structurée pour répondre aux exigences de capital de l’E-2",
-        desc: "Un investissement dans la franchise à partir de $225,000, appuyé par des professionnels internes de l’immigration E-2, de la finance, de l’immobilier et du droit.",
+        desc: "Un investissement dans la franchise à partir de $295,000, appuyé par des professionnels internes de l’immigration E-2, de la finance, de l’immobilier et du droit.",
       },
     },
     complianceNote:
@@ -221,7 +221,7 @@ const fr: PropertyManagementCopy = {
       {
         tag: "Investir",
         title: "Investissez dans votre franchise de gestion immobilière",
-        desc: "Acquérez votre franchise de Gestion immobilière New Dawn à partir de $225,000. Cet investissement structuré est conçu pour répondre aux exigences de capital du visa E-2 et vous donne une véritable entreprise en activité.",
+        desc: "Acquérez votre franchise de Gestion immobilière New Dawn à partir de $295,000. Cet investissement structuré est conçu pour répondre aux exigences de capital du visa E-2 et vous donne une véritable entreprise en activité.",
         panelTitle: "Ce qui est inclus",
         panelRows: [
           { label: "Licence de franchise", chip: "Inclus" },
@@ -274,8 +274,7 @@ const fr: PropertyManagementCopy = {
     titleSoft: "Structuré pour l’E-2.",
     amountLabel: "Investissement dans la franchise à partir de",
     coversLabel: "Ce qui est inclus",
-    coversBody:
-      "Votre licence de franchise, la formation, l’accès à la plateforme technologique et la mise en place opérationnelle. Des options de financement sont disponibles auprès de partenaires de crédit affiliés.",
+    coversBody: "Dix contrats de gestion à 26 000 $ chacun coûtent 260 000 $. Avec le droit initial de franchise de 35 000 $, le prix atteint 295 000 $. Les frais de démarrage et le fonds de roulement sont en supplément. Voir les rubriques 5 et 7 du FDD.",
     e2Label: "Exigence de l’E-2",
     e2Body:
       "Le visa E-2 exige un investissement substantiel et à risque dans une entreprise américaine. Le secteur Gestion immobilière est structuré spécifiquement pour répondre à cette exigence. Tous les détails figurent dans le Document d’information sur la franchise (FDD).",
@@ -329,7 +328,7 @@ const fr: PropertyManagementCopy = {
       },
       {
         q: "Combien dois-je investir ?",
-        a: "L’investissement dans la franchise de Gestion immobilière commence à $225,000. Le visa E-2 ne fixe pas de minimum, mais l’investissement doit être substantiel par rapport au coût total de l’entreprise.",
+        a: "L’investissement dans la franchise de Gestion immobilière commence à $295,000. Le visa E-2 ne fixe pas de minimum, mais l’investissement doit être substantiel par rapport au coût total de l’entreprise.",
       },
     ],
   },

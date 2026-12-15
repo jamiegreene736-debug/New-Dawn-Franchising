@@ -11,7 +11,7 @@ const es: E2VisaProcessCopy = {
     title: "El proceso de la visa de inversionista por tratado E-2,",
     titleSoft: "paso a paso",
     subtitle:
-      "Una guía clara y detallada de cómo funciona la visa E-2 —los países con tratado, la inversión sustancial y en riesgo, el requisito de ser propietario y dirigir, la marginalidad y un calendario típico— y de cómo una franquicia de New Dawn (desde $225,000) le ofrece un negocio real y en operación en EE. UU. que usted posee y dirige.",
+      "Una guía clara y detallada de cómo funciona la visa E-2 —los países con tratado, la inversión sustancial y en riesgo, el requisito de ser propietario y dirigir, la marginalidad y un calendario típico— y de cómo una franquicia de New Dawn (desde $295,000) le ofrece un negocio real y en operación en EE. UU. que usted posee y dirige.",
     call: "Agendar una llamada introductoria",
     fdd: "Solicitar el FDD",
   },
@@ -56,7 +56,7 @@ const es: E2VisaProcessCopy = {
     statLabel: "Inversión en la franquicia desde",
     cardTitle: "Un negocio real, no un depósito",
     cardBefore:
-      "Una inversión en una franquicia de New Dawn desde $225,000 financia una empresa genuinamente operativa —licencia, capacitación, tecnología y puesta en marcha operativa—, de modo que el capital se compromete a construir y operar un negocio real en lugar de quedar inactivo. Todos los detalles, incluidas las posibles opciones de financiamiento, se proporcionan en el ",
+      "Una inversión en una franquicia de New Dawn desde $295,000 financia una empresa genuinamente operativa —licencia, capacitación, tecnología y puesta en marcha operativa—, de modo que el capital se compromete a construir y operar un negocio real en lugar de quedar inactivo. Todos los detalles, incluidas las posibles opciones de financiamiento, se proporcionan en el ",
     cardLink: "Documento de Divulgación de la Franquicia (FDD)",
     cardAfter: ".",
   },
@@ -97,7 +97,7 @@ const es: E2VisaProcessCopy = {
       },
       {
         title: "Contrato de franquicia e inversión",
-        desc: "Usted firma su contrato de franquicia y realiza su inversión estructurada desde $225,000, comprometiendo de forma irrevocable el capital en un negocio real en operación.",
+        desc: "Usted firma su contrato de franquicia y realiza su inversión estructurada desde $295,000, comprometiendo de forma irrevocable el capital en un negocio real en operación.",
       },
       {
         title: "Plan de negocios",
@@ -149,7 +149,7 @@ const es: E2VisaProcessCopy = {
       },
       {
         q: "¿Cuánto necesito invertir?",
-        a: "La E-2 no tiene un mínimo legal fijo. La inversión debe ser sustancial en relación con el costo total del negocio y debe estar comprometida de forma irrevocable y sujeta a riesgo comercial. La inversión en una franquicia de New Dawn comienza en $225,000 y está estructurada para financiar una empresa real en operación.",
+        a: "La E-2 no tiene un mínimo legal fijo. La inversión debe ser sustancial en relación con el costo total del negocio y debe estar comprometida de forma irrevocable y sujeta a riesgo comercial. La inversión en una franquicia de New Dawn comienza en $295,000 y está estructurada para financiar una empresa real en operación.",
       },
       {
         q: "¿Comprar una franquicia garantiza la visa E-2?",

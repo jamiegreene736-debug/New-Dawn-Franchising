@@ -25,7 +25,7 @@ const ORG_DESCRIPTION =
   "Investors choose from three recurring-revenue industries — Property Management, Telecom, or Insurance. " +
   "The franchisee owns, develops, and directs the business: they control the business bank account, make all payments, " +
   "approve hiring and major decisions, and set strategy. New Dawn implements the day-to-day operations under the franchisee's direction. " +
-  "Franchise investment from $225,000. Headquartered in El Paso, Texas. FDD available upon request.";
+  "Franchise investment from $295,000. Headquartered in El Paso, Texas. FDD available upon request.";
 
 /** Primary entity: the franchisor, typed as both Organization and LocalBusiness. */
 export function organizationNode(): Record<string, unknown> {

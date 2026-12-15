@@ -19,7 +19,7 @@ const en = {
     requirements: {
       substantial: {
         title: "A substantial investment",
-        desc: "Franchise investment starts at $225,000 — a structured amount sized to meet the E-2 substantiality test.",
+        desc: "Franchise investment starts at $295,000 — a structured amount sized to meet the E-2 substantiality test.",
       },
       "at-risk": {
         title: "Capital genuinely at risk",
@@ -89,7 +89,7 @@ const en = {
       },
       invest: {
         q: "How much do I need to invest?",
-        a: "Franchise investment starts at $225,000, structured to meet the E-2 substantial-investment requirement. Financing options are available.",
+        a: "Franchise investment starts at $295,000, structured to meet the E-2 substantial-investment requirement. Financing options are available.",
       },
       "who-directs": {
         q: "Who directs the business — the franchisee or New Dawn?",

@@ -253,7 +253,7 @@ const ranking = `, incoming AS (
   SELECT DISTINCT ON (t.key) t.key,t.address email,date_trunc('milliseconds',t.at) at,t.subject,t.outgoing,i.source,i."latestInboundId",left(t.body,180) preview,
     sg.signal latest_signal,
     bool_or(sg.signal='opt_out') OVER (PARTITION BY t.key) opted_out,
-    first_value(nullif(t.name,'')) OVER (PARTITION BY t.key ORDER BY (t.name<>'') DESC,t.at DESC,t.id) name,
+    first_value(nullif(t.name,'')) OVER (PARTITION BY t.key ORDER BY (t.name<>'') DESC,(t.id LIKE 'gmail:%'),t.at DESC,t.id) name,
     first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (t.phone<>'') DESC,t.at DESC,t.id) phone
   FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
   ORDER BY t.key,(t.id LIKE 'dir:%'),t.at DESC,t.id DESC

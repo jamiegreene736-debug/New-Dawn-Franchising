@@ -1,3 +1,4 @@
+import { importManualReply } from "../server/manual-lead-mail";
 import nodemailer from "nodemailer";
 import { Pool } from "pg";
 import assert from "node:assert/strict";
@@ -1168,6 +1169,20 @@ try {
     assert.equal(checked.reminder_replied,true);
   }
   console.log("PASS: Gmail and Microsoft private draft scheduling, undo, version guards and thread-specific no-reply reminders.");
+  const manualBox = "shared@example.org", email = "lead@example.org";
+  await saveEvent({ ...fresh, id: "entry:manual", source: "Other", email, name: "Lead", outgoing: false });
+  const mail = { mailbox: manualBox, from: email, name: "Lead", messageId: "<one@example.org>", at: new Date(),
+    subject: "Inquiry", body: "Hello", to: [manualBox], cc: [], replyTo: [], references: [] };
+  assert.ok(await importManualReply(pool, mail));
+  assert.equal(await importManualReply(pool, mail), undefined);
+  const other = { ...mail, name: "Partner", from: "partner@example.org", messageId: "<two@example.org>", cc: [email] };
+  assert.equal(await importManualReply(pool, other), undefined);
+  assert.ok(await importManualReply(pool, { ...other, references: [mail.messageId] }));
+  const manualThread = await readLead("email:" + email);
+  assert.equal(manualThread?.lead.name, "Lead");
+  assert.equal(manualThread?.events.length, 3);
+  assert.deepEqual(manualThread?.events.find(e => e.name === "Partner")?.replyTo, [other.from]);
+  console.log("PASS: manual lead, duplicate prevention, copied participant and reply addressing.");
 } finally {
   await conn.query("ROLLBACK");
   conn.release();

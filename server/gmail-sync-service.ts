@@ -1,3 +1,4 @@
+import { importManualReply } from "./manual-lead-mail";
 import { isStaffRecoveryMail } from "../shared/staff-recovery-mail";
 import { replyFolders, originalMessageIds } from "./mailbox-evidence";
 import { pool } from "./db";
@@ -14,7 +15,7 @@ import { suppressReplyOutreach } from "./call-queue-service";
 // the reply as an inbound crm_direct_emails row + an activity. Deduped by Message-ID.
 
 import { storeMailFiles } from "./shared-mail-files";
-import { saveMailEnvelope } from "./lead-inbox-store";
+import { prepareInbox, saveMailEnvelope } from "./lead-inbox-store";
 import { simpleParser } from "mailparser";
 import { findReplySend } from "./campaign-replies";
 import type { ImapFlow } from "imapflow";
@@ -171,6 +172,7 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
 
     await client.connect();
     const folders = replyFolders(await client.list());
+    if (senderEmail === FRANCHISING_MAILBOX) await prepareInbox();
     for (const folder of folders) {
       const lock = await client.getMailboxLock(folder, { readOnly: true });
 
@@ -293,6 +295,9 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
             }
           }
 
+          const addresses = (header: typeof parsed.to) =>
+            (Array.isArray(header) ? header : header ? [header] : []).flatMap(group =>
+              group.value.flatMap(person => person.address ? [person.address.toLowerCase()] : []));
           // Primary match: investor CRM client by email.
           const clientRow = await storage.getCrmClientByEmail(fromAddr);
           if (clientRow) {
@@ -310,9 +315,6 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
                 messageId: msgId,
                 status: "received",
               });
-              const addresses = (header: typeof parsed.to) =>
-                (Array.isArray(header) ? header : header ? [header] : []).flatMap(group =>
-                  group.value.flatMap(person => person.address ? [person.address.toLowerCase()] : []));
               await storeMailFiles("mail:"+storedEmail.id, parsed.attachments.map(file=>({
                 filename:file.filename || "attachment",contentType:file.contentType,content:file.content
               })));
@@ -362,6 +364,19 @@ export async function syncSenderInbox(senderEmail: string, password: string, loo
                 const contact = await storage.findOrCreateContactForProspect(prospect);
                 if (await logContactReply(contact.id)) stored++;
                 matched++;
+              } else if (senderEmail === FRANCHISING_MAILBOX && folder === folders[0] && msg.envelope?.messageId) {
+                const id = await importManualReply(pool, {
+                  mailbox: senderEmail, from: fromAddr, name: fromName, messageId: msgId,
+                  at: receivedAt || new Date(), subject, body: bodyText, references,
+                  to: addresses(parsed.to), cc: addresses(parsed.cc), replyTo: addresses(parsed.replyTo),
+                });
+                if (id) {
+                  await storeMailFiles(id, parsed.attachments.map(file => ({
+                    filename: file.filename || "attachment", contentType: file.contentType, content: file.content,
+                  })));
+                  matched++;
+                  stored++;
+                }
               }
             } catch (err) {
               throw new Error(`Could not store prospect reply ${msgId}`, { cause: err });

@@ -847,6 +847,17 @@
 .li-composetitle {
   flex-wrap: wrap;
 }
+.li-composetitle .li-from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.li-composetitle .li-from select {
+  min-width: 0;
+  max-width: 100%;
+}
 .li-composetitle span,
 .li-sendrow span,
 .li-reply-bar > span {

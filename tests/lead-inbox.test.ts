@@ -1032,6 +1032,52 @@ try {
   console.log("PASS: explicit single-recipient image tracking, owner-only read evidence, scanner/HEAD handling.");
   console.log("PASS: standalone compose, all envelope recipients, Bcc privacy, attachment bytes, suppressed copies, forwarding and shared Sent history.");
 
+  // An Instantly conversation can be answered from the signed-in staff member's
+  // own Gmail. Neither the original campaign nor the shared SMTP account sends.
+  const workSender = "staff@newdawnfranchising.com";
+  const workAccount = randomUUID();
+  const original = { ...ev, id: "inst:work-inbound", email: "buyer@example.org",
+    messageId: "<prior-message@example.org>", subject: "Meeting", sender: "outreach@example.org" };
+  await saveEvent(original);
+  const workReply = { ...request, key: "email:" + original.email, parent: original.id,
+    mode: "reply", workSender, requestId: randomUUID(), to: [original.email] };
+  assert.equal((await invoke("POST", "/outbox", workReply, workSender)).status, 409);
+  const workTokens = {access:"staff-test", refresh:"test", expires:Date.now()+3600_000};
+  await sql("INSERT INTO staff_mailboxes(id,owner_id,provider,email,tokens) VALUES($1,$2,'google',$2,$3)",
+    [workAccount, workSender, seal(JSON.stringify(workTokens),tokenBinding(workSender,"google",workSender))]);
+  assert.equal((await invoke("POST","/outbox",workReply,"other@newdawnfranchising.com")).status,403);
+  const originalCount = messages.length;
+  const workJob = await invoke("POST", "/outbox", workReply, workSender);
+  assert.equal(workJob.status,202,JSON.stringify(workJob.data));
+  assert.equal(workJob.data.mailboxEmail, workSender);
+  const sentMime: Buffer[] = [];
+  global.fetch = (async (url: string, opts: RequestInit) => {
+    assert.equal(url, "https://gmail.googleapis.com/gmail/v1/users/me/messages/send");
+    assert.equal(opts.method, "POST");
+    assert.equal(new Headers(opts.headers).get("Authorization"), "Bearer staff-test");
+    sentMime.push(Buffer.from(JSON.parse(String(opts.body)).raw,"base64url"));
+    return Response.json({id:"sent-from-work"});
+  }) as typeof fetch;
+  await due(workJob.data.id);
+  assert.equal(await processOutbox(),true);
+  assert.equal(sentMime.length,1);
+  const parsed = await (await import("mailparser")).simpleParser(sentMime[0]);
+  assert.equal(parsed.from?.value[0].address,workSender);
+  assert.equal(parsed.replyTo?.value[0].address,workSender);
+  assert.equal(parsed.inReplyTo,original.messageId);
+  assert.equal(parsed.references,original.messageId);
+  assert.equal(parsed.subject,"Re: Meeting");
+  assert.doesNotMatch(parsed.text ?? "", /Dylan/);
+  assert.equal((await sql("SELECT from_email FROM crm_direct_emails WHERE message_id=$1",[parsed.messageId])).rows[0].from_email,workSender);
+  const disconnected = await invoke("POST","/outbox",{...workReply,requestId:randomUUID()},workSender);
+  await sql("DELETE FROM staff_mailboxes WHERE id=$1",[workAccount]);
+  await due(disconnected.data.id);
+  assert.equal(await processOutbox(),true);
+  assert.equal((await outbox("attention",workSender)).data.items[0].state,"failed");
+  assert.equal(sentMime.length,1);
+  assert.equal(messages.length,originalCount);
+  console.log("PASS: personal Gmail replies on Instantly messages, sender ownership, threading and disconnect protection.");
+
   // Provider responses are entirely local. Each draft belongs to the account's actual owner.
   const ownerEmail = "owner@example.org";
   for (const provider of ["google", "microsoft"] as const) {

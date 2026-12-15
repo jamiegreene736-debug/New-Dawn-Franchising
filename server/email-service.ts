@@ -1,4 +1,5 @@
 import { isLegacyOutreachDisabled, OUTREACH_DISABLED_REASON } from "./outreach-owner";
+import type { MailAccess } from "./staff-mailboxes/access";
 import nodemailer, { type Transporter } from "nodemailer";
 import type { CrmTemplateGroup } from "@shared/crm-template-groups";
 import { buildUnsubscribeHeaders, htmlToPlainText, unsubscribeUrl } from "./unsubscribe-service";
@@ -151,7 +152,8 @@ export async function sendEmailFromSender(
   // skipUnsubscribe: omit List-Unsubscribe headers + the text-part unsubscribe
   // line. Pass this for genuinely transactional 1:1 mail (FDD receipts, wire
   // instructions, internal alerts) where an "unsubscribe" affordance is wrong.
-  options?: EmailSendOptions
+  options?: EmailSendOptions,
+  staffAccess?: MailAccess,
 ): Promise<{ success: boolean; error?: string; messageId?: string }> {
   try {
     if (options?.outreach) {
@@ -164,7 +166,8 @@ export async function sendEmailFromSender(
       trackingPixelUrl = undefined;
     }
     const profile = getSenderProfile(fromEmail);
-    const transport = await getTransporter(fromEmail);
+    if (staffAccess && (staffAccess.email !== fromEmail || options?.outreach))
+      throw new Error("Invalid staff sender");
 
     // Resolve the recipient up front — the visible unsubscribe footer and the
     // List-Unsubscribe headers both need it. Only a single, well-formed
@@ -184,7 +187,7 @@ export async function sendEmailFromSender(
 
     if (!options?.skipSignature) {
       const baseUrl = "https://www.newdawnfranchising.com";
-      const sigHtml = finalHtml.includes(SIGNATURE_SENTINEL)
+      const sigHtml = staffAccess || finalHtml.includes(SIGNATURE_SENTINEL)
         ? ""  // Signature already embedded (e.g. signature-service emails)
         : options?.outreach || options?.minimalSignature
           ? `<p>Dylan Delaney<br>New Dawn Franchising<br>dylan@newdawnfranchising.com</p>`
@@ -274,8 +277,8 @@ ${innerHtml}${footerHtml}
       extraHeaders["X-API-Campaign-id"] = options.placementTestHeader;
     }
     await options?.onPrepared?.(finalHtml);
-    const info = await transport.sendMail({
-      from: `"${profile?.name || "New Dawn Franchising"}" <${fromEmail}>`,
+    const mail = {
+      from: staffAccess ? staffAccess.email : `"${profile?.name || "New Dawn Franchising"}" <${fromEmail}>`,
       to,
       ...(options?.cc ? { cc: options.cc } : {}),
       ...(options?.bcc ? { bcc: options.bcc } : {}),
@@ -292,7 +295,13 @@ ${innerHtml}${footerHtml}
         content: a.content,
         contentType: a.contentType || "application/pdf",
       })),
-    });
+    };
+    if (staffAccess) {
+      const { sendStaffLeadMail } = await import("./staff-mailboxes/lead-sender");
+      return await sendStaffLeadMail(staffAccess, mail);
+    }
+    const transport = await getTransporter(fromEmail);
+    const info = await transport.sendMail(mail);
 
     // nodemailer resolves even when the SMTP server ACCEPTS the connection but
     // REJECTS the recipient — the address lands in `info.rejected` and the mail
@@ -309,6 +318,7 @@ ${innerHtml}${footerHtml}
     markSenderSuccess(fromEmail).catch(() => {});
     return { success: true, messageId: info.messageId };
   } catch (err: any) {
+    if (staffAccess) return { success: false, error: "Work Gmail did not confirm delivery." };
     console.error(`Email send error from ${fromEmail}:`, err);
     const error = err.message || "Failed to send email";
     markSenderAuthFailure(fromEmail, error).catch(() => {});

@@ -282,3 +282,40 @@ test("lead inbox shows each email once and lets staff expand quoted history", as
   await cards.last().getByText("Quoted history", { exact: true }).click();
   await expect(quote).toBeVisible();
 });
+
+test("work Gmail can be connected and chosen on an Instantly reply without losing the draft", async ({ page }) => {
+  await mockPortal(page);
+  const email = "staff@newdawnfranchising.com";
+  const source = { ...conversation.events[0], id: "inst:original", sender: "campaign@example.test" };
+  let connected = false;
+  let queued: any;
+  await page.route("**/api/auth/me", route => route.fulfill({json:{ ...operator, email }}));
+  await page.route("**/api/crm/inbox/conversation?**", route => route.fulfill({json:{
+    ...conversation, events:[source], sender:"franchising@newdawnfranchising.com", senderConfigured:false,
+  }}));
+  await page.route("**/api/crm/mailboxes", route => route.fulfill({json:{
+    accounts:connected ? [{email,provider:"google",id:"fixture"}] : [], configured:{google:true},
+  }}));
+  await page.route("**/api/crm/inbox/outbox", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    queued = route.request().postDataJSON();
+    return route.fulfill({status:202,json:{id:queued.requestId,sendAt:new Date(Date.now()+10000).toISOString()}});
+  });
+  await page.goto(`/crm?contact=${encodeURIComponent(contact.key)}`);
+  await page.getByRole("button", {name:"Reply to this email"}).click();
+  const from = page.getByRole("combobox",{name:"From",exact:true});
+  await from.selectOption(email);
+  const body = page.getByRole("textbox",{name:"Email message"});
+  await body.fill("Thursday works for me.");
+  const send = page.getByRole("button",{name:"Send email",exact:true});
+  await expect(send).toBeDisabled();
+  await expect(page.getByRole("link",{name:"Connect with Google"})).toHaveAttribute("href","/crm/mailboxes?manage=1");
+  connected = true;
+  await page.getByRole("button",{name:"Check again"}).click();
+  await expect(send).toBeEnabled();
+  await expect(body).toHaveValue("Thursday works for me.");
+  await send.click();
+  await expect.poll(() => queued?.workSender).toBe(email);
+  expect(queued.parent).toBe(source.id);
+  expect(queued.to).toEqual([contact.email]);
+});

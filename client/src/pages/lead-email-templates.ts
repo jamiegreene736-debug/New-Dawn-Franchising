@@ -31,11 +31,15 @@ export const leadEmailTemplates = [
   },
 ];
 
-export function templateBody(message: string, name: string) {
+export function templateBody(message: string, name: string, workSender?: string) {
   const firstName = name?.trim().split(/\s+/)[0];
   const greeting =
     firstName && /^[\p{L}][\p{L}\p{M}’'.-]*$/u.test(firstName)
       ? `Hi ${firstName},`
       : "Hi there,";
+  if (workSender) {
+    const body = message.replace("I’m Dylan with", "I’m with").replace("call me at the number below", "reply with a time that works for you");
+    return `${greeting}\n\n${body}\n\nNew Dawn Franchising\n${workSender}`;
+  }
   return `${greeting}\n\n${message}\n\nDylan\nNew Dawn Franchising\n(346) 597-9994`;
 }

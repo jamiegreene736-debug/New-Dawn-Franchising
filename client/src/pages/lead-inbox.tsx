@@ -654,7 +654,7 @@ function Reader({
               {m.files?.length ? <ul className="li-files">{m.files.map(file=><li key={file.id}>{file.available ?
                 <a href={base+"/attachment?"+new URLSearchParams({event:m.id,id:String(file.id)})} download>{file.name}</a> : file.name+" · original mailbox"}</li>)}</ul> : null}
               {canReply(m) && lead.email && !conv.blocked && <div className="li-message-actions">
-                <button className="li-reply-link" onClick={()=>setTarget({mode:"reply",event:m})}><Reply size={14}/>{m.id.startsWith("inst:")?"Reply via Instantly":"Reply to this email"}</button>
+                <button className="li-reply-link" onClick={()=>setTarget({mode:"reply",event:m})}><Reply size={14}/>Reply to this email</button>
                 <button className="li-reply-link" onClick={()=>setTarget({mode:"replyAll",event:m})}>Reply all</button>
                 <button className="li-reply-link" onClick={()=>setTarget({mode:"forward",event:m})}>Forward</button>
               </div>}
@@ -1419,7 +1419,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
       {composing && <Dialog open onOpenChange={value=>{if(!value)closeComposer();}}>
         <DialogContent className="li-mail-dialog">
           <DialogTitle>Compose email</DialogTitle>
-          <DialogDescription className="sr-only">Write an email from the shared franchising mailbox.</DialogDescription>
+          <DialogDescription className="sr-only">Choose a sender and write an email.</DialogDescription>
           <MailComposer userId={userId} target={null} changed={refresh}/>
         </DialogContent>
       </Dialog>}

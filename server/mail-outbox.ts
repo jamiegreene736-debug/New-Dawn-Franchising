@@ -53,7 +53,7 @@ export function queueMail(
   input: MailSendInput,
   options: Schedule,
 ) {
-  return queue(owner, input, options, () => validateMailDelivery(input));
+  return queue(owner, input, options, () => validateMailDelivery(input, owner), input.workSender);
 }
 export function queuePrivateDraft(
   owner: string,
@@ -207,7 +207,7 @@ export async function processOutbox(
         pixel = await prepareReadPixel(job.owner, job.id);
       }
     } else {
-      const current = await delivery.validate(job.payload);
+      const current = await delivery.validate(job.payload, job.owner);
       if (current.key !== job.key)
         throw new InboxError(
           409,

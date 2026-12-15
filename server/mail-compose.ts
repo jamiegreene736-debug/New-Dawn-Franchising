@@ -1,3 +1,4 @@
+import { resolveLeadSender } from "./staff-mailboxes/lead-sender";
 import { intakeExternalActionsEnabled,intakePausedMessage } from "./team-rollout";
 import express from "express";
 import { filesForForward, storeMailFiles } from "./shared-mail-files";
@@ -59,6 +60,7 @@ export const mailSendSchema = z
   .object({
     key: z.string().min(3).max(400),
     origin: z.literal("lead-intake").optional(),
+    workSender: address.optional(),
     parent: z.string().max(300).nullable(),
     mode: z.enum(["new", "reply", "replyAll", "forward"]).optional(),
     to: addresses,
@@ -132,7 +134,7 @@ async function ensureClient(
   }
 }
 
-export async function validateMailDelivery(input: MailSendInput) {
+export async function validateMailDelivery(input: MailSendInput, owner?: string) {
   if (input.origin === "lead-intake" && !intakeExternalActionsEnabled()) throw new InboxError(409,intakePausedMessage);
   const conv = await readLead(input.key);
   if (conv && ["opt_out", "dnc"].includes(conv.lead.status))
@@ -184,7 +186,8 @@ export async function validateMailDelivery(input: MailSendInput) {
   if (others.some(other => ["opt_out", "dnc"].includes(other.status)))
     throw new InboxError(409, "A recipient is on the do-not-contact list.");
   const target = conv?.lead.email === to[0] ? conv.lead : others.find(other => other.email === to[0]);
-  const instant = mode !== "forward" && !!parent?.id.startsWith("inst:");
+  const staffAccess = input.workSender ? await resolveLeadSender(owner, input.workSender) : undefined;
+  const instant = !staffAccess && mode !== "forward" && !!parent?.id.startsWith("inst:");
   if (instant && input.attachments?.length)
     throw new InboxError(
       400,
@@ -200,7 +203,7 @@ export async function validateMailDelivery(input: MailSendInput) {
     if (!inbound) throw new InboxError(409, "This thread has no incoming email to reply to. Choose New email to contact the lead.");
     instantTarget = await verifyInstantlyReply(inbound, to);
   }
-  if (!instant && !(await getSharedMailboxPassword()))
+  if (!staffAccess && !instant && !(await getSharedMailboxPassword()))
     throw new InboxError(
       503,
       "Connect the franchising mailbox before sending.",
@@ -239,6 +242,7 @@ export async function validateMailDelivery(input: MailSendInput) {
     parent,
     instant,
     instantTarget,
+    staffAccess,
     subject,
     files,
   };
@@ -257,9 +261,10 @@ export async function deliverMail(
     parent,
     instant,
     instantTarget,
+    staffAccess,
     subject,
     files,
-  } = await validateMailDelivery(input);
+  } = await validateMailDelivery(input, owner);
   if (input.trackReads && !owner)
     throw new InboxError(400, "Sign in before requesting a read status.");
   const content: unknown[] = [input.key, input.parent, subject, input.text];
@@ -271,6 +276,7 @@ export async function deliverMail(
     input.mode
   )
     content.push(to, cc, bcc, input.attachments ?? [], input.mode);
+  if (staffAccess) content.push("work-sender", staffAccess.email);
   if (input.forwardFiles?.length) content.push(input.forwardFiles);
   if (input.trackReads) content.push("read-status", owner);
   if (input.hasTemplateSignature && !instant)
@@ -343,8 +349,9 @@ export async function deliverMail(
       parent?.messageId && /^<[^<>\s]+>$/.test(parent.messageId)
         ? parent.messageId
         : undefined;
+    const from = staffAccess?.email ?? FRANCHISING_MAILBOX;
     const result = await sendEmailFromSender(
-      FRANCHISING_MAILBOX,
+      from,
       to.join(", "),
       subject,
       html,
@@ -357,6 +364,7 @@ export async function deliverMail(
         bcc: bcc.join(", "),
         skipUnsubscribe: recipients.length > 1,
       },
+      staffAccess,
     );
     if (!result.success)
       throw new InboxError(
@@ -368,7 +376,7 @@ export async function deliverMail(
         VALUES($1,$2,$2,$3,$4,$5,$6,$7,'sent','outbound') RETURNING id`,
       [
         client,
-        FRANCHISING_MAILBOX,
+        from,
         to.join(", "),
         subject,
         html,

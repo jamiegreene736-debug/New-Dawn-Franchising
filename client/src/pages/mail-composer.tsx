@@ -32,6 +32,7 @@ export const canReply = (event: InboxEvent) =>
   (event.id.startsWith("activity:") && event.source === "Email");
 export type ComposeTarget = { origin?: "lead-intake"; event?: InboxEvent; mode: MailMode };
 type Draft = {
+  workSender?: string;
   origin?: "lead-intake";
   chosen: string | null;
   mode: MailMode;
@@ -233,7 +234,25 @@ export function MailComposer({
   const parent = conv?.events.find((event) => event.id === draft.chosen);
   const presence = useReplyPresence(conv?.replyTicket,
     expanded && !!parent && (draft.mode === "reply" || draft.mode === "replyAll"));
-  const instant = !!parent?.id.startsWith("inst:") && draft.mode !== "forward";
+  const originalInstant = !!parent?.id.startsWith("inst:") && draft.mode !== "forward";
+  const originalSender = originalInstant ? parent?.sender : (conv?.sender ?? "franchising@newdawnfranchising.com");
+  const workEmail = userId.trim().toLowerCase();
+  const canChooseWork = workEmail.endsWith("@newdawnfranchising.com") && workEmail !== "franchising@newdawnfranchising.com";
+  const instant = originalInstant && !draft.workSender;
+  const workMailbox = useQuery({
+    queryKey: ["staff-mailboxes", userId],
+    queryFn: async () => {
+      const response = await fetch("/api/crm/mailboxes", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not check work Gmail.");
+      return response.json() as Promise<{ accounts: { email: string; provider: string }[] }>;
+    },
+    enabled: expanded && !!draft.workSender,
+    refetchOnWindowFocus: "always",
+    retry: false,
+  });
+  const needsConnection = !!draft.workSender && (draft.workSender !== workEmail ||
+    !workMailbox.data?.accounts?.some(a => a.provider === "google" && a.email.toLowerCase() === workEmail));
+  const needsShared = conv?.senderConfigured === false && !instant && !draft.workSender;
   const edit = (updates: Partial<Draft>) => {
     setNotice("");
     setDraft((current) => ({ ...current, ...updates }));
@@ -243,6 +262,7 @@ export function MailComposer({
     requestAnimationFrame(() => input.current?.focus());
   };
   const changedDraft = !!(
+    draft.workSender ||
     draft.body ||
     draft.templateLabel ||
     draft.cc ||
@@ -345,6 +365,7 @@ export function MailComposer({
       return api<OutboxItem>("/outbox", {
         key: conv?.lead.key ?? "email:" + addresses[0],
         origin: submitted.origin,
+        workSender: submitted.workSender,
         parent: submitted.chosen,
         mode: submitted.mode,
         to: addresses,
@@ -453,7 +474,7 @@ export function MailComposer({
     !queue.isPending &&
     !reading &&
     !conv?.blocked &&
-    !(conv?.senderConfigured === false && !instant);
+    !needsShared && !needsConnection;
   const renderNotice =
     notice || undo ? (
       <div className="li-delivery-notice" role="status">
@@ -580,12 +601,24 @@ export function MailComposer({
                         ? "Reply"
                         : "New email"}
                 </b>
-                <span>
-                  From{" "}
-                  {instant
-                    ? parent?.sender
-                    : (conv?.sender ?? "franchising@newdawnfranchising.com")}
-                </span>
+                {canChooseWork ? (
+                  <label className="li-from">
+                    From
+                    <select aria-label="From" value={draft.workSender ?? ""}
+                      onChange={event => {
+                        const workSender = event.target.value || undefined;
+                        const template = leadEmailTemplates.find(t => t.label === draft.templateLabel);
+                        const name = conv?.lead.name ?? "";
+                        // Only reformat an untouched template. Preserve all hand-written edits.
+                        const untouched = template && draft.body === templateBody(template.message, name, draft.workSender);
+                        edit({ workSender, ...(untouched ? { body: templateBody(template.message, name, workSender) } : {}) });
+                        if (template && !untouched) setNotice("Check your signature before sending from this address.");
+                      }}>
+                      <option value="">{originalSender}{originalInstant ? " (Instantly)" : ""}</option>
+                      <option value={workEmail}>{workEmail}</option>
+                    </select>
+                  </label>
+                ) : <span>From {originalSender}</span>}
                 {conv && (
                   <button
                     type="button"
@@ -678,7 +711,7 @@ export function MailComposer({
                       edit({
                         templateLabel: next?.label ?? "",
                         body: next
-                          ? templateBody(next.message, conv?.lead.name ?? "")
+                          ? templateBody(next.message, conv?.lead.name ?? "", draft.workSender)
                           : "",
                         ...(parent
                           ? {}
@@ -777,7 +810,16 @@ export function MailComposer({
                   franchising mailbox.
                 </p>
               )}
-              {conv?.senderConfigured === false && !instant && (
+              {needsConnection && (
+                <p role="status">
+                  {workMailbox.isFetching ? "Checking work Gmail…" : <>
+                    {workMailbox.isError ? "Could not check Gmail. " : "Connect your work Gmail to send from this address. "}
+                    <a href="/crm/mailboxes?manage=1" target="_blank" rel="noopener noreferrer">Connect with Google</a>
+                    {" · "}<button type="button" className="li-reply-link" onClick={() => void workMailbox.refetch()}>Check again</button>
+                  </>}
+                </p>
+              )}
+              {needsShared && (
                 <p role="status">
                   Connect the franchising mailbox before sending.
                 </p>

@@ -275,6 +275,12 @@ test("lead inbox shows each email once and lets staff expand quoted history", as
   await page.goto(`/crm?lead=${encodeURIComponent(contact.key)}`);
   const cards = page.locator(".li-history article");
   await expect(cards).toHaveCount(2);
+  await expect(cards.first().getByText("Newest", {exact:true})).toBeVisible();
+  await expect(cards.first().getByText("Thursday works.", {exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Oldest first",exact:true}).click();
+  await expect(cards.first().getByText("Oldest", {exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button",{name:"Oldest first",exact:true})).toHaveAttribute("aria-pressed","true");
   await expect(cards.first().getByText(original.body, { exact: true })).toBeVisible();
   await expect(cards.last().getByText("Thursday works.", { exact: true })).toBeVisible();
   const quote = cards.last().getByText(original.body, { exact: false });
@@ -318,4 +324,27 @@ test("work Gmail can be connected and chosen on an Instantly reply without losin
   await expect.poll(() => queued?.workSender).toBe(email);
   expect(queued.parent).toBe(source.id);
   expect(queued.to).toEqual([contact.email]);
+});
+
+test("lead lookup is explicit from an incoming sender and keeps the saved phone", async ({page}) => {
+  await mockPortal(page);
+  let lookups = 0;
+  await page.route("**/api/crm/inbox/card?**",route => route.fulfill({json:{
+    lead:{...contact,phone:"+14155550111"}, details:[], campaigns:[], notes:[], firstSeen:contact.at, role:"Broker",
+  }}));
+  await page.route("**/api/crm/inbox/find-phone",route => {
+    lookups++;
+    expect(route.request().postDataJSON()).toEqual({key:contact.key});
+    return route.fulfill({json:{checkedAt:contact.at, candidates:[{number:"+14155550109",kind:"Mobile",sources:["Apollo","Whitepages"]}],
+      checks:[{source:"Apollo",status:"Number found"},{source:"Whitepages",status:"Number found"}]}});
+  });
+  await page.goto(`/crm?lead=${encodeURIComponent(contact.key)}`);
+  await page.locator(".li-message-person").click();
+  const card = page.getByRole("dialog",{name:contact.name});
+  await expect(card.getByText("+14155550111")).toBeVisible();
+  expect(lookups).toBe(0);
+  await card.getByRole("button",{name:"Find cell phone"}).click();
+  await expect(card.getByText("Apollo · Whitepages")).toBeVisible();
+  await expect(card.getByText("+14155550111")).toBeVisible();
+  expect(lookups).toBe(1);
 });

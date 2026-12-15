@@ -170,6 +170,40 @@ try {
     );
     return output;
   };
+  {
+    const originalFetch = global.fetch;
+    const key = "email:" + a;
+    const env = process.env;
+    let lookups = 0;
+    try {
+      process.env = { ...env, APOLLO_API_KEY: "fixture", SEAMLESS_API_KEY: "", LEAD_PDL_API_KEY: "", PEOPLE_DATA_LABS_API_KEY: "", LEAD_WHITEPAGES_API_KEY: "", WHITEPAGES_API_KEY: "" };
+      global.fetch = async (_url, opts) => {
+        lookups++;
+        assert.equal(JSON.parse(String(opts?.body)).email, a);
+        return Response.json({ person: { email: a, name: "Case Smith", phone_numbers: [{type:"mobile", sanitized_number:"+14155550102"}] } });
+      };
+      assert.equal((await invoke("POST", "/find-phone", {key, email:"other@example.com"})).status,400);
+      assert.equal((await invoke("POST", "/find-phone", {key:"email:absent@example.com"})).status,404);
+      assert.equal(lookups,0);
+      const found = await invoke("POST", "/find-phone", {key});
+      assert.equal(found.data.candidates[0].number,"+14155550102");
+      const saved = await invoke("GET", "/card", {key});
+      assert.deepEqual(saved.data.phoneResult, found.data);
+      assert.equal(saved.data.lead.phone, before?.lead.phone);
+      await invoke("POST", "/find-phone", {key});
+      assert.equal(lookups,1);
+      await add("agent_dnc", {phone:"415-555-0102"});
+      assert.equal((await invoke("GET", "/card", {key})).data.phoneResult.candidates.length,1);
+      await add("agent_dnc", {email:a});
+      assert.equal((await invoke("POST", "/find-phone", {key})).status,403);
+      assert.equal((await invoke("GET", "/card", {key})).data.phoneResult,undefined);
+      await sql("DELETE FROM agent_dnc WHERE email=$1 OR phone='415-555-0102'",[a]);
+      console.log("PASS: phone searches use saved identity, honor suppression and reuse recent results.");
+    } finally {
+      process.env = env;
+      global.fetch = originalFetch;
+    }
+  }
   let sends = 0;
   const outgoing = {
     ...raw,

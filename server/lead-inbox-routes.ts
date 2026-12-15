@@ -1,3 +1,5 @@
+import { findLeadPhones } from "./lead-phone-lookup";
+import type { InboxLead, LeadPhoneResult } from "../shared/lead-inbox";
 import { directText, TextProvider } from "./workspace-text-provider";
 import { rememberVerifiedTexts } from "./workspace-texts";
 import { registerMailReceipts } from "./mail-read-status";
@@ -106,6 +108,44 @@ export async function recordIncomingText(id: string) {
   const provider = new TextProvider(line, token);
   const message = directText(m, line, await provider.line());
   if (message) await rememberVerifiedTexts(line, [message]);
+}
+
+const phoneSearches = new Map<string, Promise<LeadPhoneResult>>();
+
+async function visibleNumbers(result: LeadPhoneResult) {
+  if (!result.candidates.length) return result;
+  const digits = (n: string) => n.replace(/^\+1(?=\d{10}$)|^\+/, "");
+  const { rows } = await pool.query(
+    `SELECT DISTINCT digits FROM (
+      SELECT regexp_replace(regexp_replace(phone,'[^0-9]','','g'),'^1([0-9]{10})$','\\1') digits
+      FROM agent_dnc WHERE phone IS NOT NULL
+    ) suppressed WHERE digits=ANY($1::text[])`,
+    [result.candidates.map(c => digits(c.number))],
+  );
+  const blocked = new Set(rows.map(row => row.digits));
+  return {...result, candidates: result.candidates.filter(c => !blocked.has(digits(c.number)))};
+}
+
+async function recentPhones(lead: InboxLead, minutes: number): Promise<LeadPhoneResult | undefined> {
+  if (["opt_out","dnc"].includes(lead.status)) return;
+  const {rows} = await pool.query(
+    `SELECT result FROM lead_inbox_phone_results WHERE lead_key=$1 AND name=$2
+      AND checked_at > now() - $3::int * interval '1 minute'`,
+    [lead.key, lead.name || "", minutes],
+  );
+  if (rows[0]) return visibleNumbers(rows[0].result);
+}
+
+async function runPhoneSearch(lead: InboxLead, events: InboxEvent[]) {
+  const recent = await recentPhones(lead, 1);
+  if (recent) return recent;
+  const result = await visibleNumbers(await findLeadPhones(lead, events));
+  await pool.query(
+    `INSERT INTO lead_inbox_phone_results(lead_key,name,result) VALUES($1,$2,$3)
+     ON CONFLICT(lead_key) DO UPDATE SET name=excluded.name,result=excluded.result,checked_at=clock_timestamp()`,
+    [lead.key, lead.name || "", result],
+  );
+  return result;
 }
 
 export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEmail?: string) {
@@ -355,6 +395,25 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       });
     }),
   );
+  app.post(
+    path + "/find-phone",
+    auth,
+    guarded(async (req, res) => {
+      const {key} = z.object({key:keyField}).strict().parse(req.body);
+      const conv = await readLead(key, req.session.adminId!);
+      if (!conv) throw new InboxError(404, "Lead not found.");
+      if (["opt_out","dnc"].includes(conv.lead.status))
+        throw new InboxError(403, "Phone search is disabled for this contact.");
+      if (!emailField.safeParse(conv.lead.email).success)
+        throw new InboxError(400, "Add a valid email to identify this contact.");
+      let search = phoneSearches.get(key);
+      if (!search) {
+        search = runPhoneSearch(conv.lead, conv.events).finally(() => phoneSearches.delete(key));
+        phoneSearches.set(key, search);
+      }
+      res.json(await search);
+    }),
+  );
   app.get(
     path + "/card",
     auth,
@@ -399,6 +458,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       res.json({
         lead: conv.lead,
         role: conv.role,
+        phoneResult: await recentPhones(conv.lead, 24 * 60),
         directoryOrigins: [
           ...new Set(conv.directoryProfiles.map((p) => p.origin)),
         ],

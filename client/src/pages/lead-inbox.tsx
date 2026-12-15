@@ -51,6 +51,7 @@ import {
   type InboxFolderCounts,
   type InboxListLead,
   type LeadCard,
+  type LeadPhoneResult,
   type SentPage,
   type Source,
   type InboxLead,
@@ -149,6 +150,70 @@ function StatusBadge({ lead }: { lead: InboxLead }) {
     </span>
   );
 }
+function PhoneLookup({ card }: { card: LeadCard }) {
+  const qc = useQueryClient();
+  const { lead } = card;
+  const [copied, setCopied] = useState("");
+  const lookup = useMutation({
+    mutationFn: () => api<LeadPhoneResult>(base + "/find-phone", { key: lead.key }),
+    onSuccess: (phoneResult) => {
+      qc.setQueryData<LeadCard>(["lead-card", lead.key], old => old && { ...old, phoneResult });
+    },
+  });
+  if (["dnc", "opt_out"].includes(lead.status)) return null;
+  const result = card.phoneResult;
+  const fullName = lead.name?.split(/\s+[-–—|]\s+|,/)[0].trim() || "";
+  const canSearchName = !fullName.includes("@") && /\p{L}.*\s+\p{L}/u.test(fullName);
+  const whitepages = canSearchName
+    ? "https://www.whitepages.com/name/" + encodeURIComponent(fullName.replace(/\s+/g, "-"))
+    : "https://www.whitepages.com/";
+  return (
+    <section className="li-phone-panel" aria-label="Cell phone search">
+      {lead.email ? <div className="li-phone-heading">
+        <button
+          className="li-lookup"
+          disabled={lookup.isPending}
+          onClick={() => { setCopied(""); lookup.mutate(); }}
+        >
+          <Phone size={14} />
+          {lookup.isPending ? "Searching…" : result ? "Search again" : "Find cell phone"}
+        </button>
+        <small>{result ? "Checked " + stamp(result.checkedAt, true) : "Uses lookup credits"}</small>
+      </div> : <p>Add an email to search phone providers automatically.</p>}
+      <div className="li-manual-search">
+        <a href={whitepages} target="_blank" rel="noopener noreferrer">Open Whitepages ↗</a>
+        {canSearchName && <a href={"https://www.google.com/search?" + new URLSearchParams({ q: '"' + fullName + '" "phone" ' + (card.details.find(d => d.company)?.company || "") })}
+          target="_blank" rel="noopener noreferrer">Search the web ↗</a>}
+      </div>
+      <div role="status">
+        {lookup.isPending && <p>Checking contact records and phone providers…</p>}
+        {lookup.error && <p>{lookup.error.message}</p>}
+        {result && !result.candidates.some(c => c.kind === "Mobile") && <p>No mobile number identified.</p>}
+        {result?.candidates.map(c => (
+          <div className="li-phone-choice" key={c.number}>
+            <div>
+              <strong>{c.number}</strong> <span>{c.kind}</span>
+              <small>{c.sources.join(" · ")}</small>
+            </div>
+            <button aria-label={"Copy " + c.number} onClick={async () => {
+              try { await navigator.clipboard.writeText(c.number); setCopied(c.number); }
+              catch { setCopied("failed"); }
+            }}>{copied === c.number ? "Copied" : "Copy"}</button>
+          </div>
+        ))}
+        {copied === "failed" && <p>Select the number to copy it manually.</p>}
+      </div>
+      {result && <>
+        {!!result.candidates.length && <small>Check the match before use. The saved phone is unchanged.</small>}
+        <details open={!result.candidates.length}>
+          <summary>Sources checked ({result.checks.length})</summary>
+          {result.checks.map(check => <small key={check.source}>{check.source} · {check.status}</small>)}
+        </details>
+      </>}
+    </section>
+  );
+}
+
 function ContactCard({
   userId,
   lead,
@@ -282,6 +347,7 @@ function ContactCard({
             </div>
           ))}
         </dl>
+        {c && <PhoneLookup card={c} />}
         <h3>Notes</h3>
         {card.isLoading ? (
           <p>Loading contact details…</p>
@@ -566,10 +632,22 @@ function Reader({
 }) {
   const { lead, events } = conv;
   const history = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (history.current)
-      history.current.scrollTop = history.current.scrollHeight;
-  }, [lead.key, events.length]);
+  const preference = "lead-thread-order:" + userId;
+  const [newestFirst, setNewestFirst] = useState(() => {
+    try { return localStorage.getItem(preference) !== "oldest"; }
+    catch { return true; }
+  });
+  function changeOrder(newest: boolean) {
+    setNewestFirst(newest);
+    try { localStorage.setItem(preference, newest ? "newest" : "oldest"); }
+    catch { /* Private browsing may disable storage. */ }
+    if (history.current) history.current.scrollTop = 0;
+  }
+  // The API returns chronological events. Reverse only the presentation so
+  // reply targets and drafts stay attached to the same messages.
+  const displayed = newestFirst ? [...events].reverse() : events;
+  const newest = events.at(-1);
+  const oldest = events[0];
   const intakeParams = new URLSearchParams(useSearch());
   const [target,setTarget] = useState<ComposeTarget | null>(() => {
     const anchor = intakeParams.get("intakeReply");
@@ -590,7 +668,13 @@ function Reader({
       <header className="li-reader-head" data-status={lead.status}>
         <div className="li-reader-title">
           <div className="li-reader-kicker">
-            <Mail size={13} /> Conversation
+            <Mail size={13} /> Conversation · {events.length} {events.length === 1 ? "message" : "messages"}
+            {events.length > 1 && (
+              <div className="li-thread-order" role="group" aria-label="Message order">
+                <button aria-pressed={newestFirst} onClick={() => changeOrder(true)}>Newest first</button>
+                <button aria-pressed={!newestFirst} onClick={() => changeOrder(false)}>Oldest first</button>
+              </div>
+            )}
           </div>
           <h2>{lead.subject || senderName(lead)}</h2>
           <button className="li-person-link" onClick={() => showCard(lead)}>
@@ -608,7 +692,7 @@ function Reader({
         </div>
       )}
       <div className="li-history" ref={history} key={lead.key}>
-        {events.map((m, i) => {
+        {displayed.map((m) => {
           const { current, quoted } = m.source === "Email" || m.source === "Cold email"
             ? splitEmailHistory(m.body)
             : { current: m.body, quoted: "" };
@@ -630,7 +714,9 @@ function Reader({
                   <strong>
                     {m.id.startsWith("reminder:") ? "Follow-up reminder" : m.outgoing
                       ? m.sender || "New Dawn"
-                      : m.name || m.email || m.phone || "Website visitor"}
+                      : <button className="li-message-person" onClick={() => showCard(lead)}>
+                          {m.name || m.email || m.phone || senderName(lead)}
+                        </button>}
                   </strong>
                   <div className="li-meta">
                     {[
@@ -641,9 +727,14 @@ function Reader({
                       .join(" · ")}
                   </div>
                 </div>
-                <time>{stamp(m.at, true)}</time>
+                <time dateTime={m.at} title={new Date(m.at).toLocaleString()}>
+                  {events.length > 1 && (m === newest || m === oldest) && (
+                    <span className="li-end-label" data-newest={m === newest}>{m === newest ? "Newest" : "Oldest"}</span>
+                  )}
+                  {stamp(m.at, true)}
+                </time>
               </div>
-              <details open={i === events.length - 1 || events.length < 5}>
+              <details open={m === newest || events.length < 5}>
                 <summary>{m.subject || m.source}</summary>
                 <div className="li-body">{current || "No message text."}</div>
                 {quoted && <details className="li-quoted-history">

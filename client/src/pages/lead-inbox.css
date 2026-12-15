@@ -1075,3 +1075,72 @@
 .li-read-toggle input { accent-color:#6356b1; }
 .li-receipt { border-top:1px solid #e7e6ed; padding:10px 0; }
 .li-compose-fields { display:grid; gap:8px; padding:0; min-width:0; margin:0; border:0; }
+
+.li-reader-kicker { display: flex; align-items: center; flex-wrap: wrap; }
+.li-thread-order {
+  display: inline-flex;
+  margin-left: auto;
+  padding: 2px;
+  background: #f2f1f7;
+  border-radius: 7px;
+}
+.li-thread-order button {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #595468;
+  border-radius: 5px;
+}
+.li-thread-order button[aria-pressed="true"] {
+  background: white;
+  color: #51418e;
+  box-shadow: 0 1px 3px #30255024;
+}
+.li-message-person { text-align: left; overflow-wrap: anywhere; }
+.li-message-person:hover, .li-message-person:focus-visible { color: #51418e; text-decoration: underline; }
+.li-end-label {
+  display: inline-block;
+  padding: 2px 6px;
+  margin-right: 8px;
+  border-radius: 4px;
+  color: #565066;
+  background: #f3f2f5;
+  font-size: 11px;
+  font-weight: 600;
+}
+.li-end-label[data-newest=true] { color: #51418e; background: #eeeafa; }
+
+.li-phone-panel {
+  padding: 14px 0;
+  border-bottom: 1px solid #dae1e9;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.li-phone-heading, .li-phone-choice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.li-phone-panel .li-lookup, .li-phone-choice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 6px;
+  background: #efedf9;
+  color: #50408b;
+  font-weight: 600;
+  padding: 7px 11px;
+}
+.li-phone-panel button:hover { background: #e4dff8; }
+.li-phone-panel button:disabled { opacity: .7; cursor: wait; }
+.li-phone-choice { margin: 12px 0; }
+.li-phone-choice strong { font-size: 16px; user-select: all; }
+.li-phone-choice span { color: #51418e; margin-left: 4px; }
+.li-phone-panel small { display: block; font-size: 12px; }
+.li-phone-panel p, .li-phone-panel details { margin-top: 9px; }
+.li-phone-panel summary { cursor: pointer; color: #51418e; }
+.li-manual-search { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+.li-manual-search a { font-size: 12px; color: #51418e; }
+.li-manual-search a:hover { text-decoration: underline; }

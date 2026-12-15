@@ -45,6 +45,9 @@ export function prepareInbox() {
     ALTER TABLE lead_inbox_events ADD COLUMN IF NOT EXISTS intake_interest boolean, ADD COLUMN IF NOT EXISTS intake_phone text;
     CREATE INDEX IF NOT EXISTS lead_inbox_intake_pending ON lead_inbox_events(id) WHERE id LIKE 'inst:%' AND NOT outgoing AND (intake_interest IS NULL OR intake_phone IS NULL);
     CREATE INDEX IF NOT EXISTS lead_inbox_email ON lead_inbox_events(email, at);
+    CREATE TABLE IF NOT EXISTS lead_inbox_phone_results (
+      lead_key text PRIMARY KEY, name text NOT NULL, result jsonb NOT NULL, checked_at timestamptz NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS lead_inbox_triage (
       admin_id text NOT NULL, inbound_id text NOT NULL, folder text NOT NULL,
       snoozed_until timestamptz,

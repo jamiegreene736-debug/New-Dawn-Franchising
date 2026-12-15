@@ -90,6 +90,7 @@ export type Conversation = {
 };
 
 export type LeadCard = {
+  phoneResult?: LeadPhoneResult;
   role: ContactRole;
   directoryOrigins: string[];
   lead: InboxLead;
@@ -144,4 +145,14 @@ export type DirectoryPage = {
   contacts: DirectoryContact[];
   total: number;
   syncMessage: string | null;
+};
+
+export type LeadPhoneResult = {
+  checkedAt: string;
+  candidates: {
+    number: string;
+    kind: "Mobile" | "Direct" | "Unknown type";
+    sources: string[];
+  }[];
+  checks: { source: string; status: string }[];
 };

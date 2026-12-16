@@ -1173,3 +1173,95 @@
 .li-manual-search { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
 .li-manual-search a { font-size: 12px; color: #51418e; }
 .li-manual-search a:hover { text-decoration: underline; }
+
+.li-recent {
+  background: #f8f7fc;
+  border-bottom: 1px solid var(--line);
+  padding: 13px 15px 10px;
+}
+.li-recent-heading,
+.li-recent-filters,
+.li-recent-person {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.li-recent-heading,
+.li-recent-person {
+  justify-content: space-between;
+  padding-inline: 4px;
+}
+.li-recent-heading h2 {
+  font-weight: 650;
+  font-size: 14px;
+}
+.li-recent-heading span,
+.li-recent-person time,
+.li-recent p,
+.li-app .li-all-heading {
+  color: var(--muted);
+  font-size: 11px;
+}
+.li-recent-filters {
+  margin: 8px 0 5px;
+  flex-wrap: wrap;
+}
+.li-recent-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  border-radius: 7px;
+  background: white;
+  border: 1px solid #dedbe9;
+  font-weight: 550;
+}
+.li-recent-filters button:first-child {
+  color: #944508;
+}
+.li-recent-filters button:hover,
+.li-recent-person:hover,
+.li-recent-person[aria-current] {
+  background: #eae6f7;
+}
+.li-recent-filters button[aria-pressed="true"] {
+  background: #584998;
+  color: white;
+  border-color: #584998;
+}
+.li-recent-person {
+  width: 100%;
+  min-height: 34px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.li-recent-person strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+.li-recent-status {
+  background: #dff2e9;
+  color: #216449;
+  border-radius: 5px;
+  font-size: 10px;
+  padding: 2px 5px;
+  font-weight: 600;
+}
+.li-recent-status[data-unanswered="true"] {
+  background: #ffebd1;
+  color: #8b420a;
+}
+.li-recent-person time {
+  min-width: 51px;
+  text-align: right;
+}
+.li-app .li-all-heading {
+  padding: 12px 19px 0;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}

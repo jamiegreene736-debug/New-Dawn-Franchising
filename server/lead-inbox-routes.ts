@@ -24,6 +24,7 @@ import {
   leadTypes,
   leadSorts,
   recentViews,
+  recentPeriods,
   type InboxEvent,
 } from "../shared/lead-inbox";
 import {
@@ -169,7 +170,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     path,
     auth,
     guarded(async (req, res) => {
-      const { q, source, status, leadType, sort, at, key, name, folder, recent } = z
+      const { q, source, status, leadType, sort, at, key, name, folder, recent, period } = z
         .object({
           q: z.string().max(200).default(""),
           source: z.union([z.enum(sources), z.literal("")]).default(""),
@@ -177,6 +178,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
           leadType: z.union([z.enum(leadTypes), z.literal("")]).default(""),
           sort: z.enum(leadSorts).default("newest"),
           recent: z.enum(recentViews).default(""),
+          period: z.enum(recentPeriods).default("90 days"),
           folder: z.enum(inboxFolders).default("inbox"),
           name: z.string().optional(),
           at: z.string().datetime({ offset: true }).optional(),
@@ -194,6 +196,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
         req.session.adminId!,
         folder,
         recent,
+        period,
       );
       res.json({ ...list, status: { ...feedStatus, gmailWarning: leadMailWarning() } });
     }),

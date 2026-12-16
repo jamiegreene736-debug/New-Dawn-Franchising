@@ -162,6 +162,7 @@ test(
       await api("/thread?phone=" + encodeURIComponent(phone))
     ).json();
     assert.equal(thread.blocked, null);
+    assert.equal(thread.line, line);
     assert.equal(thread.messages[0].body, incoming.text);
     await api("/read", { phone, id: incoming.id });
     assert.equal((await (await api("")).json()).conversations[0].unread, 0);

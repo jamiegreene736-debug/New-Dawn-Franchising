@@ -11,6 +11,7 @@ import type {
   InboxFolder,
   InboxFolderCounts,
   RecentSummary,
+  RecentPeriod,
   RecentView,
   Source,
   LeadStatus,
@@ -209,7 +210,9 @@ const rawRows = `
   UNION ALL
   SELECT 'activity:'||a.id,CASE WHEN a.kind='email_received' AND a.meta->>'inboxSource'='Cold email' THEN 'Cold email'
     WHEN a.kind='email_received' THEN 'Email' ELSE 'Text' END,
-    a.name,a.email,coalesce(nullif(a.phone,''),CASE WHEN a.kind='sms_sent' THEN a.meta->>'to' ELSE a.meta->>'from' END),a.at,
+    a.name,a.email,CASE WHEN a.kind='sms_received' THEN coalesce(nullif(trim(a.meta->>'from'),''),a.phone)
+      WHEN a.kind='sms_sent' THEN coalesce(nullif(trim(a.meta->>'to'),''),a.phone)
+      ELSE a.phone END,a.at,
     coalesce(a.meta->>'subject','Text message'),coalesce(a.meta->>'replyText',a.meta->>'message',a.meta->>'body',''),
     a.kind='sms_sent',coalesce(CASE WHEN a.kind='sms_sent' THEN a.meta->>'from' ELSE a.meta->>'to' END,''),'','',a.meta->>'messageId'
     FROM (
@@ -443,6 +446,18 @@ export async function createManualLead(
 // window still sees later staff replies. Ignore calls, notes and acknowledgments.
 const recentMessages = (includePreview: boolean) => `, messages AS (
   SELECT DISTINCT ON (t.key) t.key, t.outgoing, sg.signal,
+    count(*) FILTER (WHERE NOT t.outgoing) OVER (PARTITION BY t.key)::int AS "inboundCount",
+    -- Use the latest substantive inbound text, even if staff have replied.
+    -- Don't infer interest from copied content, sender names or opens.
+    CASE WHEN sg.signal='call_requested' THEN 'Requested a call'
+         WHEN sg.signal='information_requested' THEN 'Requested details'
+         WHEN t.id LIKE 'inst:%' AND EXISTS (
+           SELECT 1 FROM lead_inbox_events i WHERE i.id=t.id AND i.intake_interest
+         ) THEN 'Instantly interest'
+         WHEN left(trim(regexp_replace(t.body,'^Visitor type:[^\n]*\n','','i')),220)
+           ~* '^((hi|hello|dear)[^\n]{0,50}\n[[:space:]]*)?((yes[,.!]?[[:space:]]+)?(i am|i’m|i''m|we are|we’re|we''re) (very )?interested([[:space:].,!]|$)|yes[ ,]+please([.!]|$)|can we (meet|talk|schedule a call)([ ?.!]|$)|i would like (more information|to learn more))'
+           AND left(t.body,220) !~* '(not interested|no thanks|do not contact|unsubscribe|no longer|not a fit)'
+         THEN 'Expressed interest' END AS interest,
     -- A clear refusal supersedes prior interest. Apply this after ranking so
     -- removing a decline cannot resurface a previous message as unanswered.
     left(trim(t.body),300) ~* '^(no([.!]([[:space:]]|$)|[[:space:]]*$|[[:space:]]+interest([.![:space:]]|$)|[[:space:]]+from:)|(please[[:space:]]+)?remove (this|my) (email|address) from|unsubscribe([.![:space:]]|$))' AS declined,
@@ -450,7 +465,7 @@ const recentMessages = (includePreview: boolean) => `, messages AS (
     date_trunc('milliseconds', t.at) AS "receivedAt",
     coalesce(max(t.at) FILTER (WHERE t.outgoing) OVER (PARTITION BY t.key) <= t.at, true) AS "needsReply"
   FROM timeline t LEFT JOIN lead_inbox_signals sg ON sg.id=t.id AND NOT t.outgoing
-  WHERE t.at BETWEEN now() - interval '90 days' AND now()
+  WHERE t.at BETWEEN now() - $9::interval AND now()
     AND t.source IN ('Email','Cold email','Text','Website')
     AND t.id NOT LIKE 'entry:%' AND t.id NOT LIKE 'gmail:ack:%'
     AND sg.signal IS DISTINCT FROM 'automated'
@@ -469,10 +484,14 @@ const recentMessages = (includePreview: boolean) => `, messages AS (
 ), recent_leads AS (
   SELECT f.key, coalesce(nullif(f.name,''),nullif(f.email,''),nullif(f.phone,''),'Website visitor') AS name,
     ${includePreview ? 'm.source, m.subject, m.preview,' : ""}
-    m."receivedAt", m."needsReply"
+    m."receivedAt", m."needsReply", m."inboundCount",
+    (m.declined OR m.signal IS NOT DISTINCT FROM 'declined') AS declined,
+    (f.folder='inbox' AND f.status NOT IN ('dnc','opt_out') AND NOT m.declined
+      AND m.signal IS DISTINCT FROM 'declined') AS active,
+    CASE WHEN f.status NOT IN ('dnc','opt_out') AND NOT m.declined AND m.signal IS DISTINCT FROM 'declined'
+      THEN m.interest END AS interest
   FROM filtered f JOIN messages m USING(key)
-  WHERE f.folder='inbox' AND f.status NOT IN ('dnc','opt_out')
-    AND NOT m.outgoing AND NOT m.declined AND m.signal IS DISTINCT FROM 'declined'
+  WHERE NOT m.outgoing
 )`;
 
 export async function listLeads(
@@ -485,6 +504,7 @@ export async function listLeads(
   adminId: string | null = null,
   folder: InboxFolder = "inbox",
   view: RecentView = "",
+  period: RecentPeriod = "90 days",
 ) {
   await updateSignals();
   const byName = sort === "name";
@@ -515,17 +535,22 @@ export async function listLeads(
         'snoozed', count(*) FILTER (WHERE folder='snoozed')
       ) AS counts,
       ${showRecent && !cursor ? `(SELECT json_build_object(
-        'total', count(*), 'unanswered', count(*) FILTER (WHERE "needsReply"),
+        'history', count(*), 'total', count(*) FILTER (WHERE active),
+        'interested', count(*) FILTER (WHERE active AND interest IS NOT NULL),
+        'unanswered', count(*) FILTER (WHERE active AND "needsReply"),
         'preview', ARRAY(SELECT json_build_object('key',key,'name',name,'receivedAt',"receivedAt",'needsReply',"needsReply")
-          FROM recent_leads
+          FROM recent_leads WHERE active
           ORDER BY "needsReply" DESC, "receivedAt" DESC, key DESC LIMIT 3)
       ) FROM recent_leads)` : "NULL"} AS recent FROM filtered
     ), page AS (
       SELECT ${recent ? `f.key, f.name, f.email, f.phone, f.at, f.status, f."leadType", f.folder,
         f."latestInboundId", f."snoozedUntil", f.sort_name, r."receivedAt", r."needsReply",
-        r.source, r.subject, r.preview, false AS outgoing` : "f.*"}
+        r.source, r.subject, r.preview, r."inboundCount", r.interest, r.declined, false AS outgoing` : "f.*"}
       FROM filtered f ${recent ? "JOIN recent_leads r USING(key)" : ""}
-      WHERE folder=$8 ${recent === "unanswered" ? 'AND r."needsReply"' : ""}
+      WHERE (folder=$8 OR ${recent === "history" ? "true" : "false"})
+        ${recent && recent !== "history" ? "AND r.active" : ""}
+        ${recent === "unanswered" ? 'AND r."needsReply"' : ""}
+        ${recent === "interested" ? "AND r.interest IS NOT NULL" : ""}
         AND ($3::${cursorType} IS NULL OR (${column},key)${comparison}($3::${cursorType},$4))
       ORDER BY ${column} ${direction},key ${direction} LIMIT 51
     )
@@ -541,6 +566,7 @@ export async function listLeads(
       leadType,
       adminId,
       folder,
+      ...(showRecent ? [period] : []),
     ],
   );
   const leads = rows

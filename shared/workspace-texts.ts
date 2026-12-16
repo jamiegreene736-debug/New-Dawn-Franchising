@@ -23,6 +23,7 @@ export interface TextList {
   providerCursor: string | null;
 }
 export interface TextHistory {
+  line: string | null;
   messages: StaffText[];
   cursor: string | null;
   blocked: string | null;

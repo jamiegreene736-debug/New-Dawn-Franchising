@@ -190,9 +190,10 @@ export function createWorkspaceTextRouter(
     const cursor = cursorField.parse(req.query.cursor);
     if (!provider.configured)
       throw new TextError(503, "Connect Quo to view and send texts.");
-    let next: string | null = null,
+    let line: string | null = null, next: string | null = null,
       warning: string | null = null;
     try {
+      line = await provider.line();
       const page = await provider.messages(phone, cursor);
       await rememberVerifiedTexts(provider.lineId, page.messages);
       next = page.cursor;
@@ -208,6 +209,7 @@ export function createWorkspaceTextRouter(
     ).rows;
     res.json({
       messages,
+      line,
       cursor: next,
       blocked: await sendBlock(provider.lineId, phone),
       warning,

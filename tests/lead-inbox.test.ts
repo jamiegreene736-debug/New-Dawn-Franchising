@@ -903,6 +903,12 @@ try {
         ('mail:out','Email','Beth','1 day','Here you go',true),
         ('inst:in','Cold email','Casey','6 days','Yes please',false),
         ('mail:auto','Email','Casey','1 day','I am out of office.',false),
+        ('web:bot','Website','Random','1 day',E'Visitor type: Investor\\nGhDaQpUkFoRmTeSt',false),
+        ('sms:code','Text','Verification','1 day','Your verification code is 000000.',false),
+        ('mail:ack','Email','Receipt','1 day','Thank you for submitting your request.',false),
+        ('mail:interested','Email','Refusal','2 days','Yes please',false),
+        ('mail:refuse','Email','Refusal','1 day',E'NO\\nFrom: Original sender',false),
+        ('mail:list','Email','Removal','1 day','Please remove this email from your list.',false),
         ('mail:bounce','Email','mailer-daemon','1 day','Permanent delivery failure',false),
         ('mail:robot','Email','Robot','1 day','Automatic reply',false),
         ('entry:manual','Text','Manual','1 day','Manual note',false),
@@ -946,6 +952,12 @@ try {
     const second = await recentPage("unanswered", JSON.parse(JSON.stringify(first.next)));
     assert.equal(second.leads.length,5);
     assert.equal(new Set([...first.leads,...second.leads].map(l=>l.key)).size,55);
+    await sql(`INSERT INTO lead_inbox_events(id,name,email,source,at,body) VALUES
+      ('mail:primary','Alex Rivers','rivers@broker.test','Email',now()-interval '1 day','Can we meet?'),
+      ('mail:cc','Copied Partner','rivers@broker.test','Email',now(),'What time?')`);
+    const copied = (await invoke("GET", "", {q:"rivers@broker.test", recent:"recent"})).data;
+    assert.equal(copied.recent.preview[0].name, "Alex Rivers");
+    assert.equal(copied.leads[0].preview, "What time?");
     await sql("ROLLBACK TO SAVEPOINT recent_tests");
     console.log("PASS: 90-day inbound leads, replies, suppression, triage, identity, filters and pagination.");
   }

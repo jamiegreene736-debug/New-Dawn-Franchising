@@ -266,7 +266,12 @@ const ranking = `, incoming AS (
   SELECT DISTINCT ON (t.key) t.key,t.address email,date_trunc('milliseconds',t.at) at,t.subject,t.outgoing,i.source,i."latestInboundId",left(t.body,180) preview,
     sg.signal latest_signal,
     bool_or(sg.signal='opt_out') OVER (PARTITION BY t.key) opted_out,
-    first_value(nullif(t.name,'')) OVER (PARTITION BY t.key ORDER BY (t.name<>'') DESC,(t.id LIKE 'gmail:%'),t.at DESC,t.id) name,
+    -- A copied participant can be the latest sender on someone else's lead.
+    -- Prefer an established name whose surname matches the lead address.
+    first_value(nullif(t.name,'')) OVER (PARTITION BY t.key ORDER BY (t.name<>'') DESC,
+      coalesce(position(lower(substring(trim(t.name) from ' ([[:alpha:]]{4,})$'))
+        in split_part(t.address,'@',1))>0,false) DESC,
+      (t.id LIKE 'gmail:%'),t.at DESC,t.id) name,
     first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (t.phone<>'') DESC,t.at DESC,t.id) phone
   FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
   ORDER BY t.key,(t.id LIKE 'dir:%'),(t.id LIKE 'gmail:ack:%'),t.at DESC,t.id DESC
@@ -431,6 +436,9 @@ export async function createManualLead(
 // window still sees later staff replies. Ignore calls, notes and acknowledgments.
 const recentMessages = (includePreview: boolean) => `, messages AS (
   SELECT DISTINCT ON (t.key) t.key, t.outgoing, sg.signal,
+    -- A clear refusal supersedes prior interest. Apply this after ranking so
+    -- removing a decline cannot resurface a previous message as unanswered.
+    left(trim(t.body),300) ~* '^(no([.!]([[:space:]]|$)|[[:space:]]*$|[[:space:]]+interest([.![:space:]]|$)|[[:space:]]+from:)|(please[[:space:]]+)?remove (this|my) (email|address) from|unsubscribe([.![:space:]]|$))' AS declined,
     ${includePreview ? 't.source, t.subject, left(t.body,180) AS preview,' : ""}
     date_trunc('milliseconds', t.at) AS "receivedAt",
     coalesce(max(t.at) FILTER (WHERE t.outgoing) OVER (PARTITION BY t.key) <= t.at, true) AS "needsReply"
@@ -439,10 +447,17 @@ const recentMessages = (includePreview: boolean) => `, messages AS (
     AND t.source IN ('Email','Cold email','Text','Website')
     AND t.id NOT LIKE 'entry:%' AND t.id NOT LIKE 'gmail:ack:%'
     AND sg.signal IS DISTINCT FROM 'automated'
-    AND (t.outgoing OR t.source NOT IN ('Email','Cold email') OR (
-      t.email !~* '^(mailer-daemon|postmaster|no[._-]?reply|do[._-]?not[._-]?reply)@'
-      AND t.subject !~* '^(undeliverable:|delivery status notification|mail delivery (failed|subsystem)|returned mail:)'
-    ))
+    AND (t.outgoing OR CASE
+      WHEN t.source='Website' THEN NOT (
+        -- Random mixed-case strings submitted in place of the visitor's message.
+        trim(t.body) ~ '^Visitor type:[^\n]+\n[[:space:]]*[a-zA-Z]{14,}$'
+        AND split_part(t.body,chr(10),2) ~ '([A-Z]+[a-z]+){3}'
+      )
+      WHEN t.source='Text' THEN left(t.body,120) !~* '(verification|one.time|security) (pass)?code'
+      ELSE t.email !~* '^(mailer-daemon|postmaster|no[._-]?reply|do[._-]?not[._-]?reply)@'
+        AND t.subject !~* '^(undeliverable:|delivery status notification|mail delivery (failed|subsystem)|returned mail:)'
+        AND left(t.body,240) !~* '(this email confirms (the )?receipt of your|thank you for submitting your request|thank you for contacting .{1,90}(customer servi|will (be|get|respond|reply)))'
+    END)
   ORDER BY t.key, t.outgoing, t.at DESC, t.id DESC
 ), recent_leads AS (
   SELECT f.key, coalesce(nullif(f.name,''),nullif(f.email,''),nullif(f.phone,''),'Website visitor') AS name,
@@ -450,7 +465,7 @@ const recentMessages = (includePreview: boolean) => `, messages AS (
     m."receivedAt", m."needsReply"
   FROM filtered f JOIN messages m USING(key)
   WHERE f.folder='inbox' AND f.status NOT IN ('dnc','opt_out')
-    AND NOT m.outgoing AND m.signal IS DISTINCT FROM 'declined'
+    AND NOT m.outgoing AND NOT m.declined AND m.signal IS DISTINCT FROM 'declined'
 )`;
 
 export async function listLeads(

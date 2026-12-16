@@ -21,7 +21,7 @@ import {
   type MailMode,
 } from "@shared/mail-compose";
 import type { OutboxItem } from "@shared/mail-outbox";
-import { leadEmailTemplates, templateBody } from "./lead-email-templates";
+import { introTemplate, leadEmailTemplates, templateBody } from "./lead-email-templates";
 import { SnippetPicker } from "./mail-personalization";
 import { InboxAssistant } from "./inbox-assistant";
 import { SendTimeSuggestion } from "./send-time-suggestion";
@@ -30,7 +30,7 @@ export const canReply = (event: InboxEvent) =>
   event.id.startsWith("inst:") ||
   event.id.startsWith("mail:") ||
   (event.id.startsWith("activity:") && event.source === "Email");
-export type ComposeTarget = { origin?: "lead-intake"; event?: InboxEvent; mode: MailMode };
+export type ComposeTarget = { dylanIntro?: boolean; origin?: "lead-intake"; event?: InboxEvent; mode: MailMode };
 type Draft = {
   workSender?: string;
   origin?: "lead-intake";
@@ -287,6 +287,28 @@ export function MailComposer({
   }, [undo]);
   function begin(next: ComposeTarget) {
     const { event, mode } = next;
+    if (next.dylanIntro && conv && mode === "new") {
+      if (conv.blocked || conv.lead.status !== "needs_reply") {
+        setNotice("This lead is no longer waiting for an introduction.");
+        setExpanded(true);
+        return;
+      }
+      if (changedDraft && !window.confirm("Replace the existing draft and its recipients, attachments and schedule with Dylan’s introduction?")) {
+        focus();
+        return;
+      }
+      setDraft({
+        ...defaultDraft(conv),
+        templateLabel: introTemplate.label,
+        subject: introTemplate.subject,
+        body: templateBody(introTemplate.message, conv.lead.name),
+      });
+      setCopies(false);
+      setSchedule(false);
+      setNotice("");
+      focus();
+      return;
+    }
     if (
       mode === "forward" &&
       draft.body.trim() &&
@@ -470,10 +492,11 @@ export function MailComposer({
       setReading(false);
     }
   }
+  const declinedIntro = draft.templateLabel === introTemplate.label && conv?.lead.status === "declined";
   const usable =
     !queue.isPending &&
     !reading &&
-    !conv?.blocked &&
+    !conv?.blocked && !declinedIntro &&
     !needsShared && !needsConnection;
   const renderNotice =
     notice || undo ? (
@@ -723,7 +746,10 @@ export function MailComposer({
                     }}
                   >
                     <option value="">Write your own</option>
-                    {leadEmailTemplates.map((template) => (
+                    {leadEmailTemplates.filter(template =>
+                      template !== introTemplate || (draft.mode === "new" && !draft.workSender && conv?.lead.status !== "declined") ||
+                      draft.templateLabel === introTemplate.label
+                    ).map((template) => (
                       <option key={template.label}>{template.label}</option>
                     ))}
                   </select>
@@ -819,6 +845,7 @@ export function MailComposer({
                   </>}
                 </p>
               )}
+              {declinedIntro && <p role="alert">This lead declined. Dylan’s introduction is disabled.</p>}
               {needsShared && (
                 <p role="status">
                   Connect the franchising mailbox before sending.

@@ -262,11 +262,13 @@ function ContactCard({
   lead,
   close,
   compose,
+  introduce,
 }: {
   userId: string;
   lead: InboxLead | DirectoryContact;
   close: () => void;
   compose: () => void;
+  introduce?: () => void;
 }) {
   const composing = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -390,6 +392,18 @@ function ContactCard({
             </div>
           ))}
         </dl>
+        {introduce && c?.lead.email && c.lead.status === "needs_reply" && (
+          <button
+            type="button"
+            className="li-primary mt-3"
+            onClick={() => {
+              composing.current = true;
+              introduce();
+            }}
+          >
+            <Mail size={15} /> Draft Dylan’s introduction
+          </button>
+        )}
         {c && <PhoneLookup card={c} />}
         <h3>Notes</h3>
         {card.isLoading ? (
@@ -1646,6 +1660,11 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
         <ContactCard userId={userId}
           key={profile.key}
           lead={profile}
+          introduce={() => {
+            open(profile.key);
+            setMessageCommand({ key: profile.key, target: { mode: "new", dylanIntro: true } });
+            setProfile(null);
+          }}
           compose={() => {
             open(profile.key);
             setComposeRequest(performance.now());

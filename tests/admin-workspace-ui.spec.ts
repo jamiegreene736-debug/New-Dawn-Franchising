@@ -348,3 +348,57 @@ test("lead lookup is explicit from an incoming sender and keeps the saved phone"
   await expect(card.getByText("+14155550111")).toBeVisible();
   expect(lookups).toBe(1);
 });
+
+test("lead card drafts Dylan’s introduction and keeps edits until an explicit send", async ({page}) => {
+  await mockPortal(page);
+  let queued: any;
+  const lead = { ...contact, leadType:"broker", source:"Other" };
+  await page.route("**/api/crm/inbox/conversation?**", route => route.fulfill({json:{
+    ...conversation, lead, events:[], sender:"franchising@newdawnfranchising.com",
+  }}));
+  await page.route("**/api/crm/inbox/card?**", route => route.fulfill({json:{
+    lead, details:[], campaigns:[], notes:[], firstSeen:contact.at, role:"Broker",
+  }}));
+  await page.route("**/api/crm/inbox/outbox", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    queued = route.request().postDataJSON();
+    return route.fulfill({status:202,json:{id:queued.requestId,sendAt:new Date(Date.now()+10000).toISOString()}});
+  });
+  await page.goto(`/crm?lead=${encodeURIComponent(contact.key)}`);
+  const open = async () => {
+    await page.locator(".li-person-link").first().click();
+    await page.getByRole("button",{name:"Draft Dylan’s introduction"}).click();
+  };
+  await open();
+  const body = page.getByRole("textbox",{name:"Email message"});
+  await expect(body).toHaveValue(/^Hi Avery,\n\nI’m Dylan with New Dawn Franchising/);
+  await expect(body).toHaveValue(/I won’t reach out again/);
+  await expect(page.getByLabel(/^Template/)).toHaveValue("Dylan’s introduction");
+  await body.fill((await body.inputValue()).replace("Tuesday","Wednesday"));
+  page.once("dialog", dialog => dialog.dismiss());
+  await open();
+  await expect(body).toHaveValue(/Wednesday afternoon/);
+  expect(queued).toBeUndefined();
+  await page.getByRole("button",{name:"Send email",exact:true}).click();
+  await expect.poll(() => queued?.to).toEqual([contact.email]);
+  expect(queued).toMatchObject({mode:"new",parent:null,subject:"A quick hello from New Dawn",hasTemplateSignature:true,cc:[],bcc:[]});
+  expect(queued.workSender).toBeUndefined();
+  expect(queued.text).toContain("Wednesday afternoon");
+});
+
+test("an opted-out lead has no introduction or send action", async ({page}) => {
+  await mockPortal(page);
+  const lead = { ...contact, status:"opt_out" };
+  await page.route("**/api/crm/inbox/conversation?**", route => route.fulfill({json:{
+    ...conversation, lead, blocked:true,
+  }}));
+  await page.route("**/api/crm/inbox/card?**", route => route.fulfill({json:{
+    lead, details:[], campaigns:[], notes:[], firstSeen:contact.at, role:"Broker",
+  }}));
+  await page.goto(`/crm?lead=${encodeURIComponent(contact.key)}`);
+  await expect(page.getByText("This lead is on the do-not-contact list.")).toBeVisible();
+  await page.locator(".li-person-link").first().click();
+  const card = page.getByRole("dialog",{name:contact.name});
+  await expect(card.getByText("Opted out")).toBeVisible();
+  await expect(card.getByRole("button",{name:/Draft Dylan|Email lead/})).toHaveCount(0);
+});

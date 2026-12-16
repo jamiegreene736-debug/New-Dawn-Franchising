@@ -10,8 +10,9 @@ const now = new Date("2026-10-01T15:00:00Z");
 const permission = { consented_at: "2026-09-01T15:00:00Z", revoked_at: null, source: "Signed website form", disclosure: "New Dawn marketing texts about business review resources", evidence: "Signed opt-in reference 1234", timezone: "America/New_York" };
 
 test("three audience-specific templates produce only timed email and text steps", () => {
-  assert.deepEqual(CAMPAIGN_TEMPLATES.map(t => t.audience), ["broker", "attorney", "client"]);
-  for (const template of CAMPAIGN_TEMPLATES) {
+  const sequences = CAMPAIGN_TEMPLATES.filter(t => t.steps.length > 1);
+  assert.deepEqual(sequences.map(t => t.audience), ["broker", "attorney", "client"]);
+  for (const template of sequences) {
     const steps = templateStepValues(template, true);
     assert.deepEqual(steps.map(s => s.delayDays), [0,4,7,11,16,21]);
     assert.deepEqual(steps.map(s => s.stepType), ["email","email","sms","email","sms","email"]);
@@ -81,4 +82,22 @@ test("permission records need a real number, known timezone and actual written p
   const valid = { email: "person@example.com", phone: "+14155552671", consentedAt: "2026-09-01T15:00:00Z", source: permission.source, disclosure: permission.disclosure, evidence: permission.evidence, timezone: permission.timezone };
   assert.equal(smsPermissionSchema.safeParse(valid).success, true);
   for (const change of [{ phone: "person@example.com" }, { timezone: "unknown" }, { evidence: "yes" }, { disclosure: "Permission from a partner" }, { consentedAt: "2099-01-01T00:00:00Z" }]) assert.equal(smsPermissionSchema.safeParse({ ...valid, ...change }).success, false);
+});
+
+test("Dylan's one-email introduction matches the inbox and has no automated follow-up", async () => {
+  const { introTemplate, templateBody } = await import("../client/src/pages/lead-email-templates");
+  const intro = CAMPAIGN_TEMPLATES.find(t => t.id === "dylan-intro")!;
+  assert.equal(intro.audienceType, "broker");
+  assert.deepEqual(templateStepValues(intro, true), templateStepValues(intro, false));
+  const steps = templateStepValues(intro, true);
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].stepType, "email");
+  assert.equal(steps[0].delayDays, 0);
+  assert.equal(steps[0].subject, introTemplate.subject);
+  const body = makePersonalize("Matthew Example", "", "")(intro.steps[0].body);
+  assert.ok(body.startsWith("Hi Matthew,\n\n" + introTemplate.message));
+  assert.match(body, /15-minute call/);
+  assert.match(body, /I won’t reach out again/);
+  assert.match(templateBody(introTemplate.message, "BCC Visa Law"), /^Hi there,/);
+  assert.match(templateBody(introTemplate.message, "Matthew Example"), /^Hi Matthew,/);
 });

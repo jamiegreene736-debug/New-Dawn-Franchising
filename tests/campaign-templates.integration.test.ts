@@ -101,9 +101,9 @@ function fixturePhone() { return "+1512"+String(Math.floor(Math.random()*1000000
 test("library, creation and permissions are admin-only", { skip }, async () => {
   for (const [path,body] of [["/api/crm/campaign-templates",undefined],["/api/crm/campaign-templates/broker-introductions/create",{}],["/api/crm/sms-permissions",undefined],["/api/crm/sms-permissions",{}],[`/api/crm/sms-permissions/${randomUUID()}/revoke`,{}]] as const) assert.equal((await request(path,body,false)).status,401);
   const response = await request("/api/crm/campaign-templates");
-  assert.equal(response.status,200); assert.equal((await response.json()).templates.length,3);
+  assert.equal(response.status,200); assert.equal((await response.json()).templates.length,4);
 });
-test("all three templates persist correct audiences and channels as paused drafts", { skip }, async () => {
+test("all three multi-step templates persist correct audiences and channels as paused drafts", { skip }, async () => {
   for (const [id,audience] of [["broker-introductions","broker"],["attorney-introductions","broker"],["direct-client","client"]]) {
     const response = await request(`/api/crm/campaign-templates/${id}/create`, { name: `Integration ${id}`, includeSms:true, requestKey:randomUUID() });
     assert.equal(response.status,201);
@@ -204,4 +204,45 @@ test("dispatcher reconciles uncertain SMS outcomes and suppresses recorded STOP 
     const count=await pool.query("SELECT count(*)::int AS n FROM drip_sends WHERE enrollment_id=$1",[id]); assert.equal(count.rows[0].n,1);
     await pool.query("UPDATE drip_campaigns SET is_active=false WHERE id=$1",[id]);
   } finally { delete process.env.GMAIL_APP_PASSWORD_DYLAN; }
+});
+
+test("Dylan intro creates one paused email and dispatches once through a mock mailbox", { skip }, async () => {
+  const input = { name: "Dylan intro fixture", requestKey: randomUUID() };
+  const create = () => request("/api/crm/campaign-templates/dylan-intro/create", input);
+  const first = await create();
+  assert.equal(first.status, 201);
+  const { id, isActive } = await first.json();
+  assert.equal(isActive, false);
+  assert.equal((await (await create()).json()).id, id);
+  const steps = await pool.query("SELECT step_type,delay_days FROM drip_steps WHERE campaign_id=$1", [id]);
+  assert.deepEqual(steps.rows, [{step_type:"email",delay_days:0}]);
+  assert.equal((await pool.query("SELECT 1 FROM drip_enrollments WHERE campaign_id=$1", [id])).rowCount, 0);
+  const email = `avery@${id}.example.com`;
+  const messages: { from:string; to:string; html:string }[] = [];
+  process.env.GMAIL_APP_PASSWORD_DYLAN = "fixture-only-never-used";
+  const transport = mock.method(nodemailer, "createTransport", () => ({
+    sendMail: async (message: typeof messages[number]) => {
+      messages.push(message);
+      return { accepted:[email], messageId:"fixture" };
+    },
+  }));
+  try {
+    await pool.query("INSERT INTO prospects(id,name,email,category,location,email_status,email_verified_at) VALUES($1,'Avery Ellis',$2,'broker','US','valid',now())",[id,email]);
+    await pool.query("INSERT INTO outreach_qualifications(email,status,audience,source_url,reason,role,firm_domain) VALUES($1,'approved','broker','https://example.com','Internal qualification note for a referral partner','broker',$2)",[email,email.split("@")[1]]);
+    await pool.query("INSERT INTO drip_enrollments(id,campaign_id,prospect_id,prospect_email,prospect_name,enrolled_at) VALUES($1,$1,$1,$2,'Avery Ellis',now()-interval '1 day')",[id,email]);
+    await pool.query("UPDATE drip_campaigns SET is_active=true WHERE id=$1",[id]);
+    await processDripEmails({force:true,campaignId:id});
+    await processDripEmails({force:true,campaignId:id});
+    assert.equal(messages.length,1);
+    assert.match(messages[0].from,/Dylan Delaney.*dylan@newdawnfranchising.com/);
+    assert.equal(messages[0].to,email);
+    assert.match(messages[0].html,/Hi Avery,/);
+    assert.match(messages[0].html,/Unsubscribe/);
+    assert.doesNotMatch(messages[0].html,/Internal qualification/);
+    assert.equal(messages[0].html.match(/Dylan Delaney/g)?.length,1);
+  } finally {
+    transport.mock.restore();
+    delete process.env.GMAIL_APP_PASSWORD_DYLAN;
+    await pool.query("UPDATE drip_campaigns SET is_active=false WHERE id=$1",[id]);
+  }
 });

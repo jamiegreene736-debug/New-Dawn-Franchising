@@ -1,5 +1,6 @@
 import { isLegacyOutreachDisabled } from "./outreach-owner";
 import { makePersonalize } from "./campaign-personalization";
+import { dylanIntro } from "@shared/dylan-intro";
 import { TEMPLATE_OUTREACH_POLICY } from "@shared/campaign-templates";
 import { smsPermissionIssue, inTemplateSmsWindow, templateTouchAllowedAt, templateSmsContentIssue } from "./campaign-template-safety";
 import { getTemplateSmsPermission, templateRecipientReplied, templateRecipientOptedOut, templateSmsCapacity } from "./campaign-template-dispatch";
@@ -396,7 +397,7 @@ export async function processDripEmails(opts: { force?: boolean; campaignId?: st
           const freshEnrollment = await storage.getDripEnrollment(enrollment.id);
           if (freshEnrollment?.status !== "active") break;
           const firstEmail = !existingSends.some(s => s.channel === "email" && s.sentAt);
-          const renderedBody = (campaign.outreachPolicy !== "broker_nurture_10" && firstEmail && firmHook ? `<p>${firmHook}</p>` : "") + personalize(step.bodyHtml);
+          const renderedBody = (campaign.templateId !== dylanIntro.id && campaign.outreachPolicy !== "broker_nurture_10" && firstEmail && firmHook ? `<p>${firmHook}</p>` : "") + personalize(step.bodyHtml);
           const send = await storage.createDripSend({
             enrollmentId: enrollment.id,
             stepId: step.id,

@@ -1,4 +1,14 @@
+import { dylanIntro, dylanIntroMessage } from "@shared/dylan-intro";
+import { greetingName } from "@shared/greeting-name";
+
+export const introTemplate = {
+  label: dylanIntro.label,
+  subject: dylanIntro.subject,
+  message: dylanIntroMessage,
+};
+
 export const leadEmailTemplates = [
+  introTemplate,
   {
     label: "New inquiry",
     subject: "Your New Dawn Franchising inquiry",
@@ -32,7 +42,7 @@ export const leadEmailTemplates = [
 ];
 
 export function templateBody(message: string, name: string, workSender?: string) {
-  const firstName = name?.trim().split(/\s+/)[0];
+  const { firstName } = greetingName(name || "");
   const greeting =
     firstName && /^[\p{L}][\p{L}\p{M}’'.-]*$/u.test(firstName)
       ? `Hi ${firstName},`

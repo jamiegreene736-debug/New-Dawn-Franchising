@@ -11,17 +11,24 @@ const caller = "+12025550100";
 const recipients = ["+12025550101", "+12025550102"];
 function event(type: string, extra = {}, context = {}) {
   return { type, data: {
-    resource: { id: "AC1", direction: "incoming", ...extra },
+    resource: { id: "AC1", ...(type === "call.missed" ? {} : { direction: "incoming" }), ...extra },
     context: { phoneNumberId: line, conversationId: "CN123", senderIdentifier: caller,
       recipientIdentifiers: [own], participants: { workspace: [own], external: [caller] }, ...context },
   } };
 }
 
 test("only incoming events for this line, with a callback number", () => {
-  const ring = lineAlert(event("call.ringing"), line)!;
-  assert.ok(ring.content.includes(caller));
-  assert.equal(ring.key, lineAlert(event("call.completed"), line)?.key);
-  assert.equal(lineAlert(event("call.ringing", { direction: "outgoing" }), line), undefined);
+  const missed = lineAlert(event("call.missed"), line)!;
+  assert.equal(missed.content, "New Dawn - Missed call\nCall or text back: " + caller);
+  assert.equal(lineAlert(event("call.missed", { direction: "outgoing" }), line), undefined);
+  assert.equal(lineAlert(event("call.missed"), "PNother"), undefined);
+  assert.equal(lineAlert(event("call.ringing"), line), undefined);
+  assert.equal(lineAlert(event("call.answered"), line), undefined);
+  for (const status of ["answered", "unanswered", "forwarded", "failed", "abandoned", "ai-handled"]) {
+    assert.equal(lineAlert(event("call.completed", { status }), line), undefined);
+  }
+  assert.equal(lineAlert(event("message.received", {direction: undefined}), line), undefined);
+  assert.equal(lineAlert(event("call.voicemail.completed", {direction: undefined}), line), undefined);
   assert.equal(lineAlert(event("message.received"), "PNother"), undefined);
   assert.equal(lineAlert(event("message.delivered"), line), undefined);
   assert.equal(lineAlert(event("call.voicemail.completed", { to: caller }), line), undefined);
@@ -31,7 +38,7 @@ test("only incoming events for this line, with a callback number", () => {
   assert.ok(!sms.content.includes("0000"));
   const unknown = { participants: { workspace: [], external: [] } };
   assert.equal(lineAlert(event("call.ringing", {}, unknown), line), undefined);
-  assert.match(lineAlert(event("call.completed", {}, unknown), line)!.content, /unavailable/);
+  assert.match(lineAlert(event("call.missed", {}, unknown), line)!.content, /unavailable/);
 });
 
 test("voicemail is a distinct notification even if transcript processing lags", () => {
@@ -95,12 +102,16 @@ test("signed deliveries, partial retries, duplicates, separate voicemail and tex
       headers:{"Content-Type":"application/json","webhook-id":"delivery","webhook-timestamp":String(time),
       "webhook-signature":"v1,"+sig}})).status;
   }
-  assert.equal(await post("call.ringing", true),401);
-  assert.equal(await post("call.ringing", false, 360),401);
-  assert.equal(await post("call.ringing"),503);
+  assert.equal(await post("call.missed", true),401);
+  assert.equal(await post("call.missed", false, 360),401);
+  for (const type of ["call.ringing", "call.answered", "call.completed"]) {
+    assert.equal(await post(type),204);
+  }
+  assert.deepEqual(sent, []);
+  assert.equal(await post("call.missed"),503);
   assert.deepEqual(sent,[recipients[0]]);
-  assert.equal(await post("call.ringing"),200);
-  assert.equal(await post("call.completed"),200);
+  assert.equal(await post("call.missed"),200);
+  assert.equal(await post("call.missed"),200);
   assert.deepEqual(sent,recipients);
   assert.equal(await post("call.voicemail.completed"),200);
   await Promise.all([post("message.received"),post("message.received")]);

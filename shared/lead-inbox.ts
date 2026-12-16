@@ -73,7 +73,22 @@ export type InboxLead = Pick<
   preview: string;
   outgoing: boolean;
 };
+export const recentViews = ["", "recent", "unanswered"] as const;
+export type RecentView = (typeof recentViews)[number];
+export type RecentMessage = {
+  key: string;
+  name: string;
+  receivedAt: string;
+  needsReply: boolean;
+};
+export type RecentSummary = {
+  total: number;
+  unanswered: number;
+  preview: RecentMessage[];
+};
 export type InboxListLead = InboxLead & {
+  receivedAt?: string;
+  needsReply?: boolean;
   folder: InboxFolder;
   latestInboundId: string;
   snoozedUntil: string | null;

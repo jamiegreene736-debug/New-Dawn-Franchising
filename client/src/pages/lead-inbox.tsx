@@ -50,6 +50,8 @@ import {
   type InboxFolder as Folder,
   type InboxFolderCounts,
   type InboxListLead,
+  type RecentSummary,
+  type RecentView,
   type LeadCard,
   type LeadPhoneResult,
   type SentPage,
@@ -94,6 +96,7 @@ type TriageChange = {
 };
 type Feed = {
   leads: InboxListLead[];
+  recent: RecentSummary | null;
   counts: InboxFolderCounts;
   more: boolean;
   next: { at: string; key: string; name: string } | null;
@@ -126,6 +129,44 @@ function stamp(value: string, full = false) {
     : d.toLocaleDateString() === new Date().toLocaleDateString()
       ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
       : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+function RecentLeads({ summary, view, selected, onView, onOpen }: {
+  summary: RecentSummary;
+  view: RecentView;
+  selected: string;
+  onView: (view: RecentView) => void;
+  onOpen: (key: string) => void;
+}) {
+  return (
+    <section className="li-recent" aria-label="Leads who messaged us in the last 90 days">
+      <div className="li-recent-heading">
+        <h2>Messaged us</h2>
+        <span>Last 90 days</span>
+      </div>
+      <div className="li-recent-filters">
+        {(["unanswered", "recent"] as const).map((filter) => (
+          <button key={filter} aria-pressed={view === filter}
+            onClick={() => onView(view === filter ? "" : filter)}>
+            {filter === "unanswered" ? "Needs reply" : "All recent"}
+            <strong>{(filter === "unanswered" ? summary.unanswered : summary.total).toLocaleString()}</strong>
+          </button>
+        ))}
+        {view && <button aria-label="Clear recent filter" title="Back to full inbox" onClick={() => onView("")}><X size={14} /></button>}
+      </div>
+      {!view && summary.preview.map((person) => (
+        <button key={person.key} className="li-recent-person"
+          aria-current={selected === person.key ? "true" : undefined}
+          onClick={() => onOpen(person.key)}>
+          <strong>{person.name}</strong>
+          <span className="li-recent-status" data-unanswered={person.needsReply}>{person.needsReply ? "Needs reply" : "Replied"}</span>
+          <time dateTime={person.receivedAt} title={stamp(person.receivedAt, true)}>
+            {stamp(person.receivedAt)}
+          </time>
+        </button>
+      ))}
+      {!view && !summary.total && <p>No recent messages in this view.</p>}
+    </section>
+  );
 }
 function Badge({ source }: { source: Source }) {
   const Icon = icons[source];
@@ -862,6 +903,8 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [folder, setFolder] = useState<Folder>(rule.folder);
+  const [recent, setRecent] = useState<RecentView>("");
+  const rowsRef = useRef<HTMLDivElement>(null);
   const [snoozing, setSnoozing] = useState(false);
   const [triageNotice, setTriageNotice] = useState("");
   const params = new URLSearchParams(useSearch());
@@ -904,7 +947,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
     return () => clearTimeout(t);
   }, [search]);
   const feed = useInfiniteQuery({
-    queryKey: ["lead-inbox", folder, source, q, statusFilter, typeFilter, sort],
+    queryKey: ["lead-inbox", folder, source, q, statusFilter, typeFilter, sort, recent],
     initialPageParam: null as { at: string; key: string; name: string } | null,
     queryFn: ({ pageParam }) =>
       api<Feed>(
@@ -912,6 +955,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
           "?" +
           new URLSearchParams({
             folder,
+            recent,
             source,
             q,
             status: statusFilter,
@@ -1003,6 +1047,14 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
     });
   }
   const status = feed.data?.pages[0]?.status;
+  const recentSummary = feed.data?.pages[0]?.recent;
+  function changeView(view: RecentView) {
+    choose("");
+    didChoose.current = false;
+    setRecent(view);
+    setTriageNotice("");
+    rowsRef.current?.scrollTo(0, 0);
+  }
   function open(key: string) {
     choose(key);
     setAdding(false);
@@ -1247,8 +1299,8 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                   value={sort}
                   onChange={(e) => setSort(e.target.value as LeadSort)}
                 >
-                  <option value="newest">Newest activity</option>
-                  <option value="oldest">Oldest activity</option>
+                  <option value="newest">{recent ? "Newest received" : "Newest activity"}</option>
+                  <option value="oldest">{recent ? "Oldest received" : "Oldest activity"}</option>
                   <option value="name">Name A–Z</option>
                 </select>
               </label>
@@ -1288,11 +1340,9 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                 type="button"
                 aria-pressed={folder === value}
                 onClick={() => {
-                  if (folder === value) return;
-                  choose("");
-                  didChoose.current = false;
+                  if (folder === value && !recent) return;
+                  changeView("");
                   setFolder(value);
-                  setTriageNotice("");
                 }}
               >
                 {label}
@@ -1317,7 +1367,15 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
             </button>
           </div>
         )}
-        <div className="li-rows">
+        <div className="li-rows" ref={rowsRef}>
+          {folder === "inbox" && recentSummary && (
+            <>
+              <RecentLeads summary={recentSummary} view={recent} selected={selected}
+                onView={changeView} onOpen={choose} />
+              {!recent && leads.length > 0 && <h2 className="li-all-heading">All conversations</h2>}
+            </>
+          )}
+          {recent && feed.isError && <button className="li-more" onClick={() => changeView("")}>Back to full inbox</button>}
           {sync.error && (
             <div className="li-alert" role="alert">
               {sync.error.message}
@@ -1331,7 +1389,9 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
             </p>
           ) : leads.length === 0 ? (
             <p className="li-pad">
-              {q || statusFilter || typeFilter
+              {recent === "unanswered" ? "No recent messages need a reply."
+                : recent ? "No messages in the last 90 days."
+                : q || statusFilter || typeFilter
                 ? "No leads match these filters."
                 : folder === "done"
                   ? "No completed conversations."
@@ -1364,8 +1424,8 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                   >
                     {l.name || l.email || l.phone || "Website visitor"}
                   </button>
-                  <time dateTime={l.at} title={stamp(l.at, true)}>
-                    {stamp(l.at)}
+                  <time dateTime={l.receivedAt ?? l.at} title={stamp(l.receivedAt ?? l.at, true)}>
+                    {l.receivedAt ? "Received " + stamp(l.receivedAt) : stamp(l.at)}
                   </time>
                 </span>
                 <button
@@ -1386,7 +1446,11 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                   {l.preview}
                 </span>
                 <span className="li-tags">
-                  <StatusBadge lead={l} />
+                  {recent ? (
+                    <span className="li-recent-status" data-unanswered={l.needsReply}>
+                      {l.needsReply ? "Needs reply" : "Replied"}
+                    </span>
+                  ) : <StatusBadge lead={l} />}
                   <Badge source={l.source} />
                   {folder === "snoozed" && l.snoozedUntil && (
                     <span className="li-badge">

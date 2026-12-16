@@ -887,6 +887,68 @@ try {
     "PASS: card mailing address, exact campaign, direct email, text and call links, inbound exclusion and empty history.",
   );
 
+  {
+    await sql("SAVEPOINT recent_tests");
+    // Hold now() fixed at the transaction start, including the exact boundary.
+    await sql(`INSERT INTO lead_inbox_events(id,source,name,email,at,body,outgoing)
+      SELECT id,source,person,person||'@recent.test',now()-age::interval,body,outgoing FROM (VALUES
+        ('web:in','Website','Alex','90 days','Inquiry',false),
+        ('gmail:ack:in','Email','Alex','89 days','We received your inquiry',true),
+        ('entry:alex','Email','Alex','2 hours','Manual note',false),
+        ('mail:old','Email','Old','90 days 1 second','Old',false),
+        ('mail:sent','Email','Old','1 day','Checking in',true),
+        ('mail:future','Email','Future','-1 day','Soon',false),
+        ('sms:in','Text','Beth','4 days','Can we meet?',false),
+        ('mail:in','Email','Beth','3 days','Please send details',false),
+        ('mail:out','Email','Beth','1 day','Here you go',true),
+        ('inst:in','Cold email','Casey','6 days','Yes please',false),
+        ('mail:auto','Email','Casey','1 day','I am out of office.',false),
+        ('mail:bounce','Email','mailer-daemon','1 day','Permanent delivery failure',false),
+        ('mail:robot','Email','Robot','1 day','Automatic reply',false),
+        ('entry:manual','Text','Manual','1 day','Manual note',false),
+        ('call:only','Phone call','Caller','1 day','Missed call',false),
+        ('mail:no','Email','Declined','1 day','No thanks.',false),
+        ('mail:stop','Email','Stop','2 days','Stop.',false),
+        ('mail:dnc','Email','Blocked','1 day','Hello',false),
+        ('mail:done','Email','Done','1 day','Hello',false),
+        ('mail:snooze','Email','Later','1 day','Hello',false)
+      ) AS v(id,source,person,age,body,outgoing)`);
+    await add("agent_dnc", { email:"blocked@recent.test" });
+    await sql(`INSERT INTO lead_inbox_triage VALUES
+      ('admin-a','mail:done','done',NULL), ('admin-a','mail:snooze','snoozed',now()+interval '2 days')`);
+    const recentPage = async (recent = "", params = {}) =>
+      (await invoke("GET", "", { q:"@recent.test", recent, ...params })).data;
+    const overview = await recentPage();
+    assert.equal(overview.recent.total, 3);
+    assert.equal(overview.recent.unanswered, 2);
+    assert.deepEqual(overview.recent.preview.map((p: any) => [p.name,p.needsReply]),
+      [["Casey",true],["Alex",true],["Beth",false]]);
+    const recent = await recentPage("recent");
+    assert.deepEqual(recent.leads.map((l: any) => l.name), ["Beth","Casey","Alex"]);
+    assert.equal(recent.leads[0].needsReply, false);
+    assert.equal(recent.leads[0].preview, "Please send details");
+    assert.equal(recent.leads[1].preview, "Yes please");
+    assert.equal(recent.leads[2].preview, "Inquiry");
+    assert.ok(+new Date(recent.leads[0].receivedAt) < +new Date(recent.leads[0].at));
+    assert.deepEqual((await recentPage("unanswered", {sort:"oldest"})).leads.map((l: any) => l.name), ["Alex","Casey"]);
+    assert.equal((await recentPage("", {source:"Website"})).recent.total,1);
+    assert.equal((await recentPage("", {folder:"done"})).recent,null);
+    assert.equal((await invoke("GET", "", {q:"@recent.test"}, "admin-b")).data.recent.total,5);
+    await sql(`INSERT INTO lead_inbox_events(id,source,email,at,body) VALUES
+      ('mail:back','Email','done@recent.test',now(),'Another question'),
+      ('sms:more','Text','beth@recent.test',now(),'Thanks, can we talk?')`);
+    assert.equal((await recentPage()).recent.unanswered, 4);
+    await sql(`INSERT INTO lead_inbox_events(id,source,email,at,body)
+      SELECT 'mail:page'||n,'Email',n||'@recent.test',now(),'Hello' FROM generate_series(1,51) n`);
+    const first = await recentPage("unanswered");
+    assert.equal(first.recent.unanswered,55);
+    assert.equal(first.recent.preview.length,3);
+    const second = await recentPage("unanswered", JSON.parse(JSON.stringify(first.next)));
+    assert.equal(second.leads.length,5);
+    assert.equal(new Set([...first.leads,...second.leads].map(l=>l.key)).size,55);
+    await sql("ROLLBACK TO SAVEPOINT recent_tests");
+    console.log("PASS: 90-day inbound leads, replies, suppression, triage, identity, filters and pagination.");
+  }
   const fresh = {
     ...ev,
     id: "triage:first",

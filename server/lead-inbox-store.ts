@@ -10,6 +10,8 @@ import type {
   InboxListLead,
   InboxFolder,
   InboxFolderCounts,
+  RecentSummary,
+  RecentView,
   Source,
   LeadStatus,
   LeadSort,
@@ -425,6 +427,32 @@ export async function createManualLead(
   return rows[0].key;
 }
 
+// Sort incoming messages first to keep each person's latest inbound, while the
+// window still sees later staff replies. Ignore calls, notes and acknowledgments.
+const recentMessages = (includePreview: boolean) => `, messages AS (
+  SELECT DISTINCT ON (t.key) t.key, t.outgoing, sg.signal,
+    ${includePreview ? 't.source, t.subject, left(t.body,180) AS preview,' : ""}
+    date_trunc('milliseconds', t.at) AS "receivedAt",
+    coalesce(max(t.at) FILTER (WHERE t.outgoing) OVER (PARTITION BY t.key) <= t.at, true) AS "needsReply"
+  FROM timeline t LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
+  WHERE t.at BETWEEN now() - interval '90 days' AND now()
+    AND t.source IN ('Email','Cold email','Text','Website')
+    AND t.id NOT LIKE 'entry:%' AND t.id NOT LIKE 'gmail:ack:%'
+    AND sg.signal IS DISTINCT FROM 'automated'
+    AND (t.outgoing OR t.source NOT IN ('Email','Cold email') OR (
+      t.email !~* '^(mailer-daemon|postmaster|no[._-]?reply|do[._-]?not[._-]?reply)@'
+      AND t.subject !~* '^(undeliverable:|delivery status notification|mail delivery (failed|subsystem)|returned mail:)'
+    ))
+  ORDER BY t.key, t.outgoing, t.at DESC, t.id DESC
+), recent_leads AS (
+  SELECT f.key, coalesce(nullif(f.name,''),nullif(f.email,''),nullif(f.phone,''),'Website visitor') AS name,
+    ${includePreview ? 'm.source, m.subject, m.preview,' : ""}
+    m."receivedAt", m."needsReply"
+  FROM filtered f JOIN messages m USING(key)
+  WHERE f.folder='inbox' AND f.status NOT IN ('dnc','opt_out')
+    AND NOT m.outgoing AND m.signal IS DISTINCT FROM 'declined'
+)`;
+
 export async function listLeads(
   search: string,
   source: Source | "",
@@ -434,15 +462,18 @@ export async function listLeads(
   leadType: LeadType | "" = "",
   adminId: string | null = null,
   folder: InboxFolder = "inbox",
+  view: RecentView = "",
 ) {
   await updateSignals();
   const byName = sort === "name";
-  const column = byName ? "sort_name" : "at";
+  const recent = folder === "inbox" ? view : "";
+  const showRecent = folder === "inbox" && (!cursor || !!recent);
+  const column = byName ? "sort_name" : recent ? '"receivedAt"' : "at";
   const direction = sort === "newest" ? "DESC" : "ASC";
   const comparison = sort === "newest" ? "<" : ">";
   const cursorType = byName ? "text" : "timestamptz";
   const { rows } = await pool.query<
-    InboxListLead & { sort_name: string; counts: InboxFolderCounts }
+    InboxListLead & { sort_name: string; counts: InboxFolderCounts; recent: RecentSummary | null }
   >(
     personalTimeline("$7") + ranking +
       `
@@ -453,18 +484,31 @@ export async function listLeads(
       WHERE ($1='' OR source=$1) AND
         ($2='' OR position(lower($2) in lower(concat_ws(' ',name,email,phone,subject,preview)))>0)
         AND ($5='' OR status=$5) AND ($6='' OR "leadType"=$6)
-    ), counts AS (
+    )
+    ${showRecent ? recentMessages(!!recent) : ""}
+    , counts AS (
       SELECT json_build_object(
         'inbox', count(*) FILTER (WHERE folder='inbox'),
         'done', count(*) FILTER (WHERE folder='done'),
         'snoozed', count(*) FILTER (WHERE folder='snoozed')
-      ) AS counts FROM filtered
+      ) AS counts,
+      ${showRecent && !cursor ? `(SELECT json_build_object(
+        'total', count(*), 'unanswered', count(*) FILTER (WHERE "needsReply"),
+        'preview', ARRAY(SELECT json_build_object('key',key,'name',name,'receivedAt',"receivedAt",'needsReply',"needsReply")
+          FROM recent_leads
+          ORDER BY "needsReply" DESC, "receivedAt" DESC, key DESC LIMIT 3)
+      ) FROM recent_leads)` : "NULL"} AS recent FROM filtered
     ), page AS (
-      SELECT * FROM filtered WHERE folder=$8
+      SELECT ${recent ? `f.key, f.name, f.email, f.phone, f.at, f.status, f."leadType", f.folder,
+        f."latestInboundId", f."snoozedUntil", f.sort_name, r."receivedAt", r."needsReply",
+        r.source, r.subject, r.preview, false AS outgoing` : "f.*"}
+      FROM filtered f ${recent ? "JOIN recent_leads r USING(key)" : ""}
+      WHERE folder=$8 ${recent === "unanswered" ? 'AND r."needsReply"' : ""}
         AND ($3::${cursorType} IS NULL OR (${column},key)${comparison}($3::${cursorType},$4))
       ORDER BY ${column} ${direction},key ${direction} LIMIT 51
     )
-    SELECT page.*,counts.counts FROM counts LEFT JOIN page ON true
+    SELECT page.*,counts.counts,counts.recent
+      FROM counts LEFT JOIN page ON true
       ORDER BY page.${column} ${direction},page.key ${direction}`,
     [
       source,
@@ -480,16 +524,17 @@ export async function listLeads(
   const leads = rows
     .slice(0, 50)
     .filter((row) => row.key)
-    .map(({ counts, ...lead }) => lead);
+    .map(({ counts, recent, ...lead }) => lead);
   const last = leads.at(-1);
   const more = rows.length > 50;
   return {
     leads,
     counts: rows[0].counts,
+    recent: rows[0].recent,
     more,
     next:
       more && last
-        ? { at: last.at, key: last.key, name: last.sort_name }
+        ? { at: last.receivedAt ?? last.at, key: last.key, name: last.sort_name }
         : null,
   };
 }

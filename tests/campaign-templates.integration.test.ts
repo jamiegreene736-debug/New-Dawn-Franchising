@@ -237,6 +237,9 @@ test("Dylan intro creates one paused email and dispatches once through a mock ma
     assert.match(messages[0].from,/Dylan Delaney.*dylan@newdawnfranchising.com/);
     assert.equal(messages[0].to,email);
     assert.match(messages[0].html,/Hi Avery,/);
+    assert.match(messages[0].html,/may qualify for an E-2 visa/);
+    assert.match(messages[0].html,/We manage day-to-day operations/);
+    assert.doesNotMatch(messages[0].html,/commission|compensation|referral fee/i);
     assert.match(messages[0].html,/Unsubscribe/);
     assert.doesNotMatch(messages[0].html,/Internal qualification/);
     assert.equal(messages[0].html.match(/Dylan Delaney/g)?.length,1);

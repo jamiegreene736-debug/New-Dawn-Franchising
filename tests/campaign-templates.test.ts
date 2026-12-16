@@ -96,6 +96,9 @@ test("Dylan's one-email introduction matches the inbox and has no automated foll
   assert.equal(steps[0].subject, introTemplate.subject);
   const body = makePersonalize("Matthew Example", "", "")(intro.steps[0].body);
   assert.ok(body.startsWith("Hi Matthew,\n\n" + introTemplate.message));
+  assert.match(body, /may qualify for an E-2 visa/);
+  assert.match(body, /We manage day-to-day operations while owners direct and grow/);
+  assert.doesNotMatch([steps[0].subject, steps[0].previewText, body].join(" "), /commission|compensation|referral fee|guaranteed/i);
   assert.match(body, /15-minute call/);
   assert.match(body, /I won’t reach out again/);
   assert.match(templateBody(introTemplate.message, "BCC Visa Law"), /^Hi there,/);

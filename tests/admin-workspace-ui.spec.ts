@@ -384,6 +384,9 @@ test("lead card drafts Dylan’s introduction and keeps edits until an explicit 
   expect(queued).toMatchObject({mode:"new",parent:null,subject:"A quick hello from New Dawn",hasTemplateSignature:true,cc:[],bcc:[]});
   expect(queued.workSender).toBeUndefined();
   expect(queued.text).toContain("Wednesday afternoon");
+  expect(queued.text).toContain("may qualify for an E-2 visa");
+  expect(queued.text).toContain("We manage day-to-day operations");
+  expect(queued.text).not.toMatch(/commission|compensation|referral fee/i);
 });
 
 test("an opted-out lead has no introduction or send action", async ({page}) => {

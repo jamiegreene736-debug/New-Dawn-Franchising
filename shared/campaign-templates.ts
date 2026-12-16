@@ -91,13 +91,13 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
   },
   {
     id: dylanIntro.id, name: dylanIntro.label, audience: "broker", audienceType: "broker",
-    description: "Introduce Dylan and New Dawn to a potential referral partner and suggest a short call.",
+    description: "Introduce New Dawn’s role in daily operations and invite referral partners to discuss the E-2 visa option.",
     goal: "Find a time for a 15-minute conversation.",
     enrollment: "For brokers and referral partners who haven’t heard from Dylan. Edit the suggested time before sending.",
     steps: [{
       day: 0, channel: "email", name: "Introduction from Dylan", subject: dylanIntro.subject,
       alternateSubjects: ["A quick introduction", "A call next week?"],
-      previewText: "A quick introduction to our property management franchise.", purpose: "Invite a conversation and make it easy to decline.",
+      previewText: "How we manage day-to-day operations for franchise owners.", purpose: "Invite a conversation and make it easy to decline.",
       body: `Hi {{firstName}},\n\n${dylanIntroMessage}\n\nDylan Delaney\nNew Dawn Franchising`,
       cta: dylanIntro.invitation,
     }],

@@ -69,6 +69,7 @@ import { InboxAiSearch } from "./inbox-assistant";
 import LeadCollaboration from "./lead-collaboration";
 import { defaultSplit, type PersonalSetting, type SavedSplit, type SplitRule } from "@shared/mail-personalization";
 import { SettingEditor, newSplit, useMailPreferences } from "./mail-personalization";
+import { SentEmailBody } from "./sent-email-body";
 import { splitEmailHistory } from "@/lib/email-quoted-history";
 import { rememberOpenedThread } from "@/lib/offline-mail";
 import { MailCommandsContext } from "./mail-commands";
@@ -700,7 +701,8 @@ function Reader({
         )}
       <div className="li-history" ref={history} key={lead.key}>
         {displayed.map((m) => {
-          const { current, quoted } = m.source === "Email" || m.source === "Cold email"
+          const isEmail = m.source === "Email" || m.source === "Cold email";
+          const { current, quoted } = isEmail
             ? splitEmailHistory(m.body)
             : { current: m.body, quoted: "" };
           return (
@@ -743,7 +745,11 @@ function Reader({
               </div>
               <details open={m === newest || events.length < 5}>
                 <summary>{m.subject || m.source}</summary>
-                <div className="li-body">{current || "No message text."}</div>
+                <div className="li-body">
+                  {isEmail && m.outgoing && current
+                    ? <SentEmailBody text={current} />
+                    : current || "No message text."}
+                </div>
                 {quoted && <details className="li-quoted-history">
                   <summary>Quoted history</summary>
                   <div className="li-body">{quoted}</div>
@@ -1720,8 +1726,7 @@ function SentMessageDialog({
           </div>
         ) : (
           <div className="li-sent-body">
-            {detail.data.body ||
-              "No message text is available."}
+            {detail.data.body ? <SentEmailBody text={detail.data.body} /> : "No message text is available."}
           </div>
         )}
       </DialogContent>

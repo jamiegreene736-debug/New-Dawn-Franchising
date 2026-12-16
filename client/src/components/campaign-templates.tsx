@@ -1,3 +1,4 @@
+import { dylanIntro } from "@shared/dylan-intro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Loader2, Mail, Smartphone } from "lucide-react";
@@ -15,7 +16,7 @@ type TemplateLibrary = { templates: CampaignTemplate[]; guidance: typeof CAMPAIG
 
 export function CampaignTemplates({ onCreated }: { onCreated: (id: string) => void }) {
   const { data, isLoading, isError, refetch } = useQuery<TemplateLibrary>({ queryKey: ["/api/crm/campaign-templates"] });
-  const [previewId, setPreviewId] = useState("broker-introductions");
+  const [previewId, setPreviewId] = useState(dylanIntro.id);
   const [create, setCreate] = useState<{ template: CampaignTemplate; requestKey: string } | null>(null);
   const [name, setName] = useState("");
   const [includeSms, setIncludeSms] = useState(true);
@@ -43,21 +44,21 @@ export function CampaignTemplates({ onCreated }: { onCreated: (id: string) => vo
 
   return <div className="space-y-6" data-testid="campaign-template-library">
     <div><h3 className="text-xl font-semibold flex gap-2 items-center"><BookOpen className="size-5" />Campaign templates</h3>
-      <p className="text-sm text-muted-foreground mt-1">Three complete email and text sequences. Preview the content, then create an editable paused draft.</p>
+      <p className="text-sm text-muted-foreground mt-1">Choose a single introduction or a longer sequence. Each starts as an editable, paused draft.</p>
     </div>
-    <div className="grid gap-3 md:grid-cols-3">
-      {data.templates.map(t => <Card key={t.id} className={`p-4 space-y-3 ${template?.id === t.id ? "border-primary" : ""}`}>
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      {[...data.templates].sort((a, b) => Number(b.id === dylanIntro.id) - Number(a.id === dylanIntro.id)).map(t => <Card key={t.id} className={`p-4 space-y-3 ${template?.id === t.id ? "border-primary" : ""}`}>
         <h4 className="font-semibold">{t.name}</h4><p className="text-sm text-muted-foreground">{t.description}</p>
-        <p className="text-xs text-muted-foreground">4 emails · 2 optional texts · 21 days</p>
+        <p className="text-xs text-muted-foreground">{t.steps.length === 1 ? "1 email · No follow-ups" : "4 emails · 2 optional texts · 21 days"}</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" aria-pressed={template?.id === t.id} onClick={() => setPreviewId(t.id)} data-testid={`preview-template-${t.id}`}>Preview sequence</Button>
-          <Button size="sm" onClick={() => { setName(t.name); setIncludeSms(true); setCreate({ template: t, requestKey: crypto.randomUUID() }); }} data-testid={`use-template-${t.id}`}>Use template</Button>
+          <Button size="sm" variant="outline" aria-pressed={template?.id === t.id} onClick={() => setPreviewId(t.id)} data-testid={`preview-template-${t.id}`}>{t.steps.length === 1 ? "Preview email" : "Preview sequence"}</Button>
+          <Button size="sm" onClick={() => { setName(t.name); setIncludeSms(t.steps.some(s => s.channel === "sms")); setCreate({ template: t, requestKey: crypto.randomUUID() }); }} data-testid={`use-template-${t.id}`}>Use template</Button>
         </div>
       </Card>)}
     </div>
     {template && <Card className="p-4 sm:p-6 space-y-4" data-testid="template-preview">
       <div><h4 className="text-lg font-semibold">{template.name}</h4><p className="text-sm mt-1">Goal: {template.goal}</p><p className="text-sm text-muted-foreground mt-2">{template.enrollment}</p></div>
-      <p className="text-sm text-muted-foreground">{guidance.cadence}</p>
+      <p className="text-sm text-muted-foreground">{template.steps.length === 1 ? "One email from Dylan. No texts or automatic follow-ups." : guidance.cadence}</p>
       <ol className="space-y-3">
         {template.steps.map((s, i) => <li key={i} className="border rounded-lg p-3">
           <details open={i === 0}>
@@ -90,8 +91,8 @@ export function CampaignTemplates({ onCreated }: { onCreated: (id: string) => vo
       <DialogContent><DialogHeader><DialogTitle>Create campaign from template</DialogTitle><DialogDescription>Creates a paused draft with editable steps. Choose contacts and review sending readiness in the campaign editor.</DialogDescription></DialogHeader>
         <form onSubmit={e => { e.preventDefault(); mutation.mutate(); }} className="space-y-4">
           <div className="space-y-2"><Label htmlFor="template-campaign-name">Campaign name</Label><Input id="template-campaign-name" maxLength={150} required value={name} disabled={mutation.isPending} onChange={e => setName(e.target.value)} data-testid="template-campaign-name" /></div>
-          <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={includeSms} disabled={mutation.isPending} onChange={e => setIncludeSms(e.target.checked)} data-testid="template-include-sms" /><span>Include the two optional text steps. Only recipients with recorded written marketing permission can receive them.</span></label>
-          <p className="text-xs text-muted-foreground">{includeSms ? "4 emails + 2 optional texts" : "4 emails"} · No calling or LinkedIn steps</p>
+          {create?.template.steps.some(s => s.channel === "sms") && <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={includeSms} disabled={mutation.isPending} onChange={e => setIncludeSms(e.target.checked)} data-testid="template-include-sms" /><span>Include the two optional text steps. Only recipients with recorded written marketing permission can receive them.</span></label>}
+          <p className="text-xs text-muted-foreground">{create?.template.steps.length === 1 ? "1 email from Dylan · No follow-ups" : includeSms ? "4 emails + 2 optional texts" : "4 emails"}</p>
           <Button type="submit" disabled={!name.trim() || mutation.isPending} data-testid="create-template-campaign">{mutation.isPending ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Mail className="size-4 mr-2" />}Create paused draft</Button>
         </form>
       </DialogContent>

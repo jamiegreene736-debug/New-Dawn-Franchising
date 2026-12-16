@@ -59,3 +59,26 @@ test("template library fits mobile and retains keyboard-operable previews",async
   await expect(page.getByTestId('template-preview')).toContainText('Direct client ownership review');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
+
+test("Dylan’s campaign previews one email and creates only a paused draft", async ({page}) => {
+  const posts: string[] = [];
+  await page.route("**/api/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "POST") {
+      posts.push(path);
+      expect(route.request().postDataJSON().includeSms).toBe(false);
+      return route.fulfill({json:{id:"intro",isActive:false}});
+    }
+    return route.fulfill({json:path === "/api/auth/me" ? {role:"admin"} : path === "/api/crm/campaign-templates" ?
+      {templates:CAMPAIGN_TEMPLATES,guidance:CAMPAIGN_TEMPLATE_GUIDANCE} : []});
+  });
+  await page.goto("/crm?tab=emails");
+  await page.getByTestId("campaigns-tab-templates").click();
+  const preview = page.getByTestId("template-preview");
+  await expect(preview).toContainText("I won’t reach out again");
+  await expect(preview.locator("ol > li")).toHaveCount(1);
+  await page.getByTestId("use-template-dylan-intro").click();
+  await expect(page.getByTestId("template-include-sms")).toHaveCount(0);
+  await page.getByTestId("create-template-campaign").click();
+  await expect.poll(() => posts).toEqual(["/api/crm/campaign-templates/dylan-intro/create"]);
+});

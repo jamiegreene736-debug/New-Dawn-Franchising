@@ -24,6 +24,7 @@ export const smsPermissionSchema = z.object({
 export async function createTemplateCampaign(templateId: string, input: z.infer<typeof templateCreateSchema>) {
   const template = CAMPAIGN_TEMPLATES.find(t => t.id === templateId);
   if (!template) return undefined;
+  const includeSms = input.includeSms && template.steps.some(step => step.channel === "sms");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -33,7 +34,7 @@ export async function createTemplateCampaign(templateId: string, input: z.infer<
     if (previous.rows[0]) {
       const row = previous.rows[0];
       const sms = await client.query("SELECT 1 FROM drip_steps WHERE campaign_id=$1 AND step_type='sms'", [row.id]);
-      if (row.template_id !== templateId || row.name !== input.name || (sms.rowCount! > 0) !== input.includeSms) {
+      if (row.template_id !== templateId || row.name !== input.name || (sms.rowCount! > 0) !== includeSms) {
         await client.query("ROLLBACK");
         return { conflict: true as const };
       }
@@ -43,7 +44,7 @@ export async function createTemplateCampaign(templateId: string, input: z.infer<
     const id = randomUUID();
     await client.query(`INSERT INTO drip_campaigns(id,name,description,is_active,audience_type,outreach_policy,template_id,template_request_key)
       VALUES($1,$2,$3,false,$4,$5,$6,$7)`, [id, input.name, template.description, template.audienceType, TEMPLATE_OUTREACH_POLICY, templateId, input.requestKey]);
-    for (const step of templateStepValues(template, input.includeSms)) {
+    for (const step of templateStepValues(template, includeSms)) {
       await client.query(`INSERT INTO drip_steps(id,campaign_id,step_order,delay_days,step_type,step_name,subject,body_html,preview_text,trigger_type)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'time')`, [randomUUID(),id,step.stepOrder,step.delayDays,step.stepType,step.stepName,step.subject,step.bodyHtml,step.previewText]);
     }

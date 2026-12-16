@@ -1,3 +1,5 @@
+import { dylanIntro, dylanIntroMessage } from "./dylan-intro";
+
 export const TEMPLATE_OUTREACH_POLICY = "template_drip";
 
 export interface CampaignTemplateStep {
@@ -87,6 +89,19 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
         "I'll close this follow-up here. If you'd like to revisit New Dawn, you can reply for the review guide or current disclosure materials. Take the time you need to compare the business with your goals and advisers.", "Would you prefer the guide now, or to leave it for later?"),
     ],
   },
+  {
+    id: dylanIntro.id, name: dylanIntro.label, audience: "broker", audienceType: "broker",
+    description: "Introduce New Dawn’s role in daily operations and invite referral partners to discuss the E-2 visa option.",
+    goal: "Find a time for a 15-minute conversation.",
+    enrollment: "For brokers and referral partners who haven’t heard from Dylan. Edit the suggested time before sending.",
+    steps: [{
+      day: 0, channel: "email", name: "Introduction from Dylan", subject: dylanIntro.subject,
+      alternateSubjects: ["A quick introduction", "A call next week?"],
+      previewText: "How we manage day-to-day operations for franchise owners.", purpose: "Invite a conversation and make it easy to decline.",
+      body: `Hi {{firstName}},\n\n${dylanIntroMessage}\n\nDylan Delaney\nNew Dawn Franchising`,
+      cta: dylanIntro.invitation,
+    }],
+  },
 ];
 
 export const CAMPAIGN_REPLY_RESOURCES: { audiences: CampaignTemplate["audience"][]; title: string; body: string }[] = [
@@ -123,10 +138,11 @@ export function templateStepValues(template: CampaignTemplate, includeSms: boole
   return template.steps.filter(s => includeSms || s.channel === "email").map((s, index) => ({
     stepOrder: index + 1, delayDays: s.day, stepType: s.channel, stepName: s.name,
     subject: s.subject, previewText: s.previewText || null, triggerType: "time",
-    bodyHtml: s.channel === "sms" ? s.body : textToTemplateHtml(s.body) + "<p>Commercial message from New Dawn Franchising.</p>",
+    bodyHtml: s.channel === "sms" ? s.body : textToTemplateHtml(s.body, template.id === dylanIntro.id) + "<p>Commercial message from New Dawn Franchising.</p>",
   }));
 }
 
-function textToTemplateHtml(text: string): string {
-  return text.split("\n\n").map(p => `<p>${p.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)).replaceAll("\n", "<br/>")}</p>`).join("");
+function textToTemplateHtml(text: string, signed: boolean): string {
+  // Keep the editable Dylan sign-off and the normal unsubscribe footer.
+  return text.split("\n\n").map((p, i) => `<p${signed && i === 0 ? ' data-ndf-sig="1"' : ""}>${p.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)).replaceAll("\n", "<br/>")}</p>`).join("");
 }

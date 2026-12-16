@@ -14,6 +14,8 @@ import { intakeInterest } from "./lead-intake-interest";
 
 type Email = {
   i_status?: number | null;
+  ai_interest_value?: number | null;
+  timestamp_created?: string;
   is_auto_reply?: number | null;
   id: string;
   lead?: string;
@@ -22,8 +24,8 @@ type Email = {
   cc_address_email_list?: string;
   bcc_address_email_list?: string;
   reply_to?: string;
-  from_address_json?: { name?: string }[];
-  to_address_json?: { name?: string }[];
+  from_address_json?: { name?: string; address?: string }[];
+  to_address_json?: { name?: string; address?: string }[];
   eaccount: string;
   ue_type: number;
   organization_id: string;
@@ -145,6 +147,26 @@ export async function connectInstantly(key: string) {
   await refreshFeed();
 }
 
+// "Received" describes the connected mailbox, which can just be on CC.
+// The campaign lead and its interest status are thread metadata, not authorship.
+const staffAddresses = new Set([
+  process.env.ADMIN_EMAIL || "",
+  ...(process.env.CRM_INVITED_STAFF_EMAILS || "").split(","),
+  ...Object.keys(JSON.parse(process.env.CRM_ADMIN_PASSWORD_HASHES || "{}")),
+].map(a => a.trim().toLowerCase()).filter(Boolean));
+function teamAddress(address: string) {
+  return address.endsWith("@newdawnfranchising.com") ||
+    address.endsWith("@usenewdawn.com") || staffAddresses.has(address);
+}
+
+function verifiedAuthor(m: Email) {
+  const from = m.from_address_email?.trim().toLowerCase();
+  const structured = m.from_address_json;
+  if (!from || !addressPattern.test(from) || (structured && structured.length > 1) ||
+      (structured?.[0]?.address && structured[0].address.trim().toLowerCase() !== from)) return;
+  return from;
+}
+
 export function fromInstantly(
   m: Email,
   workspaceId: string,
@@ -156,14 +178,18 @@ export function fromInstantly(
   )
     return null;
   if (isStaffRecoveryMail(m.subject || "", (m.body?.text || "") + (m.body?.html || "") + (m.content_preview || ""))) return null;
-  const outgoing = m.ue_type !== 2;
-  const email = (
-    m.lead ||
-    (outgoing ? m.to_address_email_list : m.from_address_email) ||
-    ""
-  )
-    .trim()
-    .toLowerCase();
+  const from = verifiedAuthor(m) || "";
+  const lead = m.lead?.trim().toLowerCase();
+  const received = m.ue_type === 2;
+  if (received && !from) return null;
+  const staffCopy = received && (from === m.eaccount?.trim().toLowerCase() || teamAddress(from));
+  const outgoing = !received || staffCopy;
+  const to = emailList(m.to_address_email_list), cc = emailList(m.cc_address_email_list);
+  // Internal discussion about a lead is not correspondence with the lead.
+  if (staffCopy && (!lead || teamAddress(lead) || ![...to, ...cc].includes(lead))) return null;
+  const email = outgoing ? lead || (to.length === 1 ? to[0] : "") : from;
+  const recipient = m.to_address_json?.find(a => a.address?.trim().toLowerCase() === email)
+    ?? (!staffCopy ? m.to_address_json?.[0] : undefined);
   if (
     !addressPattern.test(email) ||
     !m.eaccount ||
@@ -172,18 +198,19 @@ export function fromInstantly(
     return null;
   const body = m.body?.text || htmlToPlainText(m.body?.html || "") || m.content_preview || "";
   return {
-    intakeInterest: !outgoing && intakeInterest(body, m.subject || "", m.i_status, m.is_auto_reply === 1),
+    intakeInterest: !outgoing && (!lead || lead === from) &&
+      intakeInterest(body, m.subject || "", m.i_status != null && m.i_status < 0 ? m.i_status : m.ai_interest_value ?? m.i_status, Boolean(m.is_auto_reply)),
     id: "inst:" + m.id,
-    to: emailList(m.to_address_email_list), cc: emailList(m.cc_address_email_list), replyTo: emailList(m.reply_to),
+    to, cc, replyTo: emailList(m.reply_to),
     source: m.campaign_id ? "Cold email" : "Email",
     email,
-    name: (outgoing ? m.to_address_json : m.from_address_json)?.[0]?.name || "",
+    name: (outgoing ? recipient : m.from_address_json?.[0])?.name || "",
     phone: "",
     at: m.timestamp_email,
     subject: m.subject || "(No subject)",
     body,
     outgoing,
-    sender: m.eaccount,
+    sender: staffCopy ? from : m.eaccount,
     thread: m.thread_id || "",
     campaign: m.campaign_id || "",
     messageId: m.message_id || "",
@@ -198,6 +225,23 @@ async function emailPage(params: URLSearchParams) {
     throw new InboxError(502, "Instantly returned an unreadable inbox page.");
   return page;
 }
+// Never take the sender from the interest webhook. It has no From header.
+export async function latestInterestReply(email: string, org: string) {
+  if (await workspace() !== org) throw new InboxError(503, "Unexpected Instantly workspace.");
+  const page = await emailPage(new URLSearchParams({ lead: email, email_type: "received" }));
+  const replies = page.items.filter(m => m.organization_id === org && m.ue_type === 2 &&
+    m.lead?.trim().toLowerCase() === email);
+  const time = (m: Email) => Date.parse(m.timestamp_created || m.timestamp_email);
+  if (page.next_starting_after || replies.some(m => !Number.isFinite(time(m)))) return;
+  replies.sort((a,b) => time(b) - time(a));
+  if (!replies.length || (replies[1] && time(replies[0]) === time(replies[1]))) return;
+  const message = replies[0];
+  const event = fromInstantly(message, org);
+  if (!event || event.outgoing || event.email !== email || !event.intakeInterest ||
+      !message.body?.text?.trim() || teamAddress(email)) return;
+  return event;
+}
+
 async function saveCampaignEmails(page: Page, org: string) {
   const events = page.items
     .filter((m) => m.ue_type === 1)
@@ -347,8 +391,9 @@ export async function verifyInstantlyReply(parent: InboxEvent, to: string[]) {
   const original = await request<Email>("/emails/" + encodeURIComponent(id));
   const sender = original.from_address_email?.trim().toLowerCase();
   if (original.id !== id || original.organization_id !== org || original.ue_type !== 2 ||
+      !sender || verifiedAuthor(original) !== parent.email || teamAddress(sender) ||
       original.eaccount.toLowerCase() !== parent.sender.toLowerCase() ||
-      !sender || sender === original.eaccount.toLowerCase() || !to.includes(sender) ||
+      sender === original.eaccount.toLowerCase() || !to.includes(sender) ||
       (original.reply_to && !to.includes(original.reply_to.trim().toLowerCase()))) {
     throw new InboxError(409, "Instantly can only reply to the original sender. Use New email to choose a different recipient.");
   }

@@ -108,6 +108,10 @@ export function prepareInbox() {
     CREATE TABLE IF NOT EXISTS directory_contact_roles (
       event_id text PRIMARY KEY, role text NOT NULL, updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
     );
+    CREATE TABLE IF NOT EXISTS instantly_interest_sms (
+      message_id text PRIMARY KEY, claimed_at timestamptz NOT NULL DEFAULT now(),
+      delivered_at timestamptz
+    );
     CREATE TABLE IF NOT EXISTS instantly_interest_alerts (
       email text PRIMARY KEY, name text NOT NULL, company text NOT NULL, received_at timestamptz NOT NULL DEFAULT now()
     );
@@ -141,6 +145,9 @@ export async function saveEvent(e: InboxEvent) {
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
     ON CONFLICT(id) DO UPDATE SET body=excluded.body, subject=excluded.subject,
       campaign=excluded.campaign, source=excluded.source, name=excluded.name,
+      outgoing=CASE WHEN excluded.id LIKE 'inst:%' THEN excluded.outgoing ELSE lead_inbox_events.outgoing END,
+      sender=CASE WHEN excluded.id LIKE 'inst:%' THEN excluded.sender ELSE lead_inbox_events.sender END,
+      email=CASE WHEN excluded.id LIKE 'inst:%' THEN excluded.email ELSE lead_inbox_events.email END,
       intake_interest=coalesce(excluded.intake_interest, lead_inbox_events.intake_interest), intake_phone=excluded.intake_phone`,
     [
       e.id,
@@ -273,7 +280,7 @@ const ranking = `, incoming AS (
         in split_part(t.address,'@',1))>0,false) DESC,
       (t.id LIKE 'gmail:%'),t.at DESC,t.id) name,
     first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (t.phone<>'') DESC,t.at DESC,t.id) phone
-  FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
+  FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id AND NOT t.outgoing
   ORDER BY t.key,(t.id LIKE 'dir:%'),(t.id LIKE 'gmail:ack:%'),t.at DESC,t.id DESC
 ), tagged AS (
   SELECT DISTINCT ON (t.key) t.key, a.lead_type FROM lead_inbox_types a JOIN timeline t ON a.event_id IN (t.id,'directory:'||t.key)
@@ -373,7 +380,7 @@ async function updateSignals() {
       const { rows } = await pool.query(
         raw +
           `,
-        messages AS (SELECT id,subject,body,md5(concat_ws(chr(31),subject,body)) fingerprint
+        messages AS (SELECT id,subject,body,md5(concat_ws(chr(31),'v2',subject,body)) fingerprint
           FROM raw WHERE NOT outgoing AND source IN ('Cold email','Email','Text'))
         SELECT m.* FROM messages m LEFT JOIN lead_inbox_signals s USING(id)
         WHERE s.fingerprint IS DISTINCT FROM m.fingerprint LIMIT 500`,
@@ -442,7 +449,7 @@ const recentMessages = (includePreview: boolean) => `, messages AS (
     ${includePreview ? 't.source, t.subject, left(t.body,180) AS preview,' : ""}
     date_trunc('milliseconds', t.at) AS "receivedAt",
     coalesce(max(t.at) FILTER (WHERE t.outgoing) OVER (PARTITION BY t.key) <= t.at, true) AS "needsReply"
-  FROM timeline t LEFT JOIN lead_inbox_signals sg ON sg.id=t.id
+  FROM timeline t LEFT JOIN lead_inbox_signals sg ON sg.id=t.id AND NOT t.outgoing
   WHERE t.at BETWEEN now() - interval '90 days' AND now()
     AND t.source IN ('Email','Cold email','Text','Website')
     AND t.id NOT LIKE 'entry:%' AND t.id NOT LIKE 'gmail:ack:%'

@@ -101,6 +101,7 @@ test(
     process.env.INSTANTLY_INTEREST_WORKSPACE = "fixture-workspace";
     process.env.INSTANTLY_INTEREST_WEBHOOK_TOKEN = randomUUID();
     app.post("/interest", instantlyInterestAssignment(new Set([owner, other])));
+    app.post("/interest/sms", instantlyInterestAssignment(new Set([owner, other]), "sms"));
     app.use("/chat", createTeamChatRouter(author, [owner, other]));
     const server = app.listen(0, "127.0.0.1");
     await new Promise<void>((r) => server.once("listening", r));
@@ -325,20 +326,88 @@ test(
       api(discussion, { ...claim, key: linked, owner: member, id: randomUUID() }, member)));
     assert.deepEqual(racers.map(r => r.status).sort(), [201, 409]);
     assert.equal((await intake()).cards[0].owner, (await read(linked)).owner);
+    // Instantly's received lane includes replies from our own staff on CC.
+    // Production webhooks carry the lead and the body but no actual author.
     const event = {
       workspace: "fixture-workspace", event_type: "lead_interested",
       lead_email: " NEW+Lead@example.test ", firstName: "New", lastName: "Lead",
+      campaign_id: "campaign", reply_text: "Please call me.\n\nOn Monday, Chris wrote:\n> Call my cell instead.",
     };
-    const notify = (data = event, token = process.env.INSTANTLY_INTEREST_WEBHOOK_TOKEN) =>
-      fetch(new URL("/interest", base), {
+    const lead = event.lead_email.trim().toLowerCase();
+    const inbound = {
+      id: "inbound", lead, from_address_email: lead, eaccount: "dylan@usenewdawn.com",
+      campaign_id: event.campaign_id, organization_id: event.workspace, ue_type: 2, i_status: 1,
+      timestamp_email: "2026-12-16T19:24:06Z", body: {text: event.reply_text},
+    };
+    const copy = {
+      ...inbound, id: "staff-cc", from_address_email: "Chris@NewDawnFranchising.com",
+      to_address_email_list: lead, cc_address_email_list: inbound.eaccount, ai_interest_value: 1,
+      timestamp_email: "2026-12-16T19:27:01Z",
+      body: {text: "I'm in the waiting room. Can you call me at 212-555-0139?\n\nOn Wed, Lead wrote:\n> I am out."},
+    };
+    const { fromInstantly } = await import("../server/lead-inbox-instantly");
+    const outgoing = fromInstantly(copy, event.workspace)!;
+    assert.equal(outgoing.outgoing, true);
+    assert.equal(outgoing.sender, "chris@newdawnfranchising.com");
+    assert.equal(outgoing.email, lead);
+    assert.equal(outgoing.intakeInterest, false);
+    assert.equal(fromInstantly({...copy, to_address_email_list: inbound.eaccount}, event.workspace), null);
+    assert.equal(fromInstantly({...inbound, ai_interest_value:-1}, event.workspace)?.intakeInterest, false);
+    const { saveEvent } = await import("../server/lead-inbox-store");
+    await saveEvent({...outgoing, outgoing:false, sender:inbound.eaccount, intakeInterest:true});
+    await saveEvent(outgoing);
+    assert.deepEqual((await pool.query("SELECT outgoing,sender,intake_interest,intake_phone FROM lead_inbox_events WHERE id=$1",[outgoing.id])).rows,
+      [{outgoing:true,sender:outgoing.sender,intake_interest:false,intake_phone:null}]);
+    process.env.INSTANTLY_API_KEY = "fixture";
+    process.env.INSTANTLY_INTEREST_ZAP_URL = "https://hooks.zapier.com/hooks/fixture";
+    const realFetch = global.fetch;
+    t.after(() => {global.fetch = realFetch;});
+    let messages: (typeof inbound | typeof copy)[] = [inbound, copy];
+    const alerts: Record<string,string>[] = [];
+    global.fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if (url.origin === new URL(base).origin) return realFetch(input,init);
+      if (url.href === process.env.INSTANTLY_INTEREST_ZAP_URL) {
+        alerts.push(JSON.parse(String(init?.body)));
+        return new Response("OK");
+      }
+      if (url.hostname !== "api.instantly.ai") throw Error("Unexpected network request");
+      if (url.pathname.endsWith("/workspaces/current"))
+        return Response.json({id:event.workspace,name:"New Dawn Franchising"});
+      if (!url.pathname.endsWith("/emails") || url.searchParams.get("email_type") !== "received") throw Error("Unexpected query");
+      return Response.json({items:messages});
+    };
+    const notify = (data = event, token = process.env.INSTANTLY_INTEREST_WEBHOOK_TOKEN, path="/interest") =>
+      realFetch(new URL(path, base), {
         method: "POST", headers: {"Content-Type":"application/json", Authorization:"Bearer " + token},
         body: JSON.stringify(data),
       });
+    const sms = (data = event) => notify(data, undefined, "/interest/sms");
     assert.equal((await notify(event, "invalid")).status, 403);
     assert.equal((await notify({...event, workspace:"another"})).status, 403);
     assert.equal((await notify({...event, event_type:"email_opened"})).status, 204);
     assert.equal((await notify({...event, lead_email:""})).status, 400);
+    const falseAlert = {...event,reply_text:copy.body.text};
+    assert.equal((await notify(falseAlert)).status, 204);
+    assert.equal((await sms(falseAlert)).status, 204);
+    await sms(); // older, genuine interest superseded by a staff copy
+    for (const from of ["","someone@example.test",inbound.eaccount,other]) {
+      messages = [{...inbound,from_address_email:from}];
+      await sms();
+    }
+    messages = [{...inbound,body:{text:"Dylan and Chris,\n\nRespectfully, I am out."}}];
+    await sms({...event,reply_text:messages[0].body.text});
+    messages = [inbound];
+    await sms({...event,reply_text:""});
+    await sms({...event,campaign_id:"other"});
+    await sms(falseAlert);
+    assert.equal(alerts.length,0);
     assert.equal((await pool.query("SELECT * FROM instantly_interest_alerts")).rowCount, 0);
+    assert.deepEqual((await Promise.all([sms(),sms(),sms()])).map(r=>r.status),[204,204,204]);
+    assert.equal(alerts.length,1);
+    assert.equal(alerts[0].reply_text,"Please call me.");
+    assert.equal(alerts[0].reply_html,"Please call me.");
+    assert.equal(alerts[0].reply_text_snippet,"Please call me.");
     assert.deepEqual((await Promise.all([notify(), notify(), notify()])).map(r=>r.status), [204,204,204]);
     const alertedKey = "email:new+lead@example.test";
     const alertAssignment = await read(alertedKey);
@@ -353,6 +422,7 @@ test(
     assert.equal((await notify()).status, 204);
     assert.equal((await read(alertedKey)).owner, null);
     const previousOwner = (await read(linked)).owner;
+    messages = [{...inbound,lead:linked.slice(6),from_address_email:linked.slice(6)}];
     assert.equal((await notify({...event,lead_email:linked.slice("email:".length)})).status, 204);
     assert.equal((await read(linked)).owner, previousOwner);
 

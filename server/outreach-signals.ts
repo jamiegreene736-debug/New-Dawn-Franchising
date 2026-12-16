@@ -15,6 +15,7 @@ export function classifyReply(text: string, subject = ""): ReplySignal {
   const opening = body.replace(/^(?:hi|hello|dear)\b[^\n]{0,80}\n+/i, "").split(/\n\s*\n/)[0];
   if (/\b(out of (?:the )?office|automatic reply|auto.?reply|on vacation|away from (?:the )?office)\b/i.test(`${subject}\n${body}`)) return "automated";
   if (isOptOutReply(opening) || /^(?:please )?(?:remove us|take me off|stop|don't contact|do not contact)(?:[.!]|$)/i.test(opening)) return "opt_out";
+  if (/^(?:respectfully[, ]+)?(?:i am|i'm|we are|we're) out[.!]?\s*$/im.test(body)) return "declined";
   if (/\b(but|however|instead|client|he|she|they|email only|no calls)\b|["“”]/i.test(opening) || /not interested in (?:a |the )?call/i.test(opening)) return "reply_received";
   if (/\b(not interested|no thanks|no thank you|not a fit|not for (?:me|us)|not right now|not at this time)\b/i.test(opening)) return "declined";
   // Negation, conditions, third-party requests, and quoted wording all require review.

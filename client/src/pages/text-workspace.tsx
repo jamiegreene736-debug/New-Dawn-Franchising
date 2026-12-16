@@ -51,7 +51,7 @@ const initials = (name: string) =>
     .map((x) => x[0])
     .join("")
     .toUpperCase();
-const normalizePhone = (value: string) => {
+export const normalizePhone = (value: string) => {
   if (!/^[+\d().\s-]+$/.test(value)) return "";
   const digits = value.replace(/\D/g, "");
   const normalized =
@@ -60,8 +60,9 @@ const normalizePhone = (value: string) => {
       : digits;
   return /^[1-9]\d{10,14}$/.test(normalized) ? "+" + normalized : "";
 };
-function TextComposer({
+export function TextComposer({
   intake,
+  inline = false,
   userId,
   line,
   phone,
@@ -72,6 +73,7 @@ function TextComposer({
   line: string;
   phone: string;
   intake: boolean;
+  inline?: boolean;
   disabled: boolean;
   onSent: () => void;
 }) {
@@ -111,10 +113,10 @@ function TextComposer({
           {send.error.message}
         </div>
       )}
-      <small>External SMS from {line} to {phone}</small>
+      <small>{inline ? "Text back via QUO" : "External SMS"} from {line} to {phone}</small>
       <textarea
         aria-label="Text message"
-        placeholder="Write a text…"
+        placeholder={inline ? "Write a text reply…" : "Write a text…"}
         maxLength={1600}
         rows={2}
         readOnly={send.isPending}
@@ -140,7 +142,7 @@ function TextComposer({
         }}
       />
       <footer>
-        <small>SMS · {draft.body.length}/1600</small>
+        <small>{send.isSuccess && !draft.body ? "Accepted by QUO" : `SMS · ${draft.body.length}/1600`}</small>
         <button
           type="submit"
           className="st-primary"

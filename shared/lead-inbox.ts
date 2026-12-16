@@ -73,7 +73,9 @@ export type InboxLead = Pick<
   preview: string;
   outgoing: boolean;
 };
-export const recentViews = ["", "recent", "unanswered"] as const;
+export const recentPeriods = ["30 days", "90 days", "6 months", "8 months", "12 months"] as const;
+export type RecentPeriod = (typeof recentPeriods)[number];
+export const recentViews = ["", "recent", "unanswered", "interested", "history"] as const;
 export type RecentView = (typeof recentViews)[number];
 export type RecentMessage = {
   key: string;
@@ -84,11 +86,16 @@ export type RecentMessage = {
 export type RecentSummary = {
   total: number;
   unanswered: number;
+  history: number;
+  interested: number;
   preview: RecentMessage[];
 };
 export type InboxListLead = InboxLead & {
   receivedAt?: string;
   needsReply?: boolean;
+  inboundCount?: number;
+  interest?: string | null;
+  declined?: boolean;
   folder: InboxFolder;
   latestInboundId: string;
   snoozedUntil: string | null;

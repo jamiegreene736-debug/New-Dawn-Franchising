@@ -863,9 +863,11 @@ try {
     id: "in-qa",
     client_id: "c1",
     activity_type: "sms_received",
-    metadata: { body: "Later reply" },
+    metadata: { body: "Later reply", from: "+15185550100" },
     created_at: "2033-01-02T11:00:00Z",
   });
+  const linkedSmsConversation = (await invoke("GET", "/conversation", { key: direct.key })).data;
+  assert.equal(linkedSmsConversation.events.find((event: any) => event.id === "activity:in-qa").phone, "+15185550100");
   const sms = (await directoryPerson(a)).lastContact;
   assert.equal(sms.id, "activity:sms-qa");
   assert.equal((await getDetail(direct.key, sms.id)).data.body, "Sent text.");
@@ -929,6 +931,28 @@ try {
     assert.equal(overview.recent.unanswered, 2);
     assert.deepEqual(overview.recent.preview.map((p: any) => [p.name,p.needsReply]),
       [["Casey",true],["Alex",true],["Beth",false]]);
+    const interested = await recentPage("interested");
+    assert.equal(interested.recent.interested, 2);
+    assert.deepEqual(interested.leads.map((l: any) => [l.name,l.interest,l.inboundCount,l.needsReply]),
+      [["Beth","Requested details",2,false],["Casey","Expressed interest",1,true]]);
+    const history = await recentPage("history",{period:"8 months"});
+    assert.equal(history.recent.history, history.leads.length);
+    assert.ok(history.leads.some((l: any) => l.name === "Old" && l.preview === "Old"));
+    assert.ok(history.leads.some((l: any) => l.name === "Done" && l.folder === "done"));
+    assert.ok(history.leads.some((l: any) => l.name === "Later" && l.folder === "snoozed"));
+    assert.ok(history.leads.some((l: any) => l.name === "Refusal" && l.declined && !l.interest));
+    assert.ok(!history.leads.some((l: any) => ["Robot","Manual","Random","Receipt","Future","Verification","Caller"].includes(l.name)));
+    assert.equal((await invoke("GET","",{period:"500 years"})).status,400);
+    await sql("SAVEPOINT eight_months");
+    await sql(`INSERT INTO lead_inbox_events(id,source,email,at,body,intake_interest) VALUES
+      ('mail:edge','Email','edge@recent.test',now()-interval '8 months','I am interested in this.',null),
+      ('mail:before','Email','before@recent.test',now()-interval '8 months 1 second','I am interested',null),
+      ('inst:positive','Cold email','positive@recent.test',now()-interval '7 months','Sounds good',true),
+      ('sms:later','Text','negative@recent.test',now()-interval '7 months','I am not interested',null)`);
+    const eight = await recentPage("interested",{period:"8 months"});
+    assert.deepEqual(eight.leads.map((l: any) => l.email),["beth@recent.test","casey@recent.test","positive@recent.test","edge@recent.test"]);
+    assert.equal((await recentPage("history",{period:"6 months"})).leads.length, history.leads.length);
+    await sql("ROLLBACK TO SAVEPOINT eight_months");
     const recent = await recentPage("recent");
     assert.deepEqual(recent.leads.map((l: any) => l.name), ["Beth","Casey","Alex"]);
     assert.equal(recent.leads[0].needsReply, false);

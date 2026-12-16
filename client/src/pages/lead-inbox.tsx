@@ -1,3 +1,5 @@
+import { TextComposer, normalizePhone } from "./text-workspace";
+import type { TextHistory } from "@shared/workspace-texts";
 import { SalesCrmPanel } from "./sales-crm-panel";
 import { Link, useLocation, useSearch } from "wouter";
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
@@ -50,6 +52,8 @@ import {
   type InboxFolder as Folder,
   type InboxFolderCounts,
   type InboxListLead,
+  recentPeriods,
+  type RecentPeriod,
   type RecentSummary,
   type RecentView,
   type LeadCard,
@@ -130,41 +134,36 @@ function stamp(value: string, full = false) {
       ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
       : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
-function RecentLeads({ summary, view, selected, onView, onOpen }: {
+function RecentLeads({ summary, view, period, onView, onPeriod }: {
   summary: RecentSummary;
   view: RecentView;
-  selected: string;
+  period: RecentPeriod;
   onView: (view: RecentView) => void;
-  onOpen: (key: string) => void;
+  onPeriod: (period: RecentPeriod) => void;
 }) {
   return (
-    <section className="li-recent" aria-label="Leads who messaged us in the last 90 days">
+    <section className="li-recent" aria-label="Inbound contacts">
       <div className="li-recent-heading">
-        <h2>Messaged us</h2>
-        <span>Last 90 days</span>
+        <h2>Inbound contacts</h2>
+        {view && <button onClick={() => onView("")} aria-label="Back to full inbox"><X size={14}/> Reset</button>}
+        <select aria-label="Message history period" value={period}
+          onChange={event => onPeriod(event.target.value as RecentPeriod)}>
+          {recentPeriods.map(value => <option key={value} value={value}>Last {value}</option>)}
+        </select>
       </div>
       <div className="li-recent-filters">
-        {(["unanswered", "recent"] as const).map((filter) => (
-          <button key={filter} aria-pressed={view === filter}
+        {([
+          ["history", "All senders", summary.history, "Includes Done, snoozed and declined conversations"],
+          ["interested", "Interested", summary.interested, "Open conversations with interest, a call request or a request for details"],
+          ["unanswered", "Needs reply", summary.unanswered, "Open conversations without a later staff reply"],
+        ] as const).map(([filter, label, count, title]) => (
+          <button key={filter} title={title} aria-pressed={view === filter}
             onClick={() => onView(view === filter ? "" : filter)}>
-            {filter === "unanswered" ? "Needs reply" : "All recent"}
-            <strong>{(filter === "unanswered" ? summary.unanswered : summary.total).toLocaleString()}</strong>
+            {label} <strong>{count?.toLocaleString()}</strong>
           </button>
         ))}
-        {view && <button aria-label="Clear recent filter" title="Back to full inbox" onClick={() => onView("")}><X size={14} /></button>}
       </div>
-      {!view && summary.preview.map((person) => (
-        <button key={person.key} className="li-recent-person"
-          aria-current={selected === person.key ? "true" : undefined}
-          onClick={() => onOpen(person.key)}>
-          <strong>{person.name}</strong>
-          <span className="li-recent-status" data-unanswered={person.needsReply}>{person.needsReply ? "Needs reply" : "Replied"}</span>
-          <time dateTime={person.receivedAt} title={stamp(person.receivedAt, true)}>
-            {stamp(person.receivedAt)}
-          </time>
-        </button>
-      ))}
-      {!view && !summary.total && <p>No recent messages in this view.</p>}
+      {view === "history" && <small>Includes Done, snoozed and declined conversations.</small>}
     </section>
   );
 }
@@ -180,6 +179,7 @@ function Badge({ source }: { source: Source }) {
 function StatusBadge({ lead }: { lead: InboxLead }) {
   const { status, name } = lead;
   let label = statusLabels[status];
+  if (status === "needs_reply" && (lead.source === "Text" || (!lead.email && lead.phone))) label = "Needs reply";
   if (status === "waiting" && name && !name.includes("@")) {
     // Display names can also arrive in "Last, First" order from the mailbox.
     const givenName = (name.split(",")[1] || name).trim().split(/\s+/)[0];
@@ -668,6 +668,37 @@ function avatarColor(name: string) {
     ) % shades.length
   ];
 }
+function QuoReply({ userId, phone, changed, intake }: {
+  userId: string; phone: string; changed: () => void; intake: boolean;
+}) {
+  const client = useQueryClient();
+  const thread = useQuery({
+    queryKey: ["staff-texts", userId, "thread", phone],
+    queryFn: () => api<TextHistory>("/api/crm/texts/thread?" + new URLSearchParams({ phone })),
+    enabled: !!phone,
+    staleTime: 2000,
+    retry: false,
+  });
+  if (!phone) return <p className="li-alert">Check the phone number before replying by text.</p>;
+  if (thread.isPending) return <p className="li-pad" role="status">Connecting to QUO…</p>;
+  const error = thread.error?.message || thread.data?.warning;
+  if (error || !thread.data?.line) return (
+    <div className="li-alert" role="alert">
+      {error || "Could not verify the QUO line."}{" "}
+      <button className="li-reply-link" onClick={() => void thread.refetch()}>Retry</button>
+    </div>
+  );
+  const { line, blocked } = thread.data;
+  return <div className="li-quo">
+    {blocked ? <p className="st-warning" role="status">{blocked}</p> :
+      <TextComposer key={line + phone} inline intake={intake} userId={userId} line={line}
+        phone={phone} disabled={thread.isFetching} onSent={() => {
+          void client.invalidateQueries({ queryKey: ["staff-texts", userId] });
+          changed();
+        }} />}
+  </div>;
+}
+
 function Reader({
   conv,
   changed,
@@ -713,11 +744,20 @@ function Reader({
     return event ? { mode: "reply", event, origin:"lead-intake" } : { mode: "new", origin:"lead-intake" };
   });
   const latestReply = [...events].reverse().find(event => !event.outgoing && canReply(event));
+  const latestText = [...events].reverse().find(event => !event.outgoing && event.source === "Text");
+  // A linked contact can have multiple numbers. Reply to the actual sender.
+  const textPhone = latestText?.phone || lead.phone;
+  const preferText = !!textPhone && (!lead.email || (!!latestText && (!latestReply || Date.parse(latestText.at) > Date.parse(latestReply.at))));
+  const [textMode, setTextMode] = useState(preferText && !target);
+  useEffect(() => { if (target) setTextMode(false); }, [target]);
   useEffect(() => { if (commandTarget) setTarget(commandTarget); }, [commandTarget]);
   const requested = useRef({compose:0,reply:0});
   useEffect(() => {
     if (composeRequest > requested.current.compose) setTarget({mode:"new"});
-    else if (replyRequest > requested.current.reply) setTarget({mode:latestReply?"reply":"new",event:latestReply});
+    else if (replyRequest > requested.current.reply) {
+      if (textMode) document.querySelector<HTMLTextAreaElement>(".li-quo textarea")?.focus();
+      else setTarget({mode:latestReply?"reply":"new",event:latestReply});
+    }
     requested.current={compose:composeRequest,reply:replyRequest};
   },[composeRequest,replyRequest,latestReply?.id]);
   return (
@@ -821,7 +861,17 @@ function Reader({
           );
         })}
       </div>
-      <MailComposer conv={conv} userId={userId} target={target} changed={changed} onLink={onLink} />
+      {textPhone && lead.email && !conv.blocked && (
+        <div className="li-channels" role="group" aria-label="Reply channel">
+          <button aria-pressed={!textMode} onClick={() => setTextMode(false)}><Mail size={14}/> Email</button>
+          <button aria-pressed={textMode} onClick={() => setTextMode(true)}><MessageSquare size={14}/> Text via QUO</button>
+        </div>
+      )}
+      {textMode && textPhone ? (conv.blocked ?
+        <p className="li-alert">This lead is on the do-not-contact list.</p> :
+        <QuoReply key={textPhone} userId={userId} phone={normalizePhone(textPhone)} changed={changed}
+          intake={intakeParams.has("intakeReply")} />)
+        : <MailComposer conv={conv} userId={userId} target={target} changed={changed} onLink={onLink} />}
     </>
   );
 }
@@ -918,6 +968,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [folder, setFolder] = useState<Folder>(rule.folder);
   const [recent, setRecent] = useState<RecentView>("");
+  const [period, setPeriod] = useState<RecentPeriod>("8 months");
   const rowsRef = useRef<HTMLDivElement>(null);
   const [snoozing, setSnoozing] = useState(false);
   const [triageNotice, setTriageNotice] = useState("");
@@ -961,7 +1012,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
     return () => clearTimeout(t);
   }, [search]);
   const feed = useInfiniteQuery({
-    queryKey: ["lead-inbox", folder, source, q, statusFilter, typeFilter, sort, recent],
+    queryKey: ["lead-inbox", folder, source, q, statusFilter, typeFilter, sort, recent, period],
     initialPageParam: null as { at: string; key: string; name: string } | null,
     queryFn: ({ pageParam }) =>
       api<Feed>(
@@ -970,6 +1021,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
           new URLSearchParams({
             folder,
             recent,
+            period,
             source,
             q,
             status: statusFilter,
@@ -1015,9 +1067,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
     onSuccess: refresh,
   });
   const currentRow = leads.find((row) => row.key === selected);
-  const selectedFolder = currentRow
-    ? folder
-    : (conv.data?.lead.folder ?? folder);
+  const selectedFolder = currentRow?.folder ?? conv.data?.lead.folder ?? folder;
   const triage = useMutation({
     mutationFn: (change: TriageChange) => api(base + "/triage", change),
     onSuccess: (_, change) => {
@@ -1170,7 +1220,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
           setSnoozing(true);
           break;
         case "r":
-          if (!selected || !conv.data?.lead.email || conv.data.blocked) return;
+          if (!selected || !conv.data || !(conv.data.lead.email || conv.data.lead.phone) || conv.data.blocked) return;
           setReplyRequest(performance.now());
           break;
         case "a":
@@ -1205,7 +1255,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
         {label:"Next conversation",shortcut:"J",execute:()=>navigate(1)},
         {label:"Previous conversation",shortcut:"K",execute:()=>navigate(-1)},
       ]:[]),
-      ...(selected && conv.data?.lead.email && !conv.data.blocked?[
+      ...(selected && conv.data && (conv.data.lead.email || conv.data.lead.phone) && !conv.data.blocked?[
         {label:"Reply to conversation",shortcut:"R",execute:()=>setReplyRequest(performance.now())},
       ]:[]),
       ...(latestEmail ? [
@@ -1381,14 +1431,11 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
             </button>
           </div>
         )}
+        {folder === "inbox" && recentSummary && (
+          <RecentLeads summary={recentSummary} view={recent} period={period}
+            onView={changeView} onPeriod={value => { setPeriod(value); changeView(recent || "history"); }} />
+        )}
         <div className="li-rows" ref={rowsRef}>
-          {folder === "inbox" && recentSummary && (
-            <>
-              <RecentLeads summary={recentSummary} view={recent} selected={selected}
-                onView={changeView} onOpen={choose} />
-              {!recent && leads.length > 0 && <h2 className="li-all-heading">All conversations</h2>}
-            </>
-          )}
           {recent && feed.isError && <button className="li-more" onClick={() => changeView("")}>Back to full inbox</button>}
           {sync.error && (
             <div className="li-alert" role="alert">
@@ -1404,7 +1451,8 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
           ) : leads.length === 0 ? (
             <p className="li-pad">
               {recent === "unanswered" ? "No recent messages need a reply."
-                : recent ? "No messages in the last 90 days."
+                : recent === "interested" ? "No active leads showed interest in this period."
+                : recent ? `No inbound messages in the last ${period}.`
                 : q || statusFilter || typeFilter
                 ? "No leads match these filters."
                 : folder === "done"
@@ -1431,13 +1479,21 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                   <button
                     className="li-name"
                     aria-label={
-                      "Open contact card for " +
+                      (!l.email && l.phone ? "Open text thread for " : "Open contact card for ") +
                       (l.name || l.email || l.phone || "Website visitor")
                     }
-                    onClick={() => setProfile(l)}
+                    onClick={() => !l.email && l.phone ? choose(l.key) : setProfile(l)}
                   >
                     {l.name || l.email || l.phone || "Website visitor"}
                   </button>
+                  {l.folder === "inbox" && l.latestInboundId && (
+                    <button className="li-clear" disabled={triage.isPending}
+                      title="Move to Done until they message again"
+                      aria-label={"Clear conversation with " + senderName(l)}
+                      onClick={() => triage.mutate({ key:l.key, folder:"done", latestInboundId:l.latestInboundId })}>
+                      <CheckCheck size={14} /> Clear
+                    </button>
+                  )}
                   <time dateTime={l.receivedAt ?? l.at} title={stamp(l.receivedAt ?? l.at, true)}>
                     {l.receivedAt ? "Received " + stamp(l.receivedAt) : stamp(l.at)}
                   </time>
@@ -1460,11 +1516,17 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                   {l.preview}
                 </span>
                 <span className="li-tags">
-                  {recent ? (
-                    <span className="li-recent-status" data-unanswered={l.needsReply}>
-                      {l.needsReply ? "Needs reply" : "Replied"}
-                    </span>
-                  ) : <StatusBadge lead={l} />}
+                  {recent ? <>
+                    {l.folder !== "inbox" && <span className="li-badge">{l.folder === "done" ? "Done" : "Snoozed"}</span>}
+                    {["dnc","opt_out"].includes(l.status) ? <StatusBadge lead={l} />
+                      : l.declined ? <span className="li-badge">Declined</span> : <>
+                        {l.interest && <span className="li-recent-status">{l.interest}</span>}
+                        {l.folder === "inbox" && <span className="li-recent-status" data-unanswered={l.needsReply}>
+                          {l.needsReply ? "Needs reply" : "Replied"}
+                        </span>}
+                      </>}
+                    {!!l.inboundCount && <span className="li-badge">{l.inboundCount} received</span>}
+                  </> : <StatusBadge lead={l} />}
                   <Badge source={l.source} />
                   {folder === "snoozed" && l.snoozedUntil && (
                     <span className="li-badge">
@@ -1532,7 +1594,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                   disabled={triage.isPending}
                   title={
                     selectedFolder === "inbox"
-                      ? "Mark done (E)"
+                      ? "Clear to Done (E). New messages reopen this conversation."
                       : "Move to inbox (E)"
                   }
                 >
@@ -1541,7 +1603,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                   ) : (
                     <Undo2 size={16} />
                   )}
-                  {selectedFolder === "inbox" ? "Done" : "Move to inbox"}
+                  {selectedFolder === "inbox" ? "Clear" : "Move to inbox"}
                 </button>
                 <button
                   title="Snooze (Z)"

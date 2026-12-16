@@ -405,3 +405,111 @@ test("an opted-out lead has no introduction or send action", async ({page}) => {
   await expect(card.getByText("Opted out")).toBeVisible();
   await expect(card.getByRole("button",{name:/Draft Dylan|Email lead/})).toHaveCount(0);
 });
+
+test("phone-only leads reply inline via QUO and clear to Done without needing email", async ({ page }) => {
+  await mockPortal(page);
+  const phone = "+15185550100", line = "+14075550199";
+  const lead = { ...contact, key:"tel:5185550100", name:"", email:"", phone, source:"Text", subject:"Text message",
+    latestInboundId:"sms:in", preview:"Please text me back." };
+  let folder = "inbox";
+  const sent: any[] = [];
+  await page.route(/\/api\/crm\/inbox\?/, route => {
+    const query = new URL(route.request().url()).searchParams;
+    const show = query.get("folder") === folder;
+    return route.fulfill({ json:{ leads:show ? [{...lead,folder}] : [], counts:{inbox:Number(folder==="inbox"),done:Number(folder==="done"),snoozed:0},
+      recent:{history:1,total:1,unanswered:1,interested:0,preview:[]}, more:false,next:null } });
+  });
+  await page.route("**/api/crm/inbox/conversation?**", route => route.fulfill({json:{
+    ...conversation, lead:{...lead,folder}, events:[{...lead,id:"sms:in",body:lead.preview},
+      ...sent.map(s => ({...lead,id:"sms:out",outgoing:true,body:s.body,sender:line}))],
+  }}));
+  await page.route("**/api/crm/texts/thread?**", route => {
+    expect(new URL(route.request().url()).searchParams.get("phone")).toBe(phone);
+    return route.fulfill({json:{line,blocked:null,warning:null,messages:[],cursor:null}});
+  });
+  await page.route("**/api/crm/texts/send", route => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({json:{sent:true,id:"out"}});
+  });
+  await page.route("**/api/crm/inbox/triage", route => {
+    expect(route.request().postDataJSON()).toMatchObject({key:lead.key,folder:"done",latestInboundId:"sms:in"});
+    folder="done";
+    return route.fulfill({json:{folder}});
+  });
+  await page.goto("/crm?view=inbox");
+  await page.getByRole("button",{name:"Open text thread for "+phone}).click();
+  await expect(page.getByText("Add an email to contact this lead")).toHaveCount(0);
+  await expect(page.getByText("Text back via QUO from "+line+" to "+phone)).toBeVisible();
+  const input = page.getByRole("textbox",{name:"Text message"});
+  await input.fill("Tuesday at 10 works.");
+  expect(sent).toHaveLength(0);
+  await page.getByRole("button",{name:"Send text",exact:true}).click();
+  await expect(page.getByText("Tuesday at 10 works.",{exact:true})).toBeVisible();
+  await expect(input).toHaveValue("");
+  expect(sent).toEqual([{phone,body:"Tuesday at 10 works.",id:expect.any(String)}]);
+  await page.getByRole("button",{name:"Clear",exact:true}).click();
+  await expect(page.getByText("Marked done.")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Open text thread for "+phone})).toHaveCount(0);
+  await page.getByRole("button",{name:/^Done\b/}).click();
+  await page.getByRole("button",{name:"Open text thread for "+phone}).click();
+  await expect(page.getByRole("button",{name:"Move to inbox"})).toBeVisible();
+  expect(sent).toHaveLength(1);
+});
+
+test("eight-month inbound contacts filter by interest and period without duplicate previews", async ({page}) => {
+  await mockPortal(page);
+  await page.setViewportSize({width:390,height:844});
+  const pages:string[] = [];
+  await page.route(/\/api\/crm\/inbox\?/, route => {
+    const query = new URL(route.request().url()).searchParams;
+    const view = query.get("recent");
+    pages.push(view+" "+query.get("period"));
+    const row = {...contact, folder:"inbox", latestInboundId:"mail:first", needsReply:false,
+      receivedAt:contact.at, inboundCount:4, interest:"Requested details"};
+    return route.fulfill({json:{leads:view==="unanswered"?[]:[row],more:false,next:null,
+      counts:{inbox:1,snoozed:0,done:1},recent:{history:2,total:1,interested:1,unanswered:0,preview:[row]}}});
+  });
+  await page.goto("/crm?view=inbox");
+  const period = page.getByLabel("Message history period");
+  await expect(period).toHaveValue("8 months");
+  await expect(page.getByText(contact.name,{exact:true})).toHaveCount(1);
+  await page.getByRole("button",{name:/All senders/}).click();
+  await expect(page.getByText("4 received")).toBeVisible();
+  await page.getByRole("button",{name:/Interested 1/}).click();
+  await expect(page.getByText("Requested details")).toBeVisible();
+  await period.selectOption("90 days");
+  await expect.poll(() => pages).toContain("interested 90 days");
+  await page.getByRole("button",{name:/Needs reply 0/}).click();
+  await expect(page.getByText("No recent messages need a reply.")).toBeVisible();
+  await page.getByRole("button",{name:"Back to full inbox"}).click();
+  await expect(page.getByText(contact.name,{exact:true})).toBeVisible();
+  expect(pages).toContain("history 8 months");
+  expect(pages).toContain("interested 8 months");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+test("mixed contact defaults to the actual text sender and respects QUO blocks", async ({page}) => {
+  await mockPortal(page);
+  const phone = "+15185550101";
+  const checked: string[] = [];
+  await page.route("**/api/crm/inbox/conversation?**", route => route.fulfill({json:{
+    ...conversation, lead:{...contact,phone:"+14075550122"},
+    events:[...conversation.events,{...contact,phone,source:"Text",id:"sms:in",at:"2026-07-04T12:00:00Z",body:"Stop"}],
+  }}));
+  await page.route("**/api/crm/texts/thread?**", route => {
+    checked.push(new URL(route.request().url()).searchParams.get("phone")!);
+    return route.fulfill({json:{line:"+14075550199",blocked:"Recipient opted out of texts.",warning:null,messages:[],cursor:null}});
+  });
+  await page.goto("/crm?view=inbox");
+  await page.getByRole("button",{name:"Open conversation with "+contact.name}).click();
+  const channels = page.getByRole("group",{name:"Reply channel"});
+  const sms = channels.getByRole("button",{name:"Text via QUO"});
+  await expect(sms).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByText("Recipient opted out of texts.")).toBeVisible();
+  expect(checked).toEqual([phone]);
+  await expect(page.getByRole("button",{name:"Send text",exact:true})).toHaveCount(0);
+  await channels.getByRole("button",{name:"Email",exact:true}).click();
+  await expect(sms).toHaveAttribute("aria-pressed","false");
+  await sms.click();
+  await expect(page.getByText("Recipient opted out of texts.")).toBeVisible();
+});

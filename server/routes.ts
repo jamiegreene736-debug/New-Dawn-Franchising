@@ -18,6 +18,7 @@ import { createTeamChatRouter } from "./team-chat";
 import { replyPresenceRouter } from "./reply-presence";
 import { instantlyInterestAssignment } from "./instantly-interest-assignment";
 import { registerLeadInbox, recordIncomingText } from "./lead-inbox-routes";
+import { quoLineAlerts } from "./quo-line-alerts";
 import { registerCampaignPlacementRoutes } from "./campaign-placement-routes";
 import { registerCampaignTemplateRoutes } from "./campaign-template-routes";
 import { TEMPLATE_OUTREACH_POLICY } from "@shared/campaign-templates";
@@ -5017,6 +5018,8 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   });
 
   // Webhook for real-time OpenPhone call + SMS events
+  app.post("/api/webhooks/quo-line-alerts", quoLineAlerts());
+
   app.post("/api/webhooks/openphone", async (req, res) => {
     try {
       const event = req.body as {

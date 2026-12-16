@@ -7,11 +7,11 @@ import { sendSmsViaQuo } from "./quo-service";
 const own = "+13465979994";
 const phone = /^\+[1-9]\d{6,14}$/;
 const payload = z.object({
-  type: z.enum(["message.received", "call.ringing", "call.completed", "call.voicemail.completed"]),
+  type: z.enum(["message.received", "call.missed", "call.voicemail.completed"]),
   data: z.object({
     resource: z.object({
       id: z.string().min(1).max(160),
-      direction: z.literal("incoming"),
+      direction: z.literal("incoming").optional(),
       from: z.string().nullish(),
       to: z.string().nullish(),
       callId: z.string().nullish(),
@@ -35,6 +35,9 @@ export function lineAlert(body: unknown, line: string) {
   if (!event.success || !/^PN\w+$/.test(line)) return;
   const { type, data: { resource: r, context: c } } = event.data;
   if (c.phoneNumberId !== line) return;
+  // Quo emits call.missed only for unanswered inbound calls. Its minimal
+  // resource omits direction, unlike messages and voicemails.
+  if (type !== "call.missed" && r.direction !== "incoming") return;
   const text = type === "message.received";
   const vm = type === "call.voicemail.completed";
   const numbers = text ? c.recipientIdentifiers : c.participants?.workspace;
@@ -42,8 +45,6 @@ export function lineAlert(body: unknown, line: string) {
   const caller = text ? c.senderIdentifier : r.from || c.participants?.external[0];
   if (caller === own) return;
   const valid = caller && phone.test(caller);
-  // Wait for the richer completed event if Quo hasn't resolved the caller yet.
-  if (!valid && type === "call.ringing") return;
   const callback = valid ? "Call or text back: " + caller : "Caller ID unavailable";
   const inbox = "https://my.quo.com/inbox/" + line;
   const link = c.conversationId && /^CN\w{1,100}$/.test(c.conversationId)
@@ -58,7 +59,7 @@ export function lineAlert(body: unknown, line: string) {
       content: "New Dawn - Voicemail\n" + callback + "\n" + excerpt + "\nListen: " + link,
     };
   }
-  return { key: "call:" + r.id, content: "New Dawn - Incoming call\n" + callback };
+  return { key: "call:" + r.id, content: "New Dawn - Missed call\n" + callback };
 }
 
 function verified(req: Request, key: string) {
@@ -78,7 +79,7 @@ function verified(req: Request, key: string) {
 }
 
 // Use the provider's signed retries. Keep only opaque receipt keys and delivery
-// state. Ring and completion share a receipt, voicemail has its own receipt.
+// state. Missed calls and voicemails have separate receipts.
 export function quoLineAlerts(db = pool, send = sendSmsViaQuo): RequestHandler {
   let ready = false;
   return async (req, res) => {

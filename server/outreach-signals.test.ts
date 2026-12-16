@@ -15,6 +15,8 @@ test("classify only new reply, not quoted outreach", () => {
   assert.equal(classifyReply("Thank you\n\nOn Mon, Dylan wrote:\nPlease call me"), "reply_received");
   assert.equal(authoredReply("Thanks\n> Please call me"), "Thanks");
   assert.equal(classifyReply("Not interested. Please call me."), "declined");
+  assert.equal(classifyReply("Dylan and Chris,\n\nRespectfully, I am out."), "declined");
+  assert.equal(classifyReply("I am out of town this week."), "reply_received");
   assert.equal(classifyReply("Unsubscribe"), "opt_out");
   assert.equal(classifyReply("Yes, send the details.\n\nUnsubscribe from this mailing list"), "information_requested");
   assert.equal(classifyReply("STOP"), "opt_out");

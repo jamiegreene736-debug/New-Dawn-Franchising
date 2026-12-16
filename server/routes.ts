@@ -5908,6 +5908,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
   app.use("/api/crm/inbox-assistant", requireAdminAuth, inboxAssistantRouter(new Set([ADMIN_EMAIL, ...namedStaffEmails.keys()])));
   app.use("/api/crm/reply-presence", requireAdminAuth, replyPresenceRouter());
   app.post("/api/webhooks/instantly/interested-lead", instantlyInterestAssignment(namedStaffEmails));
+  app.post("/api/webhooks/instantly/interested-lead/sms", instantlyInterestAssignment(namedStaffEmails, "sms"));
   registerLeadInbox(app, requireAdminAuth, ADMIN_EMAIL);
   registerBrowserAlerts(app, requireAdminAuth, ADMIN_EMAIL, new Set(namedStaffEmails.keys()));
   registerContactRoutes(app);

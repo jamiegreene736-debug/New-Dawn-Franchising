@@ -3,15 +3,57 @@ import type { RequestHandler } from "express";
 import { z } from "zod";
 import { pool } from "./db";
 import { directoryTimeline, prepareInbox } from "./lead-inbox-store";
+import { latestInterestReply } from "./lead-inbox-instantly";
+import { authoredReply } from "./outreach-signals";
+import type { InboxEvent } from "../shared/lead-inbox";
+
+// Keep the existing Zap's field names. Do not forward a quoted conversation,
+// the provider's HTML, or its summary as if written by the verified sender.
+async function relayAlert(event: InboxEvent, payload: Record<string, unknown>) {
+  const target = new URL(process.env.INSTANTLY_INTEREST_ZAP_URL || "");
+  if (target.origin !== "https://hooks.zapier.com" || !target.pathname.startsWith("/hooks/")) {
+    throw new Error("Invalid alert destination");
+  }
+  const reply = authoredReply(event.body);
+  const html = reply.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>");
+  const claim = await pool.query(
+    "INSERT INTO instantly_interest_sms(message_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING message_id",
+    [event.id],
+  );
+  if (!claim.rowCount) return;
+  // A timeout after acceptance is ambiguous. Keep that claim for review
+  // rather than risk a second text. Release only explicit rejections.
+  const response = await fetch(target, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      event_type: "lead_interested", timestamp: payload.timestamp, workspace: payload.workspace,
+      campaign_id: event.campaign, campaign_name: payload.campaign_name, unibox_url: payload.unibox_url,
+      firstName: payload.firstName, lastName: payload.lastName, companyName: payload.companyName,
+      jobTitle: payload.jobTitle, linkedIn: payload.linkedIn, companyDomain: payload.companyDomain,
+      location: payload.location, phone: payload.phone, lead_email: event.email, email: event.email,
+      reply_subject: event.subject, reply_text: reply, reply_text_snippet: reply.slice(0, 250), reply_html: html,
+    }),
+  });
+  if (!response.ok) {
+    await pool.query("DELETE FROM instantly_interest_sms WHERE message_id=$1", [event.id]);
+    throw new Error("Alert destination rejected request");
+  }
+  await pool.query("UPDATE instantly_interest_sms SET delivered_at=now() WHERE message_id=$1", [event.id]);
+}
+
+const normalize = (value: string) => value.trim().replace(/\s+/g, " ");
 
 const interestPayload = z.object({
   lead_email: z.string().trim().email().max(320).toLowerCase(),
   firstName: z.string().nullish(),
   lastName: z.string().nullish(),
+  reply_text: z.string().nullish(),
+  campaign_id: z.string().nullish(),
   companyName: z.string().nullish(),
 });
 
-export function instantlyInterestAssignment(staff: ReadonlySet<string>): RequestHandler {
+export function instantlyInterestAssignment(staff: ReadonlySet<string>, delivery: "assignment" | "sms" = "assignment"): RequestHandler {
   return async (req, res) => {
     const token = process.env.INSTANTLY_INTEREST_WEBHOOK_TOKEN;
     const workspace = process.env.INSTANTLY_INTEREST_WORKSPACE;
@@ -36,6 +78,30 @@ export function instantlyInterestAssignment(staff: ReadonlySet<string>): Request
       return;
     }
     const { lead_email: email, firstName, lastName, companyName } = parsed.data;
+    const { reply_text, campaign_id } = parsed.data;
+    if (!reply_text?.trim() || staff.has(email)) {
+      res.sendStatus(204);
+      return;
+    }
+    try {
+      const event = await latestInterestReply(email, workspace);
+      if (!event || !authoredReply(event.body) || normalize(event.body) !== normalize(reply_text) ||
+          (campaign_id && event.campaign !== campaign_id)) {
+        console.info("[Instantly] Suppressed unverified interest", delivery);
+        res.sendStatus(204);
+        return;
+      }
+      if (delivery === "sms") {
+        await prepareInbox();
+        await relayAlert(event, req.body);
+        res.sendStatus(204);
+        return;
+      }
+    } catch {
+      console.warn("[Instantly] Interest verification or delivery unavailable", delivery);
+      res.sendStatus(503);
+      return;
+    }
     const name = [firstName, lastName].filter(Boolean).join(" ").trim().slice(0, 250);
     const key = "email:" + email;
     await prepareInbox();

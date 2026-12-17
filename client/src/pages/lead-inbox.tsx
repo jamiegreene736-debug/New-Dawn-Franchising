@@ -1,3 +1,4 @@
+import { ProfileStage, StageBadge, useStageIndex } from "./pipeline-control";
 import { TextComposer, normalizePhone } from "./text-workspace";
 import type { TextHistory } from "@shared/workspace-texts";
 import { SalesCrmPanel } from "./sales-crm-panel";
@@ -453,6 +454,7 @@ function ContactCard({
             </button>
           </div>
         </form>
+        <ProfileStage leadKey={lead.key}/>
         {person.email && <SalesCrmPanel userId={userId} context={{leadKey:lead.key}}/>}
         {!("origins" in lead) && (
           <a
@@ -1038,6 +1040,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
       feed.data?.pages.flatMap((p) => p.leads).map((l) => [l.key, l]),
     ).values(),
   );
+  const pipelineIndex = useStageIndex(leads.map(l=>l.key));
   const conv = useQuery({
     queryKey: ["lead-conversation", selected],
     enabled: !!selected,
@@ -1527,6 +1530,7 @@ function IncomingLeads({ userId, activeSplit }: { userId: string; activeSplit?: 
                       </>}
                     {!!l.inboundCount && <span className="li-badge">{l.inboundCount} received</span>}
                   </> : <StatusBadge lead={l} />}
+                  <StageBadge deal={pipelineIndex.get(l.key)}/>
                   <Badge source={l.source} />
                   {folder === "snoozed" && l.snoozedUntil && (
                     <span className="li-badge">
@@ -2160,6 +2164,7 @@ function Contacts({userId}: {userId:string}) {
         .map((c) => [c.key, c]),
     ).values(),
   );
+  const directoryStages = useStageIndex(rows.map(c=>c.key));
   return (
     <main className="li-sent">
       <header>
@@ -2265,6 +2270,7 @@ function Contacts({userId}: {userId:string}) {
                       {c.name || c.email || c.phone || "Unnamed contact"}
                     </button>
                     {c.name && <small>{c.email || c.phone}</small>}
+                    <StageBadge deal={directoryStages.get(c.key)}/>
                   </td>
                   <td>{c.company || "NA"}</td>
                   <td>{c.role}</td>

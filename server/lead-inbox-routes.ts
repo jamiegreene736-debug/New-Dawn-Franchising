@@ -1,3 +1,5 @@
+import { pipeline, chooseStage } from "./lead-pipeline";
+import { stageKeys, type Stage } from "../shared/lead-pipeline";
 import { leadMailWarning } from "./lead-mail-reconcile";
 import { findLeadPhones } from "./lead-phone-lookup";
 import type { InboxLead, LeadPhoneResult } from "../shared/lead-inbox";
@@ -153,6 +155,33 @@ async function runPhoneSearch(lead: InboxLead, events: InboxEvent[]) {
 
 export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEmail?: string) {
   const path = "/api/crm/inbox";
+  app.post(path+"/pipeline",auth,guarded(async(req,res)=>{
+    const {keys,contactId,q,stage,mode,limit,offset} = z.object({
+      offset:z.number().int().nonnegative().default(0),keys:z.array(keyField).max(500).optional(), contactId:keyField.optional(),
+      q:z.string().max(200).default(""),stage:z.enum(["",...stageKeys]).default(""),
+      mode:z.enum(["all","auto","manual"]).default("all"),limit:z.number().int().min(1).max(1000).default(60)
+    }).strict().parse(req.body);
+    const selected = keys && new Set(keys);
+    const search = q.trim().toLowerCase();
+    const counts = Object.fromEntries(stageKeys.map(s=>[s,0])) as Record<Stage,number>;
+    const rows = [];
+    let total = 0;
+    for (const {deal,contacts} of await pipeline()) {
+      if (selected && !selected.has(deal.key) || contactId && !contacts.includes(contactId)) continue;
+      if (mode!=="all" && deal.manual !== (mode==="manual")) continue;
+      if (search && ![deal.name,deal.email,deal.phone,deal.company,deal.country].some(v=>v.toLowerCase().includes(search))) continue;
+      counts[deal.stage]++;
+      if (stage && stage!==deal.stage) continue;
+      total++;
+      if (total > offset && rows.length < (keys?.length ?? limit)) rows.push(deal);
+    }
+    res.json({counts,total,rows});
+  }));
+  app.post(path+"/stage",auth,guarded(async(req,res)=>{
+    const {key,stage}=z.object({key:keyField,stage:z.enum(["auto",...stageKeys])}).strict().parse(req.body);
+    if (!await chooseStage(key,stage,req.session.adminId!)) return res.status(404).json({message:"Lead not found"});
+    res.json({ok:true});
+  }));
   registerMailOutbox(app, auth, guarded);
   registerMailReceipts(app, auth);
   app.get(path+"/attachment",auth,guarded(async(req,res)=>{

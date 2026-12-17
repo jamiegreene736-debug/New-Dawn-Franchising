@@ -1,3 +1,4 @@
+import { ProfileStage } from "./pipeline-control";
 import { useState, useRef, useEffect } from "react";
 import { formatPhone } from "@/lib/utils";
 import { CRM_TEMPLATE_GROUPS } from "@shared/crm-template-groups";
@@ -739,7 +740,8 @@ export function CrmClientDetail({ client, onClose, onRefresh }: {
           </button>
           {showMobileProfile && (
             <div className="px-4 pb-4 pt-1 grid grid-cols-2 gap-x-4 gap-y-3 border-t overflow-y-auto max-h-52">
-              <ProfileField label="Status" value={client.status.replace(/_/g, " ")} />
+              <div className="col-span-2"><ProfileStage leadKey={"email:"+client.email.trim().toLowerCase()}/></div>
+              <ProfileField label="CRM status" value={client.status.replace(/_/g, " ")} />
               <ProfileField label="Citizenship" value={client.citizenship} />
               <ProfileField label="Visa Type" value={client.visaType} />
               <ProfileField label="Language" value={client.languagePreference} />
@@ -759,7 +761,8 @@ export function CrmClientDetail({ client, onClose, onRefresh }: {
           {/* Left: Profile fields — desktop only */}
           <div className="hidden md:block w-64 shrink-0 border-r overflow-y-auto p-4 space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Profile</h3>
-            <ProfileField label="Status" value={client.status.replace(/_/g, " ")} />
+            <div className="col-span-2"><ProfileStage leadKey={"email:"+client.email.trim().toLowerCase()}/></div>
+              <ProfileField label="CRM status" value={client.status.replace(/_/g, " ")} />
             {client.leadTemperature && (
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Temperature</p>

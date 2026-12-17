@@ -1,218 +1,195 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "wouter";
-import { Loader2, Filter } from "lucide-react";
-import { CrmLayout } from "@/components/crm-layout";
-import { Card } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
-
-const PIPELINE_STAGES = [
-  { key: "new", label: "New" },
-  { key: "contacted", label: "Contacted" },
-  { key: "responded", label: "Responded" },
-  { key: "call_scheduled", label: "Call Scheduled" },
-  { key: "active_partner", label: "Active Partner" },
-  { key: "closed", label: "Closed" },
-];
-
-const COUNTRY_FLAGS: Record<string, string> = {
-  mexico: "🇲🇽", colombia: "🇨🇴", brazil: "🇧🇷", uae: "🇦🇪",
-  "united arab emirates": "🇦🇪", "saudi arabia": "🇸🇦",
-  "south korea": "🇰🇷", taiwan: "🇹🇼", canada: "🇨🇦",
-  israel: "🇮🇱", uk: "🇬🇧", "united kingdom": "🇬🇧",
-  china: "🇨🇳", india: "🇮🇳", germany: "🇩🇪",
-  france: "🇫🇷", spain: "🇪🇸", australia: "🇦🇺",
-};
-
-function countryFlag(country?: string | null) {
-  if (!country) return "";
-  return COUNTRY_FLAGS[country.toLowerCase()] || "🌍";
-}
-
-function ScoreBadge({ score }: { score: number }) {
-  const color =
-    score >= 80 ? "bg-green-100 text-green-700" :
-    score >= 50 ? "bg-amber-100 text-amber-700" :
-    "bg-gray-100 text-gray-600";
-  return (
-    <span className={`inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${color}`}>{score}</span>
-  );
-}
-
-interface ContactData {
-  id: string;
-  firstName: string;
-  lastName: string;
-  firmName?: string | null;
-  country?: string | null;
-  leadScore: number;
-  status: string;
-}
-
-interface DealWithContact {
-  id: string;
-  contactId: string;
-  stage: string;
-  movedAt: string;
-  contact: ContactData | null;
-}
+import { Search, Workflow } from "lucide-react";
+import { stages, stageKeys, type Stage } from "@shared/lead-pipeline";
+import { StageControl, usePipeline, useStageMove } from "./pipeline-control";
 
 export default function CrmPipelinePage() {
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [filterPersona, setFilterPersona] = useState("");
-  const [filterCountry, setFilterCountry] = useState("");
-
-  const { data: deals = [], isLoading } = useQuery<DealWithContact[]>({
-    queryKey: ["/api/pipeline"],
-    queryFn: async () => {
-      const res = await apiRequest("GET", "/api/pipeline");
-      return res.json();
-    },
+  const [stage, setStage] = useState<Stage | "">("");
+  const [q, setQ] = useState("");
+  const [mode, setMode] = useState("all");
+  const [offset, setOffset] = useState(0);
+  const { data, isLoading, isError, refetch } = usePipeline({
+    stage,
+    q,
+    mode,
+    offset,
   });
-
-  const moveMutation = useMutation({
-    mutationFn: async ({ contactId, stage }: { contactId: string; stage: string }) => {
-      const res = await apiRequest("POST", "/api/pipeline", { contactId, stage });
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/pipeline"] });
-    },
-    onError: () => toast({ title: "Move failed", variant: "destructive" }),
-  });
-
-  const filtered = deals.filter((d) => {
-    if (!d.contact) return true;
-    if (filterCountry && !(d.contact.country || "").toLowerCase().includes(filterCountry.toLowerCase())) return false;
-    return true;
-  });
-
-  const byStage = (stage: string) => filtered.filter((d) => d.stage === stage);
-
-  const onDragStart = (e: React.DragEvent, deal: DealWithContact) => {
-    setDragging(deal.id);
-    e.dataTransfer.setData("dealId", deal.id);
-    e.dataTransfer.setData("contactId", deal.contactId);
-    e.dataTransfer.effectAllowed = "move";
-  };
-
-  const onDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  };
-
-  const onDrop = (e: React.DragEvent, stage: string) => {
-    e.preventDefault();
-    const contactId = e.dataTransfer.getData("contactId");
-    if (contactId) {
-      moveMutation.mutate({ contactId, stage });
-    }
-    setDragging(null);
-  };
-
-  const onDragEnd = () => setDragging(null);
-
+  const move = useStageMove();
+  const total = Object.values(data?.counts || {}).reduce((a, b) => a + b, 0);
   return (
-    <CrmLayout>
-      <div className="p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Pipeline</h1>
-            <p className="text-sm text-muted-foreground">{deals.length} deal{deals.length !== 1 ? "s" : ""} in pipeline</p>
+    <main className="nd-board">
+      <header>
+        <div>
+          <div className="nd-eyebrow">
+            <Workflow size={16} /> NEW DAWN CRM
           </div>
-          {/* Filters */}
-          <div className="flex items-center gap-2">
-            <Filter className="size-4 text-muted-foreground" />
-            <input
-              placeholder="Filter by country…"
-              value={filterCountry}
-              onChange={(e) => setFilterCountry(e.target.value)}
-              className="h-8 rounded-md border border-input bg-transparent px-3 py-1 text-sm w-44"
-            />
-          </div>
+          <h1>Pipeline</h1>
+          <p>
+            Stages follow lead activity. Pick a stage to hold it until you
+            resume auto.
+          </p>
         </div>
-
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="size-8 animate-spin text-muted-foreground" />
+        <div className="nd-filters">
+          <label>
+            <Search size={17} />
+            <input
+              type="search"
+              aria-label="Search pipeline"
+              placeholder="Search leads"
+              value={q}
+              maxLength={200}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setOffset(0);
+              }}
+            />
+          </label>
+          <select
+            aria-label="Stage control"
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value);
+              setOffset(0);
+            }}
+          >
+            <option value="all">All leads</option>
+            <option value="auto">Automatic</option>
+            <option value="manual">Manual</option>
+          </select>
+        </div>
+      </header>
+      <nav aria-label="Filter by pipeline stage">
+        {(["", ...stageKeys] as const).map((s, i) => (
+          <button
+            type="button"
+            key={s}
+            aria-pressed={stage === s}
+            onClick={() => {
+              setStage(s);
+              setOffset(0);
+            }}
+            onDragOver={(e) => {
+              if (s) e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const key = e.dataTransfer.getData("application/x-lead");
+              if (s && data?.rows.some((d) => d.key === key && d.stage !== s))
+                move.mutate({ key, stage: s });
+            }}
+          >
+            <i
+              style={{
+                background: [
+                  "#92a6b9",
+                  "#4384df",
+                  "#1599a1",
+                  "#955ad9",
+                  "#d48627",
+                  "#148666",
+                  "#db6672",
+                ][i === 12 ? 6 : Math.ceil(i / 2)],
+              }}
+            />
+            {s ? stages[s] : "All stages"}{" "}
+            <b>{data ? (s ? data.counts[s] : total) : "–"}</b>
+          </button>
+        ))}
+      </nav>
+      {move.isError && <p role="alert">Move failed. Please retry.</p>}
+      {isError && (
+        <button onClick={() => refetch()}>
+          Couldn’t load the pipeline. Retry
+        </button>
+      )}
+      {isLoading && <p role="status">Checking lead activity…</p>}
+      {data && (
+        <>
+          <div className="nd-summary">
+            <h2>
+              {stage ? stages[stage] : "All stages"} ·{" "}
+              {data.total.toLocaleString()}
+            </h2>
+            <small>Latest activity first</small>
           </div>
-        ) : (
-          <div className="flex gap-3 overflow-x-auto pb-4" style={{ minHeight: 480 }}>
-            {PIPELINE_STAGES.map((stage) => {
-              const stageDeals = byStage(stage.key);
-              return (
-                <div
-                  key={stage.key}
-                  className="flex-shrink-0 w-60 flex flex-col"
-                  onDragOver={onDragOver}
-                  onDrop={(e) => onDrop(e, stage.key)}
-                >
-                  {/* Column header */}
-                  <div className="mb-2 flex items-center justify-between px-1">
-                    <h3 className="text-sm font-semibold">{stage.label}</h3>
-                    <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">{stageDeals.length}</span>
-                  </div>
-
-                  {/* Column body */}
-                  <div
-                    className={`flex flex-col gap-2 flex-1 rounded-xl p-2 min-h-[200px] transition-colors ${
-                      stageDeals.length === 0 ? "border-2 border-dashed border-muted" : "bg-muted/30"
-                    }`}
-                  >
-                    {stageDeals.length === 0 && (
-                      <p className="text-xs text-muted-foreground text-center pt-6">Drop here</p>
-                    )}
-                    {stageDeals.map((deal) => {
-                      if (!deal.contact) return null;
-                      const contact = deal.contact;
-                      const isDragging = dragging === deal.id;
-                      return (
-                        <div
-                          key={deal.id}
-                          data-testid={`pipeline-card-${deal.id}`}
-                          draggable
-                          onDragStart={(e) => onDragStart(e, deal)}
-                          onDragEnd={onDragEnd}
-                          className={`rounded-lg border bg-card p-3 cursor-grab active:cursor-grabbing shadow-sm transition-opacity ${
-                            isDragging ? "opacity-40" : "opacity-100"
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-1 mb-1">
-                            <Link href={`/crm/contacts/${contact.id}`}>
-                              <a className="text-sm font-medium hover:text-[hsl(var(--primary))] hover:underline leading-tight">
-                                {contact.firstName} {contact.lastName}
-                              </a>
-                            </Link>
-                            <ScoreBadge score={contact.leadScore} />
-                          </div>
-                          {contact.firmName && (
-                            <p className="text-xs text-muted-foreground mb-1 truncate">{contact.firmName}</p>
-                          )}
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <span>{countryFlag(contact.country)}</span>
-                            <span>{contact.country || "—"}</span>
-                          </div>
-                          <div className="mt-2 text-[10px] text-muted-foreground">
-                            Moved {new Date(deal.movedAt).toLocaleDateString()}
-                          </div>
-                          <div className="mt-2 flex gap-1">
-                            <Link href={`/crm/contacts/${contact.id}`}>
-                              <a className="text-[10px] text-[hsl(var(--primary))] hover:underline">View</a>
-                            </Link>
-                          </div>
-                        </div>
-                      );
-                    })}
+          {!data.total && <p>No leads match this view.</p>}
+          <div className="nd-grid">
+            {data.rows.map((d) => (
+              <article
+                key={d.key}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("application/x-lead", d.key);
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+              >
+                <div className="nd-identity">
+                  <span aria-hidden>{d.name.slice(0, 1).toUpperCase()}</span>
+                  <div>
+                    <a
+                      href={
+                        "/crm?" +
+                        new URLSearchParams({ view: "inbox", lead: d.key })
+                      }
+                    >
+                      {d.name}
+                    </a>
+                    <small>
+                      {[
+                        d.company,
+                        d.email !== d.name && d.email,
+                        d.phone !== d.name && d.phone,
+                        d.country,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "CRM lead"}
+                    </small>
                   </div>
                 </div>
-              );
-            })}
+                <StageControl deal={d} />
+                <footer>
+                  <small>
+                    {new Date(d.at).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                  </small>
+                  <a
+                    href={
+                      "/crm?" +
+                      new URLSearchParams({ view: "inbox", lead: d.key })
+                    }
+                  >
+                    Open lead →
+                  </a>
+                </footer>
+              </article>
+            ))}
           </div>
-        )}
-      </div>
-    </CrmLayout>
+          {(offset > 0 || data.total > 60) && (
+            <div className="nd-summary">
+              <button
+                className="nd-more"
+                disabled={!offset}
+                onClick={() => setOffset(offset - 60)}
+              >
+                Previous
+              </button>
+              <small>
+                Page {offset / 60 + 1} of {Math.ceil(data.total / 60)}
+              </small>
+              <button
+                className="nd-more"
+                disabled={offset + 60 >= data.total}
+                onClick={() => setOffset(offset + 60)}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </main>
   );
 }

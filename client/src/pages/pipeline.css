@@ -259,3 +259,12 @@
 .nd-profile .nd-control select {
   flex-basis: 145px;
 }
+.nd-sort {
+  background: white;
+  color: #19334b;
+  border-radius: 10px;
+  border: 1px solid #d3dfe9;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 14px;
+}

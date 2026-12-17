@@ -17,6 +17,7 @@ export function usePipeline(filters: {
   mode?: string;
   limit?: number;
   offset?: number;
+  sort?: string;
 }) {
   return useQuery<Board>({
     queryKey: ["lead-pipeline", filters],

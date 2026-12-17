@@ -22,6 +22,7 @@ export type Deal = {
   company: string;
   country: string;
   at: string;
+  firstAt: string;
   stage: Stage;
   automatic: Stage;
   manual: boolean;

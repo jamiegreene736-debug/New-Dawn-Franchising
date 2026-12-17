@@ -218,6 +218,12 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port} mode=${runtimeProfile.mode}`);
+      if (isProduction && runtimeProfile.legacyRoutesEnabled && runtimeProfile.legacyStartupWritesEnabled) {
+        // Exercise the same projection as the CRM without blocking the health check.
+        void import("./lead-pipeline").then(m=>m.pipeline()).catch(error=>{
+          console.warn("[pipeline-audit] unavailable",error?.code,error?.table,error?.column,error?.position);
+        });
+      }
       if (runtimeProfile.providerWarmupsEnabled && warmProviderCaches) {
         // Pre-generate the homepage voiceover so the first play is instant (best-effort).
         warmProviderCaches();

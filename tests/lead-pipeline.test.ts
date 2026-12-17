@@ -147,3 +147,22 @@ test("historical replies and interest respect later declines, suppression and mi
   );
   assert.equal(stage({ replied: true, blocked: true }), "closed");
 });
+
+test("the pipeline follows inbox interest without treating a request as a signed document", () => {
+  assert.equal(
+    stage({ interest: "Requested details", sent: true }),
+    "interested",
+  );
+  assert.equal(
+    stage({ interest: "Instantly interest", signal: "reply_received" }),
+    "interested",
+  );
+  assert.equal(
+    stage({ interest: "Expressed interest", signal: "declined" }),
+    "closed",
+  );
+  assert.equal(
+    stage({ interest: "Requested details", receipt: true }),
+    "fdd_signed",
+  );
+});

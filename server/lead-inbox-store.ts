@@ -447,12 +447,13 @@ export async function createManualLead(
 
 // Sort incoming messages first to keep each person's latest inbound, while the
 // window still sees later staff replies. Ignore calls, notes and acknowledgments.
-const recentMessages = (includePreview: boolean) => `, messages AS (
+export const rankedMessages = (includePreview: boolean, allHistory = false) => `, messages AS (
   SELECT DISTINCT ON (t.key) t.key, t.outgoing, sg.signal,
     count(*) FILTER (WHERE NOT t.outgoing) OVER (PARTITION BY t.key)::int AS "inboundCount",
     -- Use the latest substantive inbound text, even if staff have replied.
     -- Don't infer interest from copied content, sender names or opens.
-    CASE WHEN sg.signal='call_requested' THEN 'Requested a call'
+    CASE WHEN t.source='Website' AND position('[FDD Request]' in t.body)>0 THEN 'Requested details'
+         WHEN sg.signal='call_requested' THEN 'Requested a call'
          WHEN sg.signal='information_requested' THEN 'Requested details'
          WHEN t.id LIKE 'inst:%' AND EXISTS (
            SELECT 1 FROM lead_inbox_events i WHERE i.id=t.id AND i.intake_interest
@@ -468,7 +469,7 @@ const recentMessages = (includePreview: boolean) => `, messages AS (
     date_trunc('milliseconds', t.at) AS "receivedAt",
     coalesce(max(t.at) FILTER (WHERE t.outgoing) OVER (PARTITION BY t.key) <= t.at, true) AS "needsReply"
   FROM timeline t LEFT JOIN lead_inbox_signals sg ON sg.id=t.id AND NOT t.outgoing
-  WHERE t.at BETWEEN now() - $9::interval AND now()
+  WHERE ${allHistory ? "t.at <= now()" : "t.at BETWEEN now() - $9::interval AND now()"}
     AND t.source IN ('Email','Cold email','Text','Website')
     AND t.id NOT LIKE 'entry:%' AND t.id NOT LIKE 'gmail:ack:%'
     AND sg.signal IS DISTINCT FROM 'automated'
@@ -484,7 +485,8 @@ const recentMessages = (includePreview: boolean) => `, messages AS (
         AND left(t.body,240) !~* '(this email confirms (the )?receipt of your|thank you for submitting your request|thank you for contacting .{1,90}(customer servi|will (be|get|respond|reply)))'
     END)
   ORDER BY t.key, t.outgoing, t.at DESC, t.id DESC
-), recent_leads AS (
+)`;
+const recentMessages = (includePreview: boolean) => rankedMessages(includePreview) + `, recent_leads AS (
   SELECT f.key, coalesce(nullif(f.name,''),nullif(f.email,''),nullif(f.phone,''),'Website visitor') AS name,
     ${includePreview ? 'm.source, m.subject, m.preview,' : ""}
     m."receivedAt", m."needsReply", m."inboundCount",

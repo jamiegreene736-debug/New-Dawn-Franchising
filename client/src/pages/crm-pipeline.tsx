@@ -7,12 +7,14 @@ export default function CrmPipelinePage() {
   const [stage, setStage] = useState<Stage | "">("");
   const [q, setQ] = useState("");
   const [mode, setMode] = useState("all");
+  const [sort, setSort] = useState("latest");
   const [offset, setOffset] = useState(0);
   const { data, isLoading, isError, refetch } = usePipeline({
     stage,
     q,
     mode,
     offset,
+    sort,
   });
   const move = useStageMove();
   const total = Object.values(data?.counts || {}).reduce((a, b) => a + b, 0);
@@ -110,7 +112,18 @@ export default function CrmPipelinePage() {
               {stage ? stages[stage] : "All stages"} ·{" "}
               {data.total.toLocaleString()}
             </h2>
-            <small>Latest activity first</small>
+            <select
+              className="nd-sort"
+              aria-label="Pipeline order"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="latest">Latest activity first</option>
+              <option value="oldest">Oldest leads first</option>
+            </select>
           </div>
           {!data.total && <p>No leads match this view.</p>}
           <div className="nd-grid">
@@ -149,7 +162,10 @@ export default function CrmPipelinePage() {
                 <StageControl deal={d} />
                 <footer>
                   <small>
-                    {new Date(d.at).toLocaleDateString(undefined, {
+                    {sort === "oldest" ? "First seen " : "Latest "}
+                    {new Date(
+                      sort === "oldest" ? d.firstAt : d.at,
+                    ).toLocaleDateString(undefined, {
                       month: "short",
                       day: "numeric",
                       year: "numeric",

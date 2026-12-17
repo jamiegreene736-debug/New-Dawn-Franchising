@@ -3,6 +3,7 @@ import { rawRows, timeline, updateSignals } from "./lead-inbox-store";
 import { stageKeys, type Stage, type Deal } from "../shared/lead-pipeline";
 
 export type Evidence = {
+  legacy_interest?: boolean;
   replied?: boolean;
   declined?: boolean;
   callback?: boolean;
@@ -53,6 +54,7 @@ export function inferStage(e: Evidence): [Stage, string] {
     ];
   if (
     ["information_requested", "call_requested"].includes(e.signal || "") ||
+    (!e.signal && e.legacy_interest) ||
     e.callback ||
     has("interested")
   )
@@ -72,7 +74,27 @@ export function inferStage(e: Evidence): [Stage, string] {
 
 // Include CRM profiles without admitting entire purchased prospect lists.
 // Keep stable event IDs for overrides when a phone-only conversation gains email.
-export const pipelineSQL = `WITH raw AS (${rawRows}
+// Only bring in historical lists when there is evidence of engagement.
+// Reuse directory IDs so opening a historical lead resolves the same profile.
+export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,first_seen) AS (
+  SELECT 'dir:agent:'||l.id,concat_ws(' ',l.first_name,l.last_name),l.email,l.phone,
+    greatest(l.created_at,a.at),l.stage,l.dnc,l.created_at FROM agent_leads l
+    LEFT JOIN (SELECT lead_id,max(coalesce(replied_at,sent_at)) at FROM agent_messages
+      WHERE replied_at IS NOT NULL OR status='replied' GROUP BY lead_id) a ON a.lead_id=l.id
+    WHERE a.lead_id IS NOT NULL OR l.stage IN ('replied','responded','interested','booked','call_scheduled','converted','active_partner')
+  UNION ALL SELECT 'dir:partner:'||l.id,l.full_name,l.email,l.phone,greatest(l.created_at,a.at),l.status,l.opted_out,l.created_at
+    FROM partner_leads l LEFT JOIN (SELECT lead_id,max(executed_at) at FROM partner_sequence_events
+      WHERE status='replied' GROUP BY lead_id) a ON a.lead_id=l.id
+    WHERE a.lead_id IS NOT NULL OR l.status IN ('replied','interested','booked','converted')
+  UNION ALL SELECT 'dir:outreach:'||l.id,l.full_name,l.email,l.phone,greatest(l.created_at,a.at),l.status,l.opted_out,l.created_at
+    FROM outreach_leads l LEFT JOIN (SELECT lead_id,max(executed_at) at FROM outreach_sequence_events
+      WHERE status='replied' GROUP BY lead_id) a ON a.lead_id=l.id
+    WHERE a.lead_id IS NOT NULL OR l.status IN ('replied','interested','booked','converted')
+  UNION ALL SELECT coalesce('dir:inst:'||d.id,'dir:inst:alert:'||a.email),a.name,a.email,d.phone,
+    a.received_at,'interested',d.blocked,least(d.created_at,a.received_at)
+    FROM instantly_interest_alerts a LEFT JOIN directory_instantly_leads d ON d.email=a.email
+), raw AS (${rawRows}
+  UNION ALL SELECT id,'CRM',name,email,phone,at,'','',false,'','','','' FROM legacy
   UNION ALL SELECT 'dir:client:'||id,'CRM',full_name,email,phone,created_at,'','',false,'','','','' FROM crm_clients
   UNION ALL SELECT 'dir:contact:'||id,'CRM',concat_ws(' ',first_name,last_name),email,phone,created_at,'','',false,'','','','' FROM contacts
 )${timeline}, docs AS (
@@ -85,13 +107,13 @@ export const pipelineSQL = `WITH raw AS (${rawRows}
   SELECT DISTINCT lower(trim(b.guest_email)) email FROM staff_booking_receipts b
   JOIN staff_calendar_events e ON e.owner_id=b.owner_id AND e.id=b.event_id WHERE e.ends_at>now()
 ), outreach AS (
-  SELECT email,max(at) at,bool_or(replied) replied FROM (
+  SELECT email,min(at) first_at,max(at) at,bool_or(replied) replied FROM (
     SELECT email,at,false replied FROM directory_campaign_emails
     UNION ALL SELECT lower(trim(recipient_email)),sent_at,status='replied' FROM drip_sends
       WHERE sent_at IS NOT NULL AND status IN ('sent','delivered','opened','clicked','replied')
   ) deliveries WHERE email<>'' GROUP BY email
 ), calls AS (
-  SELECT DISTINCT ON (identity) identity,outcome,attempted_at FROM (
+  SELECT DISTINCT ON (identity) identity,outcome,attempted_at,min(attempted_at) OVER (PARTITION BY identity) first_at FROM (
     SELECT CASE WHEN coalesce(trim(q.email),'')<>'' THEN 'email:'||lower(trim(q.email))
       ELSE 'tel:'||regexp_replace(regexp_replace(q.phone,'[^0-9]','','g'),'^1([0-9]{10})$','\\1') END identity,
       a.attempted_at,a.outcome FROM call_queue q JOIN call_queue_attempts a ON a.queue_id=q.id
@@ -102,18 +124,21 @@ export const pipelineSQL = `WITH raw AS (${rawRows}
 ), latest AS (
   SELECT DISTINCT ON (anchor) anchor,stage,changed_at FROM history ORDER BY anchor,changed_at DESC
 ), facts AS (
-  SELECT t.key,max(t.address) email,max(t.phone) phone,greatest(max(t.at),max(o.at),max(k.attempted_at)) at,
+  SELECT t.key,least(min(t.at),min(l.first_seen),min(o.first_at),min(k.first_at)) AS "firstAt",
+    bool_and(l.id IS NOT NULL) legacy_only,
+    bool_or(l.state='interested') legacy_interest,
+    max(t.address) email,max(t.phone) phone,greatest(max(t.at),max(o.at),max(k.attempted_at)) at,
     (array_agg(t.id ORDER BY t.at,t.id))[1] anchor,
     (array_agg(nullif(trim(t.name),'') ORDER BY (t.id LIKE 'dir:%') DESC,t.at DESC,t.id)
       FILTER (WHERE trim(t.name)<>'' AND lower(t.name)<>t.address))[1] name,
     max(coalesce(c.company_name,p.firm_name,'')) company,max(coalesce(c.country,p.country,'')) country,
     array_remove(array_agg(DISTINCT p.id),NULL) contacts,
-    array_remove(array_agg(DISTINCT lower(coalesce(c.status,p.status))),NULL) statuses,
+    array_remove(array_agg(DISTINCT lower(coalesce(c.status,p.status,CASE WHEN l.state IN ('converted','active_partner','opted_out','closed','declined') THEN l.state END))),NULL) statuses,
     (array_agg(h.stage ORDER BY h.changed_at DESC,h.anchor) FILTER (WHERE h.stage IS NOT NULL))[1] choice,
     bool_or(o.at IS NOT NULL OR k.attempted_at IS NOT NULL OR t.outgoing OR c.last_contacted_at IS NOT NULL OR a.contact_id IS NOT NULL) sent,
-    bool_or(s.signal='opt_out' OR k.outcome='dnc') opted,
-    bool_or(k.outcome='booked') booked,
-    bool_or(o.replied OR k.outcome='connected') replied,
+    bool_or(s.signal='opt_out' OR k.outcome='dnc' OR l.blocked) opted,
+    bool_or(k.outcome='booked' OR l.state IN ('booked','call_scheduled')) booked,
+    bool_or(o.replied OR k.outcome='connected' OR l.id IS NOT NULL) replied,
     bool_or(k.outcome='not_interested') declined,
     bool_or(k.outcome='callback') callback,
     (array_agg(coalesce(s.signal,'reply_received') ORDER BY t.at DESC,t.id DESC)
@@ -122,7 +147,7 @@ export const pipelineSQL = `WITH raw AS (${rawRows}
           OR t.source='Phone call' AND t.subject ~* '(answered|completed|connected)' AND t.subject !~* 'unanswered')))[1] signal,
     bool_or(c.fdd_sent OR d.fdd) fdd,bool_or(c.receipt_signed OR d.receipt) receipt,
     bool_or(d.agreement) agreement,bool_or(d.signed) signed
-  FROM timeline t LEFT JOIN outreach o ON o.email=t.address LEFT JOIN calls k ON k.identity=t.key
+  FROM timeline t LEFT JOIN legacy l ON l.id=t.id LEFT JOIN outreach o ON o.email=t.address LEFT JOIN calls k ON k.identity=t.key
   LEFT JOIN lead_inbox_signals s ON s.id=t.id AND NOT t.outgoing
   LEFT JOIN crm_clients c ON 'dir:client:'||c.id=t.id LEFT JOIN docs d ON d.client_id=c.id
   LEFT JOIN contacts p ON 'dir:contact:'||p.id=t.id
@@ -137,11 +162,16 @@ SELECT f.*,(m.email IS NOT NULL OR coalesce(booked,false)) booking,coalesce(opte
 FROM facts f LEFT JOIN meetings m USING(email) ORDER BY at DESC NULLS LAST,key`;
 
 type Facts = Evidence &
-  Deal & { anchor: string; contacts: string[]; choice: string };
+  Deal & {
+    legacy_only: boolean;
+    anchor: string;
+    contacts: string[];
+    choice: string;
+  };
 async function load() {
   await updateSignals();
   const { rows } = await pool.query<Facts>(pipelineSQL);
-  return rows.map((f) => {
+  const result = rows.map((f) => {
     const [automatic, reason] = inferStage(f);
     const manual = stageKeys.includes(f.choice as Stage);
     const { key, email, phone, company, country, at } = f;
@@ -152,6 +182,7 @@ async function load() {
       company,
       country,
       at,
+      firstAt: f.firstAt ?? at,
       name: f.name || email || phone || "Website visitor",
       automatic,
       reason,
@@ -160,7 +191,60 @@ async function load() {
     };
     return { deal, anchor: f.anchor, contacts: f.contacts };
   });
+  if (!audited && process.env.NODE_ENV === "production") {
+    audited = true;
+    const stages = Object.fromEntries(stageKeys.map((stage) => [stage, 0]));
+    let manual = 0,
+      recovered = 0,
+      conflicts = 0,
+      earliest = Infinity;
+    result.forEach(({ deal }, i) => {
+      const f = rows[i];
+      stages[deal.stage]++;
+      if (f.legacy_only) recovered++;
+      if (deal.manual) manual++;
+      else if (
+        (f.blocked && deal.stage !== "closed") ||
+        (f.signed &&
+          ![
+            "agreement_signed",
+            "wire_received",
+            "active_partner",
+            "closed",
+          ].includes(deal.stage)) ||
+        (f.receipt &&
+          [
+            "new",
+            "contacted",
+            "responded",
+            "interested",
+            "call_scheduled",
+            "fdd_sent",
+          ].includes(deal.stage)) ||
+        ((f.booking || f.sent || f.replied || f.signal) && deal.stage === "new")
+      )
+        conflicts++;
+      const time = new Date(deal.firstAt).getTime();
+      if (Number.isFinite(time)) earliest = Math.min(earliest, time);
+    });
+    // Only aggregate health indicators. Never log identities or message content.
+    console.info(
+      "[pipeline-audit]",
+      JSON.stringify({
+        total: result.length,
+        manual,
+        recovered,
+        conflicts,
+        earliest: Number.isFinite(earliest)
+          ? new Date(earliest).toISOString().slice(0, 10)
+          : null,
+        stages,
+      }),
+    );
+  }
+  return result;
 }
+let audited = false;
 
 // Coalesce simultaneous inbox, directory and board reads across staff.
 let snapshot: ReturnType<typeof load> | undefined;

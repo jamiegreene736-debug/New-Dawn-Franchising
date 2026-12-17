@@ -156,8 +156,8 @@ async function runPhoneSearch(lead: InboxLead, events: InboxEvent[]) {
 export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEmail?: string) {
   const path = "/api/crm/inbox";
   app.post(path+"/pipeline",auth,guarded(async(req,res)=>{
-    const {keys,contactId,q,stage,mode,limit,offset} = z.object({
-      offset:z.number().int().nonnegative().default(0),keys:z.array(keyField).max(500).optional(), contactId:keyField.optional(),
+    const {keys,contactId,q,stage,mode,limit,offset,sort} = z.object({
+      sort:z.enum(["latest","oldest"]).default("latest"),offset:z.number().int().nonnegative().default(0),keys:z.array(keyField).max(500).optional(), contactId:keyField.optional(),
       q:z.string().max(200).default(""),stage:z.enum(["",...stageKeys]).default(""),
       mode:z.enum(["all","auto","manual"]).default("all"),limit:z.number().int().min(1).max(1000).default(60)
     }).strict().parse(req.body);
@@ -166,7 +166,10 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     const counts = Object.fromEntries(stageKeys.map(s=>[s,0])) as Record<Stage,number>;
     const rows = [];
     let total = 0;
-    for (const {deal,contacts} of await pipeline()) {
+    const all = await pipeline();
+    const ordered = sort==="oldest" ? [...all].sort((a,b)=>
+      new Date(a.deal.firstAt).getTime()-new Date(b.deal.firstAt).getTime() || a.deal.key.localeCompare(b.deal.key)) : all;
+    for (const {deal,contacts} of ordered) {
       if (selected && !selected.has(deal.key) || contactId && !contacts.includes(contactId)) continue;
       if (mode!=="all" && deal.manual !== (mode==="manual")) continue;
       if (search && ![deal.name,deal.email,deal.phone,deal.company,deal.country].some(v=>v.toLowerCase().includes(search))) continue;

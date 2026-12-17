@@ -113,6 +113,11 @@ test("board and contact share a persistent override until auto resumes", async (
     return { code, data };
   }
   assert.equal((await post("pipeline", {})).data.counts.interested, 1);
+  assert.equal(
+    (await post("pipeline", { sort: "oldest" })).data.rows[0].key,
+    key,
+  );
+  assert.equal((await post("pipeline", { sort: "bad" })).code, 400);
   assert.equal((await post("stage", { key, stage: "fake" })).code, 400);
   assert.equal(
     (await post("stage", { key: "tel:000", stage: "closed" })).code,
@@ -130,4 +135,15 @@ test("board and contact share a persistent override until auto resumes", async (
     (await post("pipeline", { keys: [key] })).data.rows[0].stage,
     "interested",
   );
+});
+
+test("historical replies and interest respect later declines, suppression and milestones", () => {
+  assert.equal(stage({ legacy_interest: true }), "interested");
+  assert.equal(stage({ replied: true }), "responded");
+  assert.equal(stage({ legacy_interest: true, signal: "declined" }), "closed");
+  assert.equal(
+    stage({ legacy_interest: true, signed: true }),
+    "agreement_signed",
+  );
+  assert.equal(stage({ replied: true, blocked: true }), "closed");
 });

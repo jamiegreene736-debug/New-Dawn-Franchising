@@ -26,6 +26,9 @@ export function prepareInbox() {
   return (ready ??= pool
     .query(
       `
+    CREATE TABLE IF NOT EXISTS lead_stage_choices(
+      anchor text NOT NULL, stage text NOT NULL, admin_id text NOT NULL, changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+    );
     CREATE TABLE IF NOT EXISTS lead_mail_receipts(
       owner_id text NOT NULL, request_id uuid NOT NULL, token uuid UNIQUE NOT NULL,
       source text, message_key text, first_open timestamptz, last_open timestamptz, loads bigint NOT NULL DEFAULT 0,
@@ -173,7 +176,7 @@ export async function saveEvent(e: InboxEvent) {
 
 // Rows in the old prospect lists are invitations to do outreach. Only an actual
 // inquiry or an explicitly recorded inbound source earns a place in the inbox.
-const rawRows = `
+export const rawRows = `
   SELECT id,CASE WHEN source='Email' AND thread<>'' AND EXISTS (
     SELECT 1 FROM lead_inbox_events parent WHERE parent.email=e.email AND parent.thread=e.thread
       AND parent.sender=e.sender AND parent.campaign<>''
@@ -240,7 +243,7 @@ function personalTimeline(adminParam: string) {
   return `WITH ${outboxActivity}, raw AS (${personalEvents(adminParam)})` + timeline;
 }
 const raw = `WITH raw AS (${rawRows})`;
-const timeline = `, clean AS (
+export const timeline = `, clean AS (
   SELECT id,source,coalesce(name,'') name,lower(trim(coalesce(email,''))) email,coalesce(phone,'') phone,at,
     coalesce(subject,'') subject,coalesce(body,'') body,outgoing,coalesce(sender,'') sender,thread,campaign,
     coalesce(message_id,'') AS "messageId",regexp_replace(regexp_replace(coalesce(phone,''),'[^0-9]','','g'),'^1([0-9]{10})$','\\1') digits FROM raw
@@ -376,7 +379,7 @@ export async function readDirectoryActivity(key: string, id: string) {
 // Cache classification by message content. Historical replies and changes from
 // any connected mailbox follow the same intent policy as the send guard.
 let classifying: Promise<void> | undefined;
-async function updateSignals() {
+export async function updateSignals() {
   await prepareInbox();
   return (classifying ??= (async () => {
     while (true) {

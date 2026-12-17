@@ -1,3 +1,4 @@
+import { ProfileStage } from "./pipeline-control";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
@@ -261,17 +262,6 @@ export default function CrmContactProfilePage() {
     },
   });
 
-  const pipelineMutation = useMutation({
-    mutationFn: async (stage: string) => {
-      const res = await apiRequest("POST", "/api/pipeline", { contactId: id, stage });
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/contacts/${id}/activities`] });
-      toast({ title: "Pipeline stage updated" });
-    },
-  });
-
   if (isLoading) {
     return (
       <CrmLayout>
@@ -459,20 +449,8 @@ export default function CrmContactProfilePage() {
                 </div>
               )}
 
-              {/* Pipeline */}
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1 block">Pipeline Stage</label>
-                <div className="relative">
-                  <select defaultValue="" onChange={(e) => { if (e.target.value) pipelineMutation.mutate(e.target.value); }}
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm appearance-none">
-                    <option value="" disabled>Move to stage…</option>
-                    {["new", "contacted", "responded", "call_scheduled", "active_partner", "closed"].map((s) => (
-                      <option key={s} value={s}>{STATUS_LABELS[s] || s}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-3 top-2.5 size-4 text-muted-foreground" />
-                </div>
-              </div>
+              <ProfileStage contactId={id}/>
+
             </Card>
           </div>
 

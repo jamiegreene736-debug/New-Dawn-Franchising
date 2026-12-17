@@ -1,0 +1,133 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { inferStage, type Evidence } from "../server/lead-pipeline";
+
+const empty: Evidence = {
+  statuses: [],
+  signal: null,
+  blocked: false,
+  sent: false,
+  booking: false,
+  fdd: false,
+  receipt: false,
+  agreement: false,
+  signed: false,
+};
+const stage = (facts: Partial<Evidence>) =>
+  inferStage({ ...empty, ...facts })[0];
+
+test("contact, inbound reply and interest are distinct from a booking", () => {
+  assert.equal(stage({}), "new");
+  assert.equal(stage({ sent: true }), "contacted");
+  assert.equal(stage({ sent: true, signal: "reply_received" }), "responded");
+  assert.equal(stage({ signal: "call_requested" }), "interested");
+  assert.equal(
+    stage({ signal: "information_requested", booking: true }),
+    "call_scheduled",
+  );
+});
+test("routine conversation cannot undo a documented milestone", () => {
+  assert.equal(
+    stage({ signal: "reply_received", booking: true, fdd: true }),
+    "fdd_sent",
+  );
+  assert.equal(stage({ fdd: true, receipt: true }), "fdd_signed");
+  assert.equal(stage({ receipt: true, agreement: true }), "agreement_sent");
+  assert.equal(stage({ agreement: true, signed: true }), "agreement_signed");
+  assert.equal(
+    stage({ signed: true, statuses: ["wire_received"] }),
+    "wire_received",
+  );
+  assert.equal(stage({ signed: true, statuses: ["active"] }), "active_partner");
+});
+test("declines and suppression take precedence over outreach", () => {
+  assert.equal(stage({ signal: "declined", sent: true }), "closed");
+  assert.equal(stage({ statuses: ["unsubscribed"], booking: true }), "closed");
+  assert.equal(stage({ signal: "call_requested", blocked: true }), "closed");
+});
+
+test("board and contact share a persistent override until auto resumes", async (t) => {
+  const { registerLeadInbox } = await import("../server/lead-inbox-routes");
+  const { pool } = await import("../server/db");
+  const { pipelineSQL } = await import("../server/lead-pipeline");
+  const key = "email:test@example.com";
+  let choice = "";
+  t.mock.method(pool, "query", async (sql: string, args: string[]) => {
+    if (sql.startsWith("INSERT INTO lead_stage_choices")) {
+      assert.equal(args[0], "web:1");
+      assert.equal(args[2], "staff");
+      choice = args[1];
+    }
+    return {
+      rows:
+        sql === pipelineSQL
+          ? [
+              {
+                ...empty,
+                key,
+                choice,
+                anchor: "web:1",
+                contacts: ["abc"],
+                signal: "call_requested",
+                email: "test@example.com",
+                company: "",
+                country: "",
+                phone: "",
+                name: "Test",
+              },
+            ]
+          : [],
+    };
+  });
+  const routes = new Map<string, Function>();
+  const auth = () => {};
+  registerLeadInbox(
+    {
+      get() {},
+      post(path: string, ...handlers: Function[]) {
+        if (path.endsWith("/stage") || path.endsWith("/pipeline"))
+          assert.equal(handlers[0], auth);
+        routes.set(path, handlers.at(-1)!);
+      },
+    } as any,
+    auth,
+  );
+  async function post(path: string, body: object) {
+    let code = 200,
+      data: any;
+    const res = {
+      set() {},
+      status(n: number) {
+        code = n;
+        return res;
+      },
+      json(value: any) {
+        data = value;
+      },
+    };
+    await routes.get("/api/crm/inbox/" + path)!(
+      { body, session: { adminId: "staff" } },
+      res,
+      () => {},
+    );
+    return { code, data };
+  }
+  assert.equal((await post("pipeline", {})).data.counts.interested, 1);
+  assert.equal((await post("stage", { key, stage: "fake" })).code, 400);
+  assert.equal(
+    (await post("stage", { key: "tel:000", stage: "closed" })).code,
+    404,
+  );
+  assert.equal((await post("stage", { key, stage: "closed" })).code, 200);
+  assert.equal(
+    (await post("pipeline", { contactId: "abc", mode: "manual" })).data.rows[0]
+      .stage,
+    "closed",
+  );
+  assert.equal((await post("pipeline", { stage: "interested" })).data.total, 0);
+  assert.equal((await post("stage", { key, stage: "auto" })).code, 200);
+  assert.equal(
+    (await post("pipeline", { keys: [key] })).data.rows[0].stage,
+    "interested",
+  );
+});

@@ -1,9 +1,15 @@
 import { pool } from "./db";
-import { rawRows, timeline, updateSignals } from "./lead-inbox-store";
+import {
+  rawRows,
+  timeline,
+  updateSignals,
+  rankedMessages,
+} from "./lead-inbox-store";
 import { stageKeys, type Stage, type Deal } from "../shared/lead-pipeline";
 
 export type Evidence = {
   legacy_interest?: boolean;
+  interest?: string | null;
   replied?: boolean;
   declined?: boolean;
   callback?: boolean;
@@ -54,13 +60,17 @@ export function inferStage(e: Evidence): [Stage, string] {
     ];
   if (
     ["information_requested", "call_requested"].includes(e.signal || "") ||
+    e.interest ||
     (!e.signal && e.legacy_interest) ||
     e.callback ||
     has("interested")
   )
     return [
       "interested",
-      e.signal === "call_requested" ? "Requested a call" : "Expressed interest",
+      e.interest ||
+        (e.signal === "call_requested"
+          ? "Requested a call"
+          : "Expressed interest"),
     ];
   if (e.signal || e.replied || has("responded", "replied"))
     return ["responded", "Inbound response"];
@@ -97,7 +107,7 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   UNION ALL SELECT id,'CRM',name,email,phone,at,'','',false,'','','','' FROM legacy
   UNION ALL SELECT 'dir:client:'||id,'CRM',full_name,email,phone,created_at,'','',false,'','','','' FROM crm_clients
   UNION ALL SELECT 'dir:contact:'||id,'CRM',concat_ws(' ',first_name,last_name),email,phone,created_at,'','',false,'','','','' FROM contacts
-)${timeline}, docs AS (
+)${timeline}${rankedMessages(false, true)}, docs AS (
   SELECT client_id,bool_or(document_type='fdd_receipt') fdd,
     bool_or(document_type='fdd_receipt' AND signed_at IS NOT NULL) receipt,
     bool_or(document_type='franchise_agreement') agreement,
@@ -141,10 +151,7 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
     bool_or(o.replied OR k.outcome='connected' OR l.id IS NOT NULL) replied,
     bool_or(k.outcome='not_interested') declined,
     bool_or(k.outcome='callback') callback,
-    (array_agg(coalesce(s.signal,'reply_received') ORDER BY t.at DESC,t.id DESC)
-      FILTER (WHERE NOT t.outgoing AND t.id NOT LIKE 'entry:%' AND t.id NOT LIKE 'dir:%'
-        AND (s.signal IN ('reply_received','information_requested','call_requested','declined')
-          OR t.source='Phone call' AND t.subject ~* '(answered|completed|connected)' AND t.subject !~* 'unanswered')))[1] signal,
+    bool_or(NOT t.outgoing AND t.source='Phone call' AND t.subject ~* '(^|[^a-z])(answered|completed|connected)($|[^a-z])') connected,
     bool_or(c.fdd_sent OR d.fdd) fdd,bool_or(c.receipt_signed OR d.receipt) receipt,
     bool_or(d.agreement) agreement,bool_or(d.signed) signed
   FROM timeline t LEFT JOIN legacy l ON l.id=t.id LEFT JOIN outreach o ON o.email=t.address LEFT JOIN calls k ON k.identity=t.key
@@ -154,12 +161,17 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   LEFT JOIN (SELECT DISTINCT contact_id FROM contact_activities WHERE activity_type='email_sent') a ON a.contact_id=p.id
   LEFT JOIN latest h ON h.anchor=t.id GROUP BY t.key
 )
-SELECT f.*,(m.email IS NOT NULL OR coalesce(booked,false)) booking,coalesce(opted,false) OR
+SELECT f.*,msg.interest,
+  CASE WHEN msg.declined THEN 'declined' WHEN msg.signal IS NOT NULL THEN msg.signal
+    WHEN connected THEN 'reply_received' END signal,
+  (m.email IS NOT NULL OR coalesce(booked,false)) booking,coalesce(opted,false) OR
   (email<>'' AND (email IN (SELECT lower(email) FROM agent_dnc WHERE email IS NOT NULL)
     OR split_part(email,'@',2) IN (SELECT lower(domain) FROM agent_dnc WHERE domain IS NOT NULL)))
   OR (phone<>'' AND regexp_replace(phone,'[^0-9]','','g') IN
     (SELECT regexp_replace(phone,'[^0-9]','','g') FROM agent_dnc WHERE phone IS NOT NULL)) blocked
-FROM facts f LEFT JOIN meetings m USING(email) ORDER BY at DESC NULLS LAST,key`;
+FROM facts f LEFT JOIN meetings m USING(email)
+LEFT JOIN messages msg ON msg.key=f.key AND NOT msg.outgoing
+ORDER BY f.at DESC NULLS LAST,f.key`;
 
 type Facts = Evidence &
   Deal & {
@@ -205,6 +217,8 @@ async function load() {
       if (deal.manual) manual++;
       else if (
         (f.blocked && deal.stage !== "closed") ||
+        (f.interest &&
+          ["new", "contacted", "responded"].includes(deal.stage)) ||
         (f.signed &&
           ![
             "agreement_signed",
@@ -234,6 +248,10 @@ async function load() {
         total: result.length,
         manual,
         recovered,
+        interestSignals: rows.filter((f) => f.interest).length,
+        suppressed: rows.filter((f) => f.blocked).length,
+        signedDocuments: rows.filter((f) => f.signed || f.receipt).length,
+        bookings: rows.filter((f) => f.booking).length,
         conflicts,
         earliest: Number.isFinite(earliest)
           ? new Date(earliest).toISOString().slice(0, 10)

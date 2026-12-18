@@ -119,6 +119,8 @@ export function reviewPipeline(
     }
     const d = row.d;
     d.auditedReplies = (d.auditedReplies || 0) + 1;
+    if (!d.auditedMessage || time(reply.receivedAt) > time(d.auditedMessage.receivedAt))
+      d.auditedMessage = { ...reply, source: "Instantly" };
     d.historicalInterest ||= "Instantly reply";
     d.previousMessage ||= { ...reply, source: "Instantly" };
     summary.matched++;

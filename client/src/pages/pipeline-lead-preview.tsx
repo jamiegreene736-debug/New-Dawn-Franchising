@@ -297,7 +297,7 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
           <p className="mt-2">{deal.originalName}</p>
         </details>
       )}
-      <ReviewEvidence deal={deal} full />
+      <ReviewEvidence deal={deal} />
       {evidence && <InterestMessage deal={deal} message={evidence} event={event} />}
       {evidence && conv && !event && (
         <p role="status">

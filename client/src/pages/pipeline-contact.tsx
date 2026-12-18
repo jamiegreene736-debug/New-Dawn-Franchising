@@ -10,7 +10,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { apiRequest } from "@/lib/queryClient";
-import { splitEmailHistory } from "@/lib/email-quoted-history";
 import type { LeadCard } from "@shared/lead-inbox";
 import type { Deal } from "@shared/lead-pipeline";
 import "./pipeline.css";
@@ -36,30 +35,17 @@ export function LastContact({ deal }: { deal: Deal }) {
   );
 }
 
-export function MessagePreview({ deal }: { deal: Deal }) {
+export function LastContactLink({ deal }: { deal: Deal }) {
   const last = deal.lastContact;
-  if (!last)
-    return (
-      <div className="nd-message">
-        <strong>Lead overview</strong>
-        <div className="line-clamp-3">
-          {deal.company || deal.role || "No messages recorded yet."}
-        </div>
-      </div>
-    );
-  const label = last.outgoing ? "Sent by us" : "From lead";
-  const preview = splitEmailHistory(last.preview || "").current.trim();
+  if (!last) return <LastContact deal={deal} />;
   return (
     <MessagePanel
       deal={deal}
-      label={label}
+      label={last.outgoing ? "Sent by us" : "From lead"}
       message={last}
-      className="nd-message"
+      className="nd-contact-link"
     >
-      <strong>{label}</strong>
-      <span className="line-clamp-3">
-        {preview || "No message text recorded."}
-      </span>
+      <LastContact deal={deal} />
     </MessagePanel>
   );
 }

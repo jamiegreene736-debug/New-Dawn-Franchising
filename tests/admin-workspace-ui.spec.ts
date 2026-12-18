@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { TeamChatMessage, TeamChatWorkspace } from "../shared/team-chat";
 import { reviewPipeline } from "../server/pipeline-review";
-import type { Deal } from "../shared/lead-pipeline";
+import { stageKeys, stages, type Deal, type Stage } from "../shared/lead-pipeline";
 import type { Conversation, InboxFolder } from "../shared/lead-inbox";
 
 const operator = { id: "staff-fixture", name: "Case Manager", email: "staff@example.test", role: "admin" };
@@ -560,7 +560,8 @@ for (const width of [390, 1366]) {
     await why.getByRole("button",{name:"Close"}).click();
     await expect(why).toBeHidden();
     await expect(page.getByRole("article")).toContainText("Immigration consultant");
-    await expect(page.getByRole("article")).toContainText("Later staff email");
+    await expect(page.getByRole("article")).not.toContainText("Later staff email");
+    await expect(page.getByRole("article").locator(".nd-message")).toHaveCount(1);
     await expect(page.locator(".nd-last")).toContainText("We reached out · Email");
     await expect(page.locator(".nd-last time")).toHaveAttribute("datetime","2026-07-05T12:45:00Z");
     await page.getByRole("button", { name: /^All stages/ }).click();
@@ -658,6 +659,59 @@ test("pipeline keeps failed edits visible, cancels on Escape and confirms only a
   expect(calls).toBe(1);
 });
 
+for (const width of [390, 1366]) {
+  test(`each stage shows only its own explanation at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockPortal(page);
+    const reasons: Record<Stage, string> = {
+      new: "Awaiting first contact", contacted: "Outreach recorded", responded: "Inbound response",
+      interested: "Requested details", not_interested: "Requested a call",
+      call_scheduled: "Calendar booking", fdd_sent: "Disclosure issued", fdd_signed: "Signed FDD receipt",
+      agreement_sent: "Agreement issued", agreement_signed: "Signed franchise agreement",
+      wire_received: "Payment recorded in CRM", active_partner: "Active in CRM", closed: "Lead declined",
+    };
+    const inbound = {id:"mail:first",source:"Email",receivedAt:contact.at,preview:"Their actual response"};
+    const rows: Deal[] = stageKeys.map(stage => ({
+      ...contact, key:"web:"+stage, name:"Lead "+stage, company:"", country:"", firstAt:contact.at,
+      stage, manual:stage==="not_interested", manualBy:"Casey", manualAt:contact.at,
+      automatic:stage==="not_interested"?"interested":stage, reason:reasons[stage],
+      risks:["Follow-up overdue · 72h+"], historicalInterest:"Earlier inquiry",
+      previousMessage:{...inbound,id:"mail:prior",preview:"Unrelated early interest"},
+      interestMessage:stage==="interested"?inbound:undefined,
+      responseMessage:stage==="responded"||stage==="closed"?inbound:undefined,
+      lastContact:{id:"mail:last",channel:"Email",outgoing:true,at:contact.at,preview:"Staff email"},
+    }));
+    await page.route("**/api/crm/inbox/pipeline",route=>{
+      const stage=route.request().postDataJSON().stage;
+      const result=rows.filter(row=>!stage||row.stage===stage);
+      return route.fulfill({json:{rows:result,total:result.length,counts:Object.fromEntries(stageKeys.map(k=>[k,1]))}});
+    });
+    await page.goto("/crm/pipeline");
+    const cards=page.getByRole("article");
+    for (const stage of stageKeys) {
+      await page.locator('[data-stage="'+stage+'"]').click();
+      await expect(page.getByRole("heading",{name:stages[stage]+" · 1",exact:true})).toBeVisible();
+      await expect(cards).toHaveCount(1);
+      const reason=cards.locator(".nd-message, .nd-risk, .nd-prior, .nd-followup-note");
+      await expect(reason).toHaveCount(1);
+      await expect(reason).toContainText("Why "+stages[stage]+"?");
+      await expect(reason).toContainText(stage==="not_interested"?"Set manually by Casey":reasons[stage]);
+      await expect(cards).not.toContainText("Unrelated early interest");
+      if (stage==="not_interested") await expect(cards).not.toContainText("Requested a call");
+      if (stage==="contacted") await expect(reason).toContainText("Staff email");
+      else await expect(cards).not.toContainText("Staff email");
+      if (["responded","interested","closed"].includes(stage)) await expect(reason).toContainText(inbound.preview);
+      else await expect(reason).not.toContainText(inbound.preview);
+    }
+    await page.getByRole("button",{name:/^All stages/}).click();
+    await expect(cards).toHaveCount(stageKeys.length);
+    expect(await cards.evaluateAll(nodes=>nodes.every(card=>
+      card.querySelectorAll(".nd-message, .nd-risk, .nd-prior, .nd-followup-note").length===1 &&
+      card.scrollWidth<=card.clientWidth
+    ))).toBe(true);
+  });
+}
+
 test("cross-stage reviews keep closed leads visible without changing stage", async ({page})=>{
   await page.setViewportSize({width:390,height:844});
   await mockPortal(page);
@@ -679,8 +733,9 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
         mailCheckedAt:contact.at,missing:[],unmatched:[]}}});
   });
   await page.goto("/crm/pipeline");
-  await expect(page.getByText("Set manually · CRM suggests Responded · Inbound response")).toBeVisible();
+  await expect(page.getByText("Set manually.",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"How manual stages work"}).click();
+  await expect(page.getByText("Set manually · CRM suggests Responded · Inbound response")).toBeVisible();
   await expect(page.getByText("The stage stays fixed until you select Resume automatic updates.")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Interest history 2"}).click();
@@ -693,7 +748,8 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
   await group.getByRole("button",{name:"Other stages 1"}).click();
   await expect(page.getByRole("heading",{name:"Interest history · Other stages · 1"})).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(1);
-  await expect(page.getByText("Set by CRM · Lead declined")).toBeVisible();
+  await expect(page.getByRole("article").locator(".nd-message")).toHaveCount(1);
+  await expect(page.getByRole("article").locator(".nd-risk")).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await expect(page.getByText("Can we talk about a referral?")).toBeVisible();
   await expect(page.getByText("Review only · Do not contact")).toBeVisible();
@@ -708,7 +764,9 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
   await expect(page.getByText("Spam · Meeting reminder", {exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Instantly replies 1 lead"}).click();
   await expect(page.getByText("All positive replies matched to the CRM (1)")).toBeVisible();
-  await expect(page.getByText("Lead declined")).toBeVisible();
+  await expect(page.getByText("1 positive reply matched this lead.")).toBeVisible();
+  await expect(page.getByRole("article").getByText("Can we talk about a referral?")).toHaveCount(0);
+  await expect(page.getByText("Review only · Do not contact")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.locator('[data-stage="interested"]').click();
   await expect(page.getByRole("heading",{name:"Interested · 1"})).toBeVisible();
@@ -776,6 +834,8 @@ for (const width of [390,1366]) {
     await expect(page.getByText("Unmatched replies (1)")).toBeVisible();
     await expect(page.getByText(/missing@example.test/)).toBeVisible();
     await expect(cards).toHaveCount(1);
+    await expect(cards.locator(".nd-message")).toHaveCount(1);
+    await expect(cards.locator(".nd-message")).toContainText(reply.preview);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   });
 
@@ -803,7 +863,9 @@ for (const width of [390,1366]) {
     await expect(page.getByText("This setting doesn’t send messages.")).toBeVisible();
     await page.keyboard.press("Escape");
     expect(requests).toEqual([]);
-    for(const [preview,title,subject] of [["Request preview","Earlier interest","Early question"],["Staff preview","Sent by us","Our follow-up"]]){
+    await expect(page.getByRole("article").locator(".nd-message")).toHaveCount(1);
+    await expect(page.getByText("Staff preview")).toHaveCount(0);
+    for(const [preview,title,subject] of [["Request preview","Earlier interest","Early question"],["We reached out","Sent by us","Our follow-up"]]){
       const trigger=page.getByRole("button",{name:title+" · "+contact.name});
       await trigger.getByText(preview).click();
       const modal=page.getByRole("dialog",{name:title,exact:true});
@@ -828,7 +890,7 @@ test("a missing message shows a labeled preview and retries only that message",a
     ?route.fulfill({status:404,json:{message:"Unavailable"}})
     :route.fulfill({json:{id:"mail:sent",subject:"Reply",body:"Complete message after retry"}}));
   await page.goto("/crm/pipeline");
-  await page.getByText("Sent by us",{exact:true}).click();
+  await page.getByRole("button",{name:/^Sent by us/}).click();
   const modal=page.getByRole("dialog",{name:"Sent by us"});
   await expect(modal.getByText("Saved preview")).toBeVisible();
   await modal.getByRole("button",{name:"Retry"}).click();

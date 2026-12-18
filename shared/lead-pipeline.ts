@@ -27,6 +27,8 @@ export type Deal = {
   stage: Stage;
   automatic: Stage;
   manual: boolean;
+  manualBy?: string;
+  manualAt?: string;
   reason: string;
   role?: string;
   originalName?: string;
@@ -36,6 +38,8 @@ export type Deal = {
   suppressed?: boolean;
   historicalInterest?: string;
   previousMessage?: Deal["interestMessage"];
+  auditedMessage?: Deal["interestMessage"];
+  responseMessage?: Deal["interestMessage"];
   risks?: string[];
   riskContext?: {
     missedInMessage: boolean;

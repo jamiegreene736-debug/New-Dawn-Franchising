@@ -1,5 +1,6 @@
 import { ProfileStage, StageBadge, useStageIndex } from "./pipeline-control";
-import { TextComposer, normalizePhone } from "./text-workspace";
+import { TextComposer } from "./text-workspace";
+import { normalizePhone } from "@shared/workspace-texts";
 import type { TextHistory } from "@shared/workspace-texts";
 import { SalesCrmPanel } from "./sales-crm-panel";
 import { Link, useLocation, useSearch } from "wouter";
@@ -670,7 +671,7 @@ function avatarColor(name: string) {
     ) % shades.length
   ];
 }
-function QuoReply({ userId, phone, changed, intake }: {
+export function QuoReply({ userId, phone, changed, intake }: {
   userId: string; phone: string; changed: () => void; intake: boolean;
 }) {
   const client = useQueryClient();

@@ -198,6 +198,7 @@ export function MailComposer({
   changed,
   onLink,
   initialReply,
+  fixedRecipient,
 }: {
   conv?: Conversation;
   userId: string;
@@ -205,13 +206,20 @@ export function MailComposer({
   changed: () => void;
   onLink?: (key: string) => void;
   initialReply?: boolean;
+  fixedRecipient?: { key: string; email: string };
 }) {
   const cache = useQueryClient();
   const recipientsListId = useId();
-  const key =
-    "new-dawn:mail-draft:" + JSON.stringify([userId, conv?.lead.key ?? "new"]);
+  // A corrected pipeline address must never inherit another recipient’s draft.
+  const key = "new-dawn:mail-draft:" + JSON.stringify(fixedRecipient
+    ? [userId, "pipeline", fixedRecipient.key, fixedRecipient.email]
+    : [userId, conv?.lead.key ?? "new"]);
+  const recipient = fixedRecipient?.email ?? conv?.lead.email ?? "";
+  const newDraft = () => ({ ...defaultDraft(conv), to: recipient });
   const [saved] = useState(() => readDraft(key, conv));
-  const [draft, setDraft] = useState<Draft>(() => saved ?? defaultDraft(conv));
+  const [draft, setDraft] = useState<Draft>(() =>
+    fixedRecipient && saved?.to !== recipient ? newDraft() : saved ?? newDraft()
+  );
   const [expanded, setExpanded] = useState(!conv || !!saved || !!initialReply);
   const [notice, setNotice] = useState("");
   const [linkAddress, setLinkAddress] = useState("");
@@ -272,7 +280,7 @@ export function MailComposer({
     draft.sendAt ||
     draft.remindAt ||
     draft.subject !== (conv ? defaultSubject : "") ||
-    draft.to !== (conv?.lead.email ?? "")
+    draft.to !== recipient
   );
   useEffect(() => {
     saveDraft(key, changedDraft ? draft : undefined);
@@ -422,7 +430,7 @@ export function MailComposer({
           ? "Scheduled for " + new Date(job.sendAt).toLocaleString() + "."
           : "Queued for delivery.",
       );
-      setDraft(defaultDraft(conv));
+      setDraft(newDraft());
       setExpanded(!conv);
       setCopies(false);
       setSchedule(false);
@@ -658,6 +666,7 @@ export function MailComposer({
                   To
                   <input
                     ref={toInput}
+                    readOnly={!!fixedRecipient}
                     type="email"
                     multiple
                     required

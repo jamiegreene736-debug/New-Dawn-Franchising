@@ -879,3 +879,69 @@ test("warm check-in automation explains exact scope and copy before enabling", a
   await expect(page.getByText("Automatic check-ins off")).toBeVisible();
   expect(choices).toEqual([true,false]);
 });
+
+test("pipeline clicks compose for the displayed recipient and double-clicks edit in place", async ({ page }) => {
+  await mockPortal(page);
+  const row = { ...contact, phone: "(305) 555-0100", firstAt: contact.at, stage: "interested",
+    automatic: "interested", reason: "Instantly interest", manual: false };
+  const sends: unknown[] = [];
+  await page.route("**/api/crm/inbox/pipeline", route =>
+    route.fulfill({ json: { rows: [row], total: 1, counts: { interested: 1 } } }));
+  await page.route("**/api/crm/inbox/pipeline-label", route => {
+    const changes = route.request().postDataJSON();
+    expect(changes.key).toBe(contact.key);
+    Object.assign(row, changes);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/crm/texts/thread?*", route =>
+    route.fulfill({ json: { line: "+14075550100", messages: [], warning: null, blocked: null } }));
+  await page.route("**/api/crm/texts/send", route => {
+    sends.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/crm/inbox/outbox", route => {
+    sends.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: "fixture", sendAt: new Date(Date.now() + 10000).toISOString() } });
+  });
+  await page.goto("/crm/pipeline");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const modal = page.getByRole("dialog");
+  await button(contact.email).click();
+  await expect(modal.getByLabel("To", { exact: true })).toHaveValue(contact.email);
+  await modal.getByLabel("Email message").fill("Original draft");
+  await modal.getByRole("button", { name: "Close" }).click();
+
+  const updated = "corrected@example.test";
+  await button(contact.email).dblclick();
+  const email = page.getByRole("textbox", { name: "Email", exact: true });
+  await email.fill(updated);
+  await email.press("Enter");
+  await expect(button(updated)).toBeVisible();
+  await button(row.phone).dblclick();
+  const phone = page.getByRole("textbox", { name: "Phone", exact: true });
+  await phone.fill("123");
+  await phone.press("Tab");
+  await expect(page.getByRole("alert")).toContainText("10-digit");
+  await phone.fill("(407) 555-0111");
+  await page.getByRole("heading", { name: "Pipeline", exact: true }).click();
+  await expect(button("(407) 555-0111")).toBeVisible();
+  await expect(modal).toHaveCount(0);
+  await page.reload();
+  await button(updated).click();
+  await expect(modal.getByLabel("To", { exact: true })).toHaveValue(updated);
+  await expect(modal.getByLabel("Email message")).toHaveValue("");
+  await modal.getByLabel("Subject").fill("Checking in");
+  await modal.getByLabel("Email message").fill("New draft");
+  expect(sends).toHaveLength(0);
+  await button("Send email").click();
+  await expect(modal).toContainText("Queued for delivery");
+  expect(sends[0]).toMatchObject({ key: "email:" + updated, to: [updated], text: "New draft" });
+  await button("Close").click();
+  await button("(407) 555-0111").click();
+  await expect(modal).toContainText("to +14075550111");
+  await modal.getByLabel("Text message").fill("Text draft");
+  expect(sends).toHaveLength(1);
+  await button("Send text").click();
+  await expect(modal).toContainText("Accepted by QUO");
+  expect(sends[1]).toMatchObject({ phone: "+14075550111", body: "Text draft" });
+});

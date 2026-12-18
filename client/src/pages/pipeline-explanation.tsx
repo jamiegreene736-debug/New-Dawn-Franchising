@@ -44,6 +44,8 @@ function explanation(deal: Deal, view?: ReviewView): Explanation {
       message = deal.interestMessage;
       break;
     case "responded":
+      message = deal.responseMessage ?? (last?.outgoing === false ? last : undefined);
+      break;
     case "closed":
       message = deal.responseMessage;
       break;

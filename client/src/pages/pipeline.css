@@ -478,6 +478,11 @@
 .nd-review-intro summary,.nd-meetings summary {cursor:pointer;color:#09685d;font-weight:600}
 .nd-notice {border-top:1px solid #d6e1e9;margin-top:8px;padding:8px 0}
 .nd-risk,.nd-review-warning {padding:8px 11px;border-radius:8px;font-weight:600;background:#fff2d6;color:#81400a}
+.nd-risk {border-left:3px solid #cb7a16}
+.nd-risk ul {font-weight:450;margin:4px 0}
+.nd-risk li + li {margin-top:5px}
+.nd-risk li:not(:only-child) {list-style:disc outside;margin-left:16px}
+.nd-risk strong:last-child {display:block;margin-top:6px;color:#922f34}
 .nd-review-warning {color:#922f34;background:#fff0ef}
 .nd-review-intro details {margin-top:8px;max-height:270px;overflow:auto}
 @container (max-width: 510px) {

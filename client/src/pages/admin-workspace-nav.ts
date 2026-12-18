@@ -126,6 +126,7 @@ export function currentWorkspaceLink(
       return crmLinks.find((link) => link.href === "/crm?view=contacts")!;
     return crmLinks.find((link) => link.href === (params.size ? leadInbox : staffHome))!;
   }
+  if (path === "/crm/pipeline/lead") return {...crmLinks.find(link=>link.href===staffHome)!, label:"Lead details"};
   if (path.startsWith("/crm/contacts/"))
     return toolLinks.find((link) => link.href === "/crm/contacts")!;
   return (

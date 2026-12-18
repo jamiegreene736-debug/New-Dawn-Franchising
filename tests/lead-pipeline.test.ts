@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { usableName } from "../server/pipeline-contacts";
 import { inferStage, type Evidence } from "../server/lead-pipeline";
 
 const empty: Evidence = {
@@ -204,4 +205,10 @@ test("interest without a message identifies the recorded source", () => {
       reason,
     ]);
   }
+});
+
+test("long pitches and links are not usable lead names", () => {
+  assert.equal(usableName("not sure who reads these, but you have great reviews on google so I built a website for you"), "");
+  assert.equal(usableName("https://example.test"), "");
+  assert.equal(usableName("  Anne-Marie Del Río  "), "Anne-Marie Del Río");
 });

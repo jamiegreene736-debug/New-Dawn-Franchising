@@ -293,3 +293,138 @@
 .nd-board footer button {
   min-height: 40px;
 }
+.nd-grid .nd-identity {
+  flex: none;
+}
+.nd-name {
+  min-width: 0;
+  line-height: 1.35;
+  padding-top: 3px;
+}
+.nd-actions {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.nd-actions button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #35617b;
+  background: #f1f6fa;
+}
+.nd-actions button:hover {
+  background: #d9efed;
+  color: #00675b;
+}
+.nd-identity small.line-clamp-2 {
+  display: -webkit-box;
+}
+.nd-identity small:empty {
+  display: none;
+}
+.nd-identity small.nd-role {
+  font-weight: 600;
+  color: #166c69;
+  margin-top: 3px;
+}
+.nd-message {
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background: #f2f6fa;
+}
+.nd-message strong {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 4px;
+  color: #365674;
+}
+.nd-board footer {
+  margin-top: auto;
+}
+.nd-last strong {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: #304e65;
+}
+.nd-last time {
+  font-size: 11px;
+  font-weight: 400;
+}
+.nd-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #006e62;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+}
+.nd-primary:hover {
+  background: #00594f;
+}
+.nd-primary:disabled {
+  opacity: 0.6;
+}
+.nd-edit {
+  display: grid;
+  gap: 16px;
+  font-size: 14px;
+}
+.nd-edit label {
+  font-weight: 600;
+}
+.nd-edit input {
+  margin-top: 5px;
+  font-weight: 400;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #c3d1de;
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: 16px;
+}
+.nd-edit details {
+  font-size: 13px;
+  color: #45637a;
+}
+.nd-edit summary {
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .nd-actions button {
+    width: 36px;
+    height: 36px;
+  }
+}
+.nd-full {
+  padding: clamp(12px, 3vw, 38px);
+  max-width: 1360px;
+  margin: auto;
+  font-size: 14px;
+  color: #19334b;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.nd-full-grid {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 800px) {
+  .nd-full-grid {
+    grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+  }
+}

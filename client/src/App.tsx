@@ -44,6 +44,7 @@ const AdminWorkspace = lazy(() => import("@/pages/admin-workspace"));
 const CrmPage = lazy(() => import("@/pages/crm"));
 const CrmContactsPage = lazy(() => import("@/pages/crm-contacts"));
 const CrmContactProfilePage = lazy(() => import("@/pages/crm-contact-profile"));
+const PipelineLeadPage = lazy(() => import("@/pages/pipeline-lead-preview").then(m => ({default:m.PipelineLeadPage})));
 const CrmPipelinePage = lazy(() => import("@/pages/crm-pipeline"));
 const CrmSegmentsPage = lazy(() => import("@/pages/crm-segments"));
 const CrmTasksPage = lazy(() => import("@/pages/crm-tasks"));
@@ -109,6 +110,7 @@ function CrmRoutes() {
             <Route path="/crm/tools" component={CrmPage} />
             <Route path="/crm/contacts/:id" component={CrmContactProfilePage} />
             <Route path="/crm/contacts" component={CrmContactsPage} />
+            <Route path="/crm/pipeline/lead" component={PipelineLeadPage} />
             <Route path="/crm/pipeline" component={CrmPipelinePage} />
             <Route path="/crm/segments" component={CrmSegmentsPage} />
             <Route path="/crm/tasks" component={CrmTasksPage} />

@@ -1,4 +1,5 @@
-import { pipeline, chooseStage } from "./lead-pipeline";
+import { pipeline, chooseStage, editPipelineLabel } from "./lead-pipeline";
+import { usableName } from "./pipeline-contacts";
 import { stageKeys, type Stage } from "../shared/lead-pipeline";
 import { leadMailWarning } from "./lead-mail-reconcile";
 import { findLeadPhones } from "./lead-phone-lookup";
@@ -141,6 +142,11 @@ async function recentPhones(lead: InboxLead, minutes: number): Promise<LeadPhone
   if (rows[0]) return visibleNumbers(rows[0].result);
 }
 
+async function lookupIdentity(lead: InboxLead, anchors: string[]) {
+  const {rows} = await pool.query("SELECT name FROM lead_pipeline_labels WHERE anchor=ANY($1::text[]) ORDER BY changed_at DESC,anchor LIMIT 1",[anchors]);
+  return {...lead,name: rows[0]?.name || usableName(lead.name)};
+}
+
 async function runPhoneSearch(lead: InboxLead, events: InboxEvent[]) {
   const recent = await recentPhones(lead, 1);
   if (recent) return recent;
@@ -172,13 +178,20 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     for (const {deal,contacts} of ordered) {
       if (selected && !selected.has(deal.key) || contactId && !contacts.includes(contactId)) continue;
       if (mode!=="all" && deal.manual !== (mode==="manual")) continue;
-      if (search && ![deal.name,deal.email,deal.phone,deal.company,deal.country].some(v=>v.toLowerCase().includes(search))) continue;
+      if (search && ![deal.name,deal.email,deal.phone,deal.company,deal.country,deal.role || ""].some(v=>v.toLowerCase().includes(search))) continue;
       counts[deal.stage]++;
       if (stage && stage!==deal.stage) continue;
       total++;
       if (total > offset && rows.length < (keys?.length ?? limit)) rows.push(deal);
     }
     res.json({counts,total,rows});
+  }));
+  app.post(path+"/pipeline-label",auth,guarded(async(req,res)=>{
+    const label = z.string().trim().max(90).regex(/^[^\r\n]*$/);
+    const {key,name,role}=z.object({key:keyField,name:label,role:label}).strict().parse(req.body);
+    if (!await editPipelineLabel(key,name,role,req.session.adminId!))
+      throw new InboxError(404,"Lead not found.");
+    res.json({ok:true});
   }));
   app.post(path+"/stage",auth,guarded(async(req,res)=>{
     const {key,stage}=z.object({key:keyField,stage:z.enum(["auto",...stageKeys])}).strict().parse(req.body);
@@ -447,7 +460,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
         throw new InboxError(400, "Add a valid email to identify this contact.");
       let search = phoneSearches.get(key);
       if (!search) {
-        search = runPhoneSearch(conv.lead, conv.events).finally(() => phoneSearches.delete(key));
+        search = lookupIdentity(conv.lead, conv.anchors).then(lead=>runPhoneSearch(lead, conv.events)).finally(() => phoneSearches.delete(key));
         phoneSearches.set(key, search);
       }
       res.json(await search);
@@ -497,7 +510,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       res.json({
         lead: conv.lead,
         role: conv.role,
-        phoneResult: await recentPhones(conv.lead, 24 * 60),
+        phoneResult: await recentPhones(await lookupIdentity(conv.lead, conv.anchors), 24 * 60),
         directoryOrigins: [
           ...new Set(conv.directoryProfiles.map((p) => p.origin)),
         ],

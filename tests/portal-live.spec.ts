@@ -166,6 +166,17 @@ test("Not Interested persists after reload and permits resuming automatic stagin
   await page.reload();
   await page.getByRole("button", { name: /^Not Interested / }).click();
   await expect(stage).toHaveValue("not_interested");
+  await expect(card).toContainText("No contact recorded");
+  await card.getByRole("button", {name:/^Edit details for/}).click();
+  await page.getByLabel("Display name").fill("Edited contact");
+  await page.getByLabel("Contact role").fill("Immigration consultant");
+  await page.getByRole("button", {name:"Save changes"}).click();
+  await expect(card).toContainText("Edited contact");
+  await page.reload();
+  await page.getByRole("button", { name: /^Not Interested / }).click();
+  await expect(card).toContainText("Immigration consultant");
+  await expect(card).toContainText("Edited contact");
+  await expect(stage).toHaveValue("not_interested");
   await stage.selectOption("auto");
   await expect.poll(readDeal).toMatchObject({ stage: "new", manual: false });
   await expect(card).toHaveCount(0);

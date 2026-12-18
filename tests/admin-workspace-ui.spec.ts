@@ -705,7 +705,7 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
   await expect(why).toContainText("Review only · Do not contact");
   await expect(why.getByRole("link")).toHaveCount(0);
   await page.getByText("Meeting mail (1)").click();
-  await expect(page.getByText("Spam · Meeting reminder")).toBeVisible();
+  await expect(page.getByText("Spam · Meeting reminder", {exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Instantly replies 1 lead"}).click();
   await expect(page.getByText("All positive replies matched to the CRM (1)")).toBeVisible();
   await expect(page.getByText("Lead declined")).toBeVisible();

@@ -81,6 +81,10 @@ const lastSweep = new Map<string,number>();
 const lastCheck = new Map<string,number>();
 const failures = new Set<string>();
 
+export function freshLeadMail(mailbox: string, now = Date.now()) {
+  return !failures.size && now - (lastCheck.get(mailbox) || 0) <= 20*60_000;
+}
+
 export function leadMailWarning() {
   return failures.size
     ? "Gmail history may be incomplete. Sync failed for " + [...failures].join(", ") + "."

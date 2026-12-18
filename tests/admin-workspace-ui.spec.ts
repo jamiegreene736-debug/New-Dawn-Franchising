@@ -797,3 +797,26 @@ for (const width of [390, 1366]) {
     expect(writes).toBe(1);
   });
 }
+
+test("warm check-in automation explains exact scope and copy before enabling", async ({page})=>{
+  await mockPortal(page);
+  const choices:boolean[]=[];
+  await page.route("**/api/crm/inbox/pipeline-followups",route=>{
+    if(route.request().method()==="POST") choices.push(route.request().postDataJSON().enabled);
+    return route.fulfill({json:{enabled:choices.at(-1)??false,actions:[]}});
+  });
+  await page.goto("/crm/pipeline");
+  await expect(page.getByText("Automatic check-ins off")).toBeVisible();
+  await page.getByRole("button",{name:"Manage",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Automatic warm lead check-ins"});
+  await expect(dialog).toContainText("72 hours");
+  await expect(dialog).toContainText("previous conversation about New Dawn Franchising");
+  expect(choices).toEqual([]);
+  await dialog.getByRole("button",{name:"Enable automatic check-ins"}).click();
+  await expect(page.getByText("Automatic check-ins enabled")).toBeVisible();
+  expect(choices).toEqual([true]);
+  await page.getByRole("button",{name:"Manage",exact:true}).click();
+  await page.getByRole("button",{name:"Pause automatic check-ins"}).click();
+  await expect(page.getByText("Automatic check-ins off")).toBeVisible();
+  expect(choices).toEqual([true,false]);
+});

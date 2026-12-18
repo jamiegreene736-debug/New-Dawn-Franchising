@@ -173,6 +173,13 @@ try {
     );
     return output;
   };
+  // A new deployment never starts sending to the historical pipeline by itself.
+  assert.equal((await invoke("GET", "/pipeline-followups", {})).data.enabled,false);
+  assert.equal((await invoke("POST", "/pipeline-followups", {enabled:true})).data.enabled,true);
+  assert.equal((await invoke("GET", "/pipeline-followups", {})).data.enabled,true);
+  assert.equal((await invoke("POST", "/pipeline-followups", {enabled:false})).data.enabled,false);
+  const { validatePipelineFollowup } = await import("../server/pipeline-followups");
+  await assert.rejects(validatePipelineFollowup({origin:"pipeline-followup"} as any,"admin-a"),/paused/);
   {
     const originalFetch = global.fetch;
     const key = "email:" + a;

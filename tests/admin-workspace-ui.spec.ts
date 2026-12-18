@@ -819,6 +819,7 @@ for (const width of [390, 1366]) {
     await expect(page.getByText(/Warm lead follow-ups|Automatic check-ins|Automatic sending/)).toHaveCount(0);
     await page.getByRole("link",{name:"Open conversation",exact:true}).click();
     await page.getByRole("button",{name:"Reply to this email"}).click();
+    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("combobox",{name:"Template",exact:true}).selectOption({label:"Interest check-in"});
     const body = page.getByRole("textbox",{name:"Email message"});
     await expect(body).toHaveValue(/Hi Avery,[\s\S]+previous conversation/);

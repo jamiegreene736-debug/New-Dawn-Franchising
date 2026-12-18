@@ -725,7 +725,9 @@ for (const width of [390,1366]) {
     const rows: Deal[] = [
       {...base,stage:"responded",automatic:"responded"},
       {...base,key:"tel:2",name:"Reminder lead"},
-      {...base,key:"tel:3",name:"Follow-up lead"},
+      {...base,key:"tel:3",name:"Follow-up lead",
+        interestMessage:{id:"mail:first",source:"Email",receivedAt:contact.at,preview:"Please send details."},
+        lastContact:{id:"mail:sent",at:contact.at,channel:"Email",outgoing:true,preview:"Here are the details."}},
       {...base,key:"email:invite@example.test",email:"invite@example.test",name:"Meeting lead"},
     ];
     const reply={id:"inst:test",email:contact.email,receivedAt:contact.at,preview:"Please send details."};
@@ -745,8 +747,12 @@ for (const width of [390,1366]) {
       return route.fulfill({json:{rows:result,total:result.length,counts:{interested:3,responded:1},review}});
     });
     await page.goto("/crm/pipeline");
-    await page.getByRole("button",{name:"Leads at Risk 4"}).click();
     const cards=page.getByRole("article");
+    await expect(cards.getByRole("button",{name:/^Why Interested/})).toBeVisible();
+    await page.getByRole("button",{name:"Leads at Risk 4"}).click();
+    await expect(page.getByRole("heading",{name:"Leads at Risk · 4"})).toBeVisible();
+    await expect(cards.getByRole("button",{name:/^(Why Interested|Earlier interest|Sent by us|From lead)/})).toHaveCount(0);
+    await expect(cards.getByText("Lead overview")).toHaveCount(0);
     const reasons=cards.getByRole("region",{name:"Why at risk"});
     await expect(reasons).toHaveCount(4);
     await expect(reasons.nth(0)).toContainText("No reply from us for at least 24 hours");
@@ -757,6 +763,11 @@ for (const width of [390,1366]) {
     await expect(reasons.nth(2)).toContainText("no recorded contact for at least 72 hours");
     await expect(reasons.nth(3)).toContainText("Calendar invitation from invite@example.test");
     await expect(reasons.nth(3)).toContainText("No booking is recorded");
+    await cards.nth(2).getByRole("button",{name:/Open lead/}).click();
+    const details=page.getByRole("dialog",{name:"Follow-up lead"});
+    await expect(details.getByRole("button",{name:/^Why Interested/})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(details).toBeHidden();
     expect(await reasons.evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().bottom<=n.closest("article")!.querySelector("select")!.getBoundingClientRect().top))).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
     await page.getByRole("button",{name:/1 positive Instantly reply needs a CRM match/}).click();

@@ -304,12 +304,11 @@ export function ReviewEvidence({
   full?: boolean;
 }) {
   const previous = d.previousMessage;
-  const showHistory =
-    full || view === "history" || view === "audit" || view === "risk";
+  const showHistory = full || view === "history" || view === "audit";
   return (
     <>
       {full && <RiskReasons deal={d} />}
-      {showHistory && d.reviewOnly && !d.risks?.length && (
+      {(showHistory || view === "risk") && d.reviewOnly && !d.risks?.length && (
         <div className="nd-review-warning">Review only · Do not contact</div>
       )}
       {(full || view === "audit") && !!d.auditedReplies && (

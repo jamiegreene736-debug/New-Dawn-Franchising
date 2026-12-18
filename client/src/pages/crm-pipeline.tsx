@@ -213,15 +213,19 @@ export default function CrmPipelinePage() {
                 </div>
                 <RiskReasons deal={d} />
                 <StageControl deal={d} />
-                <FollowupReminder deal={d} />
+                <FollowupReminder deal={d} compact={view === "risk"} />
                 <ReviewEvidence deal={d} view={view} />
-                {d.interestMessage && (
-                  <InterestMessage deal={d} message={d.interestMessage} />
-                )}
-                {(!d.interestMessage ||
-                  (d.lastContact &&
-                    d.lastContact.id !== d.interestMessage.id)) && (
-                  <MessagePreview deal={d} />
+                {view !== "risk" && (
+                  <>
+                    {d.interestMessage && (
+                      <InterestMessage deal={d} message={d.interestMessage} />
+                    )}
+                    {(!d.interestMessage ||
+                      (d.lastContact &&
+                        d.lastContact.id !== d.interestMessage.id)) && (
+                      <MessagePreview deal={d} />
+                    )}
+                  </>
                 )}
                 <footer>
                   <LastContact deal={d} />

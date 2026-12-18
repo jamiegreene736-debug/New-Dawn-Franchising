@@ -482,3 +482,31 @@
 @container (max-width: 510px) {
   .nd-review-tabs button {flex:1 1 auto;justify-content:center;padding:8px;font-size:12px}
 }
+
+.nd-read-message {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.nd-read-message strong {
+  display: block;
+  padding-right: 20px;
+}
+.nd-lead-scroll .nd-read-message {
+  color: #254b64;
+  font-weight: 400;
+}
+.nd-read-message:hover,
+.nd-read-message:focus-visible,
+.nd-control button.nd-chip:focus-visible {
+  outline: 2px solid #168779;
+  outline-offset: 2px;
+}
+.nd-control button.nd-chip {
+  cursor: help;
+  min-height: 26px;
+  flex-shrink: 0;
+}

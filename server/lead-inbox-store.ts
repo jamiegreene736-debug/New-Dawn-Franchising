@@ -368,8 +368,21 @@ export async function listDirectory(
   };
 }
 
-export async function readDirectoryActivity(key: string, id: string) {
+export async function readDirectoryActivity(key: string, id: string, direction: "inbound" | "outbound" = "outbound") {
   await prepareInbox();
+  if (direction === "inbound") {
+    // Resolve the exact shared event behind the card without refreshing providers
+    // or exposing unrelated events, drafts or personal reminders.
+    const { rows } = await pool.query(
+      raw + timeline + `
+        SELECT id, at, source AS channel, subject, body FROM timeline
+        WHERE key=$1 AND id=$2 AND NOT outgoing AND source IN
+          ('Email','Cold email','Website','Text','Phone call','LinkedIn')
+        LIMIT 1`,
+      [key,id],
+    );
+    return rows[0] ?? null;
+  }
   const { rows } = await pool.query(
     directoryTimeline(true) +
       `, targets AS (SELECT $1::text key)` +

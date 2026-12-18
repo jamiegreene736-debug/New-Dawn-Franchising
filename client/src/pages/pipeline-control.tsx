@@ -1,3 +1,9 @@
+import { CircleHelp } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   stages,
@@ -65,9 +71,28 @@ export function StageControl({ deal }: { deal: Deal }) {
   return (
     <div className="nd-control">
       <div>
-        <span className="nd-chip" data-manual={deal.manual}>
-          {deal.manual ? "Manual" : "Auto"}
-        </span>
+        <Popover>
+          <PopoverTrigger
+            type="button"
+            className="nd-chip gap-1"
+            data-manual={deal.manual}
+            aria-label={
+              deal.manual ? "How manual stages work" : "How Auto stages work"
+            }
+          >
+            {deal.manual ? "Manual" : "Auto"}{" "}
+            <CircleHelp size={13} aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent align="start" className="max-w-[90vw] text-sm">
+            <strong>{deal.manual ? "Manual stage" : "Automatic stage"}</strong>
+            <p className="mt-1">
+              {deal.manual
+                ? "The stage stays fixed until you select Resume auto."
+                : "The CRM updates this stage from replies, bookings and other recorded activity. Choosing a stage manually holds it until you select Resume auto."}
+            </p>
+            <p className="mt-2">This setting doesn’t send messages.</p>
+          </PopoverContent>
+        </Popover>
         <select
           aria-label={"Pipeline stage for " + deal.name}
           disabled={move.isPending}

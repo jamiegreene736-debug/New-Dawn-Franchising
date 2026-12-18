@@ -670,3 +670,60 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
   await expect(page.getByRole("heading",{name:"Interested · 0"})).toBeVisible();
   expect(writes).toHaveLength(0);
 });
+
+for (const width of [390,1366]) {
+  test(`pipeline opens the selected full message without changing lead or stage at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:740});
+    await mockPortal(page);
+    const row={...contact,stage:"responded",automatic:"responded",manual:false,reason:"Inbound response",
+      historicalInterest:"Requested details",
+      previousMessage:{id:"inst:early",receivedAt:contact.at,source:"Email",preview:"Request preview"},
+      lastContact:{id:"campaign:sent",at:contact.at,channel:"Email",outgoing:true,preview:"Staff preview"}};
+    await page.route("**/api/crm/inbox/pipeline",route=>route.fulfill({json:{total:1,counts:{responded:1},rows:[row]}}));
+    const requests:string[]=[];
+    await page.route("**/api/crm/inbox/contact-activity?*",route=>{
+      const p=new URL(route.request().url()).searchParams;
+      expect(route.request().method()).toBe("GET");
+      expect(p.get("key")).toBe(contact.key);
+      const id=p.get("id");
+      requests.push(p.get("direction")+" "+id);
+      const subject=id==="inst:early"?"Early question":"Our follow-up";
+      return route.fulfill({json:{id,subject,body:"Start\n\n"+"Long paragraph. ".repeat(600)+"\n"+subject+" ending."}});
+    });
+    await page.goto("/crm/pipeline");
+    await page.getByRole("button",{name:/^Previously Interested/}).click();
+    await page.getByRole("button",{name:"How Auto stages work"}).click();
+    await expect(page.getByText("This setting doesn’t send messages.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(requests).toEqual([]);
+    for(const [preview,title,subject] of [["Request preview","Earlier interest","Early question"],["Staff preview","Sent by us","Our follow-up"]]){
+      const trigger=page.getByRole("button",{name:title+" · "+contact.name});
+      await trigger.getByText(preview).click();
+      const modal=page.getByRole("dialog",{name:title,exact:true});
+      await expect(modal.getByRole("heading",{name:subject})).toBeVisible();
+      const body=modal.getByRole("region",{name:"Message details"});
+      await expect(body).toContainText(subject+" ending.");
+      expect(await body.evaluate(e=>{e.scrollTop=e.scrollHeight;return e.scrollTop>0 && e.scrollWidth<=e.clientWidth;})).toBe(true);
+      await expect(modal.getByRole("button",{name:"Close"})).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect(modal).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+    expect(requests).toEqual(["inbound inst:early","outbound campaign:sent"]);
+    await expect(page.getByRole("button",{name:/^Previously Interested/})).toHaveAttribute("aria-pressed","true");
+    await expect(page).toHaveURL(/\/crm\/pipeline$/);
+  });
+}
+test("a missing message shows a labeled preview and retries only that message",async({page})=>{
+  await mockPortal(page);
+  let attempts=0;
+  await page.route("**/api/crm/inbox/contact-activity?*",route=>++attempts===1
+    ?route.fulfill({status:404,json:{message:"Unavailable"}})
+    :route.fulfill({json:{id:"mail:sent",subject:"Reply",body:"Complete message after retry"}}));
+  await page.goto("/crm/pipeline");
+  await page.getByText("Sent by us",{exact:true}).click();
+  const modal=page.getByRole("dialog",{name:"Sent by us"});
+  await expect(modal.getByText("Saved preview")).toBeVisible();
+  await modal.getByRole("button",{name:"Retry"}).click();
+  await expect(modal.getByText("Complete message after retry")).toBeVisible();
+});

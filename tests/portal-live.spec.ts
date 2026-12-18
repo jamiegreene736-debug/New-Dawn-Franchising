@@ -123,12 +123,14 @@ test("a saved segment opens the matching contacts and a pipeline card can move s
   await expect(list).toHaveCount(1);
   await expect(list.first()).toContainText("Segment Member");
 
-  const deal = await (await request.post("/api/pipeline", { data: { contactId: contact.id, stage: "new" } })).json();
   await page.goto("/crm/pipeline");
-  await page.getByTestId("pipeline-card-" + deal.id).dragTo(page.getByRole("heading", { name: "Contacted", exact: true }));
+  await page.getByRole("button", { name: /^All stages/ }).click();
+  await page.getByLabel("Search pipeline").fill(data.email);
+  const card = page.getByRole("article").filter({ hasText: data.email });
+  await card.dragTo(page.getByRole("button", { name: /^Contacted / }));
   await expect.poll(async () => {
-    const deals = await (await request.get("/api/pipeline")).json();
-    return deals.find((row: { id: string }) => row.id === deal.id)?.stage;
+    const response = await request.post("/api/crm/inbox/pipeline", { data: { contactId: contact.id } });
+    return (await response.json()).rows[0]?.stage;
   }).toBe("contacted");
 });
 

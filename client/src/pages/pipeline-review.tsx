@@ -1,3 +1,4 @@
+import { MessagePanel } from "./pipeline-message";
 import { History, AlarmClock, ListChecks } from "lucide-react";
 import {
   reviewViews,
@@ -190,7 +191,12 @@ export function ReviewEvidence({
       {showHistory &&
         d.historicalInterest &&
         (!d.interestMessage || d.interestMessage.id !== previous?.id) && (
-          <div className="nd-prior">
+          <MessagePanel
+            deal={d}
+            label="Earlier interest"
+            message={previous}
+            className="nd-prior"
+          >
             <strong>Earlier interest · {d.historicalInterest}</strong>
             {previous && (
               <>
@@ -200,10 +206,10 @@ export function ReviewEvidence({
                     : previous.source}{" "}
                   · {date(previous.receivedAt)}
                 </small>
-                <div className="line-clamp-3">{previous.preview}</div>
+                <span className="line-clamp-3">{previous.preview}</span>
               </>
             )}
-          </div>
+          </MessagePanel>
         )}
       {!!d.meetings?.length && (
         <details className="nd-meetings">

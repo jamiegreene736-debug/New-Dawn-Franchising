@@ -1,3 +1,4 @@
+import { MessagePanel } from "./pipeline-message";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, UserSearch } from "lucide-react";
@@ -36,19 +37,29 @@ export function LastContact({ deal }: { deal: Deal }) {
 
 export function MessagePreview({ deal }: { deal: Deal }) {
   const last = deal.lastContact;
-  const preview = splitEmailHistory(last?.preview || "").current.trim();
-  return (
-    <div className="nd-message">
-      <strong>
-        {last ? (last.outgoing ? "Sent by us" : "From lead") : "Lead overview"}
-      </strong>
-      <div className="line-clamp-3">
-        {preview ||
-          (last
-            ? "No message text recorded."
-            : deal.company || deal.role || "No messages recorded yet.")}
+  if (!last)
+    return (
+      <div className="nd-message">
+        <strong>Lead overview</strong>
+        <div className="line-clamp-3">
+          {deal.company || deal.role || "No messages recorded yet."}
+        </div>
       </div>
-    </div>
+    );
+  const label = last.outgoing ? "Sent by us" : "From lead";
+  const preview = splitEmailHistory(last.preview || "").current.trim();
+  return (
+    <MessagePanel
+      deal={deal}
+      label={label}
+      message={last}
+      className="nd-message"
+    >
+      <strong>{label}</strong>
+      <span className="line-clamp-3">
+        {preview || "No message text recorded."}
+      </span>
+    </MessagePanel>
   );
 }
 

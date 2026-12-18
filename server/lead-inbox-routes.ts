@@ -340,10 +340,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     path + "/contact-activity",
     auth,
     guarded(async (req, res) => {
-      const { key, id } = z
-        .object({ key: keyField, id: z.string().min(1).max(400) })
+      const { key, id, direction } = z
+        .object({ key: keyField, id: z.string().min(1).max(400),
+          direction: z.enum(["inbound", "outbound"]).default("outbound") })
         .parse(req.query);
-      const record = await readDirectoryActivity(key, id);
+      const record = await readDirectoryActivity(key, id, direction);
       if (!record)
         throw new InboxError(
           404,

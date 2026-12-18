@@ -835,6 +835,13 @@ try {
       (c: any) => c.email === email,
     );
   const touch = await directoryPerson("solo@example.net");
+  const incoming = { key: solo, id: "inst:solo-reply", direction: "inbound" };
+  const activityPath = "/contact-activity";
+  assert.equal((await invoke("GET",activityPath,incoming)).data.body,"Hello!");
+  for (const mismatch of [{key:direct.key},{id:touch.lastContact.id},{direction:"outbound"}]) {
+    assert.equal((await invoke("GET",activityPath,{...incoming,...mismatch})).status,404);
+  }
+  assert.equal((await invoke("GET",activityPath,{...incoming,direction:"invalid"})).status,400);
   assert.equal(touch.lastContact.id, "campaign:campaign-1");
   const getDetail = (key: string, id: string) =>
     invoke("GET", "/contact-activity", { key, id });

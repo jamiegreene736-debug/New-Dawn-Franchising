@@ -133,7 +133,13 @@ test("a saved segment opens the matching contacts and a pipeline card can move s
   await page.getByRole("button", { name: /^All stages/ }).click();
   await page.getByLabel("Search pipeline").fill(data.email);
   const pipelineCard = page.getByRole("article").filter({ hasText: data.email });
-  await pipelineCard.dragTo(page.getByRole("button", { name: /^Contacted / }));
+  // Start on the avatar. The center of a short card is the native stage selector.
+  const moved = page.waitForResponse(response =>
+    response.url().endsWith("/api/crm/inbox/stage") && response.request().method() === "POST",
+    { timeout: 10000 },
+  );
+  await pipelineCard.locator(".nd-identity > span").dragTo(page.getByRole("button", { name: /^Contacted / }));
+  expect((await moved).ok()).toBe(true);
   await expect.poll(readDeal).toMatchObject({ stage: "contacted", manual: true });
 });
 

@@ -143,6 +143,34 @@ test("a saved segment opens the matching contacts and a pipeline card can move s
   await expect.poll(readDeal).toMatchObject({ stage: "contacted", manual: true });
 });
 
+test("Not Interested persists after reload and permits resuming automatic staging", async ({ page, request }) => {
+  await page.context().addCookies((await request.storageState()).cookies);
+  const email = randomUUID() + "@example.test";
+  const contact = await (await request.post("/api/contacts", {
+    data: { firstName: "Stage", lastName: "Override", email, source: "workflow-" + randomUUID() },
+  })).json();
+  const readDeal = async () => {
+    const response = await request.post("/api/crm/inbox/pipeline", { data: { contactId: contact.id } });
+    return (await response.json()).rows[0];
+  };
+  await expect.poll(readDeal, { timeout: 20000 }).toMatchObject({ email, stage: "new" });
+  const { key } = await readDeal();
+  expect((await request.post("/api/crm/inbox/stage", { data: { key, stage: "interested" } })).ok()).toBe(true);
+  await page.goto("/crm/pipeline");
+  const card = page.getByRole("article").filter({ hasText: email });
+  const stage = card.getByRole("combobox", { name: /^Pipeline stage for/ });
+  await expect(stage).toHaveValue("interested");
+  await stage.selectOption({ label: "Not Interested" });
+  await expect.poll(readDeal).toMatchObject({ stage: "not_interested", manual: true });
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: /^Not Interested / }).click();
+  await expect(stage).toHaveValue("not_interested");
+  await stage.selectOption("auto");
+  await expect.poll(readDeal).toMatchObject({ stage: "new", manual: false });
+  await expect(card).toHaveCount(0);
+});
+
 test("a newly registered broker can return to their portal", async ({ page }) => {
   const email = randomUUID() + "@example.test";
   const password = randomUUID();

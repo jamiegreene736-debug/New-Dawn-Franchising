@@ -9,6 +9,23 @@ import {
 import { InterestMessage, LeadPreview } from "./pipeline-lead-preview";
 import { StageControl, usePipeline, useStageMove } from "./pipeline-control";
 
+const stageColors: Record<Stage | "", string> = {
+  "": "#92a6b9",
+  new: "#4384df",
+  contacted: "#4384df",
+  responded: "#1599a1",
+  interested: "#1599a1",
+  not_interested: "#c75443",
+  call_scheduled: "#955ad9",
+  fdd_sent: "#955ad9",
+  fdd_signed: "#d48627",
+  agreement_sent: "#d48627",
+  agreement_signed: "#148666",
+  wire_received: "#148666",
+  active_partner: "#148666",
+  closed: "#db6672",
+};
+
 export default function CrmPipelinePage() {
   const [stage, setStage] = useState<Stage | "">("interested");
   const [selected, setSelected] = useState<Deal | null>(null);
@@ -73,7 +90,7 @@ export default function CrmPipelinePage() {
         </div>
       </header>
       <nav aria-label="Filter by pipeline stage">
-        {(["", ...stageKeys] as const).map((s, i) => (
+        {(["", ...stageKeys] as const).map((s) => (
           <button
             type="button"
             key={s}
@@ -93,19 +110,7 @@ export default function CrmPipelinePage() {
                 move.mutate({ key, stage: s });
             }}
           >
-            <i
-              style={{
-                background: [
-                  "#92a6b9",
-                  "#4384df",
-                  "#1599a1",
-                  "#955ad9",
-                  "#d48627",
-                  "#148666",
-                  "#db6672",
-                ][i === 12 ? 6 : Math.ceil(i / 2)],
-              }}
-            />
+            <i style={{ background: stageColors[s] }} />
             {s ? stages[s] : "All stages"}{" "}
             <b>{data ? (s ? data.counts[s] : total) : "–"}</b>
           </button>

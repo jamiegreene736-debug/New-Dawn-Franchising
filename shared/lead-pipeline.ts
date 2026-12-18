@@ -27,6 +27,12 @@ export type Deal = {
   automatic: Stage;
   manual: boolean;
   reason: string;
+  interestMessage?: {
+    id: string;
+    source: string;
+    receivedAt: string;
+    preview: string;
+  };
 };
 export type Board = {
   counts: Record<Stage, number>;

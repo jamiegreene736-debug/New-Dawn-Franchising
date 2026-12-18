@@ -256,7 +256,7 @@ export default function LoginPage() {
         if (!active) return;
         rotateStaffSession(account.email);
         queryClient.clear();
-        window.location.replace("/crm?view=inbox");
+        window.location.replace("/crm");
       })
       .catch(() => { if (active) setError(t.googleFailure); });
     return () => { active = false; };

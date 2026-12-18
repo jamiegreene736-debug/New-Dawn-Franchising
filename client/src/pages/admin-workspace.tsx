@@ -45,6 +45,7 @@ import {
   mailFolders,
   leadInbox,
   personalInbox,
+  staffHome,
   personalCompose,
   currentWorkspaceLink,
   toolLinks,
@@ -405,7 +406,7 @@ function SignedInWorkspace({
 
   const sidebar = (
     <>
-      <Link href={personalInbox} className="ndw-brand" aria-label="Open personal inbox" onClick={() => setMobileOpen(false)}>
+      <Link href={staffHome} className="ndw-brand" aria-label="New Dawn Franchising home" onClick={() => setMobileOpen(false)}>
         <BrandLogo />
       </Link>
       <button
@@ -532,7 +533,7 @@ function SignedInWorkspace({
       <WorkspaceNotificationListener userId={email} />
       {mailRail ? (
         <nav className="ndw-mail-rail" aria-label="Mail and calendar">
-          <Link href={personalInbox} className="ndw-rail-brand" aria-label="New Dawn Franchising home" title="New Dawn Franchising">
+          <Link href={staffHome} className="ndw-rail-brand" aria-label="New Dawn Franchising home" title="New Dawn Franchising">
             <BrandLogo className="ndw-rail-logo" data-testid="workspace-rail-logo" />
           </Link>
           <div className="ndw-rail-views">
@@ -568,7 +569,7 @@ function SignedInWorkspace({
         <div className="ndw-content">
           <Suspense fallback={<LoadingView />}>
             <MailCommandsContext.Provider value={inboxCommands}>
-              {path === "/crm" && !search ? <Redirect to={personalInbox} replace /> : children ??
+              {path === "/crm" && !search ? <Redirect to={staffHome} replace /> : children ??
                 {
                   "/crm/team": <TeamWorkspace userId={email} />,
                   "/crm/outbox": <MailOutbox email={email} />,

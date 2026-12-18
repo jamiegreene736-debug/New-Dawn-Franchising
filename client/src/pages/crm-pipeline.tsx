@@ -1,10 +1,22 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Search, Workflow } from "lucide-react";
-import { stages, stageKeys, type Stage } from "@shared/lead-pipeline";
+import {
+  stages,
+  stageKeys,
+  type Deal,
+  type Stage,
+} from "@shared/lead-pipeline";
+import { InterestMessage, LeadPreview } from "./pipeline-lead-preview";
 import { StageControl, usePipeline, useStageMove } from "./pipeline-control";
 
 export default function CrmPipelinePage() {
-  const [stage, setStage] = useState<Stage | "">("");
+  const [stage, setStage] = useState<Stage | "">("interested");
+  const [selected, setSelected] = useState<Deal | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  function openLead(deal: Deal, trigger: HTMLButtonElement) {
+    opener.current = trigger;
+    setSelected(deal);
+  }
   const [q, setQ] = useState("");
   const [mode, setMode] = useState("all");
   const [sort, setSort] = useState("latest");
@@ -65,6 +77,7 @@ export default function CrmPipelinePage() {
           <button
             type="button"
             key={s}
+            data-stage={s}
             aria-pressed={stage === s}
             onClick={() => {
               setStage(s);
@@ -139,14 +152,12 @@ export default function CrmPipelinePage() {
                 <div className="nd-identity">
                   <span aria-hidden>{d.name.slice(0, 1).toUpperCase()}</span>
                   <div>
-                    <a
-                      href={
-                        "/crm?" +
-                        new URLSearchParams({ view: "inbox", lead: d.key })
-                      }
+                    <button
+                      type="button"
+                      onClick={(e) => openLead(d, e.currentTarget)}
                     >
                       {d.name}
-                    </a>
+                    </button>
                     <small>
                       {[
                         d.company,
@@ -160,6 +171,9 @@ export default function CrmPipelinePage() {
                   </div>
                 </div>
                 <StageControl deal={d} />
+                {d.interestMessage && (
+                  <InterestMessage message={d.interestMessage} />
+                )}
                 <footer>
                   <small>
                     {sort === "oldest" ? "First seen " : "Latest "}
@@ -171,14 +185,12 @@ export default function CrmPipelinePage() {
                       year: "numeric",
                     })}
                   </small>
-                  <a
-                    href={
-                      "/crm?" +
-                      new URLSearchParams({ view: "inbox", lead: d.key })
-                    }
+                  <button
+                    type="button"
+                    onClick={(e) => openLead(d, e.currentTarget)}
                   >
                     Open lead →
-                  </a>
+                  </button>
                 </footer>
               </article>
             ))}
@@ -205,6 +217,13 @@ export default function CrmPipelinePage() {
             </div>
           )}
         </>
+      )}
+      {selected && (
+        <LeadPreview
+          deal={data?.rows.find((row) => row.key === selected.key) ?? selected}
+          onClose={() => setSelected(null)}
+          restoreFocus={() => opener.current?.focus()}
+        />
       )}
     </main>
   );

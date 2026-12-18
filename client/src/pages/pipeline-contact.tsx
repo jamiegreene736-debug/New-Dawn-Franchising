@@ -1,6 +1,7 @@
 import { MessagePanel } from "./pipeline-message";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { PhoneSummary, phoneCheckLabel, usePhoneSearch } from "./phone-search";
 import { ArrowDownLeft, ArrowUpRight, UserSearch } from "lucide-react";
 import {
   Dialog,
@@ -10,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { apiRequest } from "@/lib/queryClient";
 import { splitEmailHistory } from "@/lib/email-quoted-history";
-import type { LeadCard, LeadPhoneResult } from "@shared/lead-inbox";
+import type { LeadCard } from "@shared/lead-inbox";
 import type { Deal } from "@shared/lead-pipeline";
 import "./pipeline.css";
 
@@ -64,10 +65,10 @@ export function MessagePreview({ deal }: { deal: Deal }) {
 }
 
 function Enrich({ deal }: { deal: Deal }) {
-  const qc = useQueryClient();
   const card = useQuery({
     queryKey: ["lead-card", deal.key],
     staleTime: 0,
+    refetchInterval: (q) => (q.state.data?.phoneResult?.pending ? 5000 : false),
     queryFn: async (): Promise<LeadCard> =>
       (
         await apiRequest(
@@ -76,18 +77,8 @@ function Enrich({ deal }: { deal: Deal }) {
         )
       ).json(),
   });
-  const search = useMutation({
-    mutationFn: async (): Promise<LeadPhoneResult> =>
-      (
-        await apiRequest("POST", "/api/crm/inbox/find-phone", { key: deal.key })
-      ).json(),
-    onSuccess: (phoneResult) =>
-      qc.setQueryData<LeadCard>(
-        ["lead-card", deal.key],
-        (old) => old && { ...old, phoneResult },
-      ),
-  });
-  const result = search.data || card.data?.phoneResult;
+  const result = card.data?.phoneResult;
+  const search = usePhoneSearch(deal.key, result);
   const blocked =
     deal.suppressed ||
     ["opt_out", "dnc"].includes(card.data?.lead.status || "");
@@ -105,16 +96,23 @@ function Enrich({ deal }: { deal: Deal }) {
         <>
           <p className="text-sm">
             Check replies and phone providers for a match. A search may use
-            lookup credits. Review matches before use. Saved numbers stay
-            unchanged.
+            lookup credits. A single mobile is saved automatically when the lead
+            has no phone.
           </p>
           <button
             className="nd-primary"
-            disabled={card.isFetching || !card.data || search.isPending}
-            onClick={() => search.mutate()}
+            disabled={
+              card.isFetching ||
+              !card.data ||
+              search.isPending ||
+              result?.pending
+            }
+            onClick={() => search.mutate(undefined)}
           >
-            {search.isPending
-              ? "Searching…"
+            {search.isPending || result?.pending
+              ? search.variables
+                ? "Saving…"
+                : "Searching…"
               : result
                 ? "Search again"
                 : "Find phone number"}
@@ -131,10 +129,15 @@ function Enrich({ deal }: { deal: Deal }) {
               try again.
             </p>
           )}
-          {result && (
+          {result && !search.isPending && (
             <div className="space-y-3 text-sm" role="status">
               <p>Checked {new Date(result.checkedAt).toLocaleString()}</p>
-              {!result.candidates.length && <p>No phone number found.</p>}
+              <PhoneSummary
+                result={result}
+                phone={card.data?.lead.phone || deal.phone}
+                save={() => search.mutate(result.checkedAt)}
+                busy={card.isFetching}
+              />
               {result.candidates.map((c) => (
                 <p key={c.number}>
                   <strong className="select-all">{c.number}</strong> · {c.kind}
@@ -142,11 +145,16 @@ function Enrich({ deal }: { deal: Deal }) {
                   {c.sources.join(" · ")}
                 </p>
               ))}
-              {result.checks.map((c) => (
-                <div key={c.source}>
-                  {c.source} · {c.status}
-                </div>
-              ))}
+              <details>
+                <summary className="cursor-pointer">
+                  Sources checked ({result.checks.length})
+                </summary>
+                {result.checks.map((c) => (
+                  <div key={c.source}>
+                    {c.source} · {phoneCheckLabel(c.status)}
+                  </div>
+                ))}
+              </details>
             </div>
           )}
         </>

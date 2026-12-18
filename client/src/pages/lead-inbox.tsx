@@ -1,3 +1,4 @@
+import { PhoneSummary, phoneCheckLabel, usePhoneSearch } from "./phone-search";
 import { ProfileStage, StageBadge, useStageIndex } from "./pipeline-control";
 import { TextComposer } from "./text-workspace";
 import { normalizePhone } from "@shared/workspace-texts";
@@ -59,7 +60,6 @@ import {
   type RecentSummary,
   type RecentView,
   type LeadCard,
-  type LeadPhoneResult,
   type SentPage,
   type Source,
   type InboxLead,
@@ -196,17 +196,11 @@ function StatusBadge({ lead }: { lead: InboxLead }) {
   );
 }
 function PhoneLookup({ card }: { card: LeadCard }) {
-  const qc = useQueryClient();
   const { lead } = card;
   const [copied, setCopied] = useState("");
-  const lookup = useMutation({
-    mutationFn: () => api<LeadPhoneResult>(base + "/find-phone", { key: lead.key }),
-    onSuccess: (phoneResult) => {
-      qc.setQueryData<LeadCard>(["lead-card", lead.key], old => old && { ...old, phoneResult });
-    },
-  });
+  const lookup = usePhoneSearch(lead.key, card.phoneResult);
   if (["dnc", "opt_out"].includes(lead.status)) return null;
-  const result = card.phoneResult;
+  const result = lookup.isPending ? undefined : card.phoneResult;
   const fullName = lead.name?.split(/\s+[-–—|]\s+|,/)[0].trim() || "";
   const canSearchName = !fullName.includes("@") && /\p{L}.*\s+\p{L}/u.test(fullName);
   const whitepages = canSearchName
@@ -217,11 +211,11 @@ function PhoneLookup({ card }: { card: LeadCard }) {
       {lead.email ? <div className="li-phone-heading">
         <button
           className="li-lookup"
-          disabled={lookup.isPending}
-          onClick={() => { setCopied(""); lookup.mutate(); }}
+          disabled={lookup.isPending || result?.pending}
+          onClick={() => { setCopied(""); lookup.mutate(undefined); }}
         >
           <Phone size={14} />
-          {lookup.isPending ? "Searching…" : result ? "Search again" : "Find cell phone"}
+          {lookup.isPending || result?.pending ? (lookup.variables ? "Saving…" : "Searching…") : result ? "Search again" : "Find cell phone"}
         </button>
         <small>{result ? "Checked " + stamp(result.checkedAt, true) : "Uses lookup credits"}</small>
       </div> : <p>Add an email to search phone providers automatically.</p>}
@@ -233,7 +227,7 @@ function PhoneLookup({ card }: { card: LeadCard }) {
       <div role="status">
         {lookup.isPending && <p>Checking contact records and phone providers…</p>}
         {lookup.error && <p>{lookup.error.message}</p>}
-        {result && !result.candidates.some(c => c.kind === "Mobile") && <p>No mobile number identified.</p>}
+        {result && <PhoneSummary result={result} phone={lead.phone} save={() => lookup.mutate(result.checkedAt)} busy={lookup.isPending} />}
         {result?.candidates.map(c => (
           <div className="li-phone-choice" key={c.number}>
             <div>
@@ -249,10 +243,9 @@ function PhoneLookup({ card }: { card: LeadCard }) {
         {copied === "failed" && <p>Select the number to copy it manually.</p>}
       </div>
       {result && <>
-        {!!result.candidates.length && <small>Check the match before use. The saved phone is unchanged.</small>}
-        <details open={!result.candidates.length}>
+        <details>
           <summary>Sources checked ({result.checks.length})</summary>
-          {result.checks.map(check => <small key={check.source}>{check.source} · {check.status}</small>)}
+          {result.checks.map(check => <small key={check.source}>{check.source} · {phoneCheckLabel(check.status)}</small>)}
         </details>
       </>}
     </section>
@@ -285,6 +278,7 @@ function ContactCard({
   );
   const card = useQuery({
     queryKey,
+    refetchInterval: q => q.state.data?.phoneResult?.pending ? 5000 : false,
     queryFn: () =>
       api<LeadCard>(base + "/card?" + new URLSearchParams({ key: lead.key })),
     staleTime: 0,

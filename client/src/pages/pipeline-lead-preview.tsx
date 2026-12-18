@@ -1,3 +1,4 @@
+import { phoneCheckLabel } from "./phone-search";
 import { MessagePanel } from "./pipeline-message";
 import { ReviewEvidence } from "./pipeline-review";
 import { useQuery } from "@tanstack/react-query";
@@ -123,7 +124,7 @@ function Profile({ card }: { card: LeadCard }) {
           ))}
           {card.phoneResult.checks.map((c) => (
             <p key={c.source}>
-              {c.source} · {c.status}
+              {c.source} · {phoneCheckLabel(c.status)}
             </p>
           ))}
         </details>
@@ -275,6 +276,7 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
   const card = useQuery({
     queryKey: ["lead-card", key],
     queryFn: () => get<LeadCard>("card"),
+    refetchInterval: q => q.state.data?.phoneResult?.pending ? 5000 : false,
     staleTime: 0,
   });
   const thread = useQuery({
@@ -317,7 +319,7 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
         fields={{
           Email: deal.email || lead?.email,
           "Original inbox address": deal.inboxEmail,
-          Phone: deal.phone || lead?.phone,
+          Phone: deal.phone || card.data?.lead.phone || lead?.phone,
           "Contact role": deal.role || "Role unknown",
           Company: deal.company,
           Country: deal.country,

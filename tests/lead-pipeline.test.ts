@@ -121,6 +121,19 @@ test("board and contact share a persistent override until auto resumes", async (
   const interested = (await post("pipeline", { stage: "interested" })).data;
   assert.equal(interested.counts.interested, 1);
   assert.equal(interested.rows[0].interestMessage.id, "mail:original");
+  assert.equal((await post("stage", { key, stage: "not_interested" })).code, 200);
+  const declined = (await post("pipeline", { stage: "not_interested" })).data;
+  assert.equal(declined.counts.not_interested, 1);
+  assert.equal(declined.counts.interested, 0);
+  assert.equal(declined.counts.closed, 0);
+  assert.equal(declined.rows[0].manual, true);
+  assert.equal(declined.rows[0].automatic, "interested");
+  assert.equal(declined.rows[0].interestMessage, undefined);
+  assert.equal((await post("pipeline", { contactId: "abc" })).data.rows[0].stage, "not_interested");
+  assert.equal((await post("stage", { key, stage: "auto" })).code, 200);
+  const resumed = (await post("pipeline", { stage: "interested" })).data;
+  assert.equal(resumed.counts.not_interested, 0);
+  assert.equal(resumed.rows[0].interestMessage.id, "mail:original");
   await post("stage", { key, stage: "interested" });
   assert.equal(
     (await post("pipeline", {})).data.rows[0].interestMessage,

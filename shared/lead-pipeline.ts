@@ -3,6 +3,7 @@ export const stages = {
   contacted: "Contacted",
   responded: "Responded",
   interested: "Interested",
+  not_interested: "Not Interested",
   call_scheduled: "Meeting scheduled",
   fdd_sent: "FDD sent",
   fdd_signed: "FDD signed",

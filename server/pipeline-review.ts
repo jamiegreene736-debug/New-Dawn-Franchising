@@ -37,6 +37,25 @@ function time(at?: string) {
   return at ? new Date(at).getTime() : 0;
 }
 
+// Apply only to the unanswered timer. Keep the original record, evidence,
+// missed meetings and explicit follow-up reminders available to staff.
+function isNonInquiry(preview: string) {
+  const text = authoredReply(preview).trim();
+  if (/^(?:\[Chat Widget\]\s*)?test(?:ing)?[. !]*$/i.test(text)) return true;
+  if (
+    /\b(?:fdd|franchise|referral|e-?2|investment|call me|meet with|interested)\b/i.test(
+      text,
+    )
+  )
+    return false;
+  return (
+    !text.includes("?") &&
+    /^(?:thank you for your (?:email|message)[.!,\s]+)?(?:please note that )?i(?: am|'m) no longer (?:working (?:with|at|for)|employed (?:at|by)|with) (?:this|the|our) (?:organization|company|firm)\b/i.test(
+      text,
+    )
+  );
+}
+
 export function reviewPipeline(
   deals: Deal[],
   facts: ReviewFacts[],
@@ -159,6 +178,7 @@ export function reviewPipeline(
         inbound &&
         inbound >= lastAt &&
         now - inbound >= 24 * hour &&
+        !isNonInquiry(f.inboundText || "") &&
         !f.booking
       )
         risks.push("Unanswered for 24h+");

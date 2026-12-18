@@ -238,3 +238,50 @@ test("time thresholds, reminders and suppression only surface appropriate review
   );
   assert.equal(closed.risks, undefined);
 });
+
+test("test chats and departure notices do not bury a genuine FDD inquiry", () => {
+  function flagged(inboundText: string, pastInterest?: string) {
+    const d = deal({
+      stage: "responded",
+      automatic: "responded",
+      lastContact: {
+        id: "1",
+        preview: inboundText,
+        at: ago(30),
+        channel: "Email",
+        outgoing: false,
+      },
+    });
+    reviewPipeline(
+      [d],
+      [facts({ inboundText, inboundAt: ago(30), pastInterest })],
+      [],
+      now,
+    );
+    return d.risks;
+  }
+  assert.equal(flagged("[Chat Widget] Testing."), undefined);
+  assert.equal(
+    flagged(
+      "Thank you for your message. Please note that I am no longer working with this organization.",
+    ),
+    undefined,
+  );
+  assert.match(
+    flagged("Testing. Can I have more information?")![0],
+    /Unanswered/,
+  );
+  assert.match(
+    flagged(
+      "I am no longer with this firm but am interested in your franchise.",
+    )![0],
+    /Unanswered/,
+  );
+  assert.deepEqual(
+    flagged(
+      "I gave up on the idea, but if you could send me the FDD, I will take a look.",
+      "Requested details",
+    ),
+    ["Unanswered for 24h+", "Earlier interest outside Interested"],
+  );
+});

@@ -129,8 +129,9 @@ export function ReviewBar({
                   </strong>
                   <small>
                     Workspace total · {review.scanned} received messages checked
-                    · {review.excluded} positive flags excluded after sender and
-                    intent checks · {date(review.checkedAt)}
+                    · {review.excluded} positive{" "}
+                    {review.excluded === 1 ? "flag" : "flags"} excluded after
+                    sender and intent checks · {date(review.checkedAt)}
                   </small>
                   {!!review.missing.length && (
                     <div className="nd-review-warning">

@@ -315,6 +315,17 @@ test(
     assert.equal(row.provider_id, "provider-123");
   },
 );
+test("old playbook approvals cannot dispatch", {skip}, async () => {
+  const p = await seedPerson();
+  const a = await createDraft(p.id, {
+    operationId:randomUUID(), channel:"email", subject:"Test", body:"Requested details"
+  }, "agent");
+  await pool.query(`UPDATE outreach_desk_actions SET status='scheduled', scheduled_at=now(),
+    approved_by='playbook:requested-details' WHERE id=$1`, [a.id]);
+  let sends = 0;
+  assert.equal(await processOneAction(async () => { sends++; return {success:true}; }), false);
+  assert.equal(sends, 0);
+});
 test("reply after draft holds scheduled send", { skip }, async () => {
   const p = await seedPerson();
   const a = await createDraft(
@@ -403,7 +414,8 @@ test("saved views and overview expose persisted data", { skip }, async () => {
   assert.equal(views[0].name, "My callbacks");
   const overview = await (await api("/overview")).json();
   assert.equal(typeof overview.active, "number");
-  assert.equal(overview.settings.autoFollowups, false);
+  assert.equal("autoFollowups" in overview.settings, false);
+  assert.equal((await api("/settings","PATCH",{paused:false,autoFollowups:true,dailyLimit:20})).status,400);
 });
 test(
   "campaign search deduplicates recipients and respects campaign and open filters",
@@ -515,7 +527,7 @@ test(
   },
 );
 test(
-  "draft editing rejects stale writes and removes automatic playbook eligibility",
+  "draft editing rejects stale writes and preserves manual review",
   { skip },
   async () => {
     const p = await seedPerson();

@@ -123,19 +123,6 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
   setInterval(() => {
     void resumePhoneSearches().catch(() => console.warn("[Lead inbox] Could not refresh phone searches"));
   }, 4000).unref();
-  app.get(path+"/pipeline-followups",auth,guarded(async(_req,res)=>{
-    const {followupSettings}=await import('./pipeline-followups');
-    const settings=await followupSettings();
-    const {rows}=await pool.query(`SELECT recipient_key AS key,state,error,send_at AS "sendAt",sent_at AS "sentAt" FROM (SELECT DISTINCT ON (recipient_key) recipient_key,state,error,send_at,sent_at FROM lead_mail_outbox WHERE automation_origin='pipeline-followup' ORDER BY recipient_key,created_at DESC) latest`);
-    const holds=(await pool.query(`SELECT recipient_key AS key,reason FROM pipeline_followup_holds WHERE checked_at>now()-interval '1 day'`)).rows;
-    res.json({enabled:settings.enabled,actions:rows,holds,checkedAt:settings.checked_at,holdReason:settings.hold_reason});
-  }));
-  app.post(path+"/pipeline-followups",auth,guarded(async(req,res)=>{
-    const {enabled}=z.object({enabled:z.boolean()}).strict().parse(req.body);
-    const {setFollowups}=await import('./pipeline-followups');
-    await setFollowups(enabled,req.session.adminId!);
-    res.json({enabled});
-  }));
   app.post(path+"/pipeline",auth,guarded(async(req,res)=>{
     const {keys,contactId,q,stage,mode,limit,offset,sort,view,historyScope} = z.object({
       view:z.enum(["history","risk","audit"]).optional(),

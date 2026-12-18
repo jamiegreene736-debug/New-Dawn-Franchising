@@ -2573,7 +2573,7 @@ function OutreachCampaignsSection() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Outreach Campaigns</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Persona-driven autonomous campaigns. Claude finds leads, scores them, drafts touches.</p>
+          <p className="text-sm text-gray-500 mt-0.5">Review leads, scores and message drafts.</p>
         </div>
         <button onClick={() => setShowCreate(!showCreate)} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
           + New Campaign

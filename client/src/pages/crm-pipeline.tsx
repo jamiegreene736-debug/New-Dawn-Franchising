@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FollowupSettings, FollowupIndicator, useFollowups } from "./pipeline-followup";
+import { FollowupReminder } from "./pipeline-followup";
 import { ReviewBar, ReviewEvidence, RiskReasons } from "./pipeline-review";
 import { Search, Workflow } from "lucide-react";
 import {
@@ -61,7 +61,6 @@ export default function CrmPipelinePage() {
     sort,
   });
   const move = useStageMove();
-  const followups = useFollowups();
   const total = Object.values(data?.counts || {}).reduce((a, b) => a + b, 0);
   return (
     <main className="nd-board">
@@ -72,10 +71,8 @@ export default function CrmPipelinePage() {
           </div>
           <h1>Pipeline</h1>
           <p className="max-w-2xl">
-            <strong>Automatic</strong> means the CRM updates the stage as leads
-            reply, book meetings or sign documents. It doesn’t send messages.{" "}
-            <strong>Manual</strong> keeps the stage you choose until you select
-            Resume automatic updates.
+            The CRM updates stages from replies, meetings and signed documents.
+            Choose a stage manually to keep it fixed. You decide when to contact each lead.
           </p>
         </div>
         <div className="nd-filters">
@@ -102,12 +99,11 @@ export default function CrmPipelinePage() {
             }}
           >
             <option value="all">All leads</option>
-            <option value="auto">Automatic</option>
+            <option value="auto">Set by CRM</option>
             <option value="manual">Manual</option>
           </select>
         </div>
       </header>
-      <FollowupSettings status={followups.data} unavailable={followups.isError} />
       <ReviewBar
         view={view}
         review={data?.review}
@@ -217,7 +213,7 @@ export default function CrmPipelinePage() {
                 </div>
                 <RiskReasons deal={d} />
                 <StageControl deal={d} />
-                <FollowupIndicator deal={d} status={followups.data} />
+                <FollowupReminder deal={d} />
                 <ReviewEvidence deal={d} view={view} />
                 {d.interestMessage && (
                   <InterestMessage deal={d} message={d.interestMessage} />

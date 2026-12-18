@@ -525,9 +525,6 @@
   flex-shrink: 0;
 }
 
-.nd-followup-settings { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; margin-top:12px; border-radius:10px; border:1px solid #d3dfe9; background:white; font-size:13px; }
-.nd-followup-settings span { color:#576c80; }
-.nd-followup-button { color:#006e62; font-weight:650; margin-left:auto; padding:6px 10px; }
 .nd-followup-note { background:#edf5fa; color:#254b64; padding:8px 11px; border-radius:8px; font-size:13px; line-height:1.45; }
 
 .nd-compose {

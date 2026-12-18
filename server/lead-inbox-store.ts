@@ -118,10 +118,16 @@ export function prepareInbox() {
     CREATE TABLE IF NOT EXISTS lead_inbox_connection (
       singleton boolean PRIMARY KEY CHECK(singleton), encrypted bytea NOT NULL, iv bytea NOT NULL, tag bytea NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS pipeline_followup_settings (id integer PRIMARY KEY CHECK (id=1), enabled boolean NOT NULL DEFAULT false, approved_by text);
-    ALTER TABLE pipeline_followup_settings ADD COLUMN IF NOT EXISTS checked_at timestamptz, ADD COLUMN IF NOT EXISTS hold_reason text;
-    INSERT INTO pipeline_followup_settings(id) VALUES(1) ON CONFLICT DO NOTHING;
-    CREATE TABLE IF NOT EXISTS pipeline_followup_holds (recipient_key text PRIMARY KEY, request_id uuid NOT NULL, checked_at timestamptz NOT NULL DEFAULT now(), reason text NOT NULL);
+    -- Disable the old scheduler on upgrade, including during a rolling deployment.
+    DO $retire$
+    BEGIN
+      IF to_regclass('pipeline_followup_settings') IS NOT NULL THEN
+        UPDATE pipeline_followup_settings SET enabled=false, approved_by=NULL WHERE id=1;
+      END IF;
+    END $retire$;
+    UPDATE lead_mail_outbox SET state='cancelled',payload=NULL,remind_at=NULL,error=NULL
+      WHERE state IN ('pending','checking','failed')
+        AND (automation_origin='pipeline-followup' OR payload->>'origin'='pipeline-followup');
     CREATE TABLE IF NOT EXISTS directory_campaign_emails (
       id text PRIMARY KEY,email text NOT NULL,at timestamptz NOT NULL,subject text NOT NULL,body text NOT NULL,sender text NOT NULL
     );

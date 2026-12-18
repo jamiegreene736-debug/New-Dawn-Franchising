@@ -341,8 +341,8 @@ export function refreshFeed() {
 }
 
 const hydrated = new Map<string, number>();
-export async function hydrate(email: string, force = false) {
-  if (!force && (hydrated.get(email) || 0) > Date.now()) return;
+export async function hydrate(email: string) {
+  if ((hydrated.get(email) || 0) > Date.now()) return;
   const org = await workspace();
   const params = new URLSearchParams({ lead: email });
   const cursors = new Set<string>();

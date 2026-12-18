@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   DeskConnection,
@@ -6,22 +5,19 @@ import type {
   DeskSettings,
 } from "@shared/outreach-desk";
 import { request, displayTime } from "./api";
-export function AutomationSettings() {
+export function DeskSettingsPanel() {
   const client = useQueryClient();
   const query = useQuery<DeskSettings>({
     queryKey: ["desk", "settings"],
     queryFn: () => request("/settings"),
   });
-  const [confirmation, setConfirmation] = useState(false);
   const change = useMutation({
     mutationFn: (data: DeskSettings) =>
       request("/settings", "PATCH", {
         paused: data.paused,
-        autoFollowups: data.autoFollowups,
         dailyLimit: data.dailyLimit,
       }),
     onSuccess: () => {
-      setConfirmation(false);
       void client.invalidateQueries({ queryKey: ["desk"] });
     },
   });
@@ -59,7 +55,7 @@ export function AutomationSettings() {
             ],
             [
               "Handle follow-through",
-              "Prepare requested-details drafts; dispatch approved, eligible follow-ups.",
+              "Review and edit each requested-details draft before approving it.",
             ],
             [
               "Stop and reconcile",
@@ -107,53 +103,6 @@ export function AutomationSettings() {
               }
             />
           </label>
-          <label className="desk-switch">
-            <span>
-              <strong>Requested-details playbook</strong>
-              <small>
-                Automatically schedule the fixed overview email after the agent
-                records “Send details”. Permission, verification and stop rules
-                still apply.
-              </small>
-            </span>
-            <input
-              type="checkbox"
-              checked={s.autoFollowups}
-              disabled={change.isPending}
-              onChange={(e) =>
-                e.target.checked
-                  ? setConfirmation(true)
-                  : change.mutate({ ...s, autoFollowups: false })
-              }
-            />
-          </label>
-          {confirmation && (
-            <div className="desk-brief">
-              <h3>Activate this specific playbook?</h3>
-              <p>
-                After “Send details”, the prepared message links to New Dawn’s
-                process or partner overview and asks whether an introduction
-                with Dylan would help. This permits automatic sending of
-                eligible requested-details drafts prepared within the last seven
-                days.
-              </p>
-              <div className="desk-toolbar">
-                <button
-                  className="desk-button primary"
-                  disabled={change.isPending}
-                  onClick={() => change.mutate({ ...s, autoFollowups: true })}
-                >
-                  Activate playbook
-                </button>
-                <button
-                  className="desk-button"
-                  onClick={() => setConfirmation(false)}
-                >
-                  Keep manual review
-                </button>
-              </div>
-            </div>
-          )}
           <label className="desk-field">
             Daily desk send cap
             <select

@@ -7,7 +7,7 @@
  */
 
 /** Instantly owns outreach; this switch also silences legacy agent phone alerts. */
-export const OUTREACH_DISABLED_REASON = "Automatic outreach is disabled; outreach is managed in Instantly.";
+export const OUTREACH_DISABLED_REASON = "Campaign delivery is disabled in this portal.";
 
 export function isLegacyOutreachDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return ["1", "true", "on", "yes"].includes((env.OUTREACH_DISABLED ?? "").trim().toLowerCase());

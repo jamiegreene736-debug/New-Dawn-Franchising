@@ -59,7 +59,7 @@ export const parseMailBody = express.json({ limit: "8mb" });
 export const mailSendSchema = z
   .object({
     key: z.string().min(3).max(400),
-    origin: z.enum(["lead-intake","pipeline-followup"]).optional(),
+    origin: z.literal("lead-intake").optional(),
     workSender: address.optional(),
     parent: z.string().max(300).nullable(),
     mode: z.enum(["new", "reply", "replyAll", "forward"]).optional(),
@@ -136,7 +136,6 @@ async function ensureClient(
 
 export async function validateMailDelivery(input: MailSendInput, owner?: string) {
   if (input.origin === "lead-intake" && !intakeExternalActionsEnabled()) throw new InboxError(409,intakePausedMessage);
-  if (input.origin === "pipeline-followup") await (await import("./pipeline-followups")).validatePipelineFollowup(input,owner);
   const conv = await readLead(input.key);
   if (conv && ["opt_out", "dnc"].includes(conv.lead.status))
     throw new InboxError(409, "Email is disabled for this contact.");
@@ -155,7 +154,6 @@ export async function validateMailDelivery(input: MailSendInput, owner?: string)
     parent &&
     !parent.id.startsWith("inst:") &&
     !parent.id.startsWith("mail:") &&
-    !(input.origin === "pipeline-followup" && parent.id.startsWith("gmail:") && !parent.id.startsWith("gmail:ack:")) &&
     !(parent.id.startsWith("activity:") && parent.source === "Email")
   )
     throw new InboxError(400, "Select an email to reply to or forward.");

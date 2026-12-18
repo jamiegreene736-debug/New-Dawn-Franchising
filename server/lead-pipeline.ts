@@ -329,10 +329,6 @@ export function invalidatePipeline() {
   snapshot = undefined;
   expires = 0;
 }
-export function freshPipeline() {
-  invalidatePipeline();
-  return pipeline();
-}
 export function pipeline() {
   if (!snapshot || Date.now() >= expires) {
     expires = Infinity;

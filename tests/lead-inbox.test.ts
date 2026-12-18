@@ -173,13 +173,28 @@ try {
     );
     return output;
   };
-  // A new deployment never starts sending to the historical pipeline by itself.
-  assert.equal((await invoke("GET", "/pipeline-followups", {})).data.enabled,false);
-  assert.equal((await invoke("POST", "/pipeline-followups", {enabled:true})).data.enabled,true);
-  assert.equal((await invoke("GET", "/pipeline-followups", {})).data.enabled,true);
-  assert.equal((await invoke("POST", "/pipeline-followups", {enabled:false})).data.enabled,false);
-  const { validatePipelineFollowup } = await import("../server/pipeline-followups");
-  await assert.rejects(validatePipelineFollowup({origin:"pipeline-followup"} as any,"admin-a"),/paused/);
+  for (const method of ["GET", "POST"])
+    assert.equal(routes.has(method + " /api/crm/inbox/pipeline-followups"), false);
+  {
+    const input = {key:"email:"+a, parent:null, to:[a], subject:"Check in",
+      text:"Legacy request", requestId:randomUUID(), origin:"pipeline-followup"};
+    for (const path of ["/send", "/outbox"])
+      assert.equal((await invoke("POST", path, input)).status, 400);
+    // Legacy work can arrive from an old instance after prepareInbox has run.
+    for (const marker of ["column", "payload"]) {
+      const id = randomUUID();
+      await sql(`INSERT INTO lead_mail_outbox
+        (id,admin_id,fingerprint,payload,recipient_key,recipients,subject,send_at,automation_origin)
+        VALUES ($1,'admin-a','test',$2,$3,$4,'Check in',now(),$5)`,
+        [id, {...input, origin:marker==="payload" ? input.origin : undefined}, input.key, input.to, marker==="column" ? input.origin : null]);
+      let calls = 0;
+      const blocked = async (): Promise<never> => { calls++; throw Error("Unexpected delivery"); };
+      assert.equal(await processOutbox({validate:blocked,send:blocked}), true);
+      assert.equal(calls, 0);
+      assert.equal((await sql("SELECT state FROM lead_mail_outbox WHERE id=$1",[id])).rows[0].state,"cancelled");
+      assert.equal((await invoke("POST","/outbox/:id/retry",{},"admin-a",{id})).status,409);
+    }
+  }
   {
     const originalFetch = global.fetch;
     const key = "email:" + a;

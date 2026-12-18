@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Bot,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -55,7 +54,7 @@ const STEPS: Step[] = [
       "Select your territory homeowner list (pre-loaded for your area).",
       "Pick the 'Property Management Introduction' template and personalise the first line with the homeowner's street name.",
       "Set the send time to 9–11 AM or 6–8 PM local time (highest open rates).",
-      "Enable automatic follow-up #2 for any lead who opens but doesn't reply within 3 days.",
+      "Set a reminder to review the conversation after three days without a reply.",
       "Launch the campaign. The portal handles deliverability and tracking.",
     ],
     script:
@@ -364,7 +363,6 @@ const CHANNELS = [
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function MpPlaybook({ onNavigate }: { onNavigate: (tab: string) => void }) {
-  const [agentDismissed, setAgentDismissed] = useState(false);
 
   return (
     <div data-testid="mp-playbook" className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">
@@ -375,27 +373,6 @@ export function MpPlaybook({ onNavigate }: { onNavigate: (tab: string) => void }
           A step-by-step guide to converting homeowner leads into property management contracts — using every channel available to you in exactly the right order.
         </p>
       </div>
-
-      {/* AI Agent banner */}
-      {!agentDismissed && (
-        <div className="flex items-start gap-4 rounded-2xl border-2 border-indigo-200 bg-indigo-50 p-4">
-          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-100">
-            <Bot className="size-5 text-indigo-600" />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-bold text-indigo-900">Using the AI Outreach Agent?</p>
-            <p className="mt-0.5 text-sm text-indigo-700 leading-relaxed">
-              The AI Agent runs this entire playbook automatically — daily lead discovery, email drafting, WhatsApp execution, and sequence timing. You don't need to follow these steps manually if the agent is active. This guide is for <strong>manual outreach</strong> when you want to run campaigns yourself.
-            </p>
-          </div>
-          <button
-            onClick={() => setAgentDismissed(true)}
-            className="shrink-0 text-xs text-indigo-400 hover:text-indigo-700 transition-colors"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {/* Sequence overview strip */}
       <div>

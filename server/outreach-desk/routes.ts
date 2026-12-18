@@ -58,7 +58,7 @@ const route =
   };
 export async function readSettings(): Promise<DeskSettings> {
   const row = (
-    await pool.query<DeskSettings>(`SELECT paused,auto_followups AS "autoFollowups",daily_limit AS "dailyLimit",
+    await pool.query<DeskSettings>(`SELECT paused,daily_limit AS "dailyLimit",
     last_prepared_at AS "lastPreparedAt",preparation_error AS "preparationError" FROM outreach_desk_settings WHERE id=1`)
   ).rows[0];
   return { ...row, lastPreparedAt: iso(row.lastPreparedAt) };
@@ -334,8 +334,8 @@ export function createDeskRouter() {
       const input = settingsSchema.parse(req.body);
       await transaction(async (client) => {
         await client.query(
-          "UPDATE outreach_desk_settings SET paused=$1,auto_followups=$2,daily_limit=$3 WHERE id=1",
-          [input.paused, input.autoFollowups, input.dailyLimit],
+          "UPDATE outreach_desk_settings SET paused=$1,auto_followups=false,daily_limit=$2 WHERE id=1",
+          [input.paused, input.dailyLimit],
         );
         if (input.paused)
           await client.query(
@@ -445,7 +445,7 @@ export function createDeskRouter() {
                 ? "Awaiting sync"
                 : "Not configured",
           detail:
-            "Follow-ups use dylan@newdawnfranchising.com. Autonomous email dispatch holds if reply sync or email verification is stale.",
+            "Follow-ups use dylan@newdawnfranchising.com. Each draft needs staff approval and current verification.",
           lastEvidenceAt: iso(sync.lastRunAt),
         },
         {

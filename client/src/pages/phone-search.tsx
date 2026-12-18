@@ -64,7 +64,13 @@ export function PhoneSummary({
     .map((c) => c.source)
     .join(" and ");
   const incomplete = result.checks.filter(
-    (c) => !["Number found", "No match", "Still pending"].includes(c.status),
+    (c) =>
+      ![
+        "Number found",
+        "No match",
+        "Still pending",
+        "No eligible number",
+      ].includes(c.status),
   );
   const mobile = singleMobile(result);
   const multiple =

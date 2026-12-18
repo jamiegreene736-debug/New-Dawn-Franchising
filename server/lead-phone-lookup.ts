@@ -99,6 +99,8 @@ async function request(
     body: body ? JSON.stringify(body) : undefined,
   });
   const polling = url.includes("/webhook_result/");
+  if (polling && [400, 410].includes(response.status))
+    throw new LookupError("Result unavailable");
   if (response.status === 404) {
     if (!polling) return null;
     const info = await response.json().catch(() => ({}));

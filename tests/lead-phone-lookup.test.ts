@@ -279,3 +279,27 @@ test("a final veto removes a local mobile and an unknown request stops polling",
     [],
   );
 });
+
+test("expired and malformed Apollo request IDs end as unavailable, never pending or no match", async (t) => {
+  const env = { APOLLO_API_KEY: "fixture" };
+  for (const status of [400, 410]) {
+    const fetch = t.mock.method(
+      globalThis,
+      "fetch",
+      async () => new Response("", { status }),
+    );
+    const checks = await pollPhoneChecks(
+      lead,
+      [
+        {
+          source: "Apollo",
+          job: { source: "Apollo", id: "123", personId: "p1", next: 0 },
+        },
+      ],
+      env,
+    );
+    assert.equal(phoneResult(checks).pending, false);
+    assert.equal(checks[0].status, "Result unavailable");
+    fetch.mock.restore();
+  }
+});

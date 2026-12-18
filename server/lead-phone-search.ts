@@ -17,7 +17,7 @@ import {
 } from "./lead-phone-lookup";
 
 async function visibleNumbers(result: LeadPhoneResult) {
-  if (!result.candidates.length) return result;
+  if (!result.candidates.length) return withVisibleChecks(result);
   const digits = (n: string) => n.replace(/^\+1(?=\d{10}$)|^\+/, "");
   const { rows } = await pool.query(
     `SELECT DISTINCT digits FROM (
@@ -27,9 +27,21 @@ async function visibleNumbers(result: LeadPhoneResult) {
     [result.candidates.map((c) => digits(c.number))],
   );
   const blocked = new Set(rows.map((row) => row.digits));
-  return {
+  return withVisibleChecks({
     ...result,
     candidates: result.candidates.filter((c) => !blocked.has(digits(c.number))),
+  });
+}
+
+function withVisibleChecks(result: LeadPhoneResult): LeadPhoneResult {
+  return {
+    ...result,
+    checks: result.checks.map((check) =>
+      check.status === "Number found" &&
+      !result.candidates.some((c) => c.sources.includes(check.source))
+        ? { ...check, status: "No eligible number" }
+        : check,
+    ),
   };
 }
 

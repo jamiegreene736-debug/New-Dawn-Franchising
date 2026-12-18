@@ -859,3 +859,29 @@ test("delayed mobile updates the pipeline without a second paid lookup", async (
   await expect(page.getByRole("article")).toContainText(number);
   expect(count).toBe(1);
 });
+
+test("an earlier mobile can be saved without starting another enrichment", async ({page}) => {
+  await mockPortal(page);
+  const number="+12025550114";
+  const previous = {
+    checkedAt:contact.at,candidates:[{number,kind:"Mobile",sources:["Contact & replies"]}],
+    checks:[{source:"Apollo",status:"Check incomplete"},{source:"Seamless.AI",status:"No match"}],
+  };
+  let saved=false;
+  await page.route("**/api/crm/inbox/card?**", route=>route.fulfill({json:{
+    lead:{...contact,phone:saved ? number : ""},details:[],campaigns:[],notes:[],
+    phoneResult:saved ? {...previous,savedMobile:number} : previous,
+  }}));
+  await page.route("**/api/crm/inbox/find-phone",route=>{
+    expect(route.request().postDataJSON()).toEqual({key:contact.key,saveCheckedAt:contact.at});
+    saved=true;
+    return route.fulfill({json:{...previous,savedMobile:number}});
+  });
+  await page.goto("/crm/pipeline");
+  await page.getByRole("button",{name:"Enrich contact for Avery Ellis"}).click();
+  const dialog=page.getByRole("dialog",{name:"Enrich contact"});
+  await expect(dialog).toContainText("Mobile found");
+  await dialog.getByRole("button",{name:"Save mobile to lead"}).click();
+  await expect(dialog).toContainText("Mobile saved to lead");
+  expect(saved).toBe(true);
+});

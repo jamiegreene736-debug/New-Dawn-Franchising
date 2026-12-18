@@ -215,6 +215,8 @@ test("installed offline reader reloads a recent CRM thread and drops pending wor
     if (path === "/api/auth/me") return json({ role: "admin", email });
     if (path === "/api/crm/chat")
       return json({ me: email, members: [], rooms: [] });
+    if (path === "/api/crm/inbox/pipeline")
+      return json({ rows: [], counts: {}, total: 0 });
     if (path === "/api/crm/inbox")
       return json({
         leads: [lead],

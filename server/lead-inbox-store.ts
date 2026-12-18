@@ -26,6 +26,10 @@ export function prepareInbox() {
   return (ready ??= pool
     .query(
       `
+    CREATE TABLE IF NOT EXISTS pipeline_review_scans(
+      kind text PRIMARY KEY, checked_at timestamptz, failed boolean NOT NULL DEFAULT false,
+      payload jsonb NOT NULL DEFAULT '{}'::jsonb
+    );
     CREATE TABLE IF NOT EXISTS lead_pipeline_labels(
       anchor text PRIMARY KEY, name text NOT NULL, role text NOT NULL, admin_id text NOT NULL,
       changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
@@ -452,8 +456,8 @@ export async function createManualLead(
 
 // Sort incoming messages first to keep each person's latest inbound, while the
 // window still sees later staff replies. Ignore calls, notes and acknowledgments.
-export const rankedMessages = (includePreview: boolean, allHistory = false) => `, messages AS (
-  SELECT DISTINCT ON (t.key) t.key, t.outgoing, sg.signal,
+export const rankedMessages = (includePreview: boolean, allHistory = false) => `, eligible_messages AS (
+  SELECT t.key, t.outgoing, sg.signal,t.at,t.id,
     count(*) FILTER (WHERE NOT t.outgoing) OVER (PARTITION BY t.key)::int AS "inboundCount",
     -- Use the latest substantive inbound text, even if staff have replied.
     -- Don't infer interest from copied content, sender names or opens.
@@ -489,7 +493,8 @@ export const rankedMessages = (includePreview: boolean, allHistory = false) => `
         AND t.subject !~* '^(undeliverable:|delivery status notification|mail delivery (failed|subsystem)|returned mail:)'
         AND left(t.body,240) !~* '(this email confirms (the )?receipt of your|thank you for submitting your request|thank you for contacting .{1,90}(customer servi|will (be|get|respond|reply)))'
     END)
-  ORDER BY t.key, t.outgoing, t.at DESC, t.id DESC
+), messages AS (
+  SELECT DISTINCT ON (key) * FROM eligible_messages ORDER BY key,outgoing,at DESC,id DESC
 )`;
 const recentMessages = (includePreview: boolean) => rankedMessages(includePreview) + `, recent_leads AS (
   SELECT f.key, coalesce(nullif(f.name,''),nullif(f.email,''),nullif(f.phone,''),'Website visitor') AS name,

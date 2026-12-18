@@ -659,3 +659,47 @@ export function refreshDirectory() {
     });
   return directorySync;
 }
+
+// An independent pass over received mail, without relying on the live import
+// checkpoint. Never fire a webhook, assign a lead or send a message here.
+export async function auditInstantly(
+  org: string,
+  read: (params: URLSearchParams) => Promise<Page> = emailPage,
+  until = new Date(),
+) {
+  const seen = new Set<string>();
+  const cursors = new Set<string>();
+  const replies: import("../shared/lead-pipeline").AuditReply[] = [];
+  let excluded = 0;
+  const params = new URLSearchParams({
+    email_type: "received", max_timestamp_created: until.toISOString(),
+  });
+  for (;;) {
+    const page = await read(params);
+    for (const m of page.items) {
+      if (m.organization_id !== org || !m.id) throw Error("Invalid audit response");
+      if (seen.has(m.id)) continue;
+      seen.add(m.id);
+      const event = fromInstantly(m, org);
+      // A later thread label can change independently of the original reply.
+      const positive = m.ai_interest_value != null && [1,2,3,4].includes(m.ai_interest_value);
+      if (!event || event.outgoing || m.ue_type !== 2 || teamAddress(event.email) ||
+          (m.lead && m.lead.trim().toLowerCase() !== event.email) ||
+          !intakeInterest(event.body, event.subject, m.ai_interest_value, Boolean(m.is_auto_reply))) {
+        if (positive) excluded++;
+        continue;
+      }
+      replies.push({ id:event.id, email:event.email, receivedAt:event.at,
+        preview:event.body.slice(0,180) });
+    }
+    const cursor = page.next_starting_after;
+    if (!cursor) break;
+    if (cursors.has(cursor)) throw Error("Repeated audit cursor");
+    cursors.add(cursor);
+    params.set("starting_after", cursor);
+  }
+  return { scanned:seen.size, excluded, replies };
+}
+export async function scanInstantlyReplies() {
+  return auditInstantly(await workspace());
+}

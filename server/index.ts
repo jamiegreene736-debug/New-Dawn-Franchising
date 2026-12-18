@@ -219,6 +219,7 @@ app.use((req, res, next) => {
     () => {
       log(`serving on port ${port} mode=${runtimeProfile.mode}`);
       if (isProduction && runtimeProfile.legacyRoutesEnabled && runtimeProfile.legacyStartupWritesEnabled) {
+        void import("./pipeline-scans").then(m=>m.startPipelineScans());
         // Exercise the same projection as the CRM without blocking the health check.
         void import("./lead-pipeline").then(m=>m.pipeline()).catch(error=>{
           console.warn("[pipeline-audit] unavailable",error?.code,error?.table,error?.column,error?.position);

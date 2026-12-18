@@ -34,6 +34,12 @@ export type Deal = {
   inboxEmail?: string;
   displayRole?: string;
   suppressed?: boolean;
+  historicalInterest?: string;
+  previousMessage?: Deal["interestMessage"];
+  risks?: string[];
+  meetings?: MeetingNotice[];
+  auditedReplies?: number;
+  reviewOnly?: boolean;
   lastContact?: {
     id: string;
     at: string;
@@ -49,7 +55,50 @@ export type Deal = {
   };
 };
 export type Board = {
+  review?: ReviewSummary;
   counts: Record<Stage, number>;
   total: number;
   rows: Deal[];
+};
+
+export type ReviewView = "history" | "risk" | "audit";
+export const reviewViews = {
+  history: "Previously Interested",
+  risk: "Leads at Risk",
+  audit: "Instantly audit",
+};
+export type MeetingNotice = {
+  at: string;
+  from: string;
+  subject: string;
+  spam: boolean;
+  kind:
+    | "Missed meeting"
+    | "Calendar invitation"
+    | "Meeting reminder"
+    | "Meeting confirmation"
+    | "Meeting change";
+  possible?: boolean;
+};
+export type AuditReply = {
+  id: string;
+  email: string;
+  receivedAt: string;
+  preview: string;
+};
+export type ReviewSummary = {
+  history: number;
+  risk: number;
+  audit: number;
+  checkedAt?: string;
+  scanned: number;
+  positives: number;
+  excluded: number;
+  matched: number;
+  missing: AuditReply[];
+  mailCheckedAt?: string;
+  unmatchedCount?: number;
+  unmatched: MeetingNotice[];
+  mailError?: boolean;
+  auditError?: boolean;
 };

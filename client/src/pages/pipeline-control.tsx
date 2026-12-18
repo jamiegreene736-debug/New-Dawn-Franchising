@@ -14,6 +14,7 @@ export function usePipeline(filters: {
   contactId?: string;
   q?: string;
   stage?: string;
+  view?: string;
   mode?: string;
   limit?: number;
   offset?: number;

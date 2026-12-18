@@ -1,11 +1,17 @@
-import { setTimeout as delay } from "node:timers/promises";
 import type { InboxEvent, LeadPhoneResult } from "../shared/lead-inbox";
 import { authoredPhone } from "./lead-intake-interest";
 import { authoredReply } from "./outreach-signals";
 
 type Identity = { name: string; email: string };
 type Phone = { value?: string; type?: string; blocked?: boolean };
-type Check = { phones?: Phone[]; status?: string };
+type Check = { phones?: Phone[]; status?: string; job?: PhoneJob };
+export type PhoneJob = {
+  source: "Apollo" | "Seamless.AI";
+  id: string;
+  personId?: string;
+  next: number;
+};
+export type PhoneChecks = (Check & { source: string })[];
 type Provider = { source: string; run: () => Promise<Check> };
 
 function canonical(value?: string) {
@@ -71,7 +77,12 @@ function matches(
 }
 
 const mismatch = { status: "Identity unclear" };
-const pending = { status: "Still pending" };
+function pending(job: Omit<PhoneJob, "next">, seconds = 4): Check {
+  return {
+    status: "Still pending",
+    job: { ...job, next: Date.now() + Math.max(3, seconds || 4) * 1000 },
+  };
+}
 class LookupError extends Error {}
 async function request(
   url: string,
@@ -87,7 +98,21 @@ async function request(
     headers: { [token]: key, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (response.status === 404) return null;
+  const polling = url.includes("/webhook_result/");
+  if (polling && [400, 410].includes(response.status))
+    throw new LookupError("Result unavailable");
+  if (response.status === 404) {
+    if (!polling) return null;
+    const info = await response.json().catch(() => ({}));
+    const code = info.error_details?.code || info.error_code;
+    if (!/(^|\.)result_pending$/i.test(code || ""))
+      throw new LookupError("Result unavailable");
+    const hints = info.error_details?.suggestions;
+    const wait = (
+      Array.isArray(hints) ? hints.find((h) => h.retry_after_seconds) : hints
+    )?.retry_after_seconds;
+    return { retry: Number(wait || info.retry_after_seconds) || 5 };
+  }
   if (!response.ok)
     throw new LookupError(
       [401, 403].includes(response.status)
@@ -96,7 +121,15 @@ async function request(
           ? "Check credits or limits"
           : "Unavailable",
     );
-  const data = await response.json();
+  // Apollo request IDs are signed 64-bit integers. Preserve their exact digits.
+  const data = url.startsWith("https://api.apollo.io/")
+    ? JSON.parse(
+        (await response.text()).replace(
+          /("request_id"\s*:\s*)(-?\d+)(?=\s*[,}])/g,
+          '$1"$2"',
+        ),
+      )
+    : await response.json();
   if (data.error || data.error_code) throw new LookupError("Unavailable");
   return data;
 }
@@ -106,6 +139,9 @@ type ApolloNumber = {
   raw_number?: string;
   phone_number?: string;
   type?: string;
+  type_cd?: string;
+  status_cd?: string;
+  dnc_status_cd?: string;
   is_valid?: boolean;
   dnc?: boolean;
 };
@@ -128,44 +164,59 @@ async function apollo(lead: Identity, key: string): Promise<Check> {
     )
   )
     return mismatch;
-  const phones: ApolloNumber[] = [...(p.phone_numbers || [])];
-  const id = result.request_id_str || result.request_id;
-  if (p.id && id && result.phone_enrichment?.status === "pending") {
-    for (let n = 0; n < 5; n++) {
-      await delay(n ? 2000 : 1000, undefined, { signal });
-      const poll = await request(
-        base + "webhook_result/" + encodeURIComponent(id),
-        key,
-        signal,
-      );
-      if (!poll) {
-        if (n === 4 && !phones.length) return pending;
-        continue;
-      }
-      if (poll.request_id && String(poll.request_id) !== String(id))
-        return mismatch;
-      const payload =
-        poll.webhook_result?.payload ||
-        poll.webhook_result ||
-        poll.payload ||
-        poll;
-      const match = payload.people?.find(
-        (item: { id: string }) => item.id === p.id,
-      );
-      if (!match) return mismatch;
-      phones.push(...(match.phone_numbers || []));
-      break;
-    }
+  const phones = apolloPhones(p.phone_numbers);
+  const id = result.request_id_str ?? result.request_id;
+  if (result.phone_enrichment?.status === "pending") {
+    if (!p.id || id == null) return { phones, status: "Result unavailable" };
+    return {
+      phones,
+      ...pending({ source: "Apollo", id: String(id), personId: p.id }),
+    };
   }
   return {
-    phones: phones
-      .filter((x) => x.is_valid !== false)
-      .map((x) => ({
-        value: x.sanitized_number || x.raw_number || x.phone_number,
-        type: x.type,
-        blocked: x.dnc,
-      })),
+    phones,
+    status: /^(skipped|not_attempted)$/.test(result.phone_enrichment?.status)
+      ? "Not checked"
+      : undefined,
   };
+}
+
+function apolloPhones(numbers: ApolloNumber[] = []): Phone[] {
+  return numbers
+    .filter(
+      (x) =>
+        x.is_valid !== false &&
+        !/invalid|disconnected/i.test(x.status_cd || ""),
+    )
+    .map((x) => ({
+      value: x.sanitized_number || x.raw_number || x.phone_number,
+      type: x.type_cd || x.type,
+      blocked:
+        x.dnc ||
+        /^(found|listed|dnc|do_not_call|true)$/i.test(x.dnc_status_cd || ""),
+    }));
+}
+
+async function pollApollo(job: PhoneJob, key: string): Promise<Check> {
+  const poll = await request(
+    "https://api.apollo.io/api/v1/webhook_result/" + encodeURIComponent(job.id),
+    key,
+    AbortSignal.timeout(10000),
+  );
+  if (poll.retry) return pending(job, poll.retry);
+  const id = poll.request_id_str ?? poll.request_id;
+  if (id != null && String(id) !== job.id) return mismatch;
+  const payload =
+    poll.webhook_result?.payload || poll.webhook_result || poll.payload || poll;
+  if (payload.status === "pending")
+    return pending(job, payload.retry_after_seconds);
+  const match = payload.people?.find(
+    (item: { id: string }) => item.id === job.personId,
+  );
+  if (!match)
+    return payload.people?.length ? mismatch : { status: "Result unavailable" };
+  if (/^(failed|error)$/i.test(match.status)) return { status: "Unavailable" };
+  return { phones: apolloPhones(match.phone_numbers) };
 }
 
 async function whitepages(lead: Identity, key: string): Promise<Check> {
@@ -249,49 +300,85 @@ async function seamless(lead: Identity, key: string): Promise<Check> {
   );
   const id = job?.requestIds?.[0];
   if (!id) return {};
-  for (let i = 0; i < 6; i++) {
-    await delay(1200, undefined, { signal });
-    const result = await request(
-      url + "/poll?requestIds=" + encodeURIComponent(id),
-      key,
-      signal,
-      undefined,
-      "Token",
-    );
-    const item = result?.data?.find(
-      (r: { requestId: string }) => r.requestId === id,
-    );
-    if (!item || /^(queued|pending|processing|in_progress)$/i.test(item.status))
-      continue;
-    const p = item.contact;
-    if (!p) return {};
-    if (
-      !matches(
-        lead,
-        p.fullName ||
-          p.name ||
-          [p.firstName, p.lastName].filter(Boolean).join(" "),
-        [p.email, p.email1, p.email2, p.email3, p.personalEmail],
-        p.companyDomain,
-      )
-    )
-      return mismatch;
-    return {
-      phones: [1, 2].map((n) => ({
-        value: p["contactPhone" + n],
-        type: p["contactPhone" + n + "DataType"],
-        blocked: p["contactPhone" + n + "IsDnc"],
-      })),
-    };
-  }
-  return pending;
+  return pending({ source: "Seamless.AI", id }, 3);
 }
 
-export async function findLeadPhones(
+async function pollSeamless(
+  lead: Identity,
+  job: PhoneJob,
+  key: string,
+): Promise<Check> {
+  const result = await request(
+    "https://api.seamless.ai/api/client/v1/contacts/research/poll?requestIds=" +
+      encodeURIComponent(job.id),
+    key,
+    AbortSignal.timeout(10000),
+    undefined,
+    "Token",
+  );
+  const item = result?.data?.find(
+    (r: { requestId: string }) => r.requestId === job.id,
+  );
+  if (!item || /^(queued|pending|processing|in_progress)$/i.test(item.status))
+    return pending(job);
+  if (/^(failed|error)$/i.test(item.status)) return { status: "Unavailable" };
+  const p = item.contact;
+  if (!p) return {};
+  if (
+    !matches(
+      lead,
+      p.fullName ||
+        p.name ||
+        [p.firstName, p.lastName].filter(Boolean).join(" "),
+      [p.email, p.email1, p.email2, p.email3, p.personalEmail],
+      p.companyDomain,
+    )
+  )
+    return mismatch;
+  return {
+    phones: [1, 2].map((n) => ({
+      value: p["contactPhone" + n],
+      type: p["contactPhone" + n + "DataType"],
+      blocked: p["contactPhone" + n + "IsDnc"],
+    })),
+  };
+}
+
+export async function pollPhoneChecks(
+  lead: Identity,
+  checks: PhoneChecks,
+  env = process.env,
+): Promise<PhoneChecks> {
+  return Promise.all(
+    checks.map(async (check) => {
+      const { job, source, phones } = check;
+      if (!job || job.next > Date.now()) return check;
+      const key =
+        job.source === "Apollo" ? env.APOLLO_API_KEY : env.SEAMLESS_API_KEY;
+      if (!key) return { source, phones, status: "Unavailable" };
+      try {
+        const next = await (job.source === "Apollo"
+          ? pollApollo(job, key)
+          : pollSeamless(lead, job, key));
+        return {
+          source,
+          ...next,
+          phones: [...(phones || []), ...(next.phones || [])],
+        };
+      } catch (err) {
+        if (err instanceof LookupError && err.message !== "Unavailable")
+          return { source, phones, status: err.message };
+        return { source, phones, ...pending(job, 10) };
+      }
+    }),
+  );
+}
+
+export async function startPhoneChecks(
   lead: Identity & { phone: string },
   events: InboxEvent[],
   env = process.env,
-): Promise<LeadPhoneResult> {
+): Promise<PhoneChecks> {
   const providers: Provider[] = [];
   const local: Phone[] = [{ value: lead.phone }];
   for (const event of events) {
@@ -331,7 +418,7 @@ export async function findLeadPhones(
     if (key && lead.email)
       providers.push({ source, run: () => lookup(lead, key) });
   }
-  const results = await Promise.all(
+  return Promise.all(
     providers.map(async ({ source, run }) => {
       try {
         return { source, ...(await run()) };
@@ -344,6 +431,9 @@ export async function findLeadPhones(
       }
     }),
   );
+}
+
+export function phoneResult(results: PhoneChecks): LeadPhoneResult {
   type Candidate = LeadPhoneResult["candidates"][number];
   const rank = { Mobile: 0, Direct: 1, "Unknown type": 2 };
   const candidates = new Map<string, Candidate>();
@@ -384,6 +474,7 @@ export async function findLeadPhones(
   });
   return {
     checkedAt: new Date().toISOString(),
+    pending: results.some((r) => !!r.job),
     checks,
     candidates: [...candidates.values()]
       .filter((c) => !blocked.has(c.number))

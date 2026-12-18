@@ -1,10 +1,10 @@
 import { normalizePhone } from "../shared/workspace-texts";
 import { pipeline, chooseStage, editPipelineLabel } from "./lead-pipeline";
-import { usableName } from "./pipeline-contacts";
+
 import { stageKeys, type Stage } from "../shared/lead-pipeline";
 import { leadMailWarning } from "./lead-mail-reconcile";
-import { findLeadPhones } from "./lead-phone-lookup";
-import type { InboxLead, LeadPhoneResult } from "../shared/lead-inbox";
+import { lookupIdentity, recentPhones, runPhoneSearch, resumePhoneSearches, savePreviousMobile } from "./lead-phone-search";
+import type { LeadPhoneResult } from "../shared/lead-inbox";
 import { directText, TextProvider } from "./workspace-text-provider";
 import { rememberVerifiedTexts } from "./workspace-texts";
 import { registerMailReceipts } from "./mail-read-status";
@@ -36,7 +36,6 @@ import {
   listLeads,
   listDirectory,
   readDirectoryActivity,
-  prepareInbox,
   readLead,
   setInboxFolder,
 } from "./lead-inbox-store";
@@ -119,68 +118,11 @@ export async function recordIncomingText(id: string) {
 
 const phoneSearches = new Map<string, Promise<LeadPhoneResult>>();
 
-async function visibleNumbers(result: LeadPhoneResult) {
-  if (!result.candidates.length) return result;
-  const digits = (n: string) => n.replace(/^\+1(?=\d{10}$)|^\+/, "");
-  const { rows } = await pool.query(
-    `SELECT DISTINCT digits FROM (
-      SELECT regexp_replace(regexp_replace(phone,'[^0-9]','','g'),'^1([0-9]{10})$','\\1') digits
-      FROM agent_dnc WHERE phone IS NOT NULL
-    ) suppressed WHERE digits=ANY($1::text[])`,
-    [result.candidates.map(c => digits(c.number))],
-  );
-  const blocked = new Set(rows.map(row => row.digits));
-  return {...result, candidates: result.candidates.filter(c => !blocked.has(digits(c.number)))};
-}
-
-async function recentPhones(lead: InboxLead, minutes: number): Promise<LeadPhoneResult | undefined> {
-  if (["opt_out","dnc"].includes(lead.status)) return;
-  const {rows} = await pool.query(
-    `SELECT result FROM lead_inbox_phone_results WHERE lead_key=$1 AND name=$2
-      AND checked_at > now() - $3::int * interval '1 minute'`,
-    [lead.key, lead.name || "", minutes],
-  );
-  if (rows[0]) return visibleNumbers(rows[0].result);
-}
-
-async function lookupIdentity(lead: InboxLead, anchors: string[]) {
-  const {rows} = await pool.query(
-    "SELECT name,contact_email FROM lead_pipeline_labels WHERE anchor=ANY($1::text[]) ORDER BY changed_at DESC,anchor LIMIT 1",
-    [anchors],
-  );
-  const email = rows[0]?.contact_email || lead.email;
-  const name = rows[0]?.name || usableName(lead.name);
-  if (email === lead.email) return {...lead,name};
-  // Do not reuse another address's cached matches or bypass suppression.
-  const blocked = await pool.query(
-    `SELECT 1 FROM agent_dnc WHERE lower(trim(email))=$1 OR lower(trim(domain))=split_part($1,'@',2)
-     UNION ALL SELECT 1 FROM lead_inbox_events e JOIN lead_inbox_signals s ON s.id=e.id
-       WHERE lower(trim(e.email))=$1 AND NOT e.outgoing AND s.signal='opt_out'
-     UNION ALL SELECT 1 FROM crm_clients WHERE lower(trim(email))=$1 AND lower(status) IN ('unsubscribed','bounced','opted_out','dnc')
-     UNION ALL SELECT 1 FROM contacts WHERE lower(trim(email))=$1 AND lower(status) IN ('unsubscribed','bounced','opted_out','dnc')
-     UNION ALL SELECT 1 FROM directory_instantly_leads WHERE email=$1 AND blocked
-     UNION ALL SELECT 1 FROM agent_leads WHERE lower(trim(email))=$1 AND dnc
-     UNION ALL SELECT 1 FROM partner_leads WHERE lower(trim(email))=$1 AND opted_out
-     UNION ALL SELECT 1 FROM outreach_leads WHERE lower(trim(email))=$1 AND opted_out LIMIT 1`,
-    [email],
-  );
-  return {...lead, name, email, key: JSON.stringify([lead.key,email]), status:blocked.rows.length ? "dnc" as const : lead.status};
-}
-
-async function runPhoneSearch(lead: InboxLead, events: InboxEvent[]) {
-  const recent = await recentPhones(lead, 1);
-  if (recent) return recent;
-  const result = await visibleNumbers(await findLeadPhones(lead, events));
-  await pool.query(
-    `INSERT INTO lead_inbox_phone_results(lead_key,name,result) VALUES($1,$2,$3)
-     ON CONFLICT(lead_key) DO UPDATE SET name=excluded.name,result=excluded.result,checked_at=clock_timestamp()`,
-    [lead.key, lead.name || "", result],
-  );
-  return result;
-}
-
 export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEmail?: string) {
   const path = "/api/crm/inbox";
+  setInterval(() => {
+    void resumePhoneSearches().catch(() => console.warn("[Lead inbox] Could not refresh phone searches"));
+  }, 4000).unref();
   app.post(path+"/pipeline",auth,guarded(async(req,res)=>{
     const {keys,contactId,q,stage,mode,limit,offset,sort,view,historyScope} = z.object({
       view:z.enum(["history","risk","audit"]).optional(),
@@ -494,7 +436,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     path + "/find-phone",
     auth,
     guarded(async (req, res) => {
-      const {key} = z.object({key:keyField}).strict().parse(req.body);
+      const {key, saveCheckedAt} = z.object({key:keyField,saveCheckedAt:z.string().datetime().optional()}).strict().parse(req.body);
       const conv = await readLead(key, req.session.adminId!);
       if (!conv) throw new InboxError(404, "Lead not found.");
       if (["opt_out","dnc"].includes(conv.lead.status))
@@ -504,10 +446,15 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
         throw new InboxError(403, "Phone search is disabled for this contact.");
       if (!emailField.safeParse(identity.email).success)
         throw new InboxError(400, "Add a valid email to identify this contact.");
+      if (saveCheckedAt) {
+        const saved = await savePreviousMobile(identity, saveCheckedAt);
+        if (!saved) throw new InboxError(409, "This lookup changed. Refresh the contact.");
+        return res.json(saved);
+      }
       const searchKey = JSON.stringify([identity.key,identity.name]);
       let search = phoneSearches.get(searchKey);
       if (!search) {
-        search = runPhoneSearch(identity, conv.events).finally(() => phoneSearches.delete(searchKey));
+        search = runPhoneSearch(identity, conv.events, key).finally(() => phoneSearches.delete(searchKey));
         phoneSearches.set(searchKey, search);
       }
       res.json(await search);

@@ -170,6 +170,8 @@ export type DirectoryPage = {
 };
 
 export type LeadPhoneResult = {
+  pending?: boolean;
+  savedMobile?: string;
   checkedAt: string;
   candidates: {
     number: string;
@@ -178,3 +180,8 @@ export type LeadPhoneResult = {
   }[];
   checks: { source: string; status: string }[];
 };
+
+export function singleMobile(result: LeadPhoneResult) {
+  const mobiles = result.candidates.filter(c => c.kind === "Mobile");
+  return mobiles.length === 1 ? mobiles[0].number : undefined;
+}

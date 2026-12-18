@@ -123,15 +123,18 @@ test("a saved segment opens the matching contacts and a pipeline card can move s
   await expect(list).toHaveCount(1);
   await expect(list.first()).toContainText("Segment Member");
 
+  // Parallel portal tests may already have warmed the 15-second board cache.
+  const readDeal = async () => {
+    const response = await request.post("/api/crm/inbox/pipeline", { data: { contactId: contact.id } });
+    return (await response.json()).rows[0];
+  };
+  await expect.poll(readDeal, { timeout: 20000 }).toMatchObject({ email: data.email, stage: "new" });
   await page.goto("/crm/pipeline");
   await page.getByRole("button", { name: /^All stages/ }).click();
   await page.getByLabel("Search pipeline").fill(data.email);
-  const card = page.getByRole("article").filter({ hasText: data.email });
-  await card.dragTo(page.getByRole("button", { name: /^Contacted / }));
-  await expect.poll(async () => {
-    const response = await request.post("/api/crm/inbox/pipeline", { data: { contactId: contact.id } });
-    return (await response.json()).rows[0]?.stage;
-  }).toBe("contacted");
+  const pipelineCard = page.getByRole("article").filter({ hasText: data.email });
+  await pipelineCard.dragTo(page.getByRole("button", { name: /^Contacted / }));
+  await expect.poll(readDeal).toMatchObject({ stage: "contacted", manual: true });
 });
 
 test("a newly registered broker can return to their portal", async ({ page }) => {

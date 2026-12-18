@@ -645,17 +645,36 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
   const writes:string[]=[];
   await page.route("**/api/crm/inbox/stage",route=>{writes.push("stage"); return route.abort();});
   await page.route("**/api/crm/inbox/pipeline",route=>{
-    const {stage,view}=route.request().postDataJSON();
+    const {stage,view,historyScope}=route.request().postDataJSON();
     const row={...contact,stage:"closed",automatic:"closed",manual:false,reason:"Lead declined",reviewOnly:true,
       historicalInterest:"Instantly reply",previousMessage:{id:"inst:1",receivedAt:contact.at,preview:"Can we talk about a referral?"},
       risks:["Missed meeting reported"],auditedReplies:1,
       meetings:[{subject:"Strategy session",spam:true,kind:"Meeting reminder",from:contact.email,at:contact.at}]};
-    return route.fulfill({json:{total:stage?0:1,counts:{closed:1,interested:0},rows:view&&!stage?[row]:[],
-      review:{history:1,risk:1,audit:1,positives:1,matched:1,excluded:1,scanned:2,checkedAt:contact.at,
+    const current={...contact,key:"web:current",name:"Current prospect",stage:"interested",automatic:"responded",
+      reason:"Inbound response",manual:true,historicalInterest:"Manual stage history"};
+    const rows=view==="history" ? (historyScope==="other"?[row]:historyScope==="current"?[current]:[row,current])
+      :stage==="interested"?[current]:[row];
+    return route.fulfill({json:{total:rows.length,counts:{closed:1,interested:1},rows,
+      review:{history:2,historyCurrent:1,risk:1,audit:1,positives:1,matched:1,excluded:1,scanned:2,checkedAt:contact.at,
         mailCheckedAt:contact.at,missing:[],unmatched:[]}}});
   });
   await page.goto("/crm/pipeline");
-  await page.getByRole("button",{name:"Previously Interested 1"}).click();
+  await expect(page.getByText("Set manually · CRM suggests Responded · Inbound response")).toBeVisible();
+  await page.getByRole("button",{name:"How manual stages work"}).click();
+  await expect(page.getByText("The stage stays fixed until you select Resume automatic updates.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Interest history 2"}).click();
+  const group=page.getByRole("group",{name:"Interest history by current stage"});
+  await expect(group.getByRole("button",{name:"All 2"})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await group.getByRole("button",{name:"Currently Interested 1"}).click();
+  await expect(page.getByRole("heading",{name:"Interest history · Currently Interested · 1"})).toBeVisible();
+  await expect(page.getByRole("article")).toContainText("Current prospect");
+  await group.getByRole("button",{name:"Other stages 1"}).click();
+  await expect(page.getByRole("heading",{name:"Interest history · Other stages · 1"})).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByText("Set by CRM · Lead declined")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await expect(page.getByText("Can we talk about a referral?")).toBeVisible();
   await expect(page.getByText("Review only · Do not contact")).toBeVisible();
   await page.getByRole("button",{name:"Leads at Risk 1"}).click();
@@ -667,7 +686,8 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
   await expect(page.getByText("Lead declined")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.locator('[data-stage="interested"]').click();
-  await expect(page.getByRole("heading",{name:"Interested · 0"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Interested · 1"})).toBeVisible();
+  await expect(group).toHaveCount(0);
   expect(writes).toHaveLength(0);
 });
 
@@ -691,8 +711,8 @@ for (const width of [390,1366]) {
       return route.fulfill({json:{id,subject,body:"Start\n\n"+"Long paragraph. ".repeat(600)+"\n"+subject+" ending."}});
     });
     await page.goto("/crm/pipeline");
-    await page.getByRole("button",{name:/^Previously Interested/}).click();
-    await page.getByRole("button",{name:"How Auto stages work"}).click();
+    await page.getByRole("button",{name:/^Interest history/}).click();
+    await page.getByRole("button",{name:"How automatic stages work"}).click();
     await expect(page.getByText("This setting doesn’t send messages.")).toBeVisible();
     await page.keyboard.press("Escape");
     expect(requests).toEqual([]);
@@ -710,7 +730,7 @@ for (const width of [390,1366]) {
       await expect(trigger).toBeFocused();
     }
     expect(requests).toEqual(["inbound inst:early","outbound campaign:sent"]);
-    await expect(page.getByRole("button",{name:/^Previously Interested/})).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("button",{name:/^Interest history/})).toHaveAttribute("aria-pressed","true");
     await expect(page).toHaveURL(/\/crm\/pipeline$/);
   });
 }

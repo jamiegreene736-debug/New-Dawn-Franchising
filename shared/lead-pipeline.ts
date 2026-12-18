@@ -62,8 +62,9 @@ export type Board = {
 };
 
 export type ReviewView = "history" | "risk" | "audit";
+export type HistoryScope = "all" | "current" | "other";
 export const reviewViews = {
-  history: "Previously Interested",
+  history: "Interest history",
   risk: "Leads at Risk",
   audit: "Instantly audit",
 };
@@ -88,6 +89,7 @@ export type AuditReply = {
 };
 export type ReviewSummary = {
   history: number;
+  historyCurrent: number;
   risk: number;
   audit: number;
   checkedAt?: string;

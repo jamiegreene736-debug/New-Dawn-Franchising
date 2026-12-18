@@ -11,6 +11,7 @@ import {
   type Board,
   type Deal,
   type Stage,
+  type HistoryScope,
 } from "@shared/lead-pipeline";
 import { apiRequest } from "@/lib/queryClient";
 import "./pipeline.css";
@@ -21,6 +22,7 @@ export function usePipeline(filters: {
   q?: string;
   stage?: string;
   view?: string;
+  historyScope?: HistoryScope;
   mode?: string;
   limit?: number;
   offset?: number;
@@ -77,18 +79,20 @@ export function StageControl({ deal }: { deal: Deal }) {
             className="nd-chip gap-1"
             data-manual={deal.manual}
             aria-label={
-              deal.manual ? "How manual stages work" : "How Auto stages work"
+              deal.manual
+                ? "How manual stages work"
+                : "How automatic stages work"
             }
           >
-            {deal.manual ? "Manual" : "Auto"}{" "}
+            {deal.manual ? "Manual" : "Automatic"}{" "}
             <CircleHelp size={13} aria-hidden />
           </PopoverTrigger>
           <PopoverContent align="start" className="max-w-[90vw] text-sm">
             <strong>{deal.manual ? "Manual stage" : "Automatic stage"}</strong>
             <p className="mt-1">
               {deal.manual
-                ? "The stage stays fixed until you select Resume auto."
-                : "The CRM updates this stage from replies, bookings and other recorded activity. Choosing a stage manually holds it until you select Resume auto."}
+                ? "The stage stays fixed until you select Resume automatic updates."
+                : "The CRM updates this stage from replies, bookings and other recorded activity. Choosing a stage manually holds it until you select Resume automatic updates."}
             </p>
             <p className="mt-2">This setting doesn’t send messages.</p>
           </PopoverContent>
@@ -110,7 +114,9 @@ export function StageControl({ deal }: { deal: Deal }) {
             </option>
           )}
           {deal.manual && (
-            <option value="auto">Resume auto · {stages[deal.automatic]}</option>
+            <option value="auto">
+              Resume automatic updates · {stages[deal.automatic]}
+            </option>
           )}
           <optgroup label="Set manually">
             {stageKeys.map((s) => (
@@ -125,8 +131,11 @@ export function StageControl({ deal }: { deal: Deal }) {
         {move.isPending
           ? "Saving…"
           : deal.manual
-            ? "Auto would show " + stages[deal.automatic] + " · " + deal.reason
-            : deal.reason}
+            ? "Set manually · CRM suggests " +
+              stages[deal.automatic] +
+              " · " +
+              deal.reason
+            : "Set by CRM · " + deal.reason}
       </small>
       {move.isError && <small role="alert">Couldn’t save. Please retry.</small>}
     </div>

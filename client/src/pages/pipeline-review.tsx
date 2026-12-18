@@ -6,6 +6,7 @@ import {
   type MeetingNotice,
   type ReviewSummary,
   type ReviewView,
+  type HistoryScope,
 } from "@shared/lead-pipeline";
 
 const date = (at: string) =>
@@ -37,10 +38,14 @@ function Notice({ notice: n }: { notice: MeetingNotice }) {
 export function ReviewBar({
   view,
   onSelect,
+  historyScope,
+  onScopeChange,
   review,
 }: {
   view?: ReviewView;
   onSelect: (view: ReviewView) => void;
+  historyScope: HistoryScope;
+  onScopeChange: (scope: HistoryScope) => void;
   review?: ReviewSummary;
 }) {
   return (
@@ -89,10 +94,39 @@ export function ReviewBar({
       {view && review && (
         <section className="nd-review-intro">
           {view === "history" && (
-            <p>
-              Every lead with recorded interest, including current and closed
-              leads. The original message is shown when available.
-            </p>
+            <>
+              <p>
+                <strong>Interested</strong> is a lead’s current stage.{" "}
+                <strong>Interest history</strong> includes everyone with a
+                record of interest, even if they later declined or moved ahead.
+              </p>
+              <div
+                className="nd-review-tabs nd-history"
+                role="group"
+                aria-label="Interest history by current stage"
+              >
+                {(
+                  [
+                    ["all", "All", review.history],
+                    ["current", "Currently Interested", review.historyCurrent],
+                    [
+                      "other",
+                      "Other stages",
+                      review.history - review.historyCurrent,
+                    ],
+                  ] as const
+                ).map(([scope, label, count]) => (
+                  <button
+                    key={scope}
+                    type="button"
+                    aria-pressed={historyScope === scope}
+                    onClick={() => onScopeChange(scope)}
+                  >
+                    {label} <b>{count}</b>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
           {view === "risk" && (
             <>

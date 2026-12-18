@@ -466,6 +466,7 @@
 }
 
 .nd-review-tabs {display:flex; flex-wrap:wrap; gap:8px; margin-top:18px}
+.nd-review-tabs.nd-history {margin-top:10px}
 .nd-review-tabs button {display:flex;align-items:center;gap:7px;padding:9px 12px;background:white;border:1px solid #cddce4;border-radius:10px;font-size:13px;font-weight:600;color:#22455d}
 .nd-review-tabs b {font-size:12px;background:#ecf2f7;padding:1px 7px;border-radius:1rem}
 .nd-review-tabs button:hover {border-color:#138273}

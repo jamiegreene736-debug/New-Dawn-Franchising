@@ -168,6 +168,9 @@ export function reviewPipeline(
     if (missed || d.meetings?.some((m) => m.kind === "Missed meeting"))
       risks.push("Missed meeting reported");
     if (d.meetings?.some((m) => m.spam)) risks.push("Meeting mail in Spam");
+    const inbound = time(f.inboundAt);
+    const lastAt = time(last?.at);
+    const activity = Math.max(lastAt || time(d.at), inbound);
     if (!inactive && !completed) {
       if (
         meeting &&
@@ -176,8 +179,6 @@ export function reviewPipeline(
         !risks.length
       )
         risks.push("Check external meeting");
-      const inbound = time(f.inboundAt);
-      const lastAt = time(last?.at);
       if (
         inbound &&
         inbound >= lastAt &&
@@ -197,7 +198,7 @@ export function reviewPipeline(
         !f.booking &&
         d.stage !== "call_scheduled" &&
         d.historicalInterest &&
-        now - Math.max(lastAt || time(d.at), inbound) >= 72 * hour
+        now - activity >= 72 * hour
       )
         risks.push("Follow-up overdue · 72h+");
       if (
@@ -208,6 +209,13 @@ export function reviewPipeline(
     }
     if (risks.length) {
       d.risks = risks;
+      // Use the same events as the timers, even when the card preview is a different message.
+      d.riskContext = {
+        missedInMessage: missed,
+        inboundAt: f.inboundAt,
+        reminderAt: f.reminder,
+        activityAt: activity ? new Date(activity).toISOString() : undefined,
+      };
       summary.risk++;
     }
   }

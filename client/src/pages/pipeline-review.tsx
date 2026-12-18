@@ -2,6 +2,7 @@ import { MessagePanel } from "./pipeline-message";
 import { History, AlarmClock, ListChecks } from "lucide-react";
 import {
   reviewViews,
+  stages,
   type Deal,
   type MeetingNotice,
   type ReviewSummary,
@@ -65,7 +66,11 @@ export function ReviewBar({
               onClick={() => onSelect(key)}
             >
               <Icon size={16} aria-hidden />
-              {reviewViews[key]} <b>{review?.[key] ?? "–"}</b>
+              {reviewViews[key]}{" "}
+              <b>
+                {review?.[key] ?? "–"}
+                {key === "audit" && (review?.audit === 1 ? " lead" : " leads")}
+              </b>
             </button>
           );
         })}
@@ -77,8 +82,8 @@ export function ReviewBar({
       )}
       {review?.auditError && (
         <p role="alert">
-          Instantly audit unavailable or outdated. The last complete results are
-          shown if available.
+          Instantly reply check unavailable or outdated. The last complete
+          results are shown if available.
         </p>
       )}
       {!!review?.unmatchedCount && view !== "risk" && (
@@ -88,7 +93,11 @@ export function ReviewBar({
       )}
       {review && review.positives > review.matched && view !== "audit" && (
         <button className="nd-review-warning" onClick={() => onSelect("audit")}>
-          {review.positives - review.matched} positive replies need matching →
+          {review.positives - review.matched} positive Instantly{" "}
+          {review.positives - review.matched === 1
+            ? "reply needs"
+            : "replies need"}{" "}
+          a CRM match →
         </button>
       )}
       {view && review && (
@@ -131,9 +140,8 @@ export function ReviewBar({
           {view === "risk" && (
             <>
               <p>
-                Review missed meetings, external invitations, replies waiting 24
-                hours and interested leads waiting 72 hours for follow-up.
-                Scheduled reminders take priority.
+                Each card explains what needs attention. A meeting issue can
+                flag a closed lead for review without reopening it.
               </p>
               <small>
                 Shared mailbox · Last 30 days including Spam ·{" "}
@@ -156,43 +164,133 @@ export function ReviewBar({
           )}
           {view === "audit" && (
             <>
+              <p>
+                This check finds positive Instantly replies missing from the
+                CRM. The tab counts matched leads, including those who later
+                declined. Each lead can have several replies.
+              </p>
               {review.checkedAt ? (
                 <>
                   <strong>
-                    {review.matched} of {review.positives} positive replies
-                    matched to the CRM
+                    {review.positives === 0
+                      ? "No positive replies found"
+                      : review.matched === review.positives
+                        ? "All positive replies matched to the CRM (" +
+                          review.matched +
+                          ")"
+                        : `${review.matched} of ${review.positives} positive ${review.positives === 1 ? "reply" : "replies"} matched to the CRM`}
                   </strong>
                   <small>
-                    Workspace total · {review.scanned} received messages checked
-                    · {review.excluded} positive{" "}
-                    {review.excluded === 1 ? "flag" : "flags"} excluded after
-                    sender and intent checks · {date(review.checkedAt)}
+                    Entire workspace · {review.scanned} incoming messages
+                    checked · {date(review.checkedAt)}
+                    {!!review.excluded &&
+                      ` · ${review.excluded} excluded after checking sender and intent`}
                   </small>
                   {!!review.missing.length && (
                     <div className="nd-review-warning">
-                      <strong>Missing or mismatched replies</strong>
+                      <strong>
+                        Unmatched replies ({review.missing.length})
+                      </strong>
+                      <p>
+                        Search the inbox for these senders to check for missed
+                        leads.
+                      </p>
                       {review.missing.map((m) => (
                         <div className="nd-notice" key={m.id}>
                           {m.email} · {date(m.receivedAt)}
                           <div>{m.preview}</div>
-                          <small>{m.id}</small>
+                          <details>
+                            <summary>Message ID</summary>
+                            <small>{m.id}</small>
+                          </details>
                         </div>
                       ))}
                     </div>
                   )}
                 </>
               ) : (
-                <p>Awaiting the first complete Instantly audit.</p>
+                <p>Waiting for the first Instantly reply check.</p>
               )}
-              <p>
-                One card per matched lead. A past positive reply can belong to a
-                lead who later declined.
-              </p>
             </>
           )}
         </section>
       )}
     </>
+  );
+}
+
+function riskReason(deal: Deal, risk: string) {
+  const context = deal.riskContext;
+  const when = (at?: string) => (at ? ` on ${date(at)}` : "");
+  const notice = (mail: MeetingNotice | undefined, fallback: string) =>
+    mail
+      ? `${mail.possible ? "Possible match · " : ""}${mail.kind} from ${mail.from}, received ${date(mail.at)}`
+      : fallback;
+  switch (risk) {
+    case "Missed meeting reported":
+      return context?.missedInMessage
+        ? `The lead mentioned a missed meeting or call in their message${when(context.inboundAt)}.`
+        : notice(
+            deal.meetings?.find((m) => m.kind === "Missed meeting"),
+            risk,
+          ) + ".";
+    case "Meeting mail in Spam":
+      if (
+        !context?.missedInMessage &&
+        deal.meetings?.find((m) => m.kind === "Missed meeting")?.spam
+      )
+        return "The missed meeting notice went to Spam.";
+      return (
+        "Found in Spam · " +
+        notice(
+          deal.meetings?.find((m) => m.spam),
+          "Meeting email",
+        ) +
+        "."
+      );
+    case "Check external meeting":
+      return (
+        notice(deal.meetings?.[0], "Meeting email") +
+        ". No booking is recorded in the CRM."
+      );
+    case "Unanswered for 24h+":
+      return `No reply from us for at least 24 hours after their message${when(context?.inboundAt)}.`;
+    case "Follow-up reminder overdue":
+      return `The follow-up reminder was due${when(context?.reminderAt)}. No later contact is recorded.`;
+    case "Follow-up overdue · 72h+":
+      return `This lead showed interest and has had no recorded contact for at least 72 hours.${context?.activityAt ? " Last activity on " + date(context.activityAt) + "." : ""}`;
+    case "Earlier interest outside Interested":
+      return `Earlier interest recorded. Check whether ${stages[deal.stage]} is still the right stage.`;
+    default:
+      return risk;
+  }
+}
+
+export function RiskReasons({ deal }: { deal: Deal }) {
+  if (!deal.risks?.length) return null;
+  return (
+    <section className="nd-risk" aria-label="Why at risk">
+      <strong>Why at risk</strong>
+      <ul>
+        {deal.risks.map((risk) => (
+          <li key={risk}>{riskReason(deal, risk)}</li>
+        ))}
+      </ul>
+      {deal.reviewOnly ? (
+        <strong>Review only · Do not contact</strong>
+      ) : (
+        deal.risks.includes("Unanswered for 24h+") && (
+          <a
+            className="underline"
+            href={
+              "/crm?" + new URLSearchParams({ view: "inbox", lead: deal.key })
+            }
+          >
+            Open conversation
+          </a>
+        )
+      )}
+    </section>
   );
 }
 
@@ -210,10 +308,8 @@ export function ReviewEvidence({
     full || view === "history" || view === "audit" || view === "risk";
   return (
     <>
-      {d.risks?.length ? (
-        <div className="nd-risk">{d.risks.join(" · ")}</div>
-      ) : null}
-      {showHistory && d.reviewOnly && (
+      {full && <RiskReasons deal={d} />}
+      {showHistory && d.reviewOnly && !d.risks?.length && (
         <div className="nd-review-warning">Review only · Do not contact</div>
       )}
       {(full || view === "audit") && !!d.auditedReplies && (

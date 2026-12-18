@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { FollowupSettings, FollowupIndicator, useFollowups } from "./pipeline-followup";
-import { ReviewBar, ReviewEvidence } from "./pipeline-review";
+import { ReviewBar, ReviewEvidence, RiskReasons } from "./pipeline-review";
 import { Search, Workflow } from "lucide-react";
 import {
   stages,
@@ -211,10 +211,11 @@ export default function CrmPipelinePage() {
                         .join(" · ")}
                     </small>
                     <InlineField deal={d} field="email" />
-                    {d.phone && d.phone !== d.name && <small>{d.phone}</small>}
+                    <InlineField deal={d} field="phone" />
                     <InlineField deal={d} field="role" />
                   </div>
                 </div>
+                <RiskReasons deal={d} />
                 <StageControl deal={d} />
                 <FollowupIndicator deal={d} status={followups.data} />
                 <ReviewEvidence deal={d} view={view} />

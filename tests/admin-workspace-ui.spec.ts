@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { TeamChatMessage, TeamChatWorkspace } from "../shared/team-chat";
+import { reviewPipeline } from "../server/pipeline-review";
+import type { Deal } from "../shared/lead-pipeline";
 import type { Conversation, InboxFolder } from "../shared/lead-inbox";
 
 const operator = { id: "staff-fixture", name: "Case Manager", email: "staff@example.test", role: "admin" };
@@ -665,7 +667,8 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
     const {stage,view,historyScope}=route.request().postDataJSON();
     const row={...contact,stage:"closed",automatic:"closed",manual:false,reason:"Lead declined",reviewOnly:true,
       historicalInterest:"Instantly reply",previousMessage:{id:"inst:1",receivedAt:contact.at,preview:"Can we talk about a referral?"},
-      risks:["Missed meeting reported"],auditedReplies:1,
+      risks:["Missed meeting reported","Meeting mail in Spam"],auditedReplies:1,
+      riskContext:{missedInMessage:true,inboundAt:contact.at},
       meetings:[{subject:"Strategy session",spam:true,kind:"Meeting reminder",from:contact.email,at:contact.at}]};
     const current={...contact,key:"web:current",name:"Current prospect",stage:"interested",automatic:"responded",
       reason:"Inbound response",manual:true,historicalInterest:"Manual stage history"};
@@ -696,10 +699,15 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
   await expect(page.getByText("Review only · Do not contact")).toBeVisible();
   await page.getByRole("button",{name:"Leads at Risk 1"}).click();
   await expect(page.getByRole("heading",{name:"Leads at Risk · 1"})).toBeVisible();
+  const why=page.getByRole("article").getByRole("region",{name:"Why at risk"});
+  await expect(why).toContainText("mentioned a missed meeting or call");
+  await expect(why).toContainText("Found in Spam · Meeting reminder from "+contact.email);
+  await expect(why).toContainText("Review only · Do not contact");
+  await expect(why.getByRole("link")).toHaveCount(0);
   await page.getByText("Meeting mail (1)").click();
-  await expect(page.getByText("Spam · Meeting reminder")).toBeVisible();
-  await page.getByRole("button",{name:"Instantly audit 1"}).click();
-  await expect(page.getByText("1 of 1 positive replies matched to the CRM")).toBeVisible();
+  await expect(page.getByText("Spam · Meeting reminder", {exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Instantly replies 1 lead"}).click();
+  await expect(page.getByText("All positive replies matched to the CRM (1)")).toBeVisible();
   await expect(page.getByText("Lead declined")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.locator('[data-stage="interested"]').click();
@@ -709,6 +717,57 @@ test("cross-stage reviews keep closed leads visible without changing stage", asy
 });
 
 for (const width of [390,1366]) {
+  test(`pipeline explains each risk and separates unmatched Instantly replies at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await mockPortal(page);
+    const base: Deal = {...contact, company:"",country:"",firstAt:contact.at,
+      stage:"interested",automatic:"interested",manual:false,reason:"Requested details"};
+    const rows: Deal[] = [
+      {...base,stage:"responded",automatic:"responded"},
+      {...base,key:"tel:2",name:"Reminder lead"},
+      {...base,key:"tel:3",name:"Follow-up lead"},
+      {...base,key:"email:invite@example.test",email:"invite@example.test",name:"Meeting lead"},
+    ];
+    const reply={id:"inst:test",email:contact.email,receivedAt:contact.at,preview:"Please send details."};
+    const review=reviewPipeline(rows, rows.map(({key,email},i)=>({
+      key,email,statuses:[],signal:null,booking:false,
+      inboundAt:i===0?contact.at:undefined,instantIds:i===0?[reply.id]:[],
+      reminder:i===1?"2026-07-05T15:00:00Z":undefined,
+    })),[
+      {kind:"instant",failed:false,checked_at:new Date(contact.at),payload:{scanned:2,replies:[
+        reply,{...reply,id:"inst:missing",email:"missing@example.test",preview:"Can we schedule a call?"}
+      ]}},
+      {kind:"mail",failed:false,payload:{notices:{invite:{kind:"Calendar invitation",at:contact.at,spam:false,from:rows[3].email,subject:"Intro"}}}},
+    ],Date.parse("2026-07-06T13:00:00Z"));
+    await page.route("**/api/crm/inbox/pipeline",route=>{
+      const view=route.request().postDataJSON().view;
+      const result=view==="audit"?rows.slice(0,1):rows;
+      return route.fulfill({json:{rows:result,total:result.length,counts:{interested:3,responded:1},review}});
+    });
+    await page.goto("/crm/pipeline");
+    await page.getByRole("button",{name:"Leads at Risk 4"}).click();
+    const cards=page.getByRole("article");
+    const reasons=cards.getByRole("region",{name:"Why at risk"});
+    await expect(reasons).toHaveCount(4);
+    await expect(reasons.nth(0)).toContainText("No reply from us for at least 24 hours");
+    await expect(reasons.nth(0)).toContainText("Jul 3, 2026, 8:00 AM ET");
+    await expect(reasons.nth(0)).toContainText("Check whether Responded is still the right stage");
+    await expect(reasons.nth(0).getByRole("link")).toHaveAttribute("href","/crm?"+new URLSearchParams({view:"inbox",lead:contact.key}));
+    await expect(reasons.nth(1)).toContainText("reminder was due on Jul 5, 2026, 11:00 AM ET");
+    await expect(reasons.nth(2)).toContainText("no recorded contact for at least 72 hours");
+    await expect(reasons.nth(3)).toContainText("Calendar invitation from invite@example.test");
+    await expect(reasons.nth(3)).toContainText("No booking is recorded");
+    expect(await reasons.evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().bottom<=n.closest("article")!.querySelector("select")!.getBoundingClientRect().top))).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    await page.getByRole("button",{name:/1 positive Instantly reply needs a CRM match/}).click();
+    await expect(page.getByText("1 of 2 positive replies matched to the CRM")).toBeVisible();
+    await expect(page.getByText(/The tab counts matched leads/)).toBeVisible();
+    await expect(page.getByText("Unmatched replies (1)")).toBeVisible();
+    await expect(page.getByText(/missing@example.test/)).toBeVisible();
+    await expect(cards).toHaveCount(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  });
+
   test(`pipeline opens the selected full message without changing lead or stage at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:740});
     await mockPortal(page);
@@ -856,7 +915,7 @@ test("delayed mobile updates the pipeline without a second paid lookup", async (
   await expect(dialog.getByRole("button",{name:"Searching…"})).toBeDisabled();
   await expect(dialog).toContainText("Mobile saved to lead",{timeout:12000});
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("article")).toContainText(number);
+  await expect(page.getByRole("article").getByRole("button",{name:number, exact:true})).toBeVisible();
   expect(count).toBe(1);
 });
 
@@ -884,4 +943,70 @@ test("an earlier mobile can be saved without starting another enrichment", async
   await dialog.getByRole("button",{name:"Save mobile to lead"}).click();
   await expect(dialog).toContainText("Mobile saved to lead");
   expect(saved).toBe(true);
+});
+
+test("pipeline clicks compose for the displayed recipient and double-clicks edit in place", async ({ page }) => {
+  await mockPortal(page);
+  const row = { ...contact, phone: "(305) 555-0100", firstAt: contact.at, stage: "interested",
+    automatic: "interested", reason: "Instantly interest", manual: false };
+  const sends: unknown[] = [];
+  await page.route("**/api/crm/inbox/pipeline", route =>
+    route.fulfill({ json: { rows: [row], total: 1, counts: { interested: 1 } } }));
+  await page.route("**/api/crm/inbox/pipeline-label", route => {
+    const changes = route.request().postDataJSON();
+    expect(changes.key).toBe(contact.key);
+    Object.assign(row, changes);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/crm/texts/thread?*", route =>
+    route.fulfill({ json: { line: "+14075550100", messages: [], warning: null, blocked: null } }));
+  await page.route("**/api/crm/texts/send", route => {
+    sends.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/crm/inbox/outbox", route => {
+    sends.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: "fixture", sendAt: new Date(Date.now() + 10000).toISOString() } });
+  });
+  await page.goto("/crm/pipeline");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const modal = page.getByRole("dialog");
+  await button(contact.email).click();
+  await expect(modal.getByLabel("To", { exact: true })).toHaveValue(contact.email);
+  await modal.getByLabel("Email message").fill("Original draft");
+  await modal.getByRole("button", { name: "Close" }).click();
+
+  const updated = "corrected@example.test";
+  await button(contact.email).dblclick();
+  const email = page.getByRole("textbox", { name: "Email", exact: true });
+  await email.fill(updated);
+  await email.press("Enter");
+  await expect(button(updated)).toBeVisible();
+  await button(row.phone).dblclick();
+  const phone = page.getByRole("textbox", { name: "Phone", exact: true });
+  await phone.fill("123");
+  await phone.press("Tab");
+  await expect(page.getByRole("alert")).toContainText("10-digit");
+  await phone.fill("(407) 555-0111");
+  await page.getByRole("heading", { name: "Pipeline", exact: true }).click();
+  await expect(button("(407) 555-0111")).toBeVisible();
+  await expect(modal).toHaveCount(0);
+  await page.reload();
+  await button(updated).click();
+  await expect(modal.getByLabel("To", { exact: true })).toHaveValue(updated);
+  await expect(modal.getByLabel("Email message")).toHaveValue("");
+  await modal.getByLabel("Subject").fill("Checking in");
+  await modal.getByLabel("Email message").fill("New draft");
+  expect(sends).toHaveLength(0);
+  await button("Send email").click();
+  await expect(modal).toContainText("Queued for delivery");
+  expect(sends[0]).toMatchObject({ key: "email:" + updated, to: [updated], text: "New draft" });
+  await button("Close").click();
+  await button("(407) 555-0111").click();
+  await expect(modal).toContainText("to +14075550111");
+  await modal.getByLabel("Text message").fill("Text draft");
+  expect(sends).toHaveLength(1);
+  await button("Send text").click();
+  await expect(modal).toContainText("Accepted by QUO");
+  expect(sends[1]).toMatchObject({ phone: "+14075550111", body: "Text draft" });
 });

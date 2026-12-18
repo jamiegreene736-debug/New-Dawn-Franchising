@@ -53,7 +53,15 @@ test("board and contact share a persistent override until auto resumes", async (
   const { pipelineSQL } = await import("../server/lead-pipeline");
   const key = "email:test@example.com";
   let choice = "";
+  let contactPhone: string | null = null;
+  let contactEmail: string | null = null;
   t.mock.method(pool, "query", async (sql: string, args: string[]) => {
+    if (sql.startsWith("INSERT INTO lead_pipeline_labels")) {
+      assert.equal(args[0], "web:1");
+      assert.equal(args[3], "staff");
+      if (args[4] !== null) contactEmail = args[4] || null;
+      if (args[5] !== null) contactPhone = args[5] || null;
+    }
     if (sql.startsWith("INSERT INTO lead_stage_choices")) {
       assert.equal(args[0], "web:1");
       assert.equal(args[2], "staff");
@@ -67,6 +75,8 @@ test("board and contact share a persistent override until auto resumes", async (
                 ...empty,
                 key,
                 choice,
+                contactPhone,
+                contactEmail,
                 anchor: "web:1",
                 contacts: ["abc"],
                 signal: "call_requested",
@@ -119,9 +129,22 @@ test("board and contact share a persistent override until auto resumes", async (
     );
     return { code, data };
   }
-  for (const invalid of [{email:"broken"}, {name:"X".repeat(91)}, {role:"line\nbreak"}, {extra:true}, {}]) {
+  for (const invalid of [{phone:"123"},{phone:"not a phone"},{phone:"1+3055550100"},{email:"broken"}, {name:"X".repeat(91)}, {role:"line\nbreak"}, {extra:true}, {}]) {
     assert.equal((await post("pipeline-label",{key,...invalid})).code,400);
   }
+  const phone = "(305) 555-0100";
+  const email = "updated@example.test";
+  assert.equal((await post("pipeline-label", { key, phone })).code, 200);
+  assert.equal((await post("pipeline-label", { key, email })).code, 200);
+  const updated = (await post("pipeline", { q: phone })).data.rows[0];
+  assert.equal(updated.phone, phone);
+  assert.equal(updated.email, email);
+  assert.equal(updated.key, key);
+  assert.equal((await post("pipeline-label", { key, phone: "" })).code, 200);
+  const reset = (await post("pipeline", { keys: [key] })).data.rows[0];
+  assert.equal(reset.phone, "");
+  assert.equal(reset.email, email);
+  assert.equal((await post("pipeline-label", { key, email: "" })).code, 200);
   const interested = (await post("pipeline", { stage: "interested" })).data;
   assert.equal(interested.counts.interested, 1);
   const history = (historyScope:string, filters={}) => post("pipeline",{view:"history",historyScope,...filters});

@@ -72,12 +72,13 @@ export async function recentPhones(
 
 export async function lookupIdentity(lead: InboxLead, anchors: string[]) {
   const { rows } = await pool.query(
-    "SELECT name,contact_email FROM lead_pipeline_labels WHERE anchor=ANY($1::text[]) ORDER BY changed_at DESC,anchor LIMIT 1",
+    "SELECT name,contact_email,contact_phone FROM lead_pipeline_labels WHERE anchor=ANY($1::text[]) ORDER BY changed_at DESC,anchor LIMIT 1",
     [anchors],
   );
   const email = rows[0]?.contact_email || lead.email;
   const name = rows[0]?.name || usableName(lead.name);
-  if (email === lead.email) return { ...lead, name };
+  const phone = rows[0]?.contact_phone || lead.phone;
+  if (email === lead.email) return { ...lead, name, phone };
   // Do not reuse another address's cached matches or bypass suppression.
   const blocked = await pool.query(
     `SELECT 1 FROM agent_dnc WHERE lower(trim(email))=$1 OR lower(trim(domain))=split_part($1,'@',2)
@@ -94,6 +95,7 @@ export async function lookupIdentity(lead: InboxLead, anchors: string[]) {
   return {
     ...lead,
     name,
+    phone,
     email,
     key: JSON.stringify([lead.key, email]),
     status: blocked.rows.length ? ("dnc" as const) : lead.status,

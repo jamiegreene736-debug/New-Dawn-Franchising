@@ -37,6 +37,12 @@ export type Deal = {
   historicalInterest?: string;
   previousMessage?: Deal["interestMessage"];
   risks?: string[];
+  riskContext?: {
+    missedInMessage: boolean;
+    inboundAt?: string;
+    reminderAt?: string;
+    activityAt?: string;
+  };
   meetings?: MeetingNotice[];
   auditedReplies?: number;
   reviewOnly?: boolean;
@@ -66,7 +72,7 @@ export type HistoryScope = "all" | "current" | "other";
 export const reviewViews = {
   history: "Interest history",
   risk: "Leads at Risk",
-  audit: "Instantly audit",
+  audit: "Instantly replies",
 };
 export type MeetingNotice = {
   at: string;

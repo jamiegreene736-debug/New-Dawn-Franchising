@@ -172,7 +172,7 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   LEFT JOIN latest h ON h.anchor=t.id GROUP BY t.key
 )${pipelineContacts}
 SELECT f.*,sm.saved_mobile AS "savedMobile",prior.interest "pastInterest",prior.evidence "previousMessage",
-  msg."receivedAt" "inboundAt",msg.preview "inboundText",r.remind_at reminder,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail",msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
+  msg."receivedAt" "inboundAt",msg.preview "inboundText",r.remind_at reminder,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail",labels.contact_phone AS "contactPhone",msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
   coalesce(nullif(labels.role,''),nullif(sr.role,'Unclassified'),roles.profession,st.kind) role,
   roles.suppressed,
   CASE WHEN msg.interest IS NOT NULL THEN json_build_object(
@@ -204,6 +204,7 @@ type Facts = Evidence & ReviewFacts &
     legacy_only: boolean;
     labelAnchor: string | null;
     contactEmail: string | null;
+    contactPhone: string | null;
     savedMobile: string | null;
     anchor: string;
     contacts: string[];
@@ -215,13 +216,14 @@ async function load() {
   const result = rows.map((f) => {
     const [automatic, reason] = inferStage(f);
     const manual = stageKeys.includes(f.choice as Stage);
-    const { key, email, phone, company, country, at } = f;
+    const { key, email, company, country, at } = f;
+    const phone = f.contactPhone || f.phone || f.savedMobile || "";
     const deal: Deal = {
       key,
       email: f.contactEmail || email,
       inboxEmail:
         f.contactEmail && f.contactEmail !== email ? email : undefined,
-      phone: phone || f.savedMobile || "",
+      phone,
       company,
       country,
       at,
@@ -253,6 +255,7 @@ async function load() {
       deal,
       anchor: f.anchor,
       labelAnchor: f.labelAnchor || f.anchor,
+      sourcePhone: f.phone || f.savedMobile || "",
       contacts: f.contacts,
     };
   });
@@ -364,19 +367,20 @@ export async function chooseStage(
 // inbox routing key. Overlapping blur requests must only touch their own field.
 export async function editPipelineLabel(
   key: string,
-  fields: { name?: string; role?: string; email?: string },
+  fields: { name?: string; role?: string; email?: string; phone?: string },
   admin: string,
 ) {
   const row = (await pipeline()).find((r) => r.deal.key === key);
   if (!row) return false;
   const source = row.deal.inboxEmail ?? row.deal.email;
   await pool.query(
-    `INSERT INTO lead_pipeline_labels(anchor,name,role,admin_id,contact_email)
-     VALUES($1,coalesce($2::text,''),coalesce($3::text,''),$4,nullif($5::text,''))
+    `INSERT INTO lead_pipeline_labels(anchor,name,role,admin_id,contact_email,contact_phone)
+     VALUES($1,coalesce($2::text,''),coalesce($3::text,''),$4,nullif($5::text,''),nullif($6::text,''))
      ON CONFLICT(anchor) DO UPDATE SET
        name=coalesce($2,lead_pipeline_labels.name),
        role=coalesce($3,lead_pipeline_labels.role),
        contact_email=CASE WHEN $5 IS NULL THEN lead_pipeline_labels.contact_email ELSE excluded.contact_email END,
+       contact_phone=CASE WHEN $6 IS NULL THEN lead_pipeline_labels.contact_phone ELSE excluded.contact_phone END,
        admin_id=excluded.admin_id,changed_at=clock_timestamp()`,
     [
       row.labelAnchor,
@@ -384,6 +388,7 @@ export async function editPipelineLabel(
       fields.role ?? null,
       admin,
       fields.email === source ? "" : (fields.email ?? null),
+      fields.phone === row.sourcePhone ? "" : (fields.phone ?? null),
     ],
   );
   snapshot = undefined;

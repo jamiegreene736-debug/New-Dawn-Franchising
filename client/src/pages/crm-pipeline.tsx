@@ -1,8 +1,11 @@
 import { useRef, useState } from "react";
+import { ReviewBar, ReviewEvidence } from "./pipeline-review";
 import { Search, Workflow } from "lucide-react";
 import {
   stages,
   stageKeys,
+  reviewViews,
+  type ReviewView,
   type Deal,
   type Stage,
 } from "@shared/lead-pipeline";
@@ -34,6 +37,7 @@ const stageColors: Record<Stage | "", string> = {
 
 export default function CrmPipelinePage() {
   const [stage, setStage] = useState<Stage | "">("interested");
+  const [view, setView] = useState<ReviewView>();
   const [selected, setSelected] = useState<Deal | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   function openLead(deal: Deal, trigger: HTMLButtonElement) {
@@ -45,7 +49,8 @@ export default function CrmPipelinePage() {
   const [sort, setSort] = useState("latest");
   const [offset, setOffset] = useState(0);
   const { data, isLoading, isError, refetch } = usePipeline({
-    stage,
+    stage: view ? "" : stage,
+    view,
     q,
     mode,
     offset,
@@ -95,14 +100,23 @@ export default function CrmPipelinePage() {
           </select>
         </div>
       </header>
+      <ReviewBar
+        view={view}
+        review={data?.review}
+        onSelect={(v) => {
+          setView(v);
+          setOffset(0);
+        }}
+      />
       <nav aria-label="Filter by pipeline stage">
         {(["", ...stageKeys] as const).map((s) => (
           <button
             type="button"
             key={s}
             data-stage={s}
-            aria-pressed={stage === s}
+            aria-pressed={!view && stage === s}
             onClick={() => {
+              setView(undefined);
               setStage(s);
               setOffset(0);
             }}
@@ -133,8 +147,8 @@ export default function CrmPipelinePage() {
         <>
           <div className="nd-summary">
             <h2>
-              {stage ? stages[stage] : "All stages"} ·{" "}
-              {data.total.toLocaleString()}
+              {view ? reviewViews[view] : stage ? stages[stage] : "All stages"}{" "}
+              · {data.total.toLocaleString()}
             </h2>
             <select
               className="nd-sort"
@@ -186,6 +200,7 @@ export default function CrmPipelinePage() {
                   </div>
                 </div>
                 <StageControl deal={d} />
+                <ReviewEvidence deal={d} view={view} />
                 {d.interestMessage && (
                   <InterestMessage message={d.interestMessage} />
                 )}

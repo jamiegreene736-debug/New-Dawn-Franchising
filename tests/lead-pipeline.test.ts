@@ -130,6 +130,9 @@ test("board and contact share a persistent override until auto resumes", async (
   assert.equal(declined.counts.not_interested, 1);
   assert.equal(declined.counts.interested, 0);
   assert.equal(declined.counts.closed, 0);
+  assert.equal((await post("pipeline",{view:"history"})).data.rows[0].stage,"not_interested");
+  assert.equal((await post("pipeline",{view:"risk"})).data.total,0);
+  assert.equal((await post("pipeline",{view:"bad"})).code,400);
   assert.equal(declined.rows[0].manual, true);
   assert.equal(declined.rows[0].automatic, "interested");
   assert.equal(declined.rows[0].interestMessage, undefined);

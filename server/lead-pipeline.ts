@@ -1,3 +1,4 @@
+import { reviewPipeline, type ReviewFacts } from "./pipeline-review";
 import { pipelineContacts, usableName } from "./pipeline-contacts";
 import { pool } from "./db";
 import {
@@ -126,11 +127,25 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
 ), history AS (
   SELECT anchor,stage,changed_at FROM lead_stage_choices
   UNION ALL SELECT 'dir:contact:'||contact_id,stage,moved_at FROM pipeline_deals
+), first_interest AS (
+  SELECT DISTINCT ON (key) key,interest, json_build_object(
+    'id',"eventId",'source',source,'receivedAt',"receivedAt",'preview',preview) evidence
+  FROM eligible_messages
+  WHERE NOT outgoing AND interest IS NOT NULL AND NOT declined
+    AND coalesce(signal,'') NOT IN ('declined','opt_out','automated')
+  ORDER BY key,at,id
+), reminders AS (
+  SELECT DISTINCT ON (recipient_key) recipient_key,remind_at FROM lead_mail_outbox
+  WHERE state='sent' AND remind_at IS NOT NULL AND NOT reminder_replied AND mailbox_id IS NULL
+  ORDER BY recipient_key,sent_at DESC
 ), latest AS (
-  SELECT DISTINCT ON (anchor) anchor,stage,changed_at FROM history ORDER BY anchor,changed_at DESC
+  SELECT DISTINCT ON (anchor) anchor,stage,changed_at,
+    bool_or(stage='interested') OVER (PARTITION BY anchor) was_interested FROM history ORDER BY anchor,changed_at DESC
 ), facts AS (
   SELECT t.key,least(min(t.at),min(l.first_seen),min(o.first_at),min(k.first_at)) AS "firstAt",
     bool_and(l.id IS NOT NULL) legacy_only,
+    bool_or(h.was_interested) "manualInterest",
+    array_agg(t.id) FILTER (WHERE NOT t.outgoing AND t.id LIKE 'inst:%') "instantIds",
     bool_or(l.state='interested') legacy_interest,
     max(t.address) email,max(t.phone) phone,greatest(max(t.at),max(o.at),max(k.attempted_at)) at,
     (array_agg(t.id ORDER BY t.at,t.id))[1] anchor,
@@ -156,7 +171,8 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   LEFT JOIN (SELECT DISTINCT contact_id FROM contact_activities WHERE activity_type='email_sent') a ON a.contact_id=p.id
   LEFT JOIN latest h ON h.anchor=t.id GROUP BY t.key
 )${pipelineContacts}
-SELECT f.*,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail",msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
+SELECT f.*,prior.interest "pastInterest",prior.evidence "previousMessage",
+  msg."receivedAt" "inboundAt",msg.preview "inboundText",r.remind_at reminder,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail",msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
   coalesce(nullif(labels.role,''),nullif(sr.role,'Unclassified'),roles.profession,st.kind) role,
   roles.suppressed,
   CASE WHEN msg.interest IS NOT NULL THEN json_build_object(
@@ -171,6 +187,8 @@ SELECT f.*,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail"
     (SELECT regexp_replace(phone,'[^0-9]','','g') FROM agent_dnc WHERE phone IS NOT NULL)) blocked
 FROM facts f LEFT JOIN meetings m USING(email)
 LEFT JOIN messages msg ON msg.key=f.key AND NOT msg.outgoing
+LEFT JOIN first_interest prior ON prior.key=f.key
+LEFT JOIN reminders r ON r.recipient_key=f.key
 LEFT JOIN last_touch touch ON touch.key=f.key
 LEFT JOIN roles ON roles.key=f.key
 LEFT JOIN labels ON labels.key=f.key
@@ -178,7 +196,7 @@ LEFT JOIN saved_roles sr ON sr.key=f.key
 LEFT JOIN saved_types st ON st.key=f.key
 ORDER BY f.at DESC NULLS LAST,f.key`;
 
-type Facts = Evidence &
+type Facts = Evidence & ReviewFacts &
   Deal & {
     legacy_only: boolean;
     labelAnchor: string | null;
@@ -234,6 +252,8 @@ async function load() {
       contacts: f.contacts,
     };
   });
+  const scans = await pool.query("SELECT kind,checked_at,failed,payload FROM pipeline_review_scans");
+  const review=reviewPipeline(result.map(row=>row.deal),rows,scans.rows);
   if (!audited && process.env.NODE_ENV === "production") {
     audited = true;
     const stages = Object.fromEntries(stageKeys.map((stage) => [stage, 0]));
@@ -291,7 +311,7 @@ async function load() {
       }),
     );
   }
-  return result;
+  return Object.assign(result,{review});
 }
 let audited = false;
 

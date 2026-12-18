@@ -181,7 +181,8 @@ async function runPhoneSearch(lead: InboxLead, events: InboxEvent[]) {
 export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEmail?: string) {
   const path = "/api/crm/inbox";
   app.post(path+"/pipeline",auth,guarded(async(req,res)=>{
-    const {keys,contactId,q,stage,mode,limit,offset,sort} = z.object({
+    const {keys,contactId,q,stage,mode,limit,offset,sort,view} = z.object({
+      view:z.enum(["history","risk","audit"]).optional(),
       sort:z.enum(["latest","oldest"]).default("latest"),offset:z.number().int().nonnegative().default(0),keys:z.array(keyField).max(500).optional(), contactId:keyField.optional(),
       q:z.string().max(200).default(""),stage:z.enum(["",...stageKeys]).default(""),
       mode:z.enum(["all","auto","manual"]).default("all"),limit:z.number().int().min(1).max(1000).default(60)
@@ -192,6 +193,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     const rows = [];
     let total = 0;
     const all = await pipeline();
+    const review = {...all.review,history:0,risk:0,audit:0};
     const ordered = sort==="oldest" ? [...all].sort((a,b)=>
       new Date(a.deal.firstAt).getTime()-new Date(b.deal.firstAt).getTime() || a.deal.key.localeCompare(b.deal.key)) : all;
     for (const {deal,contacts} of ordered) {
@@ -199,11 +201,17 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       if (mode!=="all" && deal.manual !== (mode==="manual")) continue;
       if (search && ![deal.name,deal.email,deal.inboxEmail || "",deal.phone,deal.company,deal.country,deal.role || ""].some(v=>v.toLowerCase().includes(search))) continue;
       counts[deal.stage]++;
-      if (stage && stage!==deal.stage) continue;
+      if (deal.historicalInterest) review.history++;
+      if (deal.risks?.length) review.risk++;
+      if (deal.auditedReplies) review.audit++;
+      if (view ? !(view==="history" ? deal.historicalInterest : view==="risk" ? deal.risks?.length : deal.auditedReplies)
+        : stage && stage!==deal.stage) continue;
       total++;
       if (total > offset && rows.length < (keys?.length ?? limit)) rows.push(deal);
     }
-    res.json({counts,total,rows});
+    if (view!=="risk") review.unmatched=[];
+    if (view!=="audit") review.missing=[];
+    res.json({counts,total,rows,review});
   }));
   app.post(path+"/pipeline-label",auth,guarded(async(req,res)=>{
     const label = z.string().trim().max(90).regex(/^[^\r\n]*$/);

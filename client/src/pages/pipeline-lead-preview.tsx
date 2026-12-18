@@ -1,3 +1,4 @@
+import { ReviewEvidence } from "./pipeline-review";
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "wouter";
 import { StageControl, usePipeline } from "./pipeline-control";
@@ -286,6 +287,7 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
           <p className="mt-2">{deal.originalName}</p>
         </details>
       )}
+      <ReviewEvidence deal={deal} full />
       {evidence && <InterestMessage message={evidence} event={event} />}
       {evidence && conv && !event && (
         <p role="status">

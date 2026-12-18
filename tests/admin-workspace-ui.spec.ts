@@ -638,3 +638,35 @@ test("pipeline keeps failed edits visible, cancels on Escape and confirms only a
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(calls).toBe(1);
 });
+
+test("cross-stage reviews keep closed leads visible without changing stage", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await mockPortal(page);
+  const writes:string[]=[];
+  await page.route("**/api/crm/inbox/stage",route=>{writes.push("stage"); return route.abort();});
+  await page.route("**/api/crm/inbox/pipeline",route=>{
+    const {stage,view}=route.request().postDataJSON();
+    const row={...contact,stage:"closed",automatic:"closed",manual:false,reason:"Lead declined",reviewOnly:true,
+      historicalInterest:"Instantly reply",previousMessage:{id:"inst:1",receivedAt:contact.at,preview:"Can we talk about a referral?"},
+      risks:["Missed meeting reported"],auditedReplies:1,
+      meetings:[{subject:"Strategy session",spam:true,kind:"Meeting reminder",from:contact.email,at:contact.at}]};
+    return route.fulfill({json:{total:stage?0:1,counts:{closed:1,interested:0},rows:view&&!stage?[row]:[],
+      review:{history:1,risk:1,audit:1,positives:1,matched:1,excluded:1,scanned:2,checkedAt:contact.at,
+        mailCheckedAt:contact.at,missing:[],unmatched:[]}}});
+  });
+  await page.goto("/crm/pipeline");
+  await page.getByRole("button",{name:"Previously Interested 1"}).click();
+  await expect(page.getByText("Can we talk about a referral?")).toBeVisible();
+  await expect(page.getByText("Review only · Do not contact")).toBeVisible();
+  await page.getByRole("button",{name:"Leads at Risk 1"}).click();
+  await expect(page.getByRole("heading",{name:"Leads at Risk · 1"})).toBeVisible();
+  await page.getByText("Meeting mail (1)").click();
+  await expect(page.getByText("Spam · Meeting reminder")).toBeVisible();
+  await page.getByRole("button",{name:"Instantly audit 1"}).click();
+  await expect(page.getByText("1 of 1 positive replies matched to the CRM")).toBeVisible();
+  await expect(page.getByText("Lead declined")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.locator('[data-stage="interested"]').click();
+  await expect(page.getByRole("heading",{name:"Interested · 0"})).toBeVisible();
+  expect(writes).toHaveLength(0);
+});

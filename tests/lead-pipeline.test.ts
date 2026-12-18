@@ -92,7 +92,7 @@ test("board and contact share a persistent override until auto resumes", async (
     {
       get() {},
       post(path: string, ...handlers: Function[]) {
-        if (path.endsWith("/stage") || path.endsWith("/pipeline"))
+        if (path.endsWith("/stage") || path.endsWith("/pipeline") || path.endsWith("/pipeline-label"))
           assert.equal(handlers[0], auth);
         routes.set(path, handlers.at(-1)!);
       },
@@ -118,6 +118,9 @@ test("board and contact share a persistent override until auto resumes", async (
       () => {},
     );
     return { code, data };
+  }
+  for (const invalid of [{email:"broken"}, {name:"X".repeat(91)}, {role:"line\nbreak"}, {extra:true}, {}]) {
+    assert.equal((await post("pipeline-label",{key,...invalid})).code,400);
   }
   const interested = (await post("pipeline", { stage: "interested" })).data;
   assert.equal(interested.counts.interested, 1);

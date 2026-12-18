@@ -605,3 +605,36 @@ test("a non-interested stage has an inbound preview and enrichment requires a de
   await page.keyboard.press("Escape");
   await expect(page.getByRole("article")).not.toContainText("+12025550112");
 });
+
+test("pipeline keeps failed edits visible, cancels on Escape and confirms only a successful save", async ({page})=>{
+  await mockPortal(page);
+  let calls=0;
+  await page.route("**/api/crm/inbox/pipeline-label",async route=>{
+    calls++;
+    expect(route.request().postDataJSON()).toEqual({key:contact.key,email:"edited@example.test"});
+    await route.fulfill({status:503,json:{message:"Offline"}});
+  });
+  await page.goto("/crm/pipeline");
+  const tile=page.getByRole("article");
+  const outside=page.getByRole("heading",{name:"Pipeline",exact:true});
+  await tile.getByRole("button",{name:contact.email,exact:true}).dblclick();
+  const email=tile.getByRole("textbox",{name:"Email",exact:true});
+  await email.fill("bad");
+  await outside.click();
+  await expect(tile.getByRole("alert")).toContainText("valid email");
+  expect(calls).toBe(0);
+  await email.fill("edited@example.test");
+  await outside.click();
+  await expect(tile.getByRole("alert")).toContainText("Not saved");
+  await expect(email).toHaveValue("edited@example.test");
+  await expect(page.getByText("Saved",{exact:true})).toHaveCount(0);
+  await email.press("Escape");
+  await expect(tile.getByRole("button",{name:contact.email,exact:true})).toBeVisible();
+  await tile.getByRole("button",{name:contact.name,exact:true}).dblclick();
+  const name=tile.getByRole("textbox",{name:"Name",exact:true});
+  await name.fill("Temporary");
+  await name.press("Escape");
+  await expect(tile.getByRole("button",{name:contact.name,exact:true})).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(calls).toBe(1);
+});

@@ -166,12 +166,6 @@
   color: #335e87;
   font-weight: 700;
 }
-.nd-identity button {
-  text-align: left;
-  font-weight: 700;
-  font-size: 16px;
-}
-.nd-identity button:hover,
 .nd-board footer button:hover {
   text-decoration: underline;
 }
@@ -292,39 +286,106 @@
 .nd-board footer button {
   min-height: 40px;
 }
-.nd-name {
+.nd-field {
+  display: block;
   min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  border-radius: 5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  cursor: text;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.nd-field:hover,
+.nd-field:focus-visible {
+  background: #edf7f6;
+  outline: 1px dashed #74aaa6;
+}
+.nd-field-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 700;
   line-height: 1.35;
   padding-top: 3px;
 }
+.nd-identity .nd-field-name {
+  font-size: 16px;
+}
+.nd-field-email {
+  color: #50667b;
+}
+.nd-field-role {
+  font-weight: 600;
+  color: #166c69;
+  margin-top: 3px;
+}
+.nd-identity .nd-field-email,
+.nd-identity .nd-field-role {
+  font-size: 12px;
+}
+.nd-field[data-empty="true"] {
+  color: #64748b;
+  font-weight: 500;
+}
+.nd-inline-edit {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 400;
+}
+.nd-inline-edit input {
+  width: 100%;
+  min-width: 0;
+  background: #fff;
+  color: #16354e;
+  padding: 5px 6px;
+  border-radius: 6px;
+  border: 1px solid #157c72;
+}
+.nd-inline-edit input:focus {
+  outline: 2px solid #b6e5de;
+}
+.nd-inline-edit input[aria-invalid="true"] {
+  border-color: #ad2935;
+}
+.nd-inline-edit small {
+  display: block;
+  font-size: 12px;
+}
+.nd-inline-edit small[role="alert"] {
+  color: #ad2935;
+}
 .nd-actions {
-  display: flex;
-  gap: 3px;
   flex: none;
 }
 .nd-actions button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 8px;
   border-radius: 8px;
-  color: #35617b;
-  background: #f1f6fa;
+  background: #e5f5f1;
+  color: #00665c;
+  font-size: 12px;
+  font-weight: 650;
 }
 .nd-actions button:hover {
-  background: #d9efed;
-  color: #00675b;
+  background: #cfede6;
+  color: #00554b;
 }
 .nd-identity small.line-clamp-2 {
   display: -webkit-box;
 }
 .nd-identity small:empty {
   display: none;
-}
-.nd-identity small.nd-role {
-  font-weight: 600;
-  color: #166c69;
-  margin-top: 3px;
 }
 .nd-message {
   padding: 12px 14px;
@@ -372,36 +433,15 @@
 .nd-primary:disabled {
   opacity: 0.6;
 }
-.nd-edit {
-  display: grid;
-  gap: 16px;
-  font-size: 14px;
-}
-.nd-edit label {
-  font-weight: 600;
-}
-.nd-edit input {
-  margin-top: 5px;
-  font-weight: 400;
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid #c3d1de;
-  border-radius: 9px;
-  padding: 0 12px;
-  font-size: 16px;
-}
-.nd-edit details {
-  font-size: 13px;
-  color: #45637a;
-}
-.nd-edit summary {
-  cursor: pointer;
-}
 @media (pointer: coarse) {
   .nd-actions button {
-    width: 36px;
-    height: 36px;
+    min-height: 36px;
+  }
+  .nd-field {
+    min-height: 28px;
+  }
+  .nd-inline-edit input {
+    font-size: 16px;
   }
 }
 .nd-full {

@@ -31,6 +31,7 @@ export type Deal = {
   role?: string;
   originalName?: string;
   displayName?: string;
+  inboxEmail?: string;
   displayRole?: string;
   suppressed?: boolean;
   lastContact?: {

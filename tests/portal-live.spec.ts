@@ -157,6 +157,7 @@ test("Not Interested persists after reload and permits resuming automatic stagin
   const { key } = await readDeal();
   expect((await request.post("/api/crm/inbox/stage", { data: { key, stage: "interested" } })).ok()).toBe(true);
   await page.goto("/crm/pipeline");
+  const corrected = "corrected-" + email;
   const card = page.getByRole("article").filter({ hasText: email });
   const stage = card.getByRole("combobox", { name: /^Pipeline stage for/ });
   await expect(stage).toHaveValue("interested");
@@ -168,15 +169,27 @@ test("Not Interested persists after reload and permits resuming automatic stagin
   await expect(stage).toHaveValue("not_interested");
   await expect(card).toContainText("No contact recorded");
   await expect(card).toContainText("Immigration consultant");
-  await card.getByRole("button", {name:/^Edit details for/}).click();
-  await page.getByLabel("Display name").fill("Edited contact");
-  await page.getByLabel("Contact role").fill("Immigration attorney");
-  await page.getByRole("button", {name:"Save changes"}).click();
-  await expect(card).toContainText("Edited contact");
+  await expect(card.getByRole("button",{name:/^Edit details for/})).toHaveCount(0);
+  await expect(card.getByRole("button",{name:/^Enrich contact for/})).toHaveText("Enrich");
+  for (const [original, field, next] of [
+    ["Stage Override", "Name", "Edited contact"],
+    ["Immigration consultant", "Title", "Immigration attorney"],
+    [email, "Email", corrected],
+  ]) {
+    await card.getByRole("button", {name: original, exact:true}).dblclick();
+    const input = page.getByRole("textbox",{name:field,exact:true});
+    await expect(input).toHaveValue(original);
+    await input.fill(next);
+    await page.getByRole("heading",{name:"Pipeline",exact:true}).click();
+    await expect(page.getByText(field+" updated",{exact:true}).first()).toBeVisible();
+    await expect(card.getByRole("button",{name:next,exact:true})).toBeVisible();
+  }
+  await expect.poll(readDeal).toMatchObject({ key, email:corrected, inboxEmail:email, role:"Immigration attorney",name:"Edited contact" });
   await page.reload();
   await page.getByRole("button", { name: /^Not Interested / }).click();
   await expect(card).toContainText("Immigration attorney");
   await expect(card).toContainText("Edited contact");
+  await expect(card).toContainText(corrected);
   await expect(stage).toHaveValue("not_interested");
   await stage.selectOption("auto");
   await expect.poll(readDeal).toMatchObject({ stage: "new", manual: false });

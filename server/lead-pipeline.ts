@@ -156,7 +156,7 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   LEFT JOIN (SELECT DISTINCT contact_id FROM contact_activities WHERE activity_type='email_sent') a ON a.contact_id=p.id
   LEFT JOIN latest h ON h.anchor=t.id GROUP BY t.key
 )${pipelineContacts}
-SELECT f.*,msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
+SELECT f.*,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail",msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
   coalesce(nullif(labels.role,''),nullif(sr.role,'Unclassified'),roles.profession,st.kind) role,
   roles.suppressed,
   CASE WHEN msg.interest IS NOT NULL THEN json_build_object(
@@ -181,6 +181,8 @@ ORDER BY f.at DESC NULLS LAST,f.key`;
 type Facts = Evidence &
   Deal & {
     legacy_only: boolean;
+    labelAnchor: string | null;
+    contactEmail: string | null;
     anchor: string;
     contacts: string[];
     choice: string;
@@ -194,7 +196,9 @@ async function load() {
     const { key, email, phone, company, country, at } = f;
     const deal: Deal = {
       key,
-      email,
+      email: f.contactEmail || email,
+      inboxEmail:
+        f.contactEmail && f.contactEmail !== email ? email : undefined,
       phone,
       company,
       country,
@@ -204,6 +208,7 @@ async function load() {
         f.displayName ||
         usableName(f.name) ||
         usableName(company) ||
+        f.contactEmail ||
         email ||
         phone ||
         "Website visitor",
@@ -222,7 +227,12 @@ async function load() {
         ? { interestMessage: f.interestMessage }
         : {}),
     };
-    return { deal, anchor: f.anchor, contacts: f.contacts };
+    return {
+      deal,
+      anchor: f.anchor,
+      labelAnchor: f.labelAnchor || f.anchor,
+      contacts: f.contacts,
+    };
   });
   if (!audited && process.env.NODE_ENV === "production") {
     audited = true;
@@ -318,19 +328,31 @@ export async function chooseStage(
   return true;
 }
 
+// Store contact corrections on an existing event, independently of the
+// inbox routing key. Overlapping blur requests must only touch their own field.
 export async function editPipelineLabel(
   key: string,
-  name: string,
-  role: string,
+  fields: { name?: string; role?: string; email?: string },
   admin: string,
 ) {
   const row = (await pipeline()).find((r) => r.deal.key === key);
   if (!row) return false;
+  const source = row.deal.inboxEmail ?? row.deal.email;
   await pool.query(
-    `INSERT INTO lead_pipeline_labels(anchor,name,role,admin_id) VALUES($1,$2,$3,$4)
-    ON CONFLICT(anchor) DO UPDATE SET name=excluded.name,role=excluded.role,
-      admin_id=excluded.admin_id,changed_at=clock_timestamp()`,
-    [row.anchor, name, role, admin],
+    `INSERT INTO lead_pipeline_labels(anchor,name,role,admin_id,contact_email)
+     VALUES($1,coalesce($2::text,''),coalesce($3::text,''),$4,nullif($5::text,''))
+     ON CONFLICT(anchor) DO UPDATE SET
+       name=coalesce($2,lead_pipeline_labels.name),
+       role=coalesce($3,lead_pipeline_labels.role),
+       contact_email=CASE WHEN $5 IS NULL THEN lead_pipeline_labels.contact_email ELSE excluded.contact_email END,
+       admin_id=excluded.admin_id,changed_at=clock_timestamp()`,
+    [
+      row.labelAnchor,
+      fields.name ?? null,
+      fields.role ?? null,
+      admin,
+      fields.email === source ? "" : (fields.email ?? null),
+    ],
   );
   snapshot = undefined;
   return true;

@@ -11,6 +11,7 @@ import {
   LastContact,
   MessagePreview,
 } from "./pipeline-contact";
+import { InlineField } from "./pipeline-inline-field";
 import { InterestMessage, LeadPreview } from "./pipeline-lead-preview";
 import { StageControl, usePipeline, useStageMove } from "./pipeline-control";
 
@@ -155,6 +156,10 @@ export default function CrmPipelinePage() {
                 key={d.key}
                 draggable
                 onDragStart={(e) => {
+                  if (e.currentTarget.querySelector(".nd-inline-edit input")) {
+                    e.preventDefault();
+                    return;
+                  }
                   e.dataTransfer.setData("application/x-lead", d.key);
                   e.dataTransfer.effectAllowed = "move";
                 }}
@@ -163,13 +168,11 @@ export default function CrmPipelinePage() {
                   <span aria-hidden>{d.name.slice(0, 1).toUpperCase()}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-1">
-                      <button
-                        type="button"
-                        className="nd-name line-clamp-2"
-                        onClick={(e) => openLead(d, e.currentTarget)}
-                      >
-                        {d.name}
-                      </button>
+                      <InlineField
+                        deal={d}
+                        field="name"
+                        onOpen={(button) => openLead(d, button)}
+                      />
                       <ContactActions deal={d} />
                     </div>
                     <small className="line-clamp-2">
@@ -177,11 +180,9 @@ export default function CrmPipelinePage() {
                         .filter(Boolean)
                         .join(" · ")}
                     </small>
-                    {d.email && d.email !== d.name && <small>{d.email}</small>}
+                    <InlineField deal={d} field="email" />
                     {d.phone && d.phone !== d.name && <small>{d.phone}</small>}
-                    <small className="nd-role">
-                      {d.role || "Role unknown"}
-                    </small>
+                    <InlineField deal={d} field="role" />
                   </div>
                 </div>
                 <StageControl deal={d} />

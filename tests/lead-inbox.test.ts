@@ -225,6 +225,55 @@ try {
       assert.equal((await invoke("POST", "/find-phone", {key})).status,403);
       assert.equal((await invoke("GET", "/card", {key})).data.phoneResult,undefined);
       await sql("DELETE FROM agent_dnc WHERE email=$1 OR phone='415-555-0102'",[a]);
+      await sql("SAVEPOINT enrichment");
+      const {resumePhoneSearches} = await import("../server/lead-phone-search");
+      const {pipelineSQL} = await import("../server/lead-pipeline");
+      await sql(`CREATE TABLE signature_requests(client_id text,document_type text,signed_at timestamptz);
+        CREATE TABLE staff_booking_receipts(guest_email text,owner_id text,event_id text);
+        CREATE TABLE staff_calendar_events(owner_id text,id text,ends_at timestamptz);
+        CREATE TABLE pipeline_deals(contact_id text,stage text,moved_at timestamptz);`);
+      const email = "mobile@example.com", phone = "+12125550131";
+      const target = {key:"email:"+email};
+      await saveEvent({...ev,id:"inst:mobile",name:"Gary",email,phone:"",body:"Mobile: 212-555-0131"});
+      let submissions=0;
+      global.fetch = async url => {
+        if (String(url).endsWith("people/match")) {
+          submissions++;
+          return Response.json({request_id:"123",person:{id:"p",email},phone_enrichment:{status:"pending"}});
+        }
+        return Response.json({people:[{id:"p",phone_numbers:[]}]});
+      };
+      const partial = (await invoke("POST","/find-phone",target)).data;
+      assert.equal(partial.pending,true);
+      assert.equal(partial.candidates[0].number,phone);
+      assert.equal(partial.savedMobile,undefined);
+      assert.ok(!JSON.stringify(partial).includes("personId"));
+      await invoke("POST","/find-phone",target);
+      assert.equal(submissions,1);
+      await sql(`UPDATE lead_inbox_phone_results SET poll_at=now(),
+        pending_search=jsonb_set(pending_search,'{checks,1,job,next}','0') WHERE lead_key=$1`,[target.key]);
+      await resumePhoneSearches();
+      const finished = (await invoke("GET","/card",target)).data;
+      assert.equal(finished.phoneResult.pending,false);
+      assert.equal(finished.phoneResult.savedMobile,phone);
+      assert.equal(finished.lead.phone,phone);
+      assert.equal(submissions,1);
+      await sql("UPDATE lead_inbox_phone_results SET checked_at=now()-interval '2 days' WHERE lead_key=$1",[target.key]);
+      assert.equal((await invoke("GET","/card",target)).data.phoneResult,undefined);
+      assert.equal((await readLead(target.key))?.lead.phone,phone);
+      assert.equal((await listLeads(phone,"")).leads[0].key,target.key);
+      assert.equal((await sql(pipelineSQL)).rows.find(r=>r.key===target.key).savedMobile,phone);
+      await add("agent_dnc",{phone:"212-555-0131"});
+      assert.equal((await readLead(target.key))?.lead.phone,"");
+      await sql("DELETE FROM agent_dnc WHERE phone='212-555-0131'");
+      await sql(`UPDATE lead_inbox_phone_results SET saved_mobile=NULL,checked_at=clock_timestamp(),result=$2
+        WHERE lead_key=$1`,[target.key,{checkedAt:partial.checkedAt,candidates:partial.candidates,checks:partial.checks}]);
+      assert.equal((await invoke("POST","/find-phone",{...target,saveCheckedAt:new Date(0).toISOString()})).status,409);
+      assert.equal((await invoke("POST","/find-phone",{...target,saveCheckedAt:partial.checkedAt})).data.savedMobile,phone);
+      assert.equal((await readLead(target.key))?.lead.phone,phone);
+      assert.equal(submissions,1);
+      await sql("ROLLBACK TO SAVEPOINT enrichment");
+      console.log("PASS: delayed enrichment, persistent pipeline and inbox phone, DNC, credit-free recovery.");
       console.log("PASS: phone searches use saved identity, honor suppression and reuse recent results.");
     } finally {
       process.env = env;

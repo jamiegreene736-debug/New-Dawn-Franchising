@@ -820,3 +820,42 @@ test("warm check-in automation explains exact scope and copy before enabling", a
   await expect(page.getByText("Automatic check-ins off")).toBeVisible();
   expect(choices).toEqual([true,false]);
 });
+
+test("delayed mobile updates the pipeline without a second paid lookup", async ({ page }) => {
+  await mockPortal(page);
+  const number = "+12025550113";
+  let count = 0;
+  let complete = false;
+  const partial = {
+    checkedAt: contact.at, pending: true,
+    candidates: [{ number, kind: "Mobile", sources: ["Contact & replies"] }],
+    checks: [{ source: "Apollo", status: "Still pending" }, { source: "Seamless.AI", status: "No match" }],
+  };
+  await page.route("**/api/crm/inbox/find-phone", route => {
+    count++;
+    return route.fulfill({json:partial});
+  });
+  await page.route("**/api/crm/inbox/card?**", route => {
+    if (!count) return route.fallback();
+    complete = true;
+    return route.fulfill({json:{
+      lead:{...contact,phone:number}, details:[], campaigns:[], notes:[],
+      phoneResult:{...partial, pending:false, savedMobile:number, checks:[{source:"Apollo",status:"Number found"}]},
+    }});
+  });
+  await page.route("**/api/crm/inbox/pipeline", route => complete ? route.fulfill({json:{
+    total:1,counts:{interested:1},rows:[{...contact,phone:number,stage:"interested",automatic:"interested",manual:false,firstAt:contact.at}],
+  }}) : route.fallback());
+  await page.goto("/crm/pipeline");
+  await page.getByRole("button",{name:"Enrich contact for Avery Ellis"}).click();
+  const dialog=page.getByRole("dialog",{name:"Enrich contact"});
+  await dialog.getByRole("button",{name:"Find phone number"}).click();
+  await expect(dialog).toContainText("Waiting for Apollo");
+  await expect(dialog).toContainText("Mobile found");
+  await expect(dialog).not.toContainText(/No match|No phone number found/);
+  await expect(dialog.getByRole("button",{name:"Searching…"})).toBeDisabled();
+  await expect(dialog).toContainText("Mobile saved to lead",{timeout:12000});
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("article")).toContainText(number);
+  expect(count).toBe(1);
+});

@@ -1,7 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findLeadPhones } from "../server/lead-phone-lookup";
+import {
+  startPhoneChecks,
+  phoneResult,
+  pollPhoneChecks,
+} from "../server/lead-phone-lookup";
 import type { InboxEvent } from "../shared/lead-inbox";
+
+async function findLeadPhones(...args: Parameters<typeof startPhoneChecks>) {
+  const checks = await startPhoneChecks(...args);
+  for (const check of checks) if (check.job) check.job.next = 0;
+  return phoneResult(await pollPhoneChecks(args[0], checks, args[2]));
+}
 
 const lead = { name: "Avery Ellis", email: "avery@example.test", phone: "" };
 const keys = {
@@ -168,4 +178,104 @@ test("a conflicting landline classification vetoes a mobile result", async (t) =
     { APOLLO_API_KEY: "mock" },
   );
   assert.deepEqual(result.candidates, []);
+});
+
+test("Apollo preserves 64-bit IDs, honors retry intervals, and reads delayed mobile type codes", async (t) => {
+  let polls = 0;
+  const env = { APOLLO_API_KEY: "fixture" };
+  const id = "-9007199254740999";
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url.endsWith("people/match"))
+      return new Response(
+        `{"request_id":${id},"person":${JSON.stringify(person)},"phone_enrichment":{"status":"pending"}}`,
+      );
+    assert.ok(url.endsWith("/webhook_result/" + id));
+    polls++;
+    if (polls <= 6)
+      return Response.json(
+        {
+          error_details: {
+            code: "WEBHOOK_RESULT.NOT_FOUND.RESULT_PENDING",
+            suggestions: [{ retry_after_seconds: 7 }],
+          },
+        },
+        { status: 404 },
+      );
+    return Response.json({
+      request_id: id,
+      people: [
+        {
+          id: person.id,
+          phone_numbers: [
+            {
+              type_cd: "mobile",
+              sanitized_number: mobile,
+              dnc_status_cd: "not_found",
+            },
+            {
+              type_cd: "mobile",
+              sanitized_number: "+14155550101",
+              dnc_status_cd: "found",
+            },
+            {
+              type_cd: "mobile",
+              sanitized_number: "+14155550102",
+              status_cd: "invalid_number",
+            },
+          ],
+        },
+      ],
+    });
+  });
+  let checks = await startPhoneChecks(lead, [], env);
+  for (let i = 0; i < 7; i++) {
+    assert.equal(phoneResult(checks).pending, true);
+    assert.deepEqual(phoneResult(checks).candidates, []);
+    checks[1].job!.next = 0;
+    const now = Date.now();
+    checks = await pollPhoneChecks(lead, checks, env);
+    if (i < 6) assert.ok(checks[1].job!.next >= now + 7000);
+  }
+  assert.equal(polls, 7);
+  assert.equal(phoneResult(checks).pending, false);
+  assert.deepEqual(phoneResult(checks).candidates, [
+    { number: mobile, kind: "Mobile", sources: ["Apollo"] },
+  ]);
+});
+
+test("a final veto removes a local mobile and an unknown request stops polling", async (t) => {
+  const env = { APOLLO_API_KEY: "fixture" };
+  t.mock.method(globalThis, "fetch", async (url: string) =>
+    url.endsWith("people/match")
+      ? Response.json({
+          person,
+          request_id: "55",
+          phone_enrichment: { status: "pending" },
+        })
+      : Response.json(
+          {
+            error_details: {
+              code: "WEBHOOK_RESULT.NOT_FOUND.REQUEST_ID_UNKNOWN",
+            },
+          },
+          { status: 404 },
+        ),
+  );
+  const checks = await startPhoneChecks(
+    lead,
+    [email("Mobile: 415-555-0109")],
+    env,
+  );
+  checks[1].job!.next = 0;
+  const result = phoneResult(await pollPhoneChecks(lead, checks, env));
+  assert.equal(result.pending, false);
+  assert.equal(result.checks[1].status, "Result unavailable");
+  assert.equal(result.candidates[0].number, mobile);
+  assert.deepEqual(
+    phoneResult([
+      ...checks,
+      { source: "Another service", phones: [{ value: mobile, blocked: true }] },
+    ]).candidates,
+    [],
+  );
 });

@@ -171,7 +171,7 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   LEFT JOIN (SELECT DISTINCT contact_id FROM contact_activities WHERE activity_type='email_sent') a ON a.contact_id=p.id
   LEFT JOIN latest h ON h.anchor=t.id GROUP BY t.key
 )${pipelineContacts}
-SELECT f.*,prior.interest "pastInterest",prior.evidence "previousMessage",
+SELECT f.*,sm.saved_mobile AS "savedMobile",prior.interest "pastInterest",prior.evidence "previousMessage",
   msg."receivedAt" "inboundAt",msg.preview "inboundText",r.remind_at reminder,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail",msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
   coalesce(nullif(labels.role,''),nullif(sr.role,'Unclassified'),roles.profession,st.kind) role,
   roles.suppressed,
@@ -192,6 +192,9 @@ LEFT JOIN reminders r ON r.recipient_key=f.key
 LEFT JOIN last_touch touch ON touch.key=f.key
 LEFT JOIN roles ON roles.key=f.key
 LEFT JOIN labels ON labels.key=f.key
+LEFT JOIN saved_mobiles sm ON sm.lead_key=CASE
+  WHEN nullif(labels.contact_email,'') IS NOT NULL AND labels.contact_email<>f.email
+  THEN '['||to_json(f.key)::text||','||to_json(labels.contact_email)::text||']' ELSE f.key END
 LEFT JOIN saved_roles sr ON sr.key=f.key
 LEFT JOIN saved_types st ON st.key=f.key
 ORDER BY f.at DESC NULLS LAST,f.key`;
@@ -201,6 +204,7 @@ type Facts = Evidence & ReviewFacts &
     legacy_only: boolean;
     labelAnchor: string | null;
     contactEmail: string | null;
+    savedMobile: string | null;
     anchor: string;
     contacts: string[];
     choice: string;
@@ -217,7 +221,7 @@ async function load() {
       email: f.contactEmail || email,
       inboxEmail:
         f.contactEmail && f.contactEmail !== email ? email : undefined,
-      phone,
+      phone: phone || f.savedMobile || "",
       company,
       country,
       at,
@@ -318,9 +322,12 @@ let audited = false;
 // Coalesce simultaneous inbox, directory and board reads across staff.
 let snapshot: ReturnType<typeof load> | undefined;
 let expires = 0;
-export function freshPipeline() {
+export function invalidatePipeline() {
   snapshot = undefined;
   expires = 0;
+}
+export function freshPipeline() {
+  invalidatePipeline();
   return pipeline();
 }
 export function pipeline() {

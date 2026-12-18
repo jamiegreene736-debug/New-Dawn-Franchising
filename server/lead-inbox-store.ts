@@ -63,6 +63,9 @@ export function prepareInbox() {
     CREATE TABLE IF NOT EXISTS lead_inbox_phone_results (
       lead_key text PRIMARY KEY, name text NOT NULL, result jsonb NOT NULL, checked_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE lead_inbox_phone_results ADD COLUMN IF NOT EXISTS saved_mobile text,
+      ADD COLUMN IF NOT EXISTS pending_search jsonb, ADD COLUMN IF NOT EXISTS poll_at timestamptz;
+    CREATE INDEX IF NOT EXISTS lead_phone_due ON lead_inbox_phone_results(poll_at) WHERE poll_at IS NOT NULL;
     CREATE TABLE IF NOT EXISTS lead_inbox_triage (
       admin_id text NOT NULL, inbound_id text NOT NULL, folder text NOT NULL,
       snoozed_until timestamptz,
@@ -266,6 +269,15 @@ export const timeline = `, clean AS (
   SELECT c.*,coalesce(nullif(c.email,''),a.email,p.email,'') address FROM clean c
   LEFT JOIN phones p USING(digits)
   LEFT JOIN lead_inbox_addresses a ON a.identity=CASE WHEN c.digits<>'' THEN 'tel:'||c.digits ELSE 'record:'||c.id END
+), saved_mobiles AS (
+  -- Keep the fallback independent of cache age and historical events. Enrichment
+  -- must not merge unrelated text threads or change a conversation's activity.
+  SELECT lead_key,saved_mobile FROM lead_inbox_phone_results
+  WHERE saved_mobile IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM agent_dnc d WHERE d.phone IS NOT NULL AND
+    regexp_replace(regexp_replace(d.phone,'[^0-9]','','g'),'^1([0-9]{10})$','\\1') =
+      regexp_replace(substr(saved_mobile,2),'^1([0-9]{10})$','\\1')
+  )
 ), timeline AS (
   SELECT *,CASE WHEN address<>'' THEN 'email:'||address WHEN digits<>'' THEN 'tel:'||digits ELSE 'record:'||id END key FROM resolved
 )`;
@@ -298,8 +310,8 @@ const ranking = `, incoming AS (
       coalesce(position(lower(substring(trim(t.name) from ' ([[:alpha:]]{4,})$'))
         in split_part(t.address,'@',1))>0,false) DESC,
       (t.id LIKE 'gmail:%'),t.at DESC,t.id) name,
-    first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (t.phone<>'') DESC,t.at DESC,t.id) phone
-  FROM timeline t JOIN incoming i USING(key) LEFT JOIN lead_inbox_signals sg ON sg.id=t.id AND NOT t.outgoing
+    coalesce(nullif(first_value(t.phone) OVER (PARTITION BY t.key ORDER BY (trim(t.phone)<>'') DESC,t.at DESC,t.id),''),sm.saved_mobile,'') phone
+  FROM timeline t JOIN incoming i USING(key) LEFT JOIN saved_mobiles sm ON sm.lead_key=t.key LEFT JOIN lead_inbox_signals sg ON sg.id=t.id AND NOT t.outgoing
   ORDER BY t.key,(t.id LIKE 'dir:%'),(t.id LIKE 'gmail:ack:%'),t.at DESC,t.id DESC
 ), tagged AS (
   SELECT DISTINCT ON (t.key) t.key, a.lead_type FROM lead_inbox_types a JOIN timeline t ON a.event_id IN (t.id,'directory:'||t.key)
@@ -345,7 +357,7 @@ const directoryGroups = (single: boolean) => `, grouped AS (
   FROM timeline t LEFT JOIN profiles p USING(id) LEFT JOIN directory_contact_roles r ON r.event_id IN (t.id,'directory:'||t.key)
   ${single ? "WHERE t.key=$1" : ""} GROUP BY t.key
 ), people AS (
-  SELECT key,email,coalesce(name,'') name,phone,coalesce(company,'') company,origins,coalesce(override_role,${inferredRole}) role FROM grouped
+  SELECT key,email,coalesce(name,'') name,coalesce(nullif(phone,''),sm.saved_mobile,'') phone,coalesce(company,'') company,origins,coalesce(override_role,${inferredRole}) role FROM grouped LEFT JOIN saved_mobiles sm ON sm.lead_key=grouped.key
 )`;
 export async function listDirectory(
   q: string,

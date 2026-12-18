@@ -169,14 +169,14 @@ test("a shared repair link opens directly with the password field focused", asyn
   expect(api.targets).toEqual([]);
 });
 
-test("unconnected staff can start personal Google consent from their landing page", async ({ page }) => {
+test("unconnected staff can start personal Google consent from their mailbox", async ({ page }) => {
   await portal(page, false, true);
   await page.route("**/api/crm/mailboxes/connect", async (route) => {
     expect(route.request().postDataJSON()).toEqual({ provider: "google", target: "personal" });
     await route.fulfill({ json: { url: "https://accounts.google.test/consent" } });
   });
   await page.route("https://accounts.google.test/consent", (route) => route.fulfill({ body: "Consent" }));
-  await page.goto("/crm");
+  await page.goto("/crm/mailboxes");
   const setup = page.getByRole("region", { name: "Connect your work email" });
   await expect(setup).toContainText(personalEmail);
   await setup.getByRole("button", { name: "Connect with Google" }).click();

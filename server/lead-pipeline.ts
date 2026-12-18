@@ -58,20 +58,14 @@ export function inferStage(e: Evidence): [Stage, string] {
       "call_scheduled",
       e.booking ? "Calendar booking" : "Meeting recorded in CRM",
     ];
-  if (
-    ["information_requested", "call_requested"].includes(e.signal || "") ||
-    e.interest ||
-    (!e.signal && e.legacy_interest) ||
-    e.callback ||
-    has("interested")
-  )
-    return [
-      "interested",
-      e.interest ||
-        (e.signal === "call_requested"
-          ? "Requested a call"
-          : "Expressed interest"),
-    ];
+  if (e.interest) return ["interested", e.interest];
+  if (e.signal === "call_requested") return ["interested", "Requested a call"];
+  if (e.signal === "information_requested")
+    return ["interested", "Requested details"];
+  if (e.callback) return ["interested", "Callback recorded in the call queue"];
+  if (has("interested")) return ["interested", "Marked interested in CRM"];
+  if (!e.signal && e.legacy_interest)
+    return ["interested", "Imported interest status"];
   if (e.signal || e.replied || has("responded", "replied"))
     return ["responded", "Inbound response"];
   if (
@@ -107,7 +101,7 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   UNION ALL SELECT id,'CRM',name,email,phone,at,'','',false,'','','','' FROM legacy
   UNION ALL SELECT 'dir:client:'||id,'CRM',full_name,email,phone,created_at,'','',false,'','','','' FROM crm_clients
   UNION ALL SELECT 'dir:contact:'||id,'CRM',concat_ws(' ',first_name,last_name),email,phone,created_at,'','',false,'','','','' FROM contacts
-)${timeline}${rankedMessages(false, true)}, docs AS (
+)${timeline}${rankedMessages(true, true)}, docs AS (
   SELECT client_id,bool_or(document_type='fdd_receipt') fdd,
     bool_or(document_type='fdd_receipt' AND signed_at IS NOT NULL) receipt,
     bool_or(document_type='franchise_agreement') agreement,
@@ -162,6 +156,9 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   LEFT JOIN latest h ON h.anchor=t.id GROUP BY t.key
 )
 SELECT f.*,msg.interest,
+  CASE WHEN msg.interest IS NOT NULL THEN json_build_object(
+    'id',msg."eventId",'source',msg.source,'receivedAt',msg."receivedAt",'preview',msg.preview
+  ) END AS "interestMessage",
   CASE WHEN msg.declined THEN 'declined' WHEN msg.signal IS NOT NULL THEN msg.signal
     WHEN connected THEN 'reply_received' END signal,
   (m.email IS NOT NULL OR coalesce(booked,false)) booking,coalesce(opted,false) OR
@@ -200,6 +197,10 @@ async function load() {
       reason,
       manual,
       stage: manual ? (f.choice as Stage) : automatic,
+      // Only the ranked inbound event can explain an automatic interest decision.
+      ...(!manual && automatic === "interested" && f.interestMessage
+        ? { interestMessage: f.interestMessage }
+        : {}),
     };
     return { deal, anchor: f.anchor, contacts: f.contacts };
   });

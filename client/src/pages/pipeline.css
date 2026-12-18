@@ -167,11 +167,13 @@
   color: #335e87;
   font-weight: 700;
 }
-.nd-identity a {
+.nd-identity button {
+  text-align: left;
   font-weight: 700;
   font-size: 16px;
 }
-.nd-board a:hover {
+.nd-identity button:hover,
+.nd-board footer button:hover {
   text-decoration: underline;
 }
 .nd-board footer {
@@ -234,6 +236,10 @@
     flex: none;
     scroll-snap-align: start;
   }
+  /* Keep the default stage in reach on the horizontally scrolling bar. */
+  .nd-board nav button[data-stage="interested"] {
+    order: -1;
+  }
   .nd-filters label {
     flex-basis: 145px;
   }
@@ -267,4 +273,23 @@
   min-height: 44px;
   padding: 0 10px;
   font-size: 14px;
+}
+.nd-lead-scroll h3 {
+  font-weight: 700;
+  font-size: 15px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 16px;
+}
+.nd-lead-scroll h3:first-child {
+  border: none;
+  padding-top: 0;
+}
+.nd-lead-scroll summary,
+.nd-lead-scroll button {
+  cursor: pointer;
+  color: #006e62;
+  font-weight: 600;
+}
+.nd-board footer button {
+  min-height: 40px;
 }

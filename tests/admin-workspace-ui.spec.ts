@@ -58,6 +58,19 @@ async function mockPortal(page: Page, authenticated = true) {
         const parent = new URL(request.url()).searchParams.get("parentId");
         return route.fulfill({ json: { messages: messages.filter(m => m.parentId === (parent ? Number(parent) : null)), hasMore: false } });
       }
+      case "/api/crm/inbox/pipeline": {
+        const { stage } = request.postDataJSON();
+        const rows = stage && stage !== "interested" ? [] : [{
+          ...contact, stage: "interested", manual: false, reason: "Instantly interest",
+          automatic: "interested", firstAt: contact.at, company: "Example Inc", country: "Canada",
+          interestMessage: { id: "mail:first", source: "Email", receivedAt: contact.at, preview: "Are you available" },
+        }];
+        return route.fulfill({ json: { rows, total: rows.length, counts: { interested: 1 } } });
+      }
+      case "/api/crm/inbox/card":
+        return route.fulfill({ json: { lead: contact, role: "Attorney", directoryOrigins: ["CRM"],
+          campaigns: ["Introduction"], details: [{ investment: "$125,000" }],
+          notes: [{ id: "team", at: contact.at, origin: "Team note", body: "Follow up Thursday" }] } });
       case "/api/crm/inbox/triage": {
         const change = request.postDataJSON();
         expect(change.key).toBe(contact.key);
@@ -83,14 +96,14 @@ async function mockPortal(page: Page, authenticated = true) {
   });
 }
 
-test("staff login opens the inbox and the keyboard opens workspace destinations", async ({ page }) => {
+test("staff login opens the interested pipeline and the keyboard opens workspace destinations", async ({ page }) => {
   await mockPortal(page, false);
   await page.goto("/login?portal=staff");
   await page.getByTestId("input-login-email").fill(operator.email);
   await page.getByTestId("input-login-password").fill("local-test-password");
   await page.getByTestId("button-login").click();
-  await expect(page).toHaveURL(/\/crm\/mailboxes$/);
-  await expect(page.getByTestId("workspace-rail-logo").getByRole("img")).toBeVisible();
+  await expect(page).toHaveURL(/\/crm\/pipeline$/);
+  await expect(page.getByRole("button", { name: /^Interested / })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Command menu" });
   await expect(palette).toBeVisible();
@@ -99,8 +112,8 @@ test("staff login opens the inbox and the keyboard opens workspace destinations"
   await expect(page).toHaveURL(/\/crm\/team/);
   await expect(page.getByRole("textbox", { name: "Message #general" })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/crm\/mailboxes$/);
-  await page.getByRole("button", {name:"Open workspace navigation"}).click();
+  await expect(page).toHaveURL(/\/crm\/pipeline$/);
+
   await page.getByRole("link", { name: "Lead inbox", exact: true }).click();
   await expect(page.getByText(contact.name, {exact:true}).first()).toBeVisible();
 });
@@ -513,3 +526,45 @@ test("mixed contact defaults to the actual text sender and respects QUO blocks",
   await sms.click();
   await expect(page.getByText("Recipient opted out of texts.")).toBeVisible();
 });
+
+for (const width of [390, 1366]) {
+  test(`pipeline shows the inbound evidence and a scrollable lead at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 760 });
+    await mockPortal(page);
+    await page.route("**/api/crm/inbox/conversation?*", route => route.fulfill({ json: {
+      ...conversation,
+      events: [...conversation.events, {
+        ...conversation.events[0], id: "mail:sent", outgoing: true,
+        body: "Later staff email " + "Long message. ".repeat(400),
+      }],
+    } }));
+    await page.goto("/crm");
+    await expect(page).toHaveURL(/\/crm\/pipeline$/);
+    await expect(page.getByRole("heading", { name: "Interested · 1" })).toBeVisible();
+    await expect(page.locator("blockquote")).toHaveText("Are you available");
+    await page.getByRole("button", { name: /^All stages/ }).click();
+    await page.getByLabel("Search pipeline").fill("Avery");
+    const open = page.getByRole("button", {name: /Open lead/});
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: contact.name });
+    await expect(dialog.locator("blockquote")).toHaveText(conversation.events[0].body);
+    await expect(dialog).toContainText("Follow up Thursday");
+    await expect(dialog).toContainText("$125,000");
+    await expect(dialog).toContainText("Later staff email");
+    const scroll = dialog.getByRole("region");
+    expect(await scroll.evaluate(el => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop > 0 && el.scrollWidth <= el.clientWidth;
+    })).toBe(true);
+    await expect(dialog.getByRole("link", { name: "Open full page" })).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(open).toBeFocused();
+    await expect(page.getByLabel("Search pipeline")).toHaveValue("Avery");
+    await expect(page.getByRole("button", {name: /^All stages/})).toHaveAttribute("aria-pressed","true");
+    await page.getByRole("button",{name:contact.name}).click();
+    await dialog.getByRole("link", { name: "Open full page" }).click();
+    await expect(page).toHaveURL("/crm?" + new URLSearchParams({view:"inbox",lead:contact.key}));
+    await expect(page.getByText(conversation.events[0].body, {exact:true})).toBeVisible();
+  });
+}

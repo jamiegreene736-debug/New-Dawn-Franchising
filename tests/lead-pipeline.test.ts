@@ -69,6 +69,12 @@ test("board and contact share a persistent override until auto resumes", async (
                 anchor: "web:1",
                 contacts: ["abc"],
                 signal: "call_requested",
+                interestMessage: {
+                  id: "mail:original",
+                  source: "Email",
+                  preview: "Please call me",
+                  receivedAt: "2026-12-01T12:00:00Z",
+                },
                 email: "test@example.com",
                 company: "",
                 country: "",
@@ -112,7 +118,14 @@ test("board and contact share a persistent override until auto resumes", async (
     );
     return { code, data };
   }
-  assert.equal((await post("pipeline", {})).data.counts.interested, 1);
+  const interested = (await post("pipeline", { stage: "interested" })).data;
+  assert.equal(interested.counts.interested, 1);
+  assert.equal(interested.rows[0].interestMessage.id, "mail:original");
+  await post("stage", { key, stage: "interested" });
+  assert.equal(
+    (await post("pipeline", {})).data.rows[0].interestMessage,
+    undefined,
+  );
   assert.equal(
     (await post("pipeline", { sort: "oldest" })).data.rows[0].key,
     key,
@@ -165,4 +178,17 @@ test("the pipeline follows inbox interest without treating a request as a signed
     stage({ interest: "Requested details", receipt: true }),
     "fdd_signed",
   );
+});
+
+test("interest without a message identifies the recorded source", () => {
+  for (const [evidence, reason] of [
+    [{ callback: true }, "Callback recorded in the call queue"],
+    [{ statuses: ["interested"] }, "Marked interested in CRM"],
+    [{ legacy_interest: true }, "Imported interest status"],
+  ] as const) {
+    assert.deepEqual(inferStage({ ...empty, ...evidence } as Evidence), [
+      "interested",
+      reason,
+    ]);
+  }
 });

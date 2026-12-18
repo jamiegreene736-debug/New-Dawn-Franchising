@@ -50,6 +50,7 @@ function tool(tab: string, label: string, icon: LucideIcon): WorkspaceLink {
   };
 }
 
+export const staffHome = "/crm/pipeline";
 export const personalInbox = "/crm/mailboxes";
 export const personalCompose = personalInbox + "?compose=1";
 export const leadInbox = "/crm?view=inbox";
@@ -75,7 +76,7 @@ export const crmLinks: WorkspaceLink[] = [
   { label: "Lead sent", href: "/crm?view=sent", icon: Send },
   { label: "Calendar", href: "/crm/calendar", icon: CalendarDays },
   { label: "Contacts", href: "/crm?view=contacts", icon: ContactRound },
-  { label: "Pipeline", href: "/crm/pipeline", icon: FolderKanban },
+  { label: "Pipeline", href: staffHome, icon: FolderKanban },
   { label: "Tasks", href: "/crm/tasks", icon: CheckSquare },
 ];
 
@@ -123,7 +124,7 @@ export function currentWorkspaceLink(
     if (params.get("view") === "sent") return crmLinks.find((link) => link.href === "/crm?view=sent")!;
     if (params.get("view") === "contacts")
       return crmLinks.find((link) => link.href === "/crm?view=contacts")!;
-    return params.size ? crmLinks.find((link) => link.href === leadInbox)! : mailFolders[0];
+    return crmLinks.find((link) => link.href === (params.size ? leadInbox : staffHome))!;
   }
   if (path.startsWith("/crm/contacts/"))
     return toolLinks.find((link) => link.href === "/crm/contacts")!;

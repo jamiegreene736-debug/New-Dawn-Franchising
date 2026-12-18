@@ -465,7 +465,7 @@ export const rankedMessages = (includePreview: boolean, allHistory = false) => `
     -- A clear refusal supersedes prior interest. Apply this after ranking so
     -- removing a decline cannot resurface a previous message as unanswered.
     left(trim(t.body),300) ~* '^(no([.!]([[:space:]]|$)|[[:space:]]*$|[[:space:]]+interest([.![:space:]]|$)|[[:space:]]+from:)|(please[[:space:]]+)?remove (this|my) (email|address) from|unsubscribe([.![:space:]]|$))' AS declined,
-    ${includePreview ? 't.source, t.subject, left(t.body,180) AS preview,' : ""}
+    ${includePreview ? 't.id AS "eventId", t.source, t.subject, left(t.body,180) AS preview,' : ""}
     date_trunc('milliseconds', t.at) AS "receivedAt",
     coalesce(max(t.at) FILTER (WHERE t.outgoing) OVER (PARTITION BY t.key) <= t.at, true) AS "needsReply"
   FROM timeline t LEFT JOIN lead_inbox_signals sg ON sg.id=t.id AND NOT t.outgoing

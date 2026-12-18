@@ -6,6 +6,7 @@ import {
   stageKeys,
   reviewViews,
   type ReviewView,
+  type HistoryScope,
   type Deal,
   type Stage,
 } from "@shared/lead-pipeline";
@@ -38,6 +39,7 @@ const stageColors: Record<Stage | "", string> = {
 export default function CrmPipelinePage() {
   const [stage, setStage] = useState<Stage | "">("interested");
   const [view, setView] = useState<ReviewView>();
+  const [historyScope, setHistoryScope] = useState<HistoryScope>("all");
   const [selected, setSelected] = useState<Deal | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   function openLead(deal: Deal, trigger: HTMLButtonElement) {
@@ -51,6 +53,7 @@ export default function CrmPipelinePage() {
   const { data, isLoading, isError, refetch } = usePipeline({
     stage: view ? "" : stage,
     view,
+    historyScope: view === "history" ? historyScope : undefined,
     q,
     mode,
     offset,
@@ -66,9 +69,11 @@ export default function CrmPipelinePage() {
             <Workflow size={16} /> NEW DAWN CRM
           </div>
           <h1>Pipeline</h1>
-          <p>
-            Stages follow lead activity. Pick a stage to hold it until you
-            resume auto.
+          <p className="max-w-2xl">
+            <strong>Automatic</strong> means the CRM updates the stage as leads
+            reply, book meetings or sign documents. It doesn’t send messages.{" "}
+            <strong>Manual</strong> keeps the stage you choose until you select
+            Resume automatic updates.
           </p>
         </div>
         <div className="nd-filters">
@@ -103,8 +108,14 @@ export default function CrmPipelinePage() {
       <ReviewBar
         view={view}
         review={data?.review}
+        historyScope={historyScope}
+        onScopeChange={(scope) => {
+          setHistoryScope(scope);
+          setOffset(0);
+        }}
         onSelect={(v) => {
           setView(v);
+          setHistoryScope("all");
           setOffset(0);
         }}
       />
@@ -147,7 +158,13 @@ export default function CrmPipelinePage() {
         <>
           <div className="nd-summary">
             <h2>
-              {view ? reviewViews[view] : stage ? stages[stage] : "All stages"}{" "}
+              {view ? reviewViews[view] : stage ? stages[stage] : "All stages"}
+              {view === "history" &&
+                historyScope === "current" &&
+                " · Currently Interested"}
+              {view === "history" &&
+                historyScope === "other" &&
+                " · Other stages"}{" "}
               · {data.total.toLocaleString()}
             </h2>
             <select

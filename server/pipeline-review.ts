@@ -67,6 +67,7 @@ export function reviewPipeline(
   const replies = audit?.payload.replies || [];
   const summary: ReviewSummary = {
     history: 0,
+    historyCurrent: 0,
     risk: 0,
     audit: 0,
     scanned: audit?.payload.scanned || 0,
@@ -153,7 +154,10 @@ export function reviewPipeline(
       "wire_received",
       "active_partner",
     ].includes(d.stage);
-    if (d.historicalInterest) summary.history++;
+    if (d.historicalInterest) {
+      summary.history++;
+      if (d.stage === "interested") summary.historyCurrent++;
+    }
     if (d.auditedReplies) summary.audit++;
     if (inactive) d.reviewOnly = true;
     const missed =

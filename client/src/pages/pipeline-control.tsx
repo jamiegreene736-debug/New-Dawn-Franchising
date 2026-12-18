@@ -68,8 +68,11 @@ export function StageBadge({ deal }: { deal?: Deal }) {
   ) : null;
 }
 
-export function StageControl({ deal }: { deal: Deal }) {
+export function StageControl({ deal, compact }: { deal: Deal; compact?: boolean }) {
   const move = useStageMove();
+  const reason = deal.manual
+    ? "Set manually · CRM suggests " + stages[deal.automatic] + " · " + deal.reason
+    : "Set by CRM · " + deal.reason;
   return (
     <div className="nd-control">
       <div>
@@ -94,6 +97,7 @@ export function StageControl({ deal }: { deal: Deal }) {
                 ? "The stage stays fixed until you select Resume automatic updates."
                 : "The CRM updates this stage from replies, bookings and other recorded activity. Choosing a stage manually holds it until you select Resume automatic updates."}
             </p>
+            {compact && <p className="mt-2">{reason}</p>}
             <p className="mt-2">This setting doesn’t send messages.</p>
           </PopoverContent>
         </Popover>
@@ -127,16 +131,7 @@ export function StageControl({ deal }: { deal: Deal }) {
           </optgroup>
         </select>
       </div>
-      <small>
-        {move.isPending
-          ? "Saving…"
-          : deal.manual
-            ? "Set manually · CRM suggests " +
-              stages[deal.automatic] +
-              " · " +
-              deal.reason
-            : "Set by CRM · " + deal.reason}
-      </small>
+      {move.isPending ? <small>Saving…</small> : !compact && <small>{reason}</small>}
       {move.isError && <small role="alert">Couldn’t save. Please retry.</small>}
     </div>
   );

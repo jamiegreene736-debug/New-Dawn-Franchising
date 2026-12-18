@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { FollowupReminder } from "./pipeline-followup";
-import { ReviewBar, ReviewEvidence, RiskReasons } from "./pipeline-review";
+import { ReviewBar } from "./pipeline-review";
+import { PipelineExplanation } from "./pipeline-explanation";
 import { Search, Workflow } from "lucide-react";
 import {
   stages,
@@ -14,10 +15,10 @@ import {
 import {
   ContactActions,
   LastContact,
-  MessagePreview,
+  LastContactLink,
 } from "./pipeline-contact";
 import { InlineField } from "./pipeline-inline-field";
-import { InterestMessage, LeadPreview } from "./pipeline-lead-preview";
+import { LeadPreview } from "./pipeline-lead-preview";
 import { StageControl, usePipeline, useStageMove } from "./pipeline-control";
 
 const stageColors: Record<Stage | "", string> = {
@@ -211,24 +212,11 @@ export default function CrmPipelinePage() {
                     <InlineField deal={d} field="role" />
                   </div>
                 </div>
-                <RiskReasons deal={d} />
-                <StageControl deal={d} />
-                <FollowupReminder deal={d} compact={view === "risk"} />
-                <ReviewEvidence deal={d} view={view} />
-                {view !== "risk" && (
-                  <>
-                    {d.interestMessage && (
-                      <InterestMessage deal={d} message={d.interestMessage} />
-                    )}
-                    {(!d.interestMessage ||
-                      (d.lastContact &&
-                        d.lastContact.id !== d.interestMessage.id)) && (
-                      <MessagePreview deal={d} />
-                    )}
-                  </>
-                )}
+                <PipelineExplanation deal={d} view={view} />
+                <StageControl deal={d} compact />
+                <FollowupReminder deal={d} />
                 <footer>
-                  <LastContact deal={d} />
+                  {view === "risk" ? <LastContact deal={d} /> : <LastContactLink deal={d} />}
                   <button
                     type="button"
                     onClick={(e) => openLead(d, e.currentTarget)}

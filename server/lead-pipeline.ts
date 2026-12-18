@@ -125,8 +125,8 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
       a.attempted_at,a.outcome FROM call_queue q JOIN call_queue_attempts a ON a.queue_id=q.id
   ) attempts ORDER BY identity,attempted_at DESC
 ), history AS (
-  SELECT anchor,stage,changed_at FROM lead_stage_choices
-  UNION ALL SELECT 'dir:contact:'||contact_id,stage,moved_at FROM pipeline_deals
+  SELECT anchor,stage,changed_at,admin_id FROM lead_stage_choices
+  UNION ALL SELECT 'dir:contact:'||contact_id,stage,moved_at,NULL FROM pipeline_deals
 ), first_interest AS (
   SELECT DISTINCT ON (key) key,interest, json_build_object(
     'id',"eventId",'source',source,'receivedAt',"receivedAt",'preview',preview) evidence
@@ -139,7 +139,7 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   WHERE state='sent' AND remind_at IS NOT NULL AND NOT reminder_replied AND mailbox_id IS NULL
   ORDER BY recipient_key,sent_at DESC
 ), latest AS (
-  SELECT DISTINCT ON (anchor) anchor,stage,changed_at,
+  SELECT DISTINCT ON (anchor) anchor,stage,changed_at,admin_id,
     bool_or(stage='interested') OVER (PARTITION BY anchor) was_interested FROM history ORDER BY anchor,changed_at DESC
 ), facts AS (
   SELECT t.key,least(min(t.at),min(l.first_seen),min(o.first_at),min(k.first_at)) AS "firstAt",
@@ -155,6 +155,8 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
     array_remove(array_agg(DISTINCT p.id),NULL) contacts,
     array_remove(array_agg(DISTINCT lower(coalesce(c.status,p.status,CASE WHEN l.state IN ('converted','active_partner','opted_out','closed','declined') THEN l.state END))),NULL) statuses,
     (array_agg(h.stage ORDER BY h.changed_at DESC,h.anchor) FILTER (WHERE h.stage IS NOT NULL))[1] choice,
+    (array_agg(split_part(h.admin_id,'@',1) ORDER BY h.changed_at DESC,h.anchor) FILTER (WHERE h.stage IS NOT NULL))[1] "manualBy",
+    max(h.changed_at) FILTER (WHERE h.stage IS NOT NULL) "manualAt",
     bool_or(o.at IS NOT NULL OR k.attempted_at IS NOT NULL OR t.outgoing OR c.last_contacted_at IS NOT NULL OR a.contact_id IS NOT NULL) sent,
     bool_or(s.signal='opt_out' OR k.outcome='dnc' OR l.blocked) opted,
     bool_or(k.outcome='booked' OR l.state IN ('booked','call_scheduled')) booked,
@@ -175,6 +177,9 @@ SELECT f.*,sm.saved_mobile AS "savedMobile",prior.interest "pastInterest",prior.
   msg."receivedAt" "inboundAt",msg.preview "inboundText",r.remind_at reminder,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail",labels.contact_phone AS "contactPhone",msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
   coalesce(nullif(labels.role,''),nullif(sr.role,'Unclassified'),roles.profession,st.kind) role,
   roles.suppressed,
+  CASE WHEN msg.declined OR msg.signal IS NOT NULL THEN json_build_object(
+    'id',msg."eventId",'source',msg.source,'receivedAt',msg."receivedAt",'preview',msg.preview
+  ) END AS "responseMessage",
   CASE WHEN msg.interest IS NOT NULL THEN json_build_object(
     'id',msg."eventId",'source',msg.source,'receivedAt',msg."receivedAt",'preview',msg.preview
   ) END AS "interestMessage",
@@ -246,6 +251,11 @@ async function load() {
       reason,
       manual,
       stage: manual ? (f.choice as Stage) : automatic,
+      ...(manual ? { manualAt: f.manualAt, manualBy: f.manualBy || undefined } : {}),
+      ...(!manual && f.responseMessage &&
+        (automatic === "responded" || (automatic === "closed" && reason === "Lead declined"))
+        ? { responseMessage: f.responseMessage }
+        : {}),
       // Only the ranked inbound event can explain an automatic interest decision.
       ...(!manual && automatic === "interested" && f.interestMessage
         ? { interestMessage: f.interestMessage }

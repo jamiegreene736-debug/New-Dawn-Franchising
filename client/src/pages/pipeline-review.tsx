@@ -294,31 +294,33 @@ export function RiskReasons({ deal }: { deal: Deal }) {
   );
 }
 
-export function ReviewEvidence({
-  deal: d,
-  view,
-  full,
-}: {
-  deal: Deal;
-  view?: ReviewView;
-  full?: boolean;
-}) {
+export function MeetingMail({ deal }: { deal: Deal }) {
+  if (!deal.meetings?.length) return null;
+  return (
+    <details className="nd-meetings">
+      <summary>Meeting mail ({deal.meetings.length})</summary>
+      {deal.meetings.map((notice, i) => (
+        <Notice key={i} notice={notice} />
+      ))}
+    </details>
+  );
+}
+
+export function ReviewEvidence({ deal: d }: { deal: Deal }) {
   const previous = d.previousMessage;
-  const showHistory = full || view === "history" || view === "audit";
   return (
     <>
-      {full && <RiskReasons deal={d} />}
-      {(showHistory || view === "risk") && d.reviewOnly && !d.risks?.length && (
+      <RiskReasons deal={d} />
+      {d.reviewOnly && !d.risks?.length && (
         <div className="nd-review-warning">Review only · Do not contact</div>
       )}
-      {(full || view === "audit") && !!d.auditedReplies && (
+      {!!d.auditedReplies && (
         <small>
           Instantly · {d.auditedReplies} matched positive{" "}
           {d.auditedReplies === 1 ? "reply" : "replies"}
         </small>
       )}
-      {showHistory &&
-        d.historicalInterest &&
+      {d.historicalInterest &&
         (!d.interestMessage || d.interestMessage.id !== previous?.id) && (
           <MessagePanel
             deal={d}
@@ -340,14 +342,7 @@ export function ReviewEvidence({
             )}
           </MessagePanel>
         )}
-      {!!d.meetings?.length && (
-        <details className="nd-meetings">
-          <summary>Meeting mail ({d.meetings.length})</summary>
-          {d.meetings.map((n, i) => (
-            <Notice key={i} notice={n} />
-          ))}
-        </details>
-      )}
+      <MeetingMail deal={d} />
     </>
   );
 }

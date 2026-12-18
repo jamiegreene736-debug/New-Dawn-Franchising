@@ -53,6 +53,7 @@ test("board and contact share a persistent override until auto resumes", async (
   const { pipelineSQL } = await import("../server/lead-pipeline");
   const key = "email:test@example.com";
   let choice = "";
+  let signal = "call_requested";
   let contactPhone: string | null = null;
   let contactEmail: string | null = null;
   t.mock.method(pool, "query", async (sql: string, args: string[]) => {
@@ -79,7 +80,12 @@ test("board and contact share a persistent override until auto resumes", async (
                 contactEmail,
                 anchor: "web:1",
                 contacts: ["abc"],
-                signal: "call_requested",
+                signal,
+                manualBy: "staff",
+                manualAt: "2026-12-10T12:00:00Z",
+                responseMessage: {
+                  id: "mail:reply",source:"Email",receivedAt:"2026-12-02T12:00:00Z",preview:"Reply",
+                },
                 interestMessage: {
                   id: "mail:original",
                   source: "Email",
@@ -175,12 +181,15 @@ test("board and contact share a persistent override until auto resumes", async (
   assert.equal((await post("pipeline",{view:"risk"})).data.total,0);
   assert.equal((await post("pipeline",{view:"bad"})).code,400);
   assert.equal(declined.rows[0].manual, true);
+  assert.equal(declined.rows[0].manualBy, "staff");
+  assert.equal(declined.rows[0].responseMessage, undefined);
   assert.equal(declined.rows[0].automatic, "interested");
   assert.equal(declined.rows[0].interestMessage, undefined);
   assert.equal((await post("pipeline", { contactId: "abc" })).data.rows[0].stage, "not_interested");
   assert.equal((await post("stage", { key, stage: "auto" })).code, 200);
   const resumed = (await post("pipeline", { stage: "interested" })).data;
   assert.equal(resumed.counts.not_interested, 0);
+  assert.equal(resumed.rows[0].manualBy, undefined);
   assert.equal(resumed.rows[0].interestMessage.id, "mail:original");
   await post("stage", { key, stage: "interested" });
   assert.equal(
@@ -209,6 +218,14 @@ test("board and contact share a persistent override until auto resumes", async (
     (await post("pipeline", { keys: [key] })).data.rows[0].stage,
     "interested",
   );
+  for (const [next, stage] of [["reply_received", "responded"], ["declined", "closed"]]) {
+    signal = next;
+    const {invalidatePipeline} = await import("../server/lead-pipeline");
+    invalidatePipeline();
+    const row = (await post("pipeline", { stage })).data.rows[0];
+    assert.equal(row.responseMessage.id, "mail:reply");
+    assert.equal(row.interestMessage, undefined);
+  }
 });
 
 test("historical replies and interest respect later declines, suppression and milestones", () => {

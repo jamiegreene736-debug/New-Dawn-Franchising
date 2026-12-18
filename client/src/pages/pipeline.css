@@ -525,7 +525,25 @@
   flex-shrink: 0;
 }
 
-.nd-followup-note { background:#edf5fa; color:#254b64; padding:8px 11px; border-radius:8px; font-size:13px; line-height:1.45; }
+.nd-board footer .nd-contact-link {
+  width: auto;
+  max-width: 100%;
+  padding-right: 20px;
+  border-radius: 5px;
+}
+.nd-contact-link > svg { right: 0; }
+.nd-explanation { min-width: 0; overflow-wrap: anywhere; }
+.nd-explanation .nd-message { border-left: 3px solid #688ca7; }
+.nd-explanation .nd-message strong { font-size: 13px; }
+.nd-explanation[data-reason="interested"] .nd-message {
+  border-color: #168779;
+  background: #eff9f6;
+  color: #154c46;
+}
+.nd-explanation[data-reason="interested"] .nd-message strong { color: inherit; }
+.nd-explanation .nd-message blockquote { margin-top: 5px; }
+.nd-explanation .nd-meetings { margin-top: 6px; }
+.nd-explanation .nd-caution { color: #922f34; font-weight: 600; margin-top: 6px; }
 
 .nd-compose {
   grid-template-columns: minmax(0, 1fr);

@@ -288,3 +288,17 @@ test("test chats and departure notices do not bury a genuine FDD inquiry", () =>
     ["Unanswered for 24h+", "Earlier interest outside Interested"],
   );
 });
+
+test("the Instantly card uses the latest matched reply and preserves the original interest", () => {
+  const d = deal();
+  const previous = {id:"mail:first",source:"Email",receivedAt:ago(72),preview:"Original interest"};
+  const reply = {id:"inst:latest",email,receivedAt:ago(12),preview:"Matched Instantly reply"};
+  reviewPipeline([d], [facts({previousMessage:previous, instantIds:[reply.id,"inst:older"]})], [
+    {kind:"instant",failed:false,payload:{replies:[
+      reply, {...reply,id:"inst:older",receivedAt:ago(24)}, {...reply,id:"inst:unknown",receivedAt:ago(1)},
+    ]}},
+  ], now);
+  assert.equal(d.auditedReplies,2);
+  assert.equal(d.auditedMessage?.id,reply.id);
+  assert.equal(d.previousMessage?.id,previous.id);
+});

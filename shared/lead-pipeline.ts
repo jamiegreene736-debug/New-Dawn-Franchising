@@ -28,6 +28,18 @@ export type Deal = {
   automatic: Stage;
   manual: boolean;
   reason: string;
+  role?: string;
+  originalName?: string;
+  displayName?: string;
+  displayRole?: string;
+  suppressed?: boolean;
+  lastContact?: {
+    id: string;
+    at: string;
+    channel: string;
+    outgoing: boolean;
+    preview: string;
+  };
   interestMessage?: {
     id: string;
     source: string;

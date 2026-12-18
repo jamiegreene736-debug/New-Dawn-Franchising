@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, MessageSquareQuote } from "lucide-react";
+import { useSearch } from "wouter";
+import { StageControl, usePipeline } from "./pipeline-control";
+import { ContactActions, LastContact } from "./pipeline-contact";
+import { Expand, MessageSquareQuote } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -79,7 +82,7 @@ function Profile({ card }: { card: LeadCard }) {
     <>
       <Fields
         fields={{
-          Role: card.role,
+          "Directory category": card.role,
           "Lead type": leadTypeLabels[card.lead.leadType],
           Sources: card.directoryOrigins.join(", "),
           Campaigns: card.campaigns.join(", "),
@@ -154,7 +157,9 @@ function History({
               <strong>
                 {m.outgoing
                   ? m.sender || "New Dawn"
-                  : m.name || conversation.lead.name}
+                  : m.name && m.name.length <= 90
+                    ? m.name
+                    : conversation.lead.email || "Lead"}
               </strong>
               <time className="text-xs text-slate-500" dateTime={m.at}>
                 {stamp(m.at)}
@@ -217,15 +222,38 @@ function History({
   );
 }
 
-export function LeadPreview({
-  deal,
-  onClose,
-  restoreFocus,
-}: {
-  deal: Deal;
-  onClose: () => void;
-  restoreFocus: () => void;
-}) {
+// Campaign, drip and dialer records can be outside the shared inbox thread.
+function AdditionalContact({ deal }: { deal: Deal }) {
+  const last = deal.lastContact!;
+  const detail = useQuery({
+    queryKey: ["pipeline-activity", deal.key, last.id],
+    enabled: last.outgoing,
+    queryFn: async (): Promise<{ body: string; subject: string }> =>
+      (
+        await apiRequest(
+          "GET",
+          "/api/crm/inbox/contact-activity?" +
+            new URLSearchParams({ key: deal.key, id: last.id }),
+        )
+      ).json(),
+  });
+  return (
+    <section className="rounded-xl border border-slate-200 p-4">
+      <LastContact deal={deal} />
+      {detail.data?.subject && (
+        <h4 className="mt-2 font-semibold">{detail.data.subject}</h4>
+      )}
+      <p className="mt-2 whitespace-pre-wrap">
+        {detail.data?.body || last.preview || "No message text recorded."}
+      </p>
+      {detail.isError && (
+        <p role="status">Only the saved preview is available.</p>
+      )}
+    </section>
+  );
+}
+
+function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
   const key = deal.key;
   const get = async <T,>(path: string): Promise<T> =>
     (
@@ -249,6 +277,146 @@ export function LeadPreview({
   const evidence = deal.interestMessage;
   const event =
     evidence && conv?.events.find((m) => !m.outgoing && m.id === evidence.id);
+  const profile = (
+    <>
+      {deal.originalName && deal.originalName !== deal.name && (
+        <details>
+          <summary>Original name field</summary>
+          <p className="mt-2">{deal.originalName}</p>
+        </details>
+      )}
+      {evidence && <InterestMessage message={evidence} event={event} />}
+      {evidence && conv && !event && (
+        <p role="status">
+          Only the saved preview is available for the flagged message.
+        </p>
+      )}
+      {deal.stage === "interested" && !evidence && (
+        <p>
+          {deal.manual
+            ? "A team member set this stage manually."
+            : "No specific message is linked to this interest status."}
+        </p>
+      )}
+      {conv?.blocked && (
+        <p className="font-semibold text-red-700">Do not contact</p>
+      )}
+      <h3>Contact details</h3>
+      <Fields
+        fields={{
+          Email: lead?.email || deal.email,
+          Phone: lead?.phone || deal.phone,
+          "Contact role": deal.role || "Role unknown",
+          Company: deal.company,
+          Country: deal.country,
+          "First seen": stamp(deal.firstAt),
+          "Inbox status": lead && statusLabels[lead.status],
+          Folder: lead?.folder,
+        }}
+      />
+      <LastContact deal={deal} />
+      {card.isLoading && <p role="status">Loading profile and notes…</p>}
+      {card.isError && (
+        <p role="alert">
+          Profile unavailable.{" "}
+          <button onClick={() => card.refetch()}>Retry profile</button>
+        </p>
+      )}
+      {card.data && <Profile card={card.data} />}
+    </>
+  );
+  const history = (
+    <>
+      {deal.lastContact &&
+        conv &&
+        !conv.events.some((m) => m.id === deal.lastContact?.id) && (
+          <AdditionalContact deal={deal} />
+        )}
+      {thread.isLoading && <p role="status">Loading conversation…</p>}
+      {thread.isError && (
+        <p role="alert">
+          Conversation unavailable.{" "}
+          <button onClick={() => thread.refetch()}>Retry conversation</button>
+        </p>
+      )}
+      {conv && <History conversation={conv} trigger={evidence?.id} />}
+    </>
+  );
+  if (full)
+    return (
+      <div className="nd-full-grid">
+        <section className="nd-lead-scroll space-y-4 rounded-2xl border bg-white p-5">
+          <StageControl deal={deal} />
+          {profile}
+        </section>
+        <section className="nd-lead-scroll space-y-4 rounded-2xl border bg-white p-5">
+          {history}
+        </section>
+      </div>
+    );
+  return (
+    <>
+      {profile}
+      {history}
+    </>
+  );
+}
+
+export function PipelineLeadPage() {
+  const key = new URLSearchParams(useSearch()).get("lead") || "";
+  const board = usePipeline({ keys: key ? [key] : [] });
+  const deal = board.data?.rows.find((row) => row.key === key);
+  return (
+    <main className="nd-full">
+      <a className="font-semibold text-teal-800" href="/crm/pipeline">
+        ← Pipeline
+      </a>
+      {board.isLoading ? (
+        <p role="status">Loading lead…</p>
+      ) : board.isError ? (
+        <button onClick={() => board.refetch()}>
+          Couldn’t load the lead. Retry
+        </button>
+      ) : !deal ? (
+        <p role="alert">This lead is no longer in the pipeline.</p>
+      ) : (
+        <>
+          <header className="my-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="nd-eyebrow">{stages[deal.stage]}</div>
+              <h1 className="text-2xl font-bold">{deal.name}</h1>
+              <p className="text-slate-600">
+                {[deal.role, deal.company].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <ContactActions deal={deal} />
+              <a
+                className="nd-primary"
+                href={
+                  "/crm?" + new URLSearchParams({ view: "inbox", lead: key })
+                }
+              >
+                Open in inbox
+              </a>
+            </div>
+          </header>
+          <LeadDetails deal={deal} full />
+        </>
+      )}
+    </main>
+  );
+}
+
+export function LeadPreview({
+  deal,
+  onClose,
+  restoreFocus,
+}: {
+  deal: Deal;
+  onClose: () => void;
+  restoreFocus: () => void;
+}) {
   return (
     <Dialog
       open
@@ -275,9 +443,11 @@ export function LeadPreview({
           </div>
           <a
             className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#006e62] px-3 text-sm font-semibold text-white hover:bg-[#00594f]"
-            href={"/crm?" + new URLSearchParams({ view: "inbox", lead: key })}
+            href={
+              "/crm/pipeline/lead?" + new URLSearchParams({ lead: deal.key })
+            }
           >
-            Open full page <ArrowUpRight size={16} />
+            Open full page <Expand size={16} />
           </a>
         </div>
         <div
@@ -286,53 +456,7 @@ export function LeadPreview({
           role="region"
           aria-label="Lead details"
         >
-          {evidence && <InterestMessage message={evidence} event={event} />}
-          {evidence && conv && !event && (
-            <p role="status">
-              Only the saved preview is available for the flagged message.
-            </p>
-          )}
-          {deal.stage === "interested" && !evidence && (
-            <p>
-              {deal.manual
-                ? "A team member set this stage manually."
-                : "No specific message is linked to this interest status."}
-            </p>
-          )}
-          {conv?.blocked && (
-            <p className="font-semibold text-red-700">Do not contact</p>
-          )}
-          <h3>Contact details</h3>
-          <Fields
-            fields={{
-              Email: lead?.email || deal.email,
-              Phone: lead?.phone || deal.phone,
-              Company: deal.company,
-              Country: deal.country,
-              "First seen": stamp(deal.firstAt),
-              "Latest activity": stamp(deal.at),
-              "Inbox status": lead && statusLabels[lead.status],
-              Folder: lead?.folder,
-            }}
-          />
-          {card.isLoading && <p role="status">Loading profile and notes…</p>}
-          {card.isError && (
-            <p role="alert">
-              Profile unavailable.{" "}
-              <button onClick={() => card.refetch()}>Retry profile</button>
-            </p>
-          )}
-          {card.data && <Profile card={card.data} />}
-          {thread.isLoading && <p role="status">Loading conversation…</p>}
-          {thread.isError && (
-            <p role="alert">
-              Conversation unavailable.{" "}
-              <button onClick={() => thread.refetch()}>
-                Retry conversation
-              </button>
-            </p>
-          )}
-          {conv && <History conversation={conv} trigger={evidence?.id} />}
+          <LeadDetails deal={deal} />
         </div>
       </DialogContent>
     </Dialog>

@@ -1,3 +1,4 @@
+import { pipelineContacts, usableName } from "./pipeline-contacts";
 import { pool } from "./db";
 import {
   rawRows,
@@ -154,8 +155,10 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
   LEFT JOIN contacts p ON 'dir:contact:'||p.id=t.id
   LEFT JOIN (SELECT DISTINCT contact_id FROM contact_activities WHERE activity_type='email_sent') a ON a.contact_id=p.id
   LEFT JOIN latest h ON h.anchor=t.id GROUP BY t.key
-)
-SELECT f.*,msg.interest,
+)${pipelineContacts}
+SELECT f.*,msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
+  coalesce(nullif(labels.role,''),nullif(sr.role,'Unclassified'),roles.profession,st.kind) role,
+  roles.suppressed,
   CASE WHEN msg.interest IS NOT NULL THEN json_build_object(
     'id',msg."eventId",'source',msg.source,'receivedAt',msg."receivedAt",'preview',msg.preview
   ) END AS "interestMessage",
@@ -168,6 +171,11 @@ SELECT f.*,msg.interest,
     (SELECT regexp_replace(phone,'[^0-9]','','g') FROM agent_dnc WHERE phone IS NOT NULL)) blocked
 FROM facts f LEFT JOIN meetings m USING(email)
 LEFT JOIN messages msg ON msg.key=f.key AND NOT msg.outgoing
+LEFT JOIN last_touch touch ON touch.key=f.key
+LEFT JOIN roles ON roles.key=f.key
+LEFT JOIN labels ON labels.key=f.key
+LEFT JOIN saved_roles sr ON sr.key=f.key
+LEFT JOIN saved_types st ON st.key=f.key
 ORDER BY f.at DESC NULLS LAST,f.key`;
 
 type Facts = Evidence &
@@ -192,7 +200,19 @@ async function load() {
       country,
       at,
       firstAt: f.firstAt ?? at,
-      name: f.name || email || phone || "Website visitor",
+      name:
+        f.displayName ||
+        usableName(f.name) ||
+        usableName(company) ||
+        email ||
+        phone ||
+        "Website visitor",
+      originalName: f.name || undefined,
+      displayName: f.displayName || undefined,
+      displayRole: f.displayRole || undefined,
+      role: f.role || undefined,
+      suppressed: Boolean(f.blocked || f.suppressed),
+      lastContact: f.lastContact || undefined,
       automatic,
       reason,
       manual,
@@ -293,6 +313,24 @@ export async function chooseStage(
   await pool.query(
     "INSERT INTO lead_stage_choices(anchor,stage,admin_id) VALUES($1,$2,$3)",
     [row.anchor, stage, admin],
+  );
+  snapshot = undefined;
+  return true;
+}
+
+export async function editPipelineLabel(
+  key: string,
+  name: string,
+  role: string,
+  admin: string,
+) {
+  const row = (await pipeline()).find((r) => r.deal.key === key);
+  if (!row) return false;
+  await pool.query(
+    `INSERT INTO lead_pipeline_labels(anchor,name,role,admin_id) VALUES($1,$2,$3,$4)
+    ON CONFLICT(anchor) DO UPDATE SET name=excluded.name,role=excluded.role,
+      admin_id=excluded.admin_id,changed_at=clock_timestamp()`,
+    [row.anchor, name, role, admin],
   );
   snapshot = undefined;
   return true;

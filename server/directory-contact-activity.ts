@@ -21,6 +21,6 @@ export const contactActivity = `, activity(key,id,at,channel,subject,body,sender
  UNION ALL SELECT t.key,'logged:'||a.id,a.created_at,'Email',a.metadata->>'subject',coalesce(a.metadata->>'body',a.metadata->>'message'),a.metadata->>'from',t.address,false
    FROM targets JOIN timeline t USING(key) JOIN contact_activities a ON t.id='dir:contact:'||a.contact_id WHERE a.activity_type='email_sent'
  UNION ALL SELECT p.key,'attempt:'||a.id,a.attempted_at,'Phone call',concat_ws(' · ','Phone call',a.outcome),a.notes,'',q.phone,false
-   FROM targets p JOIN call_queue q ON p.key='email:'||lower(trim(q.email)) OR (coalesce(trim(q.email),'')='' AND p.key='tel:'||regexp_replace(regexp_replace(q.phone,'[^0-9]','','g'),'^1([0-9]{10})$','\\1'))
+   FROM targets p JOIN call_queue q ON p.key=CASE WHEN coalesce(trim(q.email),'')<>'' THEN 'email:'||lower(trim(q.email)) ELSE 'tel:'||regexp_replace(regexp_replace(q.phone,'[^0-9]','','g'),'^1([0-9]{10})$','\\1') END
    JOIN call_queue_attempts a ON a.queue_id=q.id WHERE a.outcome IN ('connected','booked','no_answer','left_voicemail','voicemail','not_interested','callback','dnc','wrong_number')
 )`;

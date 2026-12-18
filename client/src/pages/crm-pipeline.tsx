@@ -6,6 +6,11 @@ import {
   type Deal,
   type Stage,
 } from "@shared/lead-pipeline";
+import {
+  ContactActions,
+  LastContact,
+  MessagePreview,
+} from "./pipeline-contact";
 import { InterestMessage, LeadPreview } from "./pipeline-lead-preview";
 import { StageControl, usePipeline, useStageMove } from "./pipeline-control";
 
@@ -156,22 +161,26 @@ export default function CrmPipelinePage() {
               >
                 <div className="nd-identity">
                   <span aria-hidden>{d.name.slice(0, 1).toUpperCase()}</span>
-                  <div>
-                    <button
-                      type="button"
-                      onClick={(e) => openLead(d, e.currentTarget)}
-                    >
-                      {d.name}
-                    </button>
-                    <small>
-                      {[
-                        d.company,
-                        d.email !== d.name && d.email,
-                        d.phone !== d.name && d.phone,
-                        d.country,
-                      ]
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-1">
+                      <button
+                        type="button"
+                        className="nd-name line-clamp-2"
+                        onClick={(e) => openLead(d, e.currentTarget)}
+                      >
+                        {d.name}
+                      </button>
+                      <ContactActions deal={d} />
+                    </div>
+                    <small className="line-clamp-2">
+                      {[d.company !== d.name && d.company, d.country]
                         .filter(Boolean)
-                        .join(" · ") || "CRM lead"}
+                        .join(" · ")}
+                    </small>
+                    {d.email && d.email !== d.name && <small>{d.email}</small>}
+                    {d.phone && d.phone !== d.name && <small>{d.phone}</small>}
+                    <small className="nd-role">
+                      {d.role || "Role unknown"}
                     </small>
                   </div>
                 </div>
@@ -179,17 +188,13 @@ export default function CrmPipelinePage() {
                 {d.interestMessage && (
                   <InterestMessage message={d.interestMessage} />
                 )}
+                {(!d.interestMessage ||
+                  (d.lastContact &&
+                    d.lastContact.id !== d.interestMessage.id)) && (
+                  <MessagePreview deal={d} />
+                )}
                 <footer>
-                  <small>
-                    {sort === "oldest" ? "First seen " : "Latest "}
-                    {new Date(
-                      sort === "oldest" ? d.firstAt : d.at,
-                    ).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </small>
+                  <LastContact deal={d} />
                   <button
                     type="button"
                     onClick={(e) => openLead(d, e.currentTarget)}

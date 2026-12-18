@@ -63,6 +63,8 @@ async function mockPortal(page: Page, authenticated = true) {
         const rows = stage && stage !== "interested" ? [] : [{
           ...contact, stage: "interested", manual: false, reason: "Instantly interest",
           automatic: "interested", firstAt: contact.at, company: "Example Inc", country: "Canada",
+          role: "Immigration consultant",
+          lastContact: {id:"mail:sent",at:"2026-07-05T12:45:00Z",channel:"Email",outgoing:true,preview:"Later staff email"},
           interestMessage: { id: "mail:first", source: "Email", receivedAt: contact.at, preview: "Are you available" },
         }];
         return route.fulfill({ json: { rows, total: rows.length, counts: { interested: 1 } } });
@@ -542,6 +544,10 @@ for (const width of [390, 1366]) {
     await expect(page).toHaveURL(/\/crm\/pipeline$/);
     await expect(page.getByRole("heading", { name: "Interested · 1" })).toBeVisible();
     await expect(page.locator("blockquote")).toHaveText("Are you available");
+    await expect(page.getByRole("article")).toContainText("Immigration consultant");
+    await expect(page.getByRole("article")).toContainText("Later staff email");
+    await expect(page.locator(".nd-last")).toContainText("We reached out · Email");
+    await expect(page.locator(".nd-last time")).toHaveAttribute("datetime","2026-07-05T12:45:00Z");
     await page.getByRole("button", { name: /^All stages/ }).click();
     await page.getByLabel("Search pipeline").fill("Avery");
     const open = page.getByRole("button", {name: /Open lead/});
@@ -562,9 +568,40 @@ for (const width of [390, 1366]) {
     await expect(open).toBeFocused();
     await expect(page.getByLabel("Search pipeline")).toHaveValue("Avery");
     await expect(page.getByRole("button", {name: /^All stages/})).toHaveAttribute("aria-pressed","true");
-    await page.getByRole("button",{name:contact.name}).click();
+    await page.getByRole("button",{name:contact.name, exact:true}).click();
     await dialog.getByRole("link", { name: "Open full page" }).click();
-    await expect(page).toHaveURL("/crm?" + new URLSearchParams({view:"inbox",lead:contact.key}));
-    await expect(page.getByText(conversation.events[0].body, {exact:true})).toBeVisible();
+    await expect(page).toHaveURL("/crm/pipeline/lead?" + new URLSearchParams({lead:contact.key}));
+    await expect(page.getByRole("heading",{name:contact.name})).toBeVisible();
+    await expect(page.getByRole("main")).toContainText("Follow up Thursday");
+    await expect(page.getByRole("main")).toContainText("Later staff email");
+    await expect(page.getByRole("link",{name:"Open in inbox"})).toHaveAttribute("href","/crm?" + new URLSearchParams({view:"inbox",lead:contact.key}));
+    expect(await page.locator(".ndw-content").evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   });
 }
+
+test("a non-interested stage has an inbound preview and enrichment requires a deliberate search", async ({page})=>{
+  await mockPortal(page);
+  let count=0;
+  await page.route("**/api/crm/inbox/pipeline",route=>route.fulfill({json:{
+    total:1,counts:{responded:1},rows:[{...contact,stage:"responded",automatic:"responded",manual:false,
+    firstAt:contact.at,reason:"Inbound response",lastContact:{id:"text:1",at:contact.at,channel:"Text",outgoing:false,preview:"Which day works?"}}]
+  }}));
+  await page.route("**/api/crm/inbox/find-phone",route=>{
+    count++;
+    expect(route.request().postDataJSON()).toEqual({key:contact.key});
+    return route.fulfill({json:{checkedAt:contact.at,candidates:[{number:"+12025550112",kind:"Mobile",sources:["Example"]}],checks:[]}});
+  });
+  await page.goto("/crm/pipeline");
+  await page.getByRole("button",{name:/^Responded /}).click();
+  await expect(page.getByRole("article")).toContainText("Which day works?");
+  await expect(page.locator(".nd-last")).toContainText("They contacted us · Text");
+  await page.getByRole("button",{name:"Enrich contact for Avery Ellis"}).click();
+  const dialog=page.getByRole("dialog",{name:"Enrich contact"});
+  await expect(dialog.getByRole("button",{name:"Find phone number"})).toBeEnabled();
+  expect(count).toBe(0);
+  await dialog.getByRole("button",{name:"Find phone number"}).click();
+  await expect(dialog).toContainText("+12025550112");
+  expect(count).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("article")).not.toContainText("+12025550112");
+});

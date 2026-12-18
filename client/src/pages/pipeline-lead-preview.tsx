@@ -1,11 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "wouter";
 import { StageControl, usePipeline } from "./pipeline-control";
-import {
-  ContactActions,
-  LastContact,
-  MessagePreview,
-} from "./pipeline-contact";
+import { ContactActions, LastContact } from "./pipeline-contact";
 import { Expand, MessageSquareQuote } from "lucide-react";
 import {
   Dialog,
@@ -226,6 +222,37 @@ function History({
   );
 }
 
+// Campaign, drip and dialer records can be outside the shared inbox thread.
+function AdditionalContact({ deal }: { deal: Deal }) {
+  const last = deal.lastContact!;
+  const detail = useQuery({
+    queryKey: ["pipeline-activity", deal.key, last.id],
+    enabled: last.outgoing,
+    queryFn: async (): Promise<{ body: string; subject: string }> =>
+      (
+        await apiRequest(
+          "GET",
+          "/api/crm/inbox/contact-activity?" +
+            new URLSearchParams({ key: deal.key, id: last.id }),
+        )
+      ).json(),
+  });
+  return (
+    <section className="rounded-xl border border-slate-200 p-4">
+      <LastContact deal={deal} />
+      {detail.data?.subject && (
+        <h4 className="mt-2 font-semibold">{detail.data.subject}</h4>
+      )}
+      <p className="mt-2 whitespace-pre-wrap">
+        {detail.data?.body || last.preview || "No message text recorded."}
+      </p>
+      {detail.isError && (
+        <p role="status">Only the saved preview is available.</p>
+      )}
+    </section>
+  );
+}
+
 function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
   const key = deal.key;
   const get = async <T,>(path: string): Promise<T> =>
@@ -283,7 +310,6 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
           Company: deal.company,
           Country: deal.country,
           "First seen": stamp(deal.firstAt),
-
           "Inbox status": lead && statusLabels[lead.status],
           Folder: lead?.folder,
         }}
@@ -304,7 +330,7 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
       {deal.lastContact &&
         conv &&
         !conv.events.some((m) => m.id === deal.lastContact?.id) && (
-          <MessagePreview deal={deal} />
+          <AdditionalContact deal={deal} />
         )}
       {thread.isLoading && <p role="status">Loading conversation…</p>}
       {thread.isError && (

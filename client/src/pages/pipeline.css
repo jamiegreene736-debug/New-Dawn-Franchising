@@ -154,7 +154,6 @@
 .nd-identity {
   align-items: flex-start;
   overflow-wrap: anywhere;
-  flex: 1;
 }
 .nd-identity > span {
   display: grid;
@@ -292,9 +291,6 @@
 }
 .nd-board footer button {
   min-height: 40px;
-}
-.nd-grid .nd-identity {
-  flex: none;
 }
 .nd-name {
   min-width: 0;

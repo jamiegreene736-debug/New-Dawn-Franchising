@@ -30,16 +30,26 @@ ${contactActivity}, touches AS (
     ELSE 'record:'||p.id END
   GROUP BY key
 ), roles AS (
-  SELECT key,coalesce(title,nullif(${inferredRole},'Unclassified')) AS profession,suppressed FROM professional
+  SELECT key,coalesce(
+    CASE
+      WHEN evidence ~* '\\mimmigration (attorney|lawyer)\\M' THEN 'Immigration attorney'
+      WHEN evidence ~* '\\mimmigration consultant\\M' THEN 'Immigration consultant'
+      WHEN evidence ~* '\\me[- ]?2 consultant\\M' THEN 'E-2 consultant'
+      WHEN evidence ~* '\\mbusiness migration agent\\M' THEN 'Business migration agent'
+      WHEN evidence ~* '\\mrelocation consultant\\M' THEN 'Relocation consultant'
+      WHEN evidence ~* '\\minternational tax advisor\\M' THEN 'International tax advisor'
+    END,replace(title,'_',' '),nullif(${inferredRole},'Unclassified')) AS profession,suppressed FROM professional
 ), labels AS (
   SELECT DISTINCT ON (t.key) t.key,n.name,n.role FROM lead_pipeline_labels n JOIN timeline t ON t.id=n.anchor
   ORDER BY t.key,n.changed_at DESC,n.anchor
+), role_anchors AS (
+  SELECT key,id FROM timeline UNION ALL SELECT key,'directory:'||key FROM targets
 ), saved_roles AS (
-  SELECT DISTINCT ON (t.key) t.key,r.role FROM directory_contact_roles r JOIN timeline t ON r.event_id IN (t.id,'directory:'||t.key)
+  SELECT DISTINCT ON (t.key) t.key,r.role FROM directory_contact_roles r JOIN role_anchors t ON r.event_id=t.id
   ORDER BY t.key,r.updated_at DESC,r.event_id
 ), saved_types AS (
   SELECT DISTINCT ON (t.key) t.key,CASE a.lead_type WHEN 'broker' THEN 'Broker' WHEN 'direct_client' THEN 'Direct client' END kind
-  FROM lead_inbox_types a JOIN timeline t ON a.event_id IN (t.id,'directory:'||t.key)
+  FROM lead_inbox_types a JOIN role_anchors t ON a.event_id=t.id
   ORDER BY t.key,a.updated_at DESC,a.event_id
 )`;
 

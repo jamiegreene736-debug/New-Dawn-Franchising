@@ -147,7 +147,7 @@ test("Not Interested persists after reload and permits resuming automatic stagin
   await page.context().addCookies((await request.storageState()).cookies);
   const email = randomUUID() + "@example.test";
   const contact = await (await request.post("/api/contacts", {
-    data: { firstName: "Stage", lastName: "Override", email, source: "workflow-" + randomUUID() },
+    data: { firstName: "Stage", lastName: "Override", personaType: "immigration_consultant", email, source: "workflow-" + randomUUID() },
   })).json();
   const readDeal = async () => {
     const response = await request.post("/api/crm/inbox/pipeline", { data: { contactId: contact.id } });
@@ -167,14 +167,15 @@ test("Not Interested persists after reload and permits resuming automatic stagin
   await page.getByRole("button", { name: /^Not Interested / }).click();
   await expect(stage).toHaveValue("not_interested");
   await expect(card).toContainText("No contact recorded");
+  await expect(card).toContainText("Immigration consultant");
   await card.getByRole("button", {name:/^Edit details for/}).click();
   await page.getByLabel("Display name").fill("Edited contact");
-  await page.getByLabel("Contact role").fill("Immigration consultant");
+  await page.getByLabel("Contact role").fill("Immigration attorney");
   await page.getByRole("button", {name:"Save changes"}).click();
   await expect(card).toContainText("Edited contact");
   await page.reload();
   await page.getByRole("button", { name: /^Not Interested / }).click();
-  await expect(card).toContainText("Immigration consultant");
+  await expect(card).toContainText("Immigration attorney");
   await expect(card).toContainText("Edited contact");
   await expect(stage).toHaveValue("not_interested");
   await stage.selectOption("auto");

@@ -316,8 +316,15 @@
 .nd-identity .nd-field-name {
   font-size: 16px;
 }
-.nd-field-email {
+.nd-field-email,
+.nd-field-phone {
   color: #50667b;
+  cursor: pointer;
+}
+.nd-field-email:hover,
+.nd-field-phone:hover {
+  color: #166c69;
+  text-decoration: underline;
 }
 .nd-field-role {
   font-weight: 600;
@@ -325,6 +332,7 @@
   margin-top: 3px;
 }
 .nd-identity .nd-field-email,
+.nd-identity .nd-field-phone,
 .nd-identity .nd-field-role {
   font-size: 12px;
 }
@@ -516,3 +524,19 @@
 .nd-followup-settings span { color:#576c80; }
 .nd-followup-button { color:#006e62; font-weight:650; margin-left:auto; padding:6px 10px; }
 .nd-followup-note { background:#edf5fa; color:#254b64; padding:8px 11px; border-radius:8px; font-size:13px; line-height:1.45; }
+
+.nd-compose {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.nd-compose .li-quo {
+  max-height: none;
+  overflow: visible;
+}
+.nd-compose .li-quo .st-compose {
+  margin: 0;
+}
+.nd-compose :is(select, input, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}

@@ -22,6 +22,7 @@ import {
   Search,
   Send,
 } from "lucide-react";
+import { normalizePhone } from "@shared/workspace-texts";
 import type { StaffText, TextHistory, TextList } from "@shared/workspace-texts";
 import "./text-workspace.css";
 
@@ -51,15 +52,6 @@ const initials = (name: string) =>
     .map((x) => x[0])
     .join("")
     .toUpperCase();
-export const normalizePhone = (value: string) => {
-  if (!/^[+\d().\s-]+$/.test(value)) return "";
-  const digits = value.replace(/\D/g, "");
-  const normalized =
-    !value.trim().startsWith("+") && digits.length === 10
-      ? "1" + digits
-      : digits;
-  return /^[1-9]\d{10,14}$/.test(normalized) ? "+" + normalized : "";
-};
 export function TextComposer({
   intake,
   inline = false,

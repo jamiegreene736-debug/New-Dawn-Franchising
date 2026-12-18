@@ -211,7 +211,7 @@ export default function CrmPipelinePage() {
                         .join(" · ")}
                     </small>
                     <InlineField deal={d} field="email" />
-                    {d.phone && d.phone !== d.name && <small>{d.phone}</small>}
+                    <InlineField deal={d} field="phone" />
                     <InlineField deal={d} field="role" />
                   </div>
                 </div>

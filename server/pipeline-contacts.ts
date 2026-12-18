@@ -40,7 +40,7 @@ ${contactActivity}, touches AS (
       WHEN evidence ~* '\\minternational tax advisor\\M' THEN 'International tax advisor'
     END,replace(title,'_',' '),nullif(${inferredRole},'Unclassified')) AS profession,suppressed FROM professional
 ), labels AS (
-  SELECT DISTINCT ON (t.key) t.key,n.anchor,n.name,n.role,n.contact_email FROM lead_pipeline_labels n JOIN timeline t ON t.id=n.anchor
+  SELECT DISTINCT ON (t.key) t.key,n.anchor,n.name,n.role,n.contact_email,n.contact_phone FROM lead_pipeline_labels n JOIN timeline t ON t.id=n.anchor
   ORDER BY t.key,n.changed_at DESC,n.anchor
 ), role_anchors AS (
   SELECT key,id FROM timeline UNION ALL SELECT key,'directory:'||key FROM targets

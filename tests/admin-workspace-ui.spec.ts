@@ -544,6 +544,19 @@ for (const width of [390, 1366]) {
     await expect(page).toHaveURL(/\/crm\/pipeline$/);
     await expect(page.getByRole("heading", { name: "Interested · 1" })).toBeVisible();
     await expect(page.locator("blockquote")).toHaveText("Are you available");
+    await page.route("**/api/crm/inbox/contact-activity?*", async route => {
+      const params = new URL(route.request().url()).searchParams;
+      expect(params.get("key")).toBe(contact.key);
+      expect(params.get("direction")).toBe("inbound");
+      expect(params.get("id")).toBe("mail:first");
+      await route.fulfill({json:conversation.events[0]});
+    });
+    await page.getByText("Why Interested?", {exact:true}).click();
+    const why = page.getByRole("dialog", {name:"Why Interested?",exact:true});
+    await expect(why).toContainText(conversation.events[0].body);
+    await expect(why).not.toContainText("Later staff email");
+    await why.getByRole("button",{name:"Close"}).click();
+    await expect(why).toBeHidden();
     await expect(page.getByRole("article")).toContainText("Immigration consultant");
     await expect(page.getByRole("article")).toContainText("Later staff email");
     await expect(page.locator(".nd-last")).toContainText("We reached out · Email");
@@ -554,6 +567,10 @@ for (const width of [390, 1366]) {
     await open.click();
     const dialog = page.getByRole("dialog", { name: contact.name });
     await expect(dialog.locator("blockquote")).toHaveText(conversation.events[0].body);
+    await dialog.getByRole("button",{name:/^Why Interested/}).click();
+    await expect(why).toContainText(conversation.events[0].body);
+    await page.keyboard.press("Escape");
+    await expect(why).toBeHidden();
     await expect(dialog).toContainText("Follow up Thursday");
     await expect(dialog).toContainText("$125,000");
     await expect(dialog).toContainText("Later staff email");
@@ -568,7 +585,7 @@ for (const width of [390, 1366]) {
     await expect(open).toBeFocused();
     await expect(page.getByLabel("Search pipeline")).toHaveValue("Avery");
     await expect(page.getByRole("button", {name: /^All stages/})).toHaveAttribute("aria-pressed","true");
-    await page.getByRole("button",{name:contact.name, exact:true}).click();
+    await open.click();
     await dialog.getByRole("link", { name: "Open full page" }).click();
     await expect(page).toHaveURL("/crm/pipeline/lead?" + new URLSearchParams({lead:contact.key}));
     await expect(page.getByRole("heading",{name:contact.name})).toBeVisible();
@@ -630,7 +647,7 @@ test("pipeline keeps failed edits visible, cancels on Escape and confirms only a
   await expect(page.getByText("Saved",{exact:true})).toHaveCount(0);
   await email.press("Escape");
   await expect(tile.getByRole("button",{name:contact.email,exact:true})).toBeVisible();
-  await tile.getByRole("button",{name:contact.name,exact:true}).dblclick();
+  await tile.getByRole("button",{name:contact.name,exact:true}).click();
   const name=tile.getByRole("textbox",{name:"Name",exact:true});
   await name.fill("Temporary");
   await name.press("Escape");
@@ -747,3 +764,36 @@ test("a missing message shows a labeled preview and retries only that message",a
   await modal.getByRole("button",{name:"Retry"}).click();
   await expect(modal.getByText("Complete message after retry")).toBeVisible();
 });
+
+for (const width of [390, 1366]) {
+  test(`pipeline saves a name on blur after one click at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:760});
+    await mockPortal(page);
+    let saved = "";
+    let writes = 0;
+    await page.route("**/api/crm/inbox/pipeline", route => route.fulfill({json:{
+      total:1, counts:{interested:1}, rows:[{...contact,name:saved || contact.name,
+        stage:"interested",automatic:"interested",manual:false,reason:"Requested details"}],
+    }}));
+    await page.route("**/api/crm/inbox/pipeline-label", async route => {
+      expect(route.request().postDataJSON()).toEqual({key:contact.key,name:"Avery Morgan"});
+      writes++;
+      saved = "Avery Morgan";
+      await route.fulfill({json:{ok:true}});
+    });
+    await page.goto("/crm/pipeline");
+    const tile=page.getByRole("article");
+    await tile.getByRole("button",{name:contact.name,exact:true}).click();
+    const name=tile.getByRole("textbox",{name:"Name",exact:true});
+    await expect(name).toBeFocused();
+    await page.keyboard.type("Avery Morgan");
+    await expect(name).toHaveValue("Avery Morgan");
+    await page.getByRole("heading",{name:"Pipeline",exact:true}).click();
+    await expect(page.getByText("Name saved",{exact:true}).first()).toBeVisible();
+    await expect(tile.getByRole("button",{name:"Avery Morgan",exact:true})).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    await expect(tile.getByRole("button",{name:"Avery Morgan",exact:true})).toBeVisible();
+    expect(writes).toBe(1);
+  });
+}

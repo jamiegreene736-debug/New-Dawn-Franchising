@@ -1,3 +1,4 @@
+import { MessagePanel } from "./pipeline-message";
 import { ReviewEvidence } from "./pipeline-review";
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "wouter";
@@ -29,16 +30,23 @@ const stamp = (at: string) =>
   });
 
 export function InterestMessage({
+  deal,
   message,
   event,
 }: {
+  deal: Deal;
   message: NonNullable<Deal["interestMessage"]>;
   event?: InboxEvent;
 }) {
   const { current } = splitEmailHistory(event?.body || message.preview);
   return (
-    <div className="rounded-xl bg-[#eff9f6] px-3.5 py-3 text-[13px] text-[#154c46]">
-      <div className="flex items-center gap-2 font-semibold">
+    <MessagePanel
+      deal={deal}
+      message={message}
+      label="Why Interested?"
+      className="rounded-xl bg-[#eff9f6] px-3.5 py-3 text-[13px] text-[#154c46]"
+    >
+      <div className="flex items-center gap-2 pr-5 font-semibold">
         <MessageSquareQuote size={15} /> Why Interested?
       </div>
       <div className="mt-1 text-xs text-[#456c68]">
@@ -56,7 +64,7 @@ export function InterestMessage({
       >
         {current || "No message text available."}
       </blockquote>
-    </div>
+    </MessagePanel>
   );
 }
 
@@ -288,7 +296,7 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
         </details>
       )}
       <ReviewEvidence deal={deal} full />
-      {evidence && <InterestMessage message={evidence} event={event} />}
+      {evidence && <InterestMessage deal={deal} message={evidence} event={event} />}
       {evidence && conv && !event && (
         <p role="status">
           Only the saved preview is available for the flagged message.

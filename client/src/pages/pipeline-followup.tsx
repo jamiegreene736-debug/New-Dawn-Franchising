@@ -38,7 +38,7 @@ export function FollowupIndicator({deal,status}:{deal:Deal;status?:FollowupStatu
   const action=status?.actions?.find(a=>a.key===deal.key);
   const needs=deal.risks?.includes('Unanswered for 24h+');
   const plan=warmFollowup(deal);
-  if (needs) return <div className="nd-risk"><strong>Needs a personal reply</strong><br/>An incoming message is overdue. <a className="underline" href={'/crm?'+new URLSearchParams({view:'inbox',lead:deal.key})}>Open conversation</a></div>;
+  if (needs) return null; // The risk panel links directly to the unanswered conversation.
   if (action) return <div className="nd-followup-note"><strong>Automatic check-in · {action.state==='sent'?'Sent':action.state==='unconfirmed'?'Delivery unconfirmed':action.state==='pending'?'Scheduled':action.state}</strong>{action.error&&<small>{action.error}</small>}{action.state==='sent'&&action.sentAt&&<small>{new Date(action.sentAt).toLocaleString()}</small>}</div>;
   if (!plan) return null;
   const hold=status?.enabled&&status.holds?.find(h=>h.key===deal.key);

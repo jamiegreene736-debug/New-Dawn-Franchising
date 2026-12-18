@@ -105,6 +105,8 @@ test("positive replies are matched by event ID and author across every page, eve
   assert.equal(d.stage, "closed");
   assert.equal(d.reviewOnly, true);
   assert.deepEqual(d.risks, ["Missed meeting reported"]);
+  assert.equal(d.riskContext?.missedInMessage, true);
+  assert.equal(d.riskContext?.inboundAt, ago(23));
   assert.equal(d.previousMessage?.id, "inst:1");
   assert.equal(
     reviewPipeline(
@@ -178,6 +180,7 @@ test("meeting headers are review evidence only, and ambiguous domains remain unl
   const f = facts({ inboundAt: ago(2) });
   assert.equal(reviewPipeline([d], [f], scans, now).unmatched.length, 0);
   assert.equal(d.meetings?.[0].possible, true);
+  assert.equal(d.riskContext?.missedInMessage, false);
   assert.equal(d.stage, "interested");
   assert.ok(d.risks?.includes("Meeting mail in Spam"));
   const second = "other@brokers.test";

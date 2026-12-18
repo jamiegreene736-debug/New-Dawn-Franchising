@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { FollowupSettings, FollowupIndicator, useFollowups } from "./pipeline-followup";
 import { ReviewBar, ReviewEvidence } from "./pipeline-review";
 import { Search, Workflow } from "lucide-react";
 import {
@@ -60,6 +61,7 @@ export default function CrmPipelinePage() {
     sort,
   });
   const move = useStageMove();
+  const followups = useFollowups();
   const total = Object.values(data?.counts || {}).reduce((a, b) => a + b, 0);
   return (
     <main className="nd-board">
@@ -105,6 +107,7 @@ export default function CrmPipelinePage() {
           </select>
         </div>
       </header>
+      <FollowupSettings status={followups.data} unavailable={followups.isError} />
       <ReviewBar
         view={view}
         review={data?.review}
@@ -213,6 +216,7 @@ export default function CrmPipelinePage() {
                   </div>
                 </div>
                 <StageControl deal={d} />
+                <FollowupIndicator deal={d} status={followups.data} />
                 <ReviewEvidence deal={d} view={view} />
                 {d.interestMessage && (
                   <InterestMessage deal={d} message={d.interestMessage} />

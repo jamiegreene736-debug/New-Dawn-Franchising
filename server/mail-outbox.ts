@@ -115,8 +115,8 @@ async function queue(
     throw new InboxError(400, "Choose a reminder time after the email sends.");
   const { rows } = await pool.query(
     `INSERT INTO lead_mail_outbox(id,admin_id,fingerprint,payload,recipient_key,recipients,subject,send_at,remind_at,
-       mailbox_id,mailbox_owner,mailbox_email,thread_id,draft_id,draft_version,track_reads)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT DO NOTHING RETURNING ${details}`,
+       mailbox_id,mailbox_owner,mailbox_email,thread_id,draft_id,draft_version,track_reads,automation_origin)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT DO NOTHING RETURNING ${details}`,
     [
       input.requestId,
       owner,
@@ -134,6 +134,7 @@ async function queue(
       "draftId" in input ? input.draftId : null,
       version ?? null,
       "draftId" in input && !!input.trackReads,
+      "origin" in input ? input.origin ?? null : null,
     ],
   );
   const result = rows[0] ?? (await existing());

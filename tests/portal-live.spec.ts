@@ -176,12 +176,14 @@ test("Not Interested persists after reload and permits resuming automatic stagin
     ["Immigration consultant", "Title", "Immigration attorney"],
     [email, "Email", corrected],
   ]) {
-    await card.getByRole("button", {name: original, exact:true}).dblclick();
+    const edit=card.getByRole("button", {name: original, exact:true});
+    if(field==="Name") await edit.click();
+    else await edit.dblclick();
     const input = page.getByRole("textbox",{name:field,exact:true});
     await expect(input).toHaveValue(original);
     await input.fill(next);
     await page.getByRole("heading",{name:"Pipeline",exact:true}).click();
-    await expect(page.getByText(field+" updated",{exact:true}).first()).toBeVisible();
+    await expect(page.getByText(field==="Name"?"Name saved":field+" updated",{exact:true}).first()).toBeVisible();
     await expect(card.getByRole("button",{name:next,exact:true})).toBeVisible();
   }
   await expect.poll(readDeal).toMatchObject({ key, email:corrected, inboxEmail:email, role:"Immigration attorney",name:"Edited contact" });

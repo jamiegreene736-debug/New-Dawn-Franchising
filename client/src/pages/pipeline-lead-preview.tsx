@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "wouter";
 import { StageControl, usePipeline } from "./pipeline-control";
+import { InlineField } from "./pipeline-inline-field";
 import { ContactActions, LastContact } from "./pipeline-contact";
 import { Expand, MessageSquareQuote } from "lucide-react";
 import {
@@ -304,7 +305,8 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
       <h3>Contact details</h3>
       <Fields
         fields={{
-          Email: lead?.email || deal.email,
+          Email: deal.email || lead?.email,
+          "Original inbox address": deal.inboxEmail,
           Phone: lead?.phone || deal.phone,
           "Contact role": deal.role || "Role unknown",
           Company: deal.company,
@@ -382,12 +384,14 @@ export function PipelineLeadPage() {
       ) : (
         <>
           <header className="my-5 flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1 basis-72">
               <div className="nd-eyebrow">{stages[deal.stage]}</div>
-              <h1 className="text-2xl font-bold">{deal.name}</h1>
-              <p className="text-slate-600">
-                {[deal.role, deal.company].filter(Boolean).join(" · ")}
-              </p>
+              <h1 className="text-2xl font-bold">
+                <InlineField deal={deal} field="name" />
+              </h1>
+              <InlineField deal={deal} field="email" />
+              <InlineField deal={deal} field="role" />
+              {deal.company && <p className="text-slate-600">{deal.company}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <ContactActions deal={deal} />

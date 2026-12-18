@@ -195,6 +195,23 @@ try {
       assert.equal(saved.data.lead.phone, before?.lead.phone);
       await invoke("POST", "/find-phone", {key});
       assert.equal(lookups,1);
+      const corrected="corrected@example.test";
+      await add("lead_pipeline_labels",{anchor:"web:w1",name:"Case Smith",role:"Attorney",admin_id:"operator",contact_email:corrected});
+      assert.equal((await invoke("GET","/card",{key})).data.phoneResult,undefined);
+      await add("agent_dnc",{email:corrected});
+      assert.equal((await invoke("POST","/find-phone",{key})).status,403);
+      assert.equal(lookups,1);
+      await sql("DELETE FROM agent_dnc WHERE email=$1",[corrected]);
+      global.fetch = async (_url, opts) => {
+        lookups++;
+        assert.equal(JSON.parse(String(opts?.body)).email,corrected);
+        return Response.json({ person:{email:corrected, name:"Case Smith",phone_numbers:[{type:"mobile",sanitized_number:"+14155550103"}]} });
+      };
+      const enriched=await invoke("POST","/find-phone",{key});
+      assert.equal(enriched.data.candidates[0].number,"+14155550103");
+      assert.equal(lookups,2);
+      assert.equal((await readLead(key))?.lead.email,a);
+      await sql("DELETE FROM lead_pipeline_labels WHERE anchor='web:w1'");
       await add("agent_dnc", {phone:"415-555-0102"});
       assert.equal((await invoke("GET", "/card", {key})).data.phoneResult.candidates.length,1);
       await add("agent_dnc", {email:a});

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, Pencil, UserSearch } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, UserSearch } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -49,80 +49,6 @@ export function MessagePreview({ deal }: { deal: Deal }) {
             : deal.company || deal.role || "No messages recorded yet.")}
       </div>
     </div>
-  );
-}
-
-function EditLabel({ deal, close }: { deal: Deal; close: () => void }) {
-  const qc = useQueryClient();
-  const [name, setName] = useState(deal.displayName || "");
-  const [role, setRole] = useState(deal.displayRole || "");
-  const save = useMutation({
-    mutationFn: () =>
-      apiRequest("POST", "/api/crm/inbox/pipeline-label", {
-        key: deal.key,
-        name,
-        role,
-      }),
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["lead-pipeline"] }),
-        qc.invalidateQueries({ queryKey: ["lead-card", deal.key] }),
-      ]);
-      close();
-    },
-  });
-  return (
-    <>
-      <DialogTitle>Edit pipeline details</DialogTitle>
-      <DialogDescription>
-        Set a display name or role for your team. Clear a field to use the
-        original contact details. Messages stay unchanged.
-      </DialogDescription>
-      <form
-        className="nd-edit"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate();
-        }}
-      >
-        <label>
-          Display name
-          <input
-            autoFocus
-            maxLength={90}
-            placeholder={deal.name}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <label>
-          Contact role
-          <input
-            maxLength={90}
-            placeholder={deal.role || "e.g. Immigration consultant"}
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-          />
-        </label>
-        {deal.originalName && (
-          <details>
-            <summary>Original name field</summary>
-            <p>{deal.originalName}</p>
-          </details>
-        )}
-        {save.isError && (
-          <p role="alert">Couldn’t save the changes. Please try again.</p>
-        )}
-        <div className="flex justify-end gap-4">
-          <button type="button" onClick={close}>
-            Cancel
-          </button>
-          <button className="nd-primary" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save changes"}
-          </button>
-        </div>
-      </form>
-    </>
   );
 }
 
@@ -219,38 +145,20 @@ function Enrich({ deal }: { deal: Deal }) {
 }
 
 export function ContactActions({ deal }: { deal: Deal }) {
-  const [action, setAction] = useState<"edit" | "enrich" | null>(null);
-  const close = () => setAction(null);
+  const [open, setOpen] = useState(false);
   return (
     <div className="nd-actions">
       <button
         type="button"
-        aria-label={"Edit details for " + deal.name}
-        title="Edit name and role"
-        onClick={() => setAction("edit")}
-      >
-        <Pencil size={15} />
-      </button>
-      <button
-        type="button"
         aria-label={"Enrich contact for " + deal.name}
         title="Enrich contact · Find a phone number"
-        onClick={() => setAction("enrich")}
+        onClick={() => setOpen(true)}
       >
-        <UserSearch size={17} />
+        <UserSearch size={16} aria-hidden /> Enrich
       </button>
-      <Dialog
-        open={!!action}
-        onOpenChange={(open) => {
-          if (!open) close();
-        }}
-      >
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] w-[94vw] max-w-md overflow-y-auto rounded-2xl bg-white text-[#19334b] [overflow-wrap:anywhere]">
-          {action === "edit" ? (
-            <EditLabel deal={deal} close={close} />
-          ) : (
-            <Enrich deal={deal} />
-          )}
+          <Enrich deal={deal} />
         </DialogContent>
       </Dialog>
     </div>

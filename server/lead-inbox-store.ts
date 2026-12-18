@@ -30,6 +30,7 @@ export function prepareInbox() {
       anchor text PRIMARY KEY, name text NOT NULL, role text NOT NULL, admin_id text NOT NULL,
       changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
     );
+    ALTER TABLE lead_pipeline_labels ADD COLUMN IF NOT EXISTS contact_email text;
     CREATE TABLE IF NOT EXISTS lead_stage_choices(
       anchor text NOT NULL, stage text NOT NULL, admin_id text NOT NULL, changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
     );

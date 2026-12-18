@@ -143,8 +143,27 @@ async function recentPhones(lead: InboxLead, minutes: number): Promise<LeadPhone
 }
 
 async function lookupIdentity(lead: InboxLead, anchors: string[]) {
-  const {rows} = await pool.query("SELECT name FROM lead_pipeline_labels WHERE anchor=ANY($1::text[]) ORDER BY changed_at DESC,anchor LIMIT 1",[anchors]);
-  return {...lead,name: rows[0]?.name || usableName(lead.name)};
+  const {rows} = await pool.query(
+    "SELECT name,contact_email FROM lead_pipeline_labels WHERE anchor=ANY($1::text[]) ORDER BY changed_at DESC,anchor LIMIT 1",
+    [anchors],
+  );
+  const email = rows[0]?.contact_email || lead.email;
+  const name = rows[0]?.name || usableName(lead.name);
+  if (email === lead.email) return {...lead,name};
+  // Do not reuse another address's cached matches or bypass suppression.
+  const blocked = await pool.query(
+    `SELECT 1 FROM agent_dnc WHERE lower(trim(email))=$1 OR lower(trim(domain))=split_part($1,'@',2)
+     UNION ALL SELECT 1 FROM lead_inbox_events e JOIN lead_inbox_signals s ON s.id=e.id
+       WHERE lower(trim(e.email))=$1 AND NOT e.outgoing AND s.signal='opt_out'
+     UNION ALL SELECT 1 FROM crm_clients WHERE lower(trim(email))=$1 AND lower(status) IN ('unsubscribed','bounced','opted_out','dnc')
+     UNION ALL SELECT 1 FROM contacts WHERE lower(trim(email))=$1 AND lower(status) IN ('unsubscribed','bounced','opted_out','dnc')
+     UNION ALL SELECT 1 FROM directory_instantly_leads WHERE email=$1 AND blocked
+     UNION ALL SELECT 1 FROM agent_leads WHERE lower(trim(email))=$1 AND dnc
+     UNION ALL SELECT 1 FROM partner_leads WHERE lower(trim(email))=$1 AND opted_out
+     UNION ALL SELECT 1 FROM outreach_leads WHERE lower(trim(email))=$1 AND opted_out LIMIT 1`,
+    [email],
+  );
+  return {...lead, name, email, key: JSON.stringify([lead.key,email]), status:blocked.rows.length ? "dnc" as const : lead.status};
 }
 
 async function runPhoneSearch(lead: InboxLead, events: InboxEvent[]) {
@@ -178,7 +197,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     for (const {deal,contacts} of ordered) {
       if (selected && !selected.has(deal.key) || contactId && !contacts.includes(contactId)) continue;
       if (mode!=="all" && deal.manual !== (mode==="manual")) continue;
-      if (search && ![deal.name,deal.email,deal.phone,deal.company,deal.country,deal.role || ""].some(v=>v.toLowerCase().includes(search))) continue;
+      if (search && ![deal.name,deal.email,deal.inboxEmail || "",deal.phone,deal.company,deal.country,deal.role || ""].some(v=>v.toLowerCase().includes(search))) continue;
       counts[deal.stage]++;
       if (stage && stage!==deal.stage) continue;
       total++;
@@ -188,8 +207,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
   }));
   app.post(path+"/pipeline-label",auth,guarded(async(req,res)=>{
     const label = z.string().trim().max(90).regex(/^[^\r\n]*$/);
-    const {key,name,role}=z.object({key:keyField,name:label,role:label}).strict().parse(req.body);
-    if (!await editPipelineLabel(key,name,role,req.session.adminId!))
+    const {key,...fields}=z.object({
+      key:keyField,name:label.optional(),role:label.optional(),
+      email:z.union([emailField,z.literal("")]).optional(),
+    }).strict().refine(v=>v.name!==undefined || v.role!==undefined || v.email!==undefined).parse(req.body);
+    if (!await editPipelineLabel(key,fields,req.session.adminId!))
       throw new InboxError(404,"Lead not found.");
     res.json({ok:true});
   }));
@@ -456,12 +478,16 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       if (!conv) throw new InboxError(404, "Lead not found.");
       if (["opt_out","dnc"].includes(conv.lead.status))
         throw new InboxError(403, "Phone search is disabled for this contact.");
-      if (!emailField.safeParse(conv.lead.email).success)
+      const identity = await lookupIdentity(conv.lead, conv.anchors);
+      if (["opt_out","dnc"].includes(identity.status))
+        throw new InboxError(403, "Phone search is disabled for this contact.");
+      if (!emailField.safeParse(identity.email).success)
         throw new InboxError(400, "Add a valid email to identify this contact.");
-      let search = phoneSearches.get(key);
+      const searchKey = JSON.stringify([identity.key,identity.name]);
+      let search = phoneSearches.get(searchKey);
       if (!search) {
-        search = lookupIdentity(conv.lead, conv.anchors).then(lead=>runPhoneSearch(lead, conv.events)).finally(() => phoneSearches.delete(key));
-        phoneSearches.set(key, search);
+        search = runPhoneSearch(identity, conv.events).finally(() => phoneSearches.delete(searchKey));
+        phoneSearches.set(searchKey, search);
       }
       res.json(await search);
     }),

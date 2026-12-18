@@ -284,9 +284,9 @@ function ActivityStatusBadge({ item }: { item: ActivityItem }) {
 // ─── Step type catalog (Seamless-style "Add a Step" picker) ──────────────────
 
 const STEP_TYPES = [
-  { type: "email", label: "Automatic Email", desc: "Auto-sent email from Dylan", icon: Mail },
+  { type: "email", label: "Campaign email", desc: "Email step from Dylan", icon: Mail },
   { type: "manual_email", label: "Manual Email", desc: "A reminder to send an email yourself", icon: MailOpen },
-  { type: "sms", label: "SMS (Quo)", desc: "Auto-sent text message via Quo", icon: MessageSquare },
+  { type: "sms", label: "SMS (Quo)", desc: "Campaign text via Quo", icon: MessageSquare },
   { type: "call", label: "Call", desc: "A task to call the contact", icon: Phone },
   { type: "linkedin_connect", label: "LinkedIn Connect Request", desc: "Task: send a LinkedIn connection", icon: Linkedin },
   { type: "linkedin_message", label: "LinkedIn Message", desc: "Task: send a LinkedIn message", icon: Linkedin },
@@ -296,7 +296,7 @@ const STEP_TYPES = [
 type StepMeta = { type: string; label: string; desc: string; icon: typeof Mail };
 
 function stepMeta(type: string | undefined | null): StepMeta {
-  return STEP_TYPES.find((s) => s.type === type) ?? { type: type || "email", label: "Automatic Email", desc: "", icon: Mail };
+  return STEP_TYPES.find((s) => s.type === type) ?? { type: type || "email", label: "Campaign email", desc: "", icon: Mail };
 }
 
 // email | sms steps carry content; everything else is a manual task.
@@ -1139,7 +1139,7 @@ function EmailCampaignTab({ initialCampaignId }: { initialCampaignId?: string | 
                                           <span className="font-medium text-sm">{step.stepName || meta.label}</span>
                                           {step.priority && step.priority !== "None" && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">{step.priority}</span>}
                                           {step.triggerType && step.triggerType !== "time" && (
-                                            <span className="inline-flex items-center gap-0.5 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700" title="Automation trigger">
+                                            <span className="inline-flex items-center gap-0.5 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700" title="Step condition">
                                               <Zap className="size-2.5" />
                                               {TRIGGER_LABELS[step.triggerType] || "Triggered"}
                                             </span>
@@ -2326,7 +2326,7 @@ function AutomationsPanel({ steps }: { steps: Step[] }) {
     <Card className="mb-6 p-4">
       <div className="flex items-center gap-2 mb-3">
         <Zap className="size-4 text-[hsl(var(--primary))]" />
-        <h3 className="text-sm font-semibold">Automations</h3>
+        <h3 className="text-sm font-semibold">Campaign rules</h3>
         <span className="text-[11px] text-muted-foreground">
           {triggered.length} step trigger{triggered.length === 1 ? "" : "s"} · {SYSTEM_REACTIONS.length} system reactions
         </span>

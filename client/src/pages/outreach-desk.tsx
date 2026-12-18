@@ -34,7 +34,7 @@ import {
 import { PersonPanel } from "@/components/outreach-desk/person-panel";
 import { Followups } from "@/components/outreach-desk/followups";
 import {
-  AutomationSettings,
+  DeskSettingsPanel,
   Connections,
   Performance,
 } from "@/components/outreach-desk/operations";
@@ -51,7 +51,7 @@ const pages: Array<{ id: Page; label: string; icon: typeof Headphones }> = [
   { id: "today", label: "My desk", icon: Headphones },
   { id: "campaigns", label: "Campaign explorer", icon: Search },
   { id: "followups", label: "Follow-ups", icon: Mail },
-  { id: "automations", label: "Automations", icon: Workflow },
+  { id: "automations", label: "Settings", icon: Workflow },
   { id: "connections", label: "Connections", icon: Network },
   { id: "performance", label: "Performance", icon: BarChart2 },
 ];
@@ -178,7 +178,7 @@ export default function OutreachDesk() {
     today: "A good day starts with a conversation.",
     campaigns: "Turn campaign activity into conversations.",
     followups: "Nothing slips through the cracks.",
-    automations: "A capable assistant behind every conversation.",
+    automations: "Review follow-up drafts and sending limits.",
     connections: "Know what your desk knows.",
     performance: "Measure the relationships that move forward.",
   }[page];
@@ -626,7 +626,7 @@ export default function OutreachDesk() {
           </section>
         )}
         {page === "followups" && <Followups onSelect={select} />}
-        {page === "automations" && <AutomationSettings />}
+        {page === "automations" && <DeskSettingsPanel />}
         {page === "connections" && <Connections />}
         {page === "performance" && <Performance overview={overview.data} />}
         <p className="desk-footnote">

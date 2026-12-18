@@ -706,7 +706,7 @@ function SendingSafetyPanel() {
     <div className="space-y-4">
       <div>
         <h3 className="flex items-center gap-2 font-semibold"><Server className="size-4" /> Sending &amp; safety</h3>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Automated outreach requires current recipient qualification and valid address verification. Dylan is the sender. Pausing here stops campaign sends, including Send Due Now.</p>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Campaigns require current recipient qualification and a verified email address.</p>
       </div>
       {q.isLoading ? (
         <div className="text-sm text-muted-foreground">Loading…</div>
@@ -717,7 +717,7 @@ function SendingSafetyPanel() {
           <div className="grid gap-3 md:grid-cols-2">
             <Card className="p-4 space-y-2">
               <h4 className="text-sm font-semibold">Send-path guards</h4>
-              <BoolRow label="Pause automated outreach" desc="Stop sending while delivery or recipient readiness needs attention." value={s.outreachAutopilotPaused} onChange={(b) => patch.mutate({ outreachAutopilotPaused: b })} />
+              <BoolRow label="Pause campaign delivery" desc="Stop sending while delivery or recipient readiness needs attention." value={s.outreachAutopilotPaused} onChange={(b) => patch.mutate({ outreachAutopilotPaused: b })} />
               <p className="text-sm">Current valid address verification is required; unknown and risky results are held.</p>
               <p className="text-sm">Sender: Dylan Delaney · dylan@newdawnfranchising.com</p>
               <BoolRow label="Skip DNC on soft bounces" desc="Don't suppress transient 4.x.x bounces (full mailbox, greylisting) — let them retry." value={s.softBounceSkipDnc} onChange={(b) => patch.mutate({ softBounceSkipDnc: b })} />

@@ -151,14 +151,13 @@ export type DeskAction = {
 };
 export type DeskSettings = {
   paused: boolean;
-  autoFollowups: boolean;
   dailyLimit: number;
   lastPreparedAt: string | null;
   preparationError: string | null;
 };
 export const settingsSchema = z.object({
   paused: z.boolean(),
-  autoFollowups: z.boolean(),
+  autoFollowups: z.literal(false).optional(), // Accept old clients only when the switch is off.
   dailyLimit: z.number().int().min(1).max(100),
 });
 export type DeskOverview = {

@@ -84,7 +84,7 @@ export function StageControl({ deal }: { deal: Deal }) {
                 : "How automatic stages work"
             }
           >
-            {deal.manual ? "Manual" : "Automatic"}{" "}
+            {deal.manual ? "Manual" : "CRM stage"}{" "}
             <CircleHelp size={13} aria-hidden />
           </PopoverTrigger>
           <PopoverContent align="start" className="max-w-[90vw] text-sm">

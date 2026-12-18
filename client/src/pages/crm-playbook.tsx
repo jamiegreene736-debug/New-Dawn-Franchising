@@ -56,7 +56,7 @@ const STEPS: Step[] = [
       "For potential investors: use the 'E-2 Franchise Opportunity' template.",
       "Personalise the opening line — reference their firm name, practice area, or how you found them.",
       "Set the send time for 9–11 AM or 1–3 PM on a Tuesday, Wednesday, or Thursday.",
-      "Enable the automatic 3-day follow-up drip for any lead who opens but doesn't reply.",
+      "Set a reminder to review the conversation in three days if there’s no reply.",
     ],
     script:
       "--- FOR IMMIGRATION ATTORNEYS / CONSULTANTS ---\nSubject: E-2 franchise opportunity for your clients — New Dawn Franchising\n\nHi [Name],\n\nI'm reaching out because your firm works with E-2 visa applicants, and I wanted to introduce a franchise opportunity your clients may find relevant.\n\nNew Dawn Franchising offers a $225,000 property management franchise in El Paso, Texas — specifically structured for E-2 investors. We handle the day-to-day operations, provide FDD documentation, and support the investor through every milestone of their visa application.\n\nWould you be open to a 15-minute call to learn more? Happy to send our FDD and investor overview in the meantime.\n\n— Dylan Delaney\nDirector of Franchise Development\nNew Dawn Franchising LLC\n\n---\n\n--- FOR POTENTIAL INVESTORS ---\nSubject: E-2 visa franchise opportunity — El Paso, Texas\n\nHi [Name],\n\nI came across your profile and wanted to reach out directly — New Dawn Franchising offers a property management franchise in El Paso, Texas starting at $225,000, specifically structured to support E-2 investor visa applications.\n\nYou own the business and direct its strategy. Our experienced team handles day-to-day operations so you can focus on the bigger picture.\n\nWould you have 15 minutes for a conversation? I'm happy to send our investor overview and FDD right away.\n\n— Dylan Delaney\nDirector of Franchise Development, New Dawn Franchising",
@@ -196,7 +196,7 @@ const STEPS: Step[] = [
       "Reference the specific context: how you first connected, what you sent, what they may be working on.",
       "Keep it to 3–4 sentences. One question at the end.",
       "If they reply negatively, thank them sincerely and move to DNC.",
-      "If no reply, move to the monthly nurture sequence and stop active outreach.",
+      "If there’s no reply, set a reminder to review the lead next month.",
     ],
     script:
       "--- FOR ATTORNEYS ---\nSubject: Re: New Dawn Franchising — E-2 opportunity\n\nHi [Name],\n\nJust circling back one final time on the New Dawn E-2 franchise opportunity I shared a few weeks ago.\n\nIf any of your clients are currently exploring investments for an E-2 application, I'd be glad to send the FDD and set up a quick call. If the timing isn't right, no worries at all — I appreciate you considering it.\n\n— Dylan\n\n--- FOR INVESTORS ---\nSubject: Re: E-2 franchise — El Paso, TX\n\nHi [Name],\n\nJust one last note before I stop reaching out — I wanted to make sure the door stays open in case the timing ever works for a conversation about the E-2 franchise.\n\nIf you're exploring this now or in the next few months, I'm happy to talk through the details, the FDD, or any questions you have.\n\nThanks for your time either way.\n— Dylan",

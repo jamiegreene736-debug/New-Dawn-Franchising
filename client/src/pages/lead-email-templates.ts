@@ -34,6 +34,12 @@ export const leadEmailTemplates = [
       "Would you have 15 minutes for a call to go over your questions? Send me a couple of times that work for you and your time zone, and I’ll confirm one. You’re also welcome to call me at the number below.",
   },
   {
+    label: "Interest check-in",
+    subject: "Following up on New Dawn Franchising",
+    message:
+      "I wanted to follow up on our previous conversation about New Dawn Franchising. Are you still interested in discussing this, or is there anything we can clarify for you?",
+  },
+  {
     label: "Follow up",
     subject: "Following up on New Dawn Franchising",
     message:

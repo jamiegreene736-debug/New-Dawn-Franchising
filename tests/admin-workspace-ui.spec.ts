@@ -798,25 +798,33 @@ for (const width of [390, 1366]) {
   });
 }
 
-test("warm check-in automation explains exact scope and copy before enabling", async ({page})=>{
-  await mockPortal(page);
-  const choices:boolean[]=[];
-  await page.route("**/api/crm/inbox/pipeline-followups",route=>{
-    if(route.request().method()==="POST") choices.push(route.request().postDataJSON().enabled);
-    return route.fulfill({json:{enabled:choices.at(-1)??false,actions:[]}});
+for (const width of [390, 1366]) {
+  test(`pipeline reminders and editable templates never queue outreach at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 820});
+    await mockPortal(page);
+    const writes:string[] = [];
+    page.on("request", req => {
+      if (req.url().includes("/pipeline-followups") ||
+          (req.method()==="POST" && /\/inbox\/(?:send|outbox)/.test(req.url()))) writes.push(req.url());
+    });
+    const ago = (hours:number) => new Date(Date.now() - hours*3600000).toISOString();
+    const lead = {...contact,stage:"interested",automatic:"interested",manual:false,
+      interestMessage:{id:"mail:first",receivedAt:ago(96),preview:"Can we talk?"},
+      lastContact:{id:"mail:sent",at:ago(76),outgoing:true,channel:"Email",preview:"Yes"}};
+    await page.route("**/api/crm/inbox/pipeline", route => route.fulfill({
+      json:{rows:[lead],total:1,counts:{interested:1}}
+    }));
+    await page.goto("/crm/pipeline");
+    await expect(page.getByText("Follow-up due",{exact:true})).toBeVisible();
+    await expect(page.getByText(/Warm lead follow-ups|Automatic check-ins|Automatic sending/)).toHaveCount(0);
+    await page.getByRole("link",{name:"Open conversation",exact:true}).click();
+    await page.getByRole("button",{name:"Reply to this email"}).click();
+    await page.getByRole("combobox",{name:"Template",exact:true}).selectOption({label:"Interest check-in"});
+    const body = page.getByRole("textbox",{name:"Email message"});
+    await expect(body).toHaveValue(/Hi Avery,[\s\S]+previous conversation/);
+    await body.fill("My personal follow-up");
+    await page.getByRole("button",{name:"Schedule & remind"}).click();
+    await expect(page.getByLabel("Remind me if no reply")).toBeVisible();
+    expect(writes).toEqual([]);
   });
-  await page.goto("/crm/pipeline");
-  await expect(page.getByText("Automatic check-ins off")).toBeVisible();
-  await page.getByRole("button",{name:"Manage",exact:true}).click();
-  const dialog=page.getByRole("dialog",{name:"Automatic warm lead check-ins"});
-  await expect(dialog).toContainText("72 hours");
-  await expect(dialog).toContainText("previous conversation about New Dawn Franchising");
-  expect(choices).toEqual([]);
-  await dialog.getByRole("button",{name:"Enable automatic check-ins"}).click();
-  await expect(page.getByText("Automatic check-ins enabled")).toBeVisible();
-  expect(choices).toEqual([true]);
-  await page.getByRole("button",{name:"Manage",exact:true}).click();
-  await page.getByRole("button",{name:"Pause automatic check-ins"}).click();
-  await expect(page.getByText("Automatic check-ins off")).toBeVisible();
-  expect(choices).toEqual([true,false]);
-});
+}

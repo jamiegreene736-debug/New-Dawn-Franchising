@@ -988,7 +988,7 @@ export function CrmClientDetail({ client, onClose, onRefresh }: {
                       <Megaphone className="size-7 mx-auto text-muted-foreground/40" />
                       <p className="text-sm font-medium mt-2">No campaign enrollments</p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Enroll {firstName} into a drip campaign from the Contacts list to start automated outreach.
+                        Use the Email tab to write to {firstName} or choose a template.
                       </p>
                     </div>
                   )}

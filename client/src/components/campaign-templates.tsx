@@ -58,7 +58,7 @@ export function CampaignTemplates({ onCreated }: { onCreated: (id: string) => vo
     </div>
     {template && <Card className="p-4 sm:p-6 space-y-4" data-testid="template-preview">
       <div><h4 className="text-lg font-semibold">{template.name}</h4><p className="text-sm mt-1">Goal: {template.goal}</p><p className="text-sm text-muted-foreground mt-2">{template.enrollment}</p></div>
-      <p className="text-sm text-muted-foreground">{template.steps.length === 1 ? "One email from Dylan. No texts or automatic follow-ups." : guidance.cadence}</p>
+      <p className="text-sm text-muted-foreground">{template.steps.length === 1 ? "One email from Dylan." : guidance.cadence}</p>
       <ol className="space-y-3">
         {template.steps.map((s, i) => <li key={i} className="border rounded-lg p-3">
           <details open={i === 0}>

@@ -318,11 +318,6 @@ let audited = false;
 // Coalesce simultaneous inbox, directory and board reads across staff.
 let snapshot: ReturnType<typeof load> | undefined;
 let expires = 0;
-export function freshPipeline() {
-  snapshot = undefined;
-  expires = 0;
-  return pipeline();
-}
 export function pipeline() {
   if (!snapshot || Date.now() >= expires) {
     expires = Infinity;

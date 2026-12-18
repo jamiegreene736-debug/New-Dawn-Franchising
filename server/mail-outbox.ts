@@ -165,6 +165,7 @@ export async function processOutbox(
     owner: string;
     trackReads: boolean;
     payload: MailSendInput;
+    retired: boolean;
     key: string;
     attempts: number;
     privateDraft: PrivateDraft | null;
@@ -177,12 +178,23 @@ export async function processOutbox(
       ORDER BY send_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
     ) UPDATE lead_mail_outbox o SET state='checking',claim=$1,claimed_at=now(),attempts=attempts+1
       FROM candidate c WHERE o.id=c.id RETURNING o.id,o.admin_id AS owner,o.track_reads AS "trackReads",o.payload,o.recipient_key AS key,o.attempts,
+      (o.automation_origin='pipeline-followup' OR o.payload->>'origin'='pipeline-followup') AS retired,
       CASE WHEN o.mailbox_id IS NOT NULL THEN json_build_object('mailboxId',o.mailbox_id,'mailboxOwner',o.mailbox_owner,'draftId',o.draft_id) END AS "privateDraft",
       o.draft_version AS version,o.thread_id AS thread`,
     [claim],
   );
   if (!rows.length) return false;
   const job = rows[0];
+  // A previous deployment may have queued a check-in after the startup cleanup.
+  // Never treat a persisted payload as a new, staff-authored message.
+  if (job.retired) {
+    await pool.query(
+      `UPDATE lead_mail_outbox SET state='cancelled',payload=NULL,remind_at=NULL,error=NULL
+        WHERE id=$1 AND claim=$2 AND state='checking'`,
+      [job.id, claim],
+    );
+    return true;
+  }
   let privateAccess: MailAccess | undefined;
   let pixel: string | undefined;
   try {

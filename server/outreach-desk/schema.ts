@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS outreach_desk_actions (
   scheduled_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   approved_by text, provider_id text, error text, dispatch_started_at timestamptz
 );
+-- Return previously scheduled playbook messages to staff for review.
+UPDATE outreach_desk_settings SET auto_followups=false WHERE auto_followups;
+UPDATE outreach_desk_actions SET status='draft',scheduled_at=NULL,approved_by=NULL,updated_at=now()
+  WHERE status='scheduled' AND approved_by LIKE 'playbook:%';
 CREATE INDEX IF NOT EXISTS outreach_desk_actions_due ON outreach_desk_actions(status, scheduled_at);
 CREATE INDEX IF NOT EXISTS outreach_desk_actions_person ON outreach_desk_actions(queue_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS outreach_desk_events (

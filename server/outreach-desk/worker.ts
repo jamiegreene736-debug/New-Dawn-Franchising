@@ -75,6 +75,7 @@ export async function processOneAction(
     if (!lock.rows[0] || lock.rows[0].paused) return null;
     const result =
       await client.query<DispatchAction>(`SELECT * FROM outreach_desk_actions WHERE status='scheduled'
+      AND approved_by IS NOT NULL AND approved_by NOT LIKE 'playbook:%'
       AND scheduled_at<=now() ORDER BY scheduled_at,id FOR UPDATE SKIP LOCKED LIMIT 1`);
     const action = result.rows[0];
     if (!action) return null;
@@ -229,12 +230,6 @@ export async function prepareDesk(): Promise<void> {
       FROM call_queue q WHERE q.id=a.queue_id AND a.status IN ('draft','scheduled','held') AND
       (q.status IN ('dnc','booked','not_interested','unqualified') OR EXISTS(SELECT 1 FROM agent_dnc d WHERE lower(trim(d.email))=lower(trim(q.email)))
       OR EXISTS(SELECT 1 FROM meetings m WHERE lower(trim(m.invitee_email))=lower(trim(q.email)) AND m.status IN ('confirmed','completed')))`);
-    // Only requested-details drafts use this exact reviewed template; no AI-generated pitches auto-send.
-    await client.query(`UPDATE outreach_desk_actions a SET status='scheduled',scheduled_at=now(),approved_by='playbook:requested-details',updated_at=now()
-      FROM outreach_desk_settings s WHERE s.id=1 AND s.auto_followups AND NOT s.paused
-      AND a.status='draft' AND a.operation_id LIKE 'outcome:%' AND a.created_at>now()-interval '7 days'
-      AND EXISTS(SELECT 1 FROM outreach_desk_profiles p WHERE p.queue_id=a.queue_id
-        AND p.permissions->'email'->>'allowed'='true')`);
     await client.query(
       "UPDATE outreach_desk_settings SET last_prepared_at=now(),preparation_error=NULL WHERE id=1",
     );

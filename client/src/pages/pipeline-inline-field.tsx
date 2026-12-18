@@ -1,11 +1,13 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { Deal } from "@shared/lead-pipeline";
+import { normalizePhone } from "@shared/workspace-texts";
 
-const labels = { name: "Name", email: "Email", role: "Title" };
-const empty = { name: "Add name", email: "Add email", role: "Add title" };
+const PipelineCompose = lazy(() => import("./pipeline-compose"));
+const labels = { name: "Name", email: "Email", phone: "Phone", role: "Title" };
+const empty = { name: "Add name", email: "Add email", phone: "Add phone", role: "Add title" };
 
 export function InlineField({
   deal,
@@ -25,7 +27,18 @@ export function InlineField({
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
-  const tapped = useRef(0);
+  const contact = field === "email" || field === "phone";
+  const [recipient, setRecipient] = useState<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  function stopClick() {
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+  }
+  // Never retarget a pending click or open draft when the board refreshes.
+  useEffect(() => {
+    setRecipient(null);
+    return stopClick;
+  }, [deal.key, field, value]);
   const cancel = useRef(false);
 
   const save = useMutation({
@@ -58,7 +71,7 @@ export function InlineField({
     },
   });
   function edit() {
-    tapped.current = 0;
+    stopClick();
     cancel.current = false;
     setError("");
     setDraft(value);
@@ -78,6 +91,10 @@ export function InlineField({
       setError("Enter a valid email address.");
       return;
     }
+    if (field === "phone" && next && !normalizePhone(next)) {
+      setError("Enter a 10-digit US number or include the country code.");
+      return;
+    }
     setError("");
     save.mutate(next);
   }
@@ -88,9 +105,9 @@ export function InlineField({
           autoFocus
           aria-label={labels[field]}
           aria-invalid={!!error}
-          type={field === "email" ? "email" : "text"}
+          type={field === "email" ? "email" : field === "phone" ? "tel" : "text"}
           autoComplete="off"
-          maxLength={field === "email" ? 254 : 90}
+          maxLength={field === "email" ? 254 : field === "phone" ? 50 : 90}
           value={draft}
           readOnly={save.isPending}
           placeholder={empty[field]}
@@ -120,34 +137,60 @@ export function InlineField({
         {error && <small role="alert">{error}</small>}
       </span>
     );
+  const action = field === "email" ? "Compose email" : "Send a text";
+  const hint = contact
+    ? value ? action + " · Double-click or press F2 to edit" : empty[field]
+    : field === "name" ? "Edit name" : "Double-click to edit title";
   return (
-    <button
-      type="button"
-      ref={trigger}
-      className={"nd-field nd-field-" + field}
-      data-empty={!value}
-      title={field === "name" ? "Edit name" : "Double-click to edit " + labels[field].toLowerCase()}
-      onDoubleClick={edit}
-      onKeyDown={(e) => {
-        if (e.key === "F2") {
-          e.preventDefault();
-          edit();
-        }
-      }}
-      onClick={(e) => {
-        if (field === "name" || e.detail === 0) {
-          edit();
-          return;
-        }
-        const now = Date.now();
-        if (e.detail === 2 || now - tapped.current < 440) {
-          edit();
-          return;
-        }
-        tapped.current = now;
-      }}
-    >
-      {value || empty[field]}
-    </button>
+    <>
+      <button
+        type="button"
+        ref={trigger}
+        className={"nd-field nd-field-" + field}
+        data-empty={!value}
+        aria-haspopup={contact && value ? "dialog" : undefined}
+        aria-keyshortcuts="F2"
+        title={hint}
+        onBlur={stopClick}
+        onDoubleClick={edit}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") stopClick();
+          if (e.key === "F2") {
+            e.preventDefault();
+            edit();
+          }
+        }}
+        onClick={(e) => {
+          if (field === "name" || (contact && !value) || (!contact && e.detail === 0)) {
+            edit();
+          } else if (e.detail === 0) {
+            stopClick();
+            setRecipient(value);
+          } else if (e.detail === 2 || timer.current !== undefined) {
+            edit();
+          } else {
+            // Touch browsers may report both taps as single clicks.
+            timer.current = window.setTimeout(() => {
+              timer.current = undefined;
+              if (contact) setRecipient(value);
+            }, 440);
+          }
+        }}
+      >
+        {value || empty[field]}
+      </button>
+      {recipient === value && contact && (
+        <Suspense fallback={<small role="status">Opening…</small>}>
+          <PipelineCompose
+            deal={deal}
+            field={field}
+            close={() => {
+              setRecipient(null);
+              requestAnimationFrame(() => trigger.current?.focus());
+            }}
+          />
+        </Suspense>
+      )}
+    </>
   );
 }

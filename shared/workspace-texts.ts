@@ -29,3 +29,13 @@ export interface TextHistory {
   blocked: string | null;
   warning: string | null;
 }
+
+export const normalizePhone = (value: string) => {
+  if (!/^\+?[\d(). -]+$/.test(value.trim())) return "";
+  const digits = value.replace(/\D/g, "");
+  const normalized =
+    !value.trim().startsWith("+") && digits.length === 10
+      ? "1" + digits
+      : digits;
+  return /^[1-9]\d{10,14}$/.test(normalized) ? "+" + normalized : "";
+};

@@ -317,7 +317,7 @@ function LeadDetails({ deal, full = false }: { deal: Deal; full?: boolean }) {
         fields={{
           Email: deal.email || lead?.email,
           "Original inbox address": deal.inboxEmail,
-          Phone: lead?.phone || deal.phone,
+          Phone: deal.phone || lead?.phone,
           "Contact role": deal.role || "Role unknown",
           Company: deal.company,
           Country: deal.country,
@@ -400,6 +400,7 @@ export function PipelineLeadPage() {
                 <InlineField deal={deal} field="name" />
               </h1>
               <InlineField deal={deal} field="email" />
+              <InlineField deal={deal} field="phone" />
               <InlineField deal={deal} field="role" />
               {deal.company && <p className="text-slate-600">{deal.company}</p>}
             </div>

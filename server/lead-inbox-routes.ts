@@ -1,3 +1,4 @@
+import { normalizePhone } from "../shared/workspace-texts";
 import { pipeline, chooseStage, editPipelineLabel } from "./lead-pipeline";
 import { usableName } from "./pipeline-contacts";
 import { stageKeys, type Stage } from "../shared/lead-pipeline";
@@ -228,7 +229,8 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     const {key,...fields}=z.object({
       key:keyField,name:label.optional(),role:label.optional(),
       email:z.union([emailField,z.literal("")]).optional(),
-    }).strict().refine(v=>v.name!==undefined || v.role!==undefined || v.email!==undefined).parse(req.body);
+      phone:z.string().trim().max(50).refine(v=>!v || !!normalizePhone(v)).optional(),
+    }).strict().refine(v=>v.name!==undefined || v.role!==undefined || v.email!==undefined || v.phone!==undefined).parse(req.body);
     if (!await editPipelineLabel(key,fields,req.session.adminId!))
       throw new InboxError(404,"Lead not found.");
     res.json({ok:true});

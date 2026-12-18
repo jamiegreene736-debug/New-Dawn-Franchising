@@ -199,11 +199,7 @@ export default function CrmPipelinePage() {
                   <span aria-hidden>{d.name.slice(0, 1).toUpperCase()}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-1">
-                      <InlineField
-                        deal={d}
-                        field="name"
-                        onOpen={(button) => openLead(d, button)}
-                      />
+                      <InlineField deal={d} field="name" />
                       <ContactActions deal={d} />
                     </div>
                     <small className="line-clamp-2">
@@ -219,7 +215,7 @@ export default function CrmPipelinePage() {
                 <StageControl deal={d} />
                 <ReviewEvidence deal={d} view={view} />
                 {d.interestMessage && (
-                  <InterestMessage message={d.interestMessage} />
+                  <InterestMessage deal={d} message={d.interestMessage} />
                 )}
                 {(!d.interestMessage ||
                   (d.lastContact &&

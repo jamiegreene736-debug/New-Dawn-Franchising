@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -10,11 +10,9 @@ const empty = { name: "Add name", email: "Add email", role: "Add title" };
 export function InlineField({
   deal,
   field,
-  onOpen,
 }: {
   deal: Deal;
   field: keyof typeof labels;
-  onOpen?: (button: HTMLButtonElement) => void;
 }) {
   const qc = useQueryClient();
   const fallback =
@@ -27,11 +25,9 @@ export function InlineField({
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
-  const opener = useRef<number | undefined>(undefined);
   const tapped = useRef(0);
   const cancel = useRef(false);
 
-  useEffect(() => () => window.clearTimeout(opener.current), []);
   const save = useMutation({
     mutationFn: async (next: string) => {
       const response = await apiRequest(
@@ -43,8 +39,8 @@ export function InlineField({
     },
     onSuccess: async () => {
       toast({
-        title: "Saved",
-        description: labels[field] + " updated",
+        title: field === "name" ? "Name saved" : "Saved",
+        description: field === "name" ? undefined : labels[field] + " updated",
         duration: 2200,
       });
       await Promise.all([
@@ -62,7 +58,6 @@ export function InlineField({
     },
   });
   function edit() {
-    window.clearTimeout(opener.current);
     tapped.current = 0;
     cancel.current = false;
     setError("");
@@ -131,7 +126,7 @@ export function InlineField({
       ref={trigger}
       className={"nd-field nd-field-" + field}
       data-empty={!value}
-      title={"Double-click to edit " + labels[field].toLowerCase()}
+      title={field === "name" ? "Edit name" : "Double-click to edit " + labels[field].toLowerCase()}
       onDoubleClick={edit}
       onKeyDown={(e) => {
         if (e.key === "F2") {
@@ -140,7 +135,7 @@ export function InlineField({
         }
       }}
       onClick={(e) => {
-        if (e.detail === 0) {
+        if (field === "name" || e.detail === 0) {
           edit();
           return;
         }
@@ -150,11 +145,6 @@ export function InlineField({
           return;
         }
         tapped.current = now;
-        window.clearTimeout(opener.current);
-        if (onOpen)
-          opener.current = window.setTimeout(() => {
-            if (trigger.current) onOpen(trigger.current);
-          }, 480);
       }}
     >
       {value || empty[field]}

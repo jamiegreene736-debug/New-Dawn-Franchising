@@ -45,7 +45,7 @@ const PORTALS: Portal[] = [
 const STORAGE_KEY = "nd-login-portal";
 
 const INPUT_CLASS =
-  "h-10 w-full rounded-lg border border-[#dfe1e5] bg-white px-3 text-[13.5px] text-[#101112] placeholder:text-[#898a8d] transition-colors focus:border-[#266df0] focus:outline-none focus:ring-2 focus:ring-[#266df0]/15";
+  "h-10 w-full rounded-lg border border-[#dfe1e5] bg-white px-3 text-base md:pointer-fine:text-[13.5px] text-[#101112] placeholder:text-[#898a8d] transition-colors focus:border-[#266df0] focus:outline-none focus:ring-2 focus:ring-[#266df0]/15";
 const LABEL_CLASS = "mb-1.5 block text-[12.5px] font-medium text-[#3b3d41]";
 
 function isPortalId(value: string | null): value is PortalId {

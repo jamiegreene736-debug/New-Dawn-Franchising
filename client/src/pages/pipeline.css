@@ -240,7 +240,8 @@
     max-width: 118px;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 650px), (pointer: coarse) {
+  .nd-board .nd-sort,
   .nd-control select,
   .nd-filters select {
     font-size: 16px;

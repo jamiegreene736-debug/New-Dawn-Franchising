@@ -1,4 +1,4 @@
-import { Building2, Cpu, Globe, Layers, ShieldCheck, UserCheck, Wallet } from "lucide-react";
+import { Building2, Waves, Globe, Layers, ShieldCheck, UserCheck, Wallet } from "lucide-react";
 import { Link } from "wouter";
 import { useCopy, usePageMeta } from "@/i18n";
 import { e2VisaFranchiseCopy, type E2VisaFranchiseCopy } from "@/i18n/pages/e2-visa-franchise";
@@ -9,8 +9,8 @@ type Copy = E2VisaFranchiseCopy;
 
 const VERTICALS = [
   { icon: Building2, id: "property-management", href: "/property-management" },
-  { icon: Cpu, id: "telecom", href: "/telecom" },
-  { icon: ShieldCheck, id: "insurance", href: "/insurance" },
+  { icon: Waves, id: "poolService", href: "/pool-service" },
+  { icon: ShieldCheck, id: "eb5", href: "/eb-5" },
 ] as const satisfies ReadonlyArray<{ icon: unknown; id: keyof Copy["verticals"]["items"]; href: string }>;
 
 const E2_REQUIREMENTS = [

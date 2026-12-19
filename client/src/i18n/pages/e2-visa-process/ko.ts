@@ -3,8 +3,8 @@ import type { E2VisaProcessCopy } from ".";
 const ko: E2VisaProcessCopy = {
   verticals: {
     propertyManagement: "부동산 관리",
-    telecom: "통신",
-    insurance: "보험",
+    poolService: "수영장 관리",
+    eb5: "EB-5 포트폴리오",
   },
   hero: {
     eyebrow: "미국 진출을 검토 중인 조약 투자자를 위한 안내",
@@ -20,10 +20,10 @@ const ko: E2VisaProcessCopy = {
     title: "E-2 비자란 무엇입니까?",
     body:
       "E-2는 비이민 조약 투자자 비자로, 조약 체결국 국민이 상당한 규모의 자본을 투자한 사업을 개발하고 지휘하기 위해 미국에 입국할 수 있도록 허용합니다. 사업이 계속 요건을 충족하는 한 갱신할 수 있습니다. 배우자는 일반적으로 취업 허가 자격이 있으며, 21세 미만의 미혼 자녀는 동반 가족으로 투자자와 함께 입국할 수 있습니다.",
-    verticalsBefore: "New Dawn Franchising은 등록된 프랜차이즈 본사로서 반복 수익형 세 가지 업종(",
+    verticalsBefore: "가맹 모델 비교 · ",
     verticalsSep1: ", ",
     verticalsSep2: ", ",
-    verticalsAfter: ")을 제공합니다. 각 업종은 투자자가 소유하고 지휘할 수 있는 실제 운영 사업으로 설계되었습니다.",
+    verticalsAfter: "",
   },
   treaty: {
     eyebrow: "국적에 따른 자격",
@@ -93,7 +93,7 @@ const ko: E2VisaProcessCopy = {
     steps: [
       {
         title: "상담 및 업종 선택",
-        desc: "귀하의 목표, 시장, E-2 전략에 맞추어 부동산 관리, 통신, 보험을 비교하고, 조약 체결국 국민으로서의 자격 경로를 귀하의 변호사와 함께 확인합니다.",
+        desc: "일상 업무는 누가 맡나요? 소유주는 관리 계약을 보유하고 예산과 주요 사항을 결정합니다. New Dawn은 운영 계약에 따라 임대, 세입자 응대 및 수리 조율을 담당합니다."
       },
       {
         title: "프랜차이즈 계약 및 투자",
@@ -164,10 +164,10 @@ const ko: E2VisaProcessCopy = {
   cta: {
     title: "실제 미국 사업을 소유하고 지휘하십시오",
     titleSoft: "E-2 비자를 위해 설계된 사업",
-    leadBefore: "FDD를 요청하고 소개 상담을 예약하여 New Dawn 프랜차이즈(",
+    leadBefore: "가맹 모델 비교 · ",
     leadSep1: ", ",
     leadSep2: " 또는 ",
-    leadAfter: ")가 귀하의 E-2 전략에 어떻게 부합하는지 확인하십시오.",
+    leadAfter: "",
     call: (phone: string) => `${phone}로 전화하기`,
     fdd: "FDD 요청",
   },

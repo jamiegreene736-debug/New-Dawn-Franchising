@@ -5,7 +5,7 @@ const zh: TeamCopy = {
     eyebrow: "认识团队",
     title: "New Dawn 背后的人。",
     titleSoft: "了解与您合作的是谁。",
-    lead: "一个专为 E-2 条约投资者签证申请人打造的多行业特许经营平台，运营模式涵盖物业管理、电信和保险。",
+    lead: "New Dawn Franchising | 物业管理 · 泳池服务 · EB-5 组合项目",
   },
   leadership: {
     eyebrow: "领导团队",

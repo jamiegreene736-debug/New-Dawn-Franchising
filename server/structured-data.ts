@@ -21,11 +21,7 @@ const SAME_AS = [
 ];
 
 const ORG_DESCRIPTION =
-  "New Dawn Franchising is a multi-vertical franchisor specializing in E-2 Treaty Investor Visa-qualifying franchises. " +
-  "Investors choose from three recurring-revenue industries — Property Management, Telecom, or Insurance. " +
-  "The franchisee owns, develops, and directs the business: they control the business bank account, make all payments, " +
-  "approve hiring and major decisions, and set strategy. New Dawn implements the day-to-day operations under the franchisee's direction. " +
-  "Franchise investment from $295,000. Headquartered in El Paso, Texas. FDD available upon request.";
+  "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.";
 
 /** Primary entity: the franchisor, typed as both Organization and LocalBusiness. */
 export function organizationNode(): Record<string, unknown> {
@@ -63,8 +59,8 @@ export function organizationNode(): Record<string, unknown> {
       "E-2 Treaty Investor Visa",
       "Franchising for international investors",
       "Property management franchising",
-      "Telecom franchising",
-      "Insurance franchising",
+      "Pool service franchising",
+      "EB-5 portfolio planning",
       "Recurring-revenue business ownership",
     ],
     sameAs: SAME_AS,

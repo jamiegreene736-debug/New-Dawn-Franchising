@@ -4,8 +4,7 @@ const zh: HomeCopy = {
   hero: {
     titleLead: "拥有一家企业，",
     titleSoft: "开启您的移民之路。",
-    subtitle:
-      "我们通过美国物业管理特许经营，帮助您简化 E-2 签证之路。我们的本地团队负责日常运营，而您拥有企业并掌控其关键决策。",
+    subtitle: "物业管理 · 泳池服务 · EB-5 组合项目",
     referClients: "推荐客户",
     imageAlt: "日出时分自由女神像、纽约天际线与美国国旗的概念图",
   },
@@ -19,7 +18,7 @@ const zh: HomeCopy = {
     rateLabel: "申请获批率",
   },
   business: {
-    eyebrow: "特许经营",
+    eyebrow: "物业管理",
     titleLead: "由您主导。",
     titleSoft: "日常工作由我们负责。",
     lead: "这是一项以经常性物业管理费为基础的业务。以下是它所包含的内容。",

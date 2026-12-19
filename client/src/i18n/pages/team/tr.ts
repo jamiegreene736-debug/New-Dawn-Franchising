@@ -5,7 +5,7 @@ const tr: TeamCopy = {
     eyebrow: "Ekibi tanıyın",
     title: "New Dawn'ın arkasındaki insanlar.",
     titleSoft: "Kiminle çalıştığınızı bilin.",
-    lead: "Mülk Yönetimi, Telekom ve Sigorta alanlarında işletme modelleriyle, E-2 Anlaşmalı Yatırımcı Vizesi başvuru sahipleri için kurulmuş çok sektörlü bir franchise platformu.",
+    lead: "New Dawn Franchising | Mülk yönetimi · Havuz bakımı · EB-5 portföyü",
   },
   leadership: {
     eyebrow: "Yönetim",

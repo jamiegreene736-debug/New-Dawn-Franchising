@@ -9,6 +9,7 @@ type DiscoveryCallLinkProps = {
   placement:
     | "header"
     | "hero"
+    | "models"
     | "dylan"
     | "mobile"
     | "telecom"

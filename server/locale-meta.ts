@@ -11,7 +11,7 @@ import e2VisaProcess from "../client/src/i18n/pages/e2-visa-process/meta";
 import e2Fit from "../client/src/i18n/pages/e2-fit/meta";
 import e2VisaFranchise from "../client/src/i18n/pages/e2-visa-franchise/meta";
 import home from "../client/src/i18n/pages/home/meta";
-import insurance from "../client/src/i18n/pages/insurance/meta";
+import eb5 from "../client/src/i18n/pages/eb-5/meta";
 import legal from "../client/src/i18n/pages/legal/meta";
 import login from "../client/src/i18n/pages/login/meta";
 import marketing from "../client/src/i18n/pages/marketing/meta";
@@ -25,7 +25,7 @@ import quiz from "../client/src/i18n/pages/quiz/meta";
 import realEstate from "../client/src/i18n/pages/real-estate/meta";
 import requestFdd from "../client/src/i18n/pages/request-fdd/meta";
 import team from "../client/src/i18n/pages/team/meta";
-import telecom from "../client/src/i18n/pages/telecom/meta";
+import poolService from "../client/src/i18n/pages/pool-service/meta";
 import terms from "../client/src/i18n/pages/terms/meta";
 import territories from "../client/src/i18n/pages/territories/meta";
 import whyNewDawn from "../client/src/i18n/pages/why-new-dawn/meta";
@@ -39,7 +39,7 @@ const META_BY_PATH: Record<LocalizedPath, PageMetaSet> = {
   "/e-2-visa-process": e2VisaProcess,
   "/e2-fit": e2Fit,
   "/e2-visa-franchise": e2VisaFranchise,
-  "/insurance": insurance,
+  "/eb-5": eb5,
   "/legal": legal,
   "/login": login,
   "/marketing": marketing,
@@ -53,7 +53,7 @@ const META_BY_PATH: Record<LocalizedPath, PageMetaSet> = {
   "/real-estate": realEstate,
   "/request-fdd": requestFdd,
   "/team": team,
-  "/telecom": telecom,
+  "/pool-service": poolService,
   "/terms": terms,
   "/territories": territories,
   "/why-new-dawn": whyNewDawn,

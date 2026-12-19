@@ -90,8 +90,8 @@ const BUSINESSES_SECTION: NavSection = {
   key: "businesses",
   items: [
     { href: "/property-management", id: "property-management" },
-    { href: "/insurance", id: "insurance" },
-    { href: "/telecom", id: "telecom" },
+    { href: "/pool-service", id: "pool-service" },
+    { href: "/eb-5", id: "eb-5" },
     OTHER_BUSINESSES_LINK,
   ],
 };

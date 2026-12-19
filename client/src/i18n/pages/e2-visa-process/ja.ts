@@ -3,8 +3,8 @@ import type { E2VisaProcessCopy } from ".";
 const ja: E2VisaProcessCopy = {
   verticals: {
     propertyManagement: "不動産管理",
-    telecom: "テレコム",
-    insurance: "保険",
+    poolService: "プール管理",
+    eb5: "EB-5 事業",
   },
   hero: {
     eyebrow: "米国での事業を検討している条約投資家の方へ",
@@ -20,10 +20,10 @@ const ja: E2VisaProcessCopy = {
     title: "E-2ビザとは？",
     body:
       "E-2は非移民の条約投資家ビザで、条約締約国の国民が、相当額の資本を投資した事業を発展させ指揮するために米国に入国することを認めるものです。事業が要件を満たし続ける限り更新できます。配偶者は通常、就労許可の対象となり、21歳未満の未婚の子どもは扶養家族として投資家に同行できます。",
-    verticalsBefore: "New Dawn Franchising は登録済みのフランチャイザーで、継続収益型の3つの業種（",
+    verticalsBefore: "フランチャイズを比較 · ",
     verticalsSep1: "、",
     verticalsSep2: "、",
-    verticalsAfter: "）を提供しています。いずれも、投資家が所有し指揮できる実際に稼働する事業として設計されています。",
+    verticalsAfter: "",
   },
   treaty: {
     eyebrow: "国籍による適格性",
@@ -93,7 +93,7 @@ const ja: E2VisaProcessCopy = {
     steps: [
       {
         title: "ご相談と業種の選択",
-        desc: "お客様の目標、市場、E-2戦略に照らして不動産管理、テレコム、保険を比較し、条約締約国の国民としての適格性の道筋を担当弁護士とともに確認します。",
+        desc: "日々の業務は誰が担当しますか？ オーナーが管理契約を保有し、予算や重要事項を決めます。New Dawn が運営契約に基づき賃貸、入居者対応、修繕手配を担当します。"
       },
       {
         title: "フランチャイズ契約と投資",
@@ -164,10 +164,10 @@ const ja: E2VisaProcessCopy = {
   cta: {
     title: "実際の米国事業を所有し指揮する",
     titleSoft: "E-2ビザのために設計された事業",
-    leadBefore: "FDDを請求し、初回相談をご予約ください。New Dawn のフランチャイズ（",
+    leadBefore: "フランチャイズを比較 · ",
     leadSep1: "、",
     leadSep2: "、",
-    leadAfter: "）がお客様のE-2戦略にどのように適合するかをご確認いただけます。",
+    leadAfter: "",
     call: (phone: string) => `${phone} に電話する`,
     fdd: "FDDを請求する",
   },

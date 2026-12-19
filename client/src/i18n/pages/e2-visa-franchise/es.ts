@@ -5,8 +5,7 @@ const es: E2VisaFranchiseCopy = {
     eyebrow: "Franquicia para la visa E-2",
     title: "El franquiciante creado para la visa E-2.",
     titleSoft: "Sea propietario y dirija un negocio real en EE. UU.",
-    lead:
-      "New Dawn Franchising es un franquiciante multisectorial diseñado para quienes invierten con la visa de inversionista por tratado E-2. Elija una de tres franquicias de ingresos recurrentes: Administración de Propiedades, Telecomunicaciones o Seguros. Usted administra la cuenta bancaria, realiza los pagos y toma las decisiones clave. New Dawn implementa las operaciones diarias bajo su dirección.",
+    lead: "Usted controla los contratos, el presupuesto y las decisiones clave. New Dawn gestiona los alquileres, las solicitudes de inquilinos y el mantenimiento según el acuerdo operativo.",
     why: "¿Por qué la visa E-2?",
     fdd: "Solicitar el FDD",
   },
@@ -30,8 +29,8 @@ const es: E2VisaFranchiseCopy = {
         desc: "Usted es propietario de la franquicia, administra la cuenta bancaria, realiza los pagos, aprueba las contrataciones y toma las decisiones clave. New Dawn implementa las operaciones diarias bajo su dirección.",
       },
       marginal: {
-        title: "Más que una empresa marginal",
-        desc: "Los tres sectores son negocios de ingresos recurrentes creados para generar una actividad real y continua, no participaciones pasivas.",
+        title: "Administración de propiedades",
+        desc: "Consulte la disponibilidad de viviendas y rutas de piscinas. Nuestro equipo administra propiedades en El Paso, Texas.",
       },
       treaty: {
         title: "Abierta a ciudadanos de países con tratado",
@@ -50,26 +49,25 @@ const es: E2VisaFranchiseCopy = {
     },
   },
   verticals: {
-    eyebrow: "Tres sectores",
-    title: "Elija el sector de su franquicia.",
-    titleSoft: "Tres industrias de ingresos recurrentes.",
-    lead:
-      "Seleccionamos tres industrias que se prestan a los ingresos recurrentes, los sistemas operativos documentados, el control de supervisión, la dotación de personal y los informes preparados para la renovación: rasgos que respaldan un negocio E-2 creíble.",
+    eyebrow: "New Dawn",
+    title: "Comparar modelos de franquicia",
+    titleSoft: "",
+    lead: "¿Quién se encarga del trabajo diario?",
     items: {
       "property-management": {
         title: "Administración de Propiedades",
         desc: "Operaciones de administración de alquileres a largo plazo con equipos de ejecución locales e informes para el propietario.",
         explore: "Explorar Administración de Propiedades",
       },
-      telecom: {
-        title: "Telecomunicaciones",
-        desc: "Operaciones de telecomunicaciones de servicio recurrente, respaldadas por sistemas centralizados, flujos de trabajo de ventas y paneles de supervisión.",
-        explore: "Explorar Telecomunicaciones",
+      poolService: {
+        title: "Servicio de piscinas",
+        desc: "Usted atiende una ruta de 50 contratos de piscinas. New Dawn ofrece capacitación práctica. Necesitará una licencia antes de empezar.",
+        explore: "Servicio de piscinas",
       },
-      insurance: {
-        title: "Seguros",
-        desc: "Operaciones de franquicia en el sector de seguros diseñadas en torno a una supervisión conforme a la normativa, la atención al cliente y los ingresos recurrentes.",
-        explore: "Explorar Seguros",
+      eb5: {
+        title: "Cartera EB-5",
+        desc: "El proyecto de El Paso combina 10 contratos de gestión de alquileres y 260 cuentas de piscinas. New Dawn gestiona el día a día bajo su dirección.",
+        explore: "Cartera EB-5",
       },
     },
   },
@@ -84,19 +82,19 @@ const es: E2VisaFranchiseCopy = {
       },
       verticals: {
         q: "¿Qué sectores de franquicia ofrece New Dawn?",
-        a: "Tres industrias de ingresos recurrentes elegidas por su compatibilidad con la E-2: Administración de Propiedades, Telecomunicaciones y Seguros. Usted elige la que mejor se adapte a sus objetivos durante el proceso de descubrimiento.",
+        a: "Administración de propiedades · Servicio de piscinas · Cartera EB-5",
       },
       invest: {
         q: "¿Cuánto necesito invertir?",
-        a: "La inversión en la franquicia comienza en $295,000 y está estructurada para cumplir el requisito de inversión sustancial de la E-2. Hay opciones de financiamiento disponibles.",
+        a: "Solicitar el FDD · Hablar con el equipo",
       },
       "who-directs": {
         q: "¿Quién dirige el negocio: el franquiciado o New Dawn?",
-        a: "El franquiciado dirige el negocio. Usted controla la cuenta bancaria, realiza todos los pagos, aprueba las contrataciones y las decisiones importantes y define la estrategia. New Dawn implementa las operaciones diarias bajo su dirección y le rinde cuentas; no posee, controla ni dirige su negocio.",
+        a: "Usted controla los contratos, el presupuesto y las decisiones clave. New Dawn gestiona los alquileres, las solicitudes de inquilinos y el mantenimiento según el acuerdo operativo.",
       },
       "director-led": {
         q: "¿Tengo que administrar el negocio en el día a día?",
-        a: "No. Cada sector está estructurado para que usted sea el director del negocio y quien toma las decisiones. Usted conserva el control como propietario, administra la cuenta bancaria y realiza los pagos, mientras el equipo local capacitado de New Dawn implementa el trabajo diario bajo su dirección.",
+        a: "Usted controla los contratos, el presupuesto y las decisiones clave. New Dawn gestiona los alquileres, las solicitudes de inquilinos y el mantenimiento según el acuerdo operativo. Usted atiende una ruta de 50 contratos de piscinas. New Dawn ofrece capacitación práctica. Necesitará una licencia antes de empezar.",
       },
       live: {
         q: "¿Puedo supervisar el negocio a distancia?",
@@ -105,10 +103,9 @@ const es: E2VisaFranchiseCopy = {
     },
   },
   cta: {
-    title: "Compare los tres sectores.",
-    titleSoft: "Empiece por el FDD.",
-    lead:
-      "Solicite el Documento de Divulgación de la Franquicia (FDD) y agende una llamada introductoria. Le ayudaremos a comparar los tres sectores y a encontrar el que mejor se adapte a su estrategia E-2.",
+    title: "Comparar modelos de franquicia",
+    titleSoft: "",
+    lead: "Administración de propiedades · Servicio de piscinas · Cartera EB-5",
     process: "Ver el proceso E-2",
     fdd: "Solicitar el FDD",
   },

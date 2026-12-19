@@ -293,8 +293,7 @@ const es: PropertyManagementCopy = {
     ],
     otherEyebrow: "Uno de los tres sectores de New Dawn",
     otherTitle: "¿Aún no está seguro?",
-    otherBody:
-      "Durante la etapa de evaluación, comparamos la Administración de Propiedades con Telecomunicaciones y Seguros según sus objetivos, el mercado, sus preferencias de inversión y su estrategia E-2, y le mostramos la opción que mejor encaja.",
+    otherBody: "Administración de propiedades · Servicio de piscinas · Cartera EB-5",
   },
 
   faq: {

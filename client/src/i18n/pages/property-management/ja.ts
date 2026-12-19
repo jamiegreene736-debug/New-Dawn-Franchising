@@ -293,8 +293,7 @@ const ja: PropertyManagementCopy = {
     ],
     otherEyebrow: "New Dawnの3業種の一つ",
     otherTitle: "まだ決めかねていますか？",
-    otherBody:
-      "初回の検討段階では、あなたの目標、市場との適合性、投資の希望、E-2戦略をもとに、不動産管理をテレコムおよび保険と比較し、最も適した選択肢をご案内します。",
+    otherBody: "不動産管理 · プール管理 · EB-5 事業",
   },
 
   faq: {

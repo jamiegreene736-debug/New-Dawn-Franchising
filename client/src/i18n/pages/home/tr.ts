@@ -4,8 +4,7 @@ const tr: HomeCopy = {
   hero: {
     titleLead: "İşletme sahipliğiyle",
     titleSoft: "göçün yolunu açın.",
-    subtitle:
-      "ABD'de bir mülk yönetimi franchise'ı aracılığıyla E-2 vizesi sürecinizi kolaylaştırmanıza yardımcı oluyoruz. Günlük işleri yerel ekibimiz yürütür; işletmenin sahibi siz olursunuz ve önemli kararları siz verirsiniz.",
+    subtitle: "Mülk yönetimi · Havuz bakımı · EB-5 portföyü",
     referClients: "Müşteri yönlendirin",
     imageAlt:
       "Gün doğumunda Özgürlük Heykeli, New York silüeti ve bir Amerikan bayrağını gösteren konsept görsel",
@@ -20,7 +19,7 @@ const tr: HomeCopy = {
     rateLabel: "dilekçe onay oranı",
   },
   business: {
-    eyebrow: "Franchise",
+    eyebrow: "Mülk yönetimi",
     titleLead: "Yön veren sizsiniz.",
     titleSoft: "Günlük işleri biz yürütürüz.",
     lead: "Yinelenen mülk yönetimi ücretleri üzerine kurulu bir işletme. Neler sunduğu aşağıda.",

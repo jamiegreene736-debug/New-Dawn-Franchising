@@ -94,7 +94,6 @@ function useE2VisaProcessSeo(faqs: E2VisaProcessCopy["faq"]["items"]) {
   }, [canonicalHref, faqs]);
 }
 
-// "Property Management, Telecom, and Insurance", each linked to its vertical page.
 // The separators come from the copy so each language can punctuate the list its own way.
 function VerticalLinks({ t, sep1, sep2 }: { t: E2VisaProcessCopy; sep1: string; sep2: string }) {
   return (
@@ -103,12 +102,12 @@ function VerticalLinks({ t, sep1, sep2 }: { t: E2VisaProcessCopy; sep1: string; 
         {t.verticals.propertyManagement}
       </Link>
       {sep1}
-      <Link href="/telecom" className={INLINE_LINK}>
-        {t.verticals.telecom}
+      <Link href="/pool-service" className={INLINE_LINK}>
+        {t.verticals.poolService}
       </Link>
       {sep2}
-      <Link href="/insurance" className={INLINE_LINK}>
-        {t.verticals.insurance}
+      <Link href="/eb-5" className={INLINE_LINK}>
+        {t.verticals.eb5}
       </Link>
     </>
   );

@@ -16,8 +16,8 @@ const BLOG_TOPICS = [
   "Which industries work best for an E-2 visa franchise?",
   "What franchise options qualify for the E-2 visa?",
   "Is a property management franchise a good E-2 visa business?",
-  "Is a telecom franchise a good E-2 visa business?",
-  "Is an insurance franchise a good E-2 visa business?",
+  "What does a pool service owner do each day?",
+  "How does managed property ownership differ from running a pool route?",
   "How do you choose the right E-2 visa franchise vertical?",
   "Why are recurring-revenue businesses good for the E-2 visa?",
   "Do you have to live in the US on an E-2 visa?",
@@ -64,7 +64,7 @@ This topic is phrased the way people ask AI assistants and search engines. Struc
 
 Key facts to incorporate naturally:
 - New Dawn is a multi-vertical franchisor for E-2 visa investors, not a single-industry franchise
-- Investors choose from three recurring-revenue verticals: Property Management, Telecom, and Insurance
+- Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio. The pool owner personally services the route. Do not guarantee visa outcomes or earnings.
 - These industries were selected for E-2 fit: recurring revenue, documented systems, supervisory control, staffing, and renewal-ready reporting
 - Franchise investment starts at $225,000, structured to meet E-2 visa requirements
 - Investors direct the business and control their bank accounts while approved local teams handle daily execution

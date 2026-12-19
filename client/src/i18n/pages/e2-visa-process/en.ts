@@ -2,8 +2,8 @@
 const en = {
   verticals: {
     propertyManagement: "Property Management",
-    telecom: "Telecom",
-    insurance: "Insurance",
+    poolService: "Pool service",
+    eb5: "EB-5 portfolio",
   },
   hero: {
     eyebrow: "For treaty investors exploring the United States",
@@ -19,11 +19,10 @@ const en = {
     title: "What is the E-2 visa?",
     body:
       "The E-2 is a nonimmigrant treaty investor visa that lets a national of a treaty country come to the United States to develop and direct a business in which they have invested a substantial amount of capital. It is renewable as long as the business continues to qualify. Spouses are typically eligible for work authorization, and unmarried children under 21 can accompany the investor as dependents.",
-    // "… verticals — Property Management, Telecom, and Insurance — each designed …"
-    verticalsBefore: "New Dawn Franchising is a registered franchisor offering three recurring-revenue verticals — ",
+    verticalsBefore: "Compare franchise models · ",
     verticalsSep1: ", ",
     verticalsSep2: ", and ",
-    verticalsAfter: " — each designed to be a genuine operating business an investor can own and direct.",
+    verticalsAfter: "",
   },
   treaty: {
     eyebrow: "Who qualifies by nationality",
@@ -93,7 +92,7 @@ const en = {
     steps: [
       {
         title: "Discovery & vertical selection",
-        desc: "We compare Property Management, Telecom, and Insurance against your goals, market, and E-2 strategy, and confirm your treaty-country eligibility path with your attorney.",
+        desc: "Who handles the daily work? You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement."
       },
       {
         title: "Franchise agreement & investment",
@@ -164,11 +163,10 @@ const en = {
   cta: {
     title: "Own and Direct a Real U.S. Business",
     titleSoft: "Built for the E-2 Visa",
-    // "… a New Dawn franchise — across Property Management, Telecom, or Insurance — fits your E-2 strategy."
-    leadBefore: "Request the FDD and schedule an intro call to see how a New Dawn franchise — across ",
+    leadBefore: "Compare franchise models · ",
     leadSep1: ", ",
     leadSep2: ", or ",
-    leadAfter: " — fits your E-2 strategy.",
+    leadAfter: "",
     call: (phone: string) => `Call ${phone}`,
     fdd: "Request the FDD",
   },

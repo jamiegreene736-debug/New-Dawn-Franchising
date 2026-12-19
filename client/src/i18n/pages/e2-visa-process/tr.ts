@@ -3,8 +3,8 @@ import type { E2VisaProcessCopy } from ".";
 const tr: E2VisaProcessCopy = {
   verticals: {
     propertyManagement: "Mülk Yönetimi",
-    telecom: "Telekom",
-    insurance: "Sigorta",
+    poolService: "Havuz bakımı",
+    eb5: "EB-5 portföyü",
   },
   hero: {
     eyebrow: "Amerika Birleşik Devletleri'ni değerlendiren anlaşmalı yatırımcılar için",
@@ -20,10 +20,10 @@ const tr: E2VisaProcessCopy = {
     title: "E-2 vizesi nedir?",
     body:
       "E-2, anlaşmalı bir ülkenin vatandaşının, önemli miktarda sermaye yatırdığı bir işletmeyi geliştirmek ve yönetmek amacıyla Amerika Birleşik Devletleri'ne gelmesine olanak tanıyan, göçmen olmayan bir anlaşmalı yatırımcı vizesidir. İşletme şartları karşılamaya devam ettiği sürece yenilenebilir. Eşler genellikle çalışma izni almaya hak kazanır; 21 yaşından küçük bekâr çocuklar ise yatırımcıya bağımlı aile üyesi olarak eşlik edebilir.",
-    verticalsBefore: "New Dawn Franchising, yinelenen gelir sağlayan üç sektör sunan kayıtlı bir franchise verendir: ",
+    verticalsBefore: "Franchise modellerini karşılaştırın · ",
     verticalsSep1: ", ",
     verticalsSep2: " ve ",
-    verticalsAfter: ". Her biri, bir yatırımcının sahip olup yönetebileceği gerçek ve faal bir işletme olarak tasarlanmıştır.",
+    verticalsAfter: "",
   },
   treaty: {
     eyebrow: "Vatandaşlığa göre kimler uygun",
@@ -93,7 +93,7 @@ const tr: E2VisaProcessCopy = {
     steps: [
       {
         title: "Keşif ve sektör seçimi",
-        desc: "Mülk Yönetimi, Telekom ve Sigorta sektörlerini hedeflerinize, pazarınıza ve E-2 stratejinize göre karşılaştırır, anlaşmalı ülke vatandaşı olarak uygunluk yolunuzu avukatınızla birlikte teyit ederiz.",
+        desc: "Günlük işleri kim yürütür? Yönetim sözleşmeleri size aittir. Bütçeyi ve önemli kararları siz belirlersiniz. New Dawn işletme sözleşmesi kapsamında kiralama, kiracı talepleri ve bakımı yönetir."
       },
       {
         title: "Franchise sözleşmesi ve yatırım",
@@ -164,11 +164,10 @@ const tr: E2VisaProcessCopy = {
   cta: {
     title: "Gerçek bir ABD işletmesine sahip olun ve onu yönetin",
     titleSoft: "E-2 vizesi için tasarlandı",
-    leadBefore:
-      "FDD'yi talep edin ve bir tanışma görüşmesi planlayın; böylece bir New Dawn franchise'ının (",
+    leadBefore: "Franchise modellerini karşılaştırın · ",
     leadSep1: ", ",
     leadSep2: " veya ",
-    leadAfter: " alanında) E-2 stratejinize nasıl uyduğunu görün.",
+    leadAfter: "",
     call: (phone: string) => `Arayın: ${phone}`,
     fdd: "FDD'yi talep edin",
   },

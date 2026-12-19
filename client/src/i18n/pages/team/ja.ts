@@ -5,7 +5,7 @@ const ja: TeamCopy = {
     eyebrow: "チーム紹介",
     title: "New Dawnを支える人々。",
     titleSoft: "誰と仕事をするのかを知ってください。",
-    lead: "E-2条約投資家ビザの申請者のために構築されたマルチ業種フランチャイズ・プラットフォームです。不動産管理、テレコム、保険の各分野で事業モデルを展開しています。",
+    lead: "New Dawn Franchising | 不動産管理 · プール管理 · EB-5 事業",
   },
   leadership: {
     eyebrow: "リーダーシップ",

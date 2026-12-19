@@ -71,7 +71,7 @@ const es: WhyNewDawnCopy = {
       },
       "non-marginal": {
         title: "Una empresa real y no marginal",
-        desc: "Cada sector es un negocio real en operación que genera ingresos recurrentes —comisiones residuales de telecomunicaciones, honorarios de administración de propiedades o comisiones por renovación de seguros— y emplea a trabajadores capacitados en EE. UU. Ingresos recurrentes más empleos reales: ese es el perfil que respalda la condición de empresa no marginal.",
+        desc: "Usted controla los contratos, el presupuesto y las decisiones clave. New Dawn gestiona los alquileres, las solicitudes de inquilinos y el mantenimiento según el acuerdo operativo."
       },
       substantial: {
         title: "Una inversión sustancial y en riesgo",
@@ -140,7 +140,7 @@ const es: WhyNewDawnCopy = {
     humansTitle: "Lo que hacen las personas",
     humansLabel: "Operaciones diarias: 100 % humanas",
     humansItems: [
-      "Atender a los clientes, colocar inquilinos, gestionar pólizas y captar suscriptores de telecomunicaciones",
+      "Atender a clientes y coordinar el mantenimiento local",
       "Contestar el teléfono y resolver problemas en tiempo real",
       "Construir las relaciones que impulsan la retención y hacen crecer los ingresos recurrentes",
       "Ocupar empleos reales en EE. UU., algo central para una empresa activa y no marginal",

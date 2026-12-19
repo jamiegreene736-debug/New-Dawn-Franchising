@@ -296,8 +296,7 @@ const tr: PropertyManagementCopy = {
     ],
     otherEyebrow: "New Dawn'ın üç sektöründen biri",
     otherTitle: "Henüz emin değil misiniz?",
-    otherBody:
-      "Tanışma sürecinde Mülk Yönetimi'ni; hedefleriniz, pazar uyumu, yatırım tercihleriniz ve E-2 stratejinize göre Telekom ve Sigorta ile karşılaştırır ve size en uygun seçeneği adım adım açıklarız.",
+    otherBody: "Mülk yönetimi · Havuz bakımı · EB-5 portföyü",
   },
 
   faq: {

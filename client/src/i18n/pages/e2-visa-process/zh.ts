@@ -3,8 +3,8 @@ import type { E2VisaProcessCopy } from ".";
 const zh: E2VisaProcessCopy = {
   verticals: {
     propertyManagement: "物业管理",
-    telecom: "电信",
-    insurance: "保险",
+    poolService: "泳池服务",
+    eb5: "EB-5 组合项目",
   },
   hero: {
     eyebrow: "面向考虑赴美发展的条约投资者",
@@ -20,10 +20,10 @@ const zh: E2VisaProcessCopy = {
     title: "什么是 E-2 签证？",
     body:
       "E-2 是一种非移民条约投资者签证，允许条约国公民前往美国，发展并主导一家其已投入大额资本的企业。只要企业持续符合要求，该签证即可续签。配偶通常有资格获得工作许可，未满 21 岁的未婚子女可作为受抚养人随投资者同行。",
-    verticalsBefore: "New Dawn Franchising 是一家已注册的特许经营商，提供三个经常性收入行业——",
+    verticalsBefore: "比较特许经营模式 · ",
     verticalsSep1: "、",
     verticalsSep2: "和",
-    verticalsAfter: "——每一个都旨在成为投资者可以拥有并主导的真正运营中的企业。",
+    verticalsAfter: "",
   },
   treaty: {
     eyebrow: "按国籍确定资格",
@@ -93,7 +93,7 @@ const zh: E2VisaProcessCopy = {
     steps: [
       {
         title: "初步了解与行业选择",
-        desc: "我们根据您的目标、市场和 E-2 策略比较物业管理、电信和保险三个行业，并与您的律师确认您基于条约国身份的资格路径。",
+        desc: "谁负责日常运营？ 您持有管理合同，决定预算和重大事项。New Dawn 根据运营协议负责租赁、租户服务及维修协调。"
       },
       {
         title: "特许经营协议与投资",
@@ -164,10 +164,10 @@ const zh: E2VisaProcessCopy = {
   cta: {
     title: "拥有并主导一家真实的美国企业",
     titleSoft: "专为 E-2 签证打造",
-    leadBefore: "索取 FDD 并预约介绍通话，了解 New Dawn 特许经营——无论是",
+    leadBefore: "比较特许经营模式 · ",
     leadSep1: "、",
     leadSep2: "还是",
-    leadAfter: "——如何契合您的 E-2 策略。",
+    leadAfter: "",
     call: (phone: string) => `致电 ${phone}`,
     fdd: "索取 FDD",
   },

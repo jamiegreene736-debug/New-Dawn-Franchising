@@ -296,8 +296,7 @@ const en = {
     ],
     otherEyebrow: "One of three New Dawn verticals",
     otherTitle: "Not sure yet?",
-    otherBody:
-      "During discovery, we compare Property Management against Telecom and Insurance based on your goals, market fit, investment preferences, and E-2 strategy, and walk you through the strongest fit.",
+    otherBody: "Property management · Pool service · EB-5 portfolio",
   },
 
   faq: {

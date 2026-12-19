@@ -3,8 +3,8 @@ import type { E2VisaProcessCopy } from ".";
 const es: E2VisaProcessCopy = {
   verticals: {
     propertyManagement: "Administración de Propiedades",
-    telecom: "Telecomunicaciones",
-    insurance: "Seguros",
+    poolService: "Servicio de piscinas",
+    eb5: "Cartera EB-5",
   },
   hero: {
     eyebrow: "Para inversionistas por tratado que exploran Estados Unidos",
@@ -20,10 +20,10 @@ const es: E2VisaProcessCopy = {
     title: "¿Qué es la visa E-2?",
     body:
       "La E-2 es una visa de no inmigrante para inversionistas por tratado que permite a un ciudadano de un país con tratado venir a Estados Unidos para desarrollar y dirigir un negocio en el que ha invertido una cantidad sustancial de capital. Es renovable mientras el negocio siga cumpliendo los requisitos. Por lo general, los cónyuges pueden obtener autorización de trabajo, y los hijos solteros menores de 21 años pueden acompañar al inversionista como dependientes.",
-    verticalsBefore: "New Dawn Franchising es un franquiciante registrado que ofrece tres sectores de ingresos recurrentes —",
+    verticalsBefore: "Comparar modelos de franquicia · ",
     verticalsSep1: ", ",
     verticalsSep2: " y ",
-    verticalsAfter: "—, cada uno diseñado para ser un auténtico negocio en operación que el inversionista puede poseer y dirigir.",
+    verticalsAfter: "",
   },
   treaty: {
     eyebrow: "Quién califica por nacionalidad",
@@ -93,7 +93,7 @@ const es: E2VisaProcessCopy = {
     steps: [
       {
         title: "Descubrimiento y selección del sector",
-        desc: "Comparamos Administración de Propiedades, Telecomunicaciones y Seguros en función de sus objetivos, su mercado y su estrategia E-2, y confirmamos con su abogado la vía de elegibilidad de su país con tratado.",
+        desc: "¿Quién se encarga del trabajo diario? Usted controla los contratos, el presupuesto y las decisiones clave. New Dawn gestiona los alquileres, las solicitudes de inquilinos y el mantenimiento según el acuerdo operativo."
       },
       {
         title: "Contrato de franquicia e inversión",
@@ -164,10 +164,10 @@ const es: E2VisaProcessCopy = {
   cta: {
     title: "Sea propietario y dirija un negocio real en EE. UU.",
     titleSoft: "pensado para la visa E-2",
-    leadBefore: "Solicite el FDD y agende una llamada introductoria para ver cómo una franquicia de New Dawn —en ",
+    leadBefore: "Comparar modelos de franquicia · ",
     leadSep1: ", ",
     leadSep2: " o ",
-    leadAfter: "— se adapta a su estrategia E-2.",
+    leadAfter: "",
     call: (phone: string) => `Llamar al ${phone}`,
     fdd: "Solicitar el FDD",
   },

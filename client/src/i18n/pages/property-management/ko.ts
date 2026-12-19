@@ -293,8 +293,7 @@ const ko: PropertyManagementCopy = {
     ],
     otherEyebrow: "New Dawn의 세 가지 업종 중 하나",
     otherTitle: "아직 결정하지 못하셨습니까?",
-    otherBody:
-      "초기 상담 단계에서 귀하의 목표, 시장 적합성, 투자 선호도, E-2 전략을 바탕으로 부동산 관리를 통신 및 보험과 비교하고, 가장 적합한 선택지를 안내해 드립니다.",
+    otherBody: "부동산 관리 · 수영장 관리 · EB-5 포트폴리오",
   },
 
   faq: {

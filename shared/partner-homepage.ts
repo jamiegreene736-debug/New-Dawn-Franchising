@@ -1,7 +1,7 @@
 export const PARTNER_HOME_TITLE =
-  "Property Management Franchise & E-2 Plans | New Dawn Franchising";
+  "Property management, pool service and EB-5 | New Dawn Franchising";
 export const PARTNER_HOME_DESCRIPTION =
-  "Own and direct a property management franchise with daily operating support, office space and visa-contingent escrow. Explore the business and full refund terms.";
+  "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.";
 export const BROKER_PAGE_TITLE = "For Brokers | New Dawn Franchising";
 export const BROKER_PAGE_DESCRIPTION =
   "Refer clients who need an E-2 business to New Dawn's property management franchise. See how a referral works and request the written referral terms.";

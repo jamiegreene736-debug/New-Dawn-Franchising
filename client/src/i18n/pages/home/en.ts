@@ -4,8 +4,7 @@ const en = {
   hero: {
     titleLead: "Immigration through",
     titleSoft: "business ownership.",
-    subtitle:
-      "We help simplify the E-2 visa journey through a U.S. property management franchise. Our local team handles the day-to-day, while you own the business and control its key decisions.",
+    subtitle: "Property management · Pool service · EB-5 portfolio",
     referClients: "Refer clients",
     imageAlt:
       "Concept image of the Statue of Liberty, New York skyline, and an American flag at sunrise",
@@ -20,7 +19,7 @@ const en = {
     rateLabel: "of petitions approved",
   },
   business: {
-    eyebrow: "THE FRANCHISE",
+    eyebrow: "Property management",
     titleLead: "You direct.",
     titleSoft: "We handle the daily work.",
     lead: "A business built around recurring property management fees. Here is what comes with it.",

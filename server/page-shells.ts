@@ -25,7 +25,7 @@ const shells: Record<string, PageShell> = {
 <section aria-labelledby="hero-title">
 <h1 id="hero-title">Immigration through <span>business ownership.</span>
 </h1>
-<p>We help simplify the E-2 visa journey through a U.S. property management franchise. Our local team handles the day-to-day, while you own the business and control its key decisions.</p>
+<p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.</p><nav><a href="/property-management">Property management</a> · <a href="/pool-service">Pool service</a> · <a href="/eb-5">EB-5 portfolio</a></nav>
 <div>
 <a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call<span aria-hidden="true">↗</span>
 </a>
@@ -303,33 +303,27 @@ const shells: Record<string, PageShell> = {
   },
 
   "/other-businesses": {
-    title: `Other Supported Businesses | ${SITE}`,
-    description:
-      "Explore New Dawn’s other supported business verticals: telecom and insurance. Own and direct your business with training and operational support. Book a discovery call.",
-    html: `
-<main><section><div>OTHER BUSINESSES</div><h1>More ways to build <span>your American chapter.</span></h1><p>Property management is our lead franchise opportunity. If your interests point elsewhere, explore these other supported business verticals with our team.</p><a href="/">← Back to property management</a></section>
-<section><article><div>01 · TELECOM</div><h2>Keep people <span>connected.</span></h2><p>A service business centered on connectivity, with centralized sales workflows, training, and reporting tools.</p><ul><li>Sales and service workflows</li><li>Team training and operational support</li><li>Owner oversight and performance reporting</li></ul><a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call </a><a href="/telecom">More about telecom</a></article><article><div>02 · INSURANCE</div><h2>Build lasting <span>relationships.</span></h2><p>A client-service business with systems and training to support the operating team you lead.</p><ul><li>Client relationship workflows</li><li>Operational training and support</li><li>Owner direction and team supervision</li></ul><a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call </a><a href="/insurance">More about insurance</a></article>
-<div><div>OUR LEAD OPPORTUNITY</div><h2>Start with property management. <span>The model, your role and the support behind it.</span></h2><a href="/#opportunities">See the franchise <span>→</span></a></div></section><p>New Dawn Franchising LLC is a franchisor, not a law firm. No visa or financial outcome is guaranteed. Franchise offers are made only through the applicable Franchise Disclosure Document and subject to applicable law.</p>
-</main>`,
+    title: "Compare franchise models | New Dawn Franchising",
+    description: "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.",
+    html: `<main><h1>Compare franchise models</h1><p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.</p><h2>Property management</h2><p>You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement.</p><h2>Pool service</h2><p>You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p><h2>EB-5 portfolio</h2><p>The proposed El Paso business combines 10 rental management contracts and 260 pool service accounts. New Dawn manages daily operations under your direction.</p><nav><a href="/property-management">Property management</a> · <a href="/pool-service">Pool service</a> · <a href="/eb-5">EB-5 portfolio</a></nav><a href="/contact">Talk to our team</a></main>`,
   },
-
   "/about": {
     title: `About ${SITE} | Multi-Vertical E-2 Visa Franchisor for International Investors`,
     description:
-      "Learn about New Dawn Franchising LLC — a multi-vertical franchisor specializing in E-2 visa-qualifying franchises across Property Management, Telecom, and Insurance, backed by the New Dawn Franchising Group of Companies™.",
+      "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.",
     html: `
 <main>
   <h1>About New Dawn Franchising</h1>
   <p>${TAGLINE}</p>
-  <p>New Dawn Franchising LLC is a multi-vertical franchisor headquartered in El Paso, Texas. We work exclusively with E-2 visa investors who want to own a real, operating U.S. business — one they direct and control — across three recurring-revenue industries: Property Management, Telecom, and Insurance.</p>
+  <p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio. You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement. You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p>
   <p>Unlike general-purpose franchises retrofitted for visa purposes, New Dawn was designed from the ground up with the E-2 investor in mind. Our legal structure, operating model, and proprietary technology all reflect the requirements of the E-2 treaty investor visa.</p>
 
   <section>
-    <h2>Three Recurring-Revenue Verticals</h2>
+    <h2>Three franchise models</h2>
     <ul>
       <li><strong>Property Management</strong> — Long-term rental management operations with local execution teams and owner-level reporting.</li>
-      <li><strong>Telecom</strong> — Recurring-service telecom operations supported by centralized systems, sales workflows, and oversight dashboards.</li>
-      <li><strong>Insurance</strong> — Insurance-sector franchise operations designed around compliant supervision, client service, and recurring revenue.</li>
+      <li><strong>Pool service</strong> — You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</li>
+      <li><strong>EB-5 portfolio</strong> — The proposed El Paso business combines 10 rental management contracts and 260 pool service accounts. New Dawn manages daily operations under your direction.</li>
     </ul>
   </section>
 
@@ -386,11 +380,11 @@ const shells: Record<string, PageShell> = {
   "/e2-visa-franchise": {
     title: `The Franchisor Built for the E-2 Visa | ${SITE}`,
     description:
-      "New Dawn Franchising is a multi-vertical franchisor built specifically for the E-2 Treaty Investor Visa. Choose Property Management, Telecom, or Insurance — own and direct a real U.S. business from $295,000. FDD available upon request.",
+      "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.",
     html: `
 <main>
   <h1>The Franchisor Built for the E-2 Visa</h1>
-  <p>New Dawn Franchising is a multi-vertical franchisor designed specifically for E-2 Treaty Investor Visa investors. You choose one of three recurring-revenue franchises — Property Management, Telecom, or Insurance — and own, develop, and direct a real U.S. business. You control the bank account, make the payments, and set strategy; New Dawn implements the day-to-day operations under your direction.</p>
+  <p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio. You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement. You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p>
   <p>Unlike general-purpose franchises that merely qualify for the E-2 visa, New Dawn was designed from the ground up around the E-2 requirements.</p>
 
   <section>
@@ -408,8 +402,8 @@ const shells: Record<string, PageShell> = {
     <h2>Choose Your Franchise Vertical</h2>
     <ul>
       <li><strong>Property Management</strong> — Long-term rental management operations with local execution teams and owner-level reporting.</li>
-      <li><strong>Telecom</strong> — Recurring-service telecom operations supported by centralized systems, sales workflows, and oversight dashboards.</li>
-      <li><strong>Insurance</strong> — Insurance-sector franchise operations designed around compliant supervision, client service, and recurring revenue.</li>
+      <li><strong>Pool service</strong> — You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</li>
+      <li><strong>EB-5 portfolio</strong> — The proposed El Paso business combines 10 rental management contracts and 260 pool service accounts. New Dawn manages daily operations under your direction.</li>
     </ul>
   </section>
 
@@ -418,13 +412,13 @@ const shells: Record<string, PageShell> = {
     <h3>What does "a franchisor built for the E-2 visa" mean?</h3>
     <p>Most franchises are general-purpose businesses that happen to qualify for the E-2 visa. New Dawn Franchising was designed from the ground up around the E-2 requirements — a substantial, at-risk investment in a real operating business that you own and direct.</p>
     <h3>Which franchise verticals does New Dawn offer?</h3>
-    <p>Three recurring-revenue industries chosen for E-2 fit: Property Management, Telecom, and Insurance.</p>
+  <p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio. You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement. You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p>
     <h3>How much do I need to invest?</h3>
     <p>Franchise investment starts at $295,000, structured to meet the E-2 substantial-investment requirement. Financing options are available.</p>
     <h3>Who directs the business — the franchisee or New Dawn?</h3>
     <p>The franchisee directs the business. You control the bank account, make all payments, approve hiring and major decisions, and set strategy. New Dawn implements the day-to-day operations under your direction and reports to you; it does not own, control, or direct your business.</p>
     <h3>Do I have to run the business day-to-day?</h3>
-    <p>No. Each vertical is structured so you are the business director and decision-maker while New Dawn's trained local team implements the day-to-day work under your direction.</p>
+  <p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio. You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement. You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p>
     <h3>Can I live anywhere in the U.S.?</h3>
     <p>Yes. New Dawn is headquartered in El Paso, Texas, but qualified E-2 owners can live anywhere in the United States.</p>
   </section>
@@ -447,7 +441,7 @@ const shells: Record<string, PageShell> = {
       {
         question: "Which franchise verticals does New Dawn offer?",
         answer:
-          "Three recurring-revenue industries chosen for E-2 fit: Property Management, Telecom, and Insurance. You select the one that best matches your goals during the discovery process.",
+          "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.",
       },
       {
         question: "How much do I need to invest?",
@@ -462,7 +456,7 @@ const shells: Record<string, PageShell> = {
       {
         question: "Do I have to run the business day-to-day?",
         answer:
-          "No. Each vertical is structured so you are the business director and decision-maker. You keep ownership control, manage the bank account, and make the payments while New Dawn's trained local team implements the day-to-day work under your direction.",
+          "You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement. You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.",
       },
       {
         question: "Can I live anywhere in the U.S.?",
@@ -475,7 +469,7 @@ const shells: Record<string, PageShell> = {
   "/e2-fit": {
     title: `E-2 Visa Franchise Fit | Why New Dawn is the Right E-2 Business | ${SITE}`,
     description:
-      "New Dawn Franchising is built specifically for the E-2 Treaty Investor Visa. Learn why our multi-vertical franchise model — Property Management, Telecom, and Insurance — satisfies E-2 requirements and how you can qualify.",
+      "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.",
     html: `
 <main>
   <h1>Why New Dawn is the Right E-2 Visa Franchise</h1>
@@ -546,46 +540,10 @@ const shells: Record<string, PageShell> = {
   },
 
   "/territories": {
-    title: `Where You Operate | Territories & Nationwide Verticals | ${SITE}`,
-    description:
-      "Each New Dawn vertical has its own footprint: Property Management runs in defined local territories (El Paso, TX, with 300+ contracts), while Telecom and Insurance are recurring-revenue businesses that serve clients across the United States.",
-    html: `
-<main>
-  <h1>Where You Operate</h1>
-  <p>New Dawn is a multi-vertical franchise platform, and each vertical has its own geographic footprint. Property Management is a local, on-the-ground business that runs in defined territories. Telecom and Insurance are recurring-revenue businesses that are not tied to one city — they serve clients across the entire United States.</p>
-
-  <section>
-    <h2>Property Management — local territories (El Paso, Texas)</h2>
-    <p>Property management is an on-the-ground service business: you manage physical homes, coordinate local vendors, and serve property owners in a specific market. It runs in defined geographic territories, and our operations are established in El Paso, Texas with 300+ active management contracts in the network. Leasing, inspections, and maintenance happen on location, so the business is tied to a metro.</p>
-  </section>
-
-  <section>
-    <h2>Telecom (VoIP) — nationwide</h2>
-    <p>Telecom is a recurring-subscription business delivered over the internet and phone networks. It is not tied to a storefront or a single metro — subscribers can be located anywhere in the U.S., so the market is national rather than a fixed territory. You direct the business while centralized systems and teams handle provisioning, billing, and support.</p>
-  </section>
-
-  <section>
-    <h2>Insurance — nationwide</h2>
-    <p>Insurance is a renewal-driven business built on a book of clients and recurring premiums. Like telecom, it is not confined to a single metro — you build a nationwide book of business, subject to applicable state licensing. Licensed staff handle regulated activity under proper supervision while you direct the operation.</p>
-  </section>
-
-  <section>
-    <h2>Direct your business — and live where you choose</h2>
-    <p>Wherever your business operates, you direct it. New Dawn is headquartered in El Paso, Texas, and the Property Management operation runs there, but qualified E-2 owners can live elsewhere in the United States while maintaining ownership, financial control, and executive oversight. Telecom and Insurance add nationwide reach on top of that flexibility.</p>
-  </section>
-
-  <section>
-    <h2>Availability &amp; next steps</h2>
-    <p>Tell us your goals and timeline and we'll walk you through whether a local Property Management territory or a nationwide Telecom or Insurance business is the better fit — then send the FDD.</p>
-    <address>
-      <p>${ADDR}</p>
-      <p>Email: <a href="mailto:${EMAIL}">${EMAIL}</a></p>
-      <p>Phone: <a href="tel:+13465979994">${PHONE}</a></p>
-    </address>
-  </section>
-</main>`,
+    title: "El Paso, Texas | New Dawn Franchising",
+    description: "Ask about available homes and pool routes in your area. Our property management team operates in El Paso, Texas.",
+    html: `<main><h1>El Paso, Texas</h1><p>Ask about available homes and pool routes in your area. Our property management team operates in El Paso, Texas.</p><nav><a href="/property-management">Property management</a> · <a href="/pool-service">Pool service</a> · <a href="/eb-5">EB-5 portfolio</a></nav><a href="/contact">Talk to our team</a></main>`,
   },
-
   "/contact": {
     title: `Request Information | ${SITE}`,
     description:
@@ -794,86 +752,16 @@ const shells: Record<string, PageShell> = {
     ],
   },
 
-  "/telecom": {
-    title: `Telecom (VoIP) Franchise for E-2 Visa Investors — Recurring Subscriptions | ${SITE}`,
-    description:
-      "E-2 visa telecom franchise. Own and direct a recurring-subscription VoIP/telecom business while New Dawn's teams and systems run daily operations. Investment from $225,000. FDD available upon request.",
-    html: `
-<main>
-  <h1>Telecom: A Recurring-Subscription Business You Direct</h1>
-  <p>The New Dawn Telecom franchise operates a recurring-service telecom/VoIP business — customers subscribe to ongoing communication services and are billed every month. It is structured so you own and direct the enterprise — managing the bank account, making the payments, and making the key decisions — while New Dawn's centralized systems, sales workflows, and team implement the day-to-day operations under your direction, exactly as the E-2 visa requires.</p>
-
-  <section>
-    <h2>Recurring subscription revenue</h2>
-    <p>Telecom revenue is subscription-based: each customer pays a recurring monthly fee for service. That single fact is what makes telecom attractive both as an investment and as the foundation of a credible E-2 business — predictable, compounding revenue across a growing subscriber base.</p>
-  </section>
-
-  <section>
-    <h2>You direct it; systems and teams run it</h2>
-    <p>You are the owner and director — you set strategy, approve key decisions, control the bank accounts, and supervise performance. Centralized billing, provisioning, customer-service workflows, and proprietary technology handle the day-to-day so you keep executive control without managing every ticket.</p>
-  </section>
-
-  <section>
-    <h2>Why telecom fits the E-2 visa</h2>
-    <ul>
-      <li>You own and direct a real, active enterprise — central to a strong E-2 petition.</li>
-      <li>Recurring monthly subscriptions provide substantial, non-marginal revenue.</li>
-      <li>The business employs U.S. workers and produces an auditable operating record for renewals.</li>
-      <li>Investment from $225,000, structured to meet the E-2 substantial, at-risk requirement.</li>
-    </ul>
-  </section>
-
-  <section>
-    <h2>Request the FDD</h2>
-    <p>Contact us to request the FDD and schedule an intro call.</p>
-    <address>
-      <p>Phone: <a href="tel:+13465979994">${PHONE}</a></p>
-      <p>Email: <a href="mailto:${EMAIL}">${EMAIL}</a></p>
-    </address>
-  </section>
-</main>`,
+  "/pool-service": {
+    title: "Pool service | New Dawn Franchising",
+    description: "You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.",
+    html: `<main><h1>Pool service</h1><p>You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p><p>The proposed $130,000 package includes all 50 contracts and the $40,000 franchise fee. Budget another $25,000 for a vehicle, setup, supplies, business insurance, licensing, phone and working capital. That brings estimated startup costs to $155,000.</p><nav><a href="/property-management">Property management</a> · <a href="/pool-service">Pool service</a> · <a href="/eb-5">EB-5 portfolio</a></nav><a href="/contact">Talk to our team</a></main>`,
   },
-
-  "/insurance": {
-    title: `Insurance Franchise for E-2 Visa Investors — Recurring Premiums & Renewals | ${SITE}`,
-    description:
-      "E-2 visa insurance franchise. Own and direct a recurring-revenue insurance operation built around compliant supervision, client service, and renewals — you manage the bank account and make the payments — while New Dawn's licensed team implements the day-to-day operations under your direction. Investment from $225,000. FDD available upon request.",
-    html: `
-<main>
-  <h1>Insurance: Recurring Renewal Revenue You Direct</h1>
-  <p>The New Dawn Insurance franchise operates an insurance-sector business built around recurring premiums, policy renewals, and ongoing client service. It is structured so you own and direct the enterprise — managing the bank account, making the payments, and making the key decisions, with licensed staff handling regulated activities under your supervision — while New Dawn implements the day-to-day operations under your direction, exactly as the E-2 visa requires.</p>
-
-  <section>
-    <h2>Where the recurring revenue comes from</h2>
-    <p>Insurance is renewal-driven: policies generate commissions that recur as clients renew year after year. A growing book of business compounds, producing predictable revenue and the kind of ongoing activity that supports a credible E-2 case.</p>
-  </section>
-
-  <section>
-    <h2>You direct it; New Dawn implements the day-to-day</h2>
-    <p>You are the owner and director. You set direction, approve key decisions, control the bank accounts, and supervise the operation. Licensed producers and service staff handle regulated, day-to-day activity under proper supervision, supported by proprietary technology and owner reporting.</p>
-  </section>
-
-  <section>
-    <h2>Why insurance fits the E-2 visa</h2>
-    <ul>
-      <li>You own and direct a genuine operating business — the foundation of a strong E-2 petition.</li>
-      <li>Recurring premiums and renewals create substantial, non-marginal revenue.</li>
-      <li>The business employs U.S. workers and creates an auditable record for renewals.</li>
-      <li>Investment from $225,000, structured to meet the E-2 substantial, at-risk requirement.</li>
-    </ul>
-  </section>
-
-  <section>
-    <h2>Request the FDD</h2>
-    <p>Contact us to request the FDD and schedule an intro call.</p>
-    <address>
-      <p>Phone: <a href="tel:+13465979994">${PHONE}</a></p>
-      <p>Email: <a href="mailto:${EMAIL}">${EMAIL}</a></p>
-    </address>
-  </section>
-</main>`,
+  "/eb-5": {
+    title: "EB-5 portfolio | New Dawn Franchising",
+    description: "The proposed El Paso business combines 10 rental management contracts and 260 pool service accounts. New Dawn manages daily operations under your direction.",
+    html: `<main><h1>EB-5 portfolio</h1><p>The proposed El Paso business combines 10 rental management contracts and 260 pool service accounts. New Dawn manages daily operations under your direction.</p><p>The plan calls for new customer agreements. It budgets $1 million for the portfolio, plus a $35,000 franchise fee, $50,000 in working capital and $135,000–$160,000 for trucks, equipment and supplies. Closing costs and coverage are extra. The staffing plan proposes 10 full-time W-2 positions, including five pool technicians, a maintenance lead and four office staff. Review the business plan and job creation requirements with independent immigration counsel. Jobs, returns and visa approval are not guaranteed.</p><nav><a href="/property-management">Property management</a> · <a href="/pool-service">Pool service</a> · <a href="/eb-5">EB-5 portfolio</a></nav><a href="/contact">Talk to our team</a></main>`,
   },
-
   "/e-2-visa-process": {
     title: `The E-2 Visa Process, Explained | Treaty Countries, Investment & Timeline | ${SITE}`,
     description:
@@ -890,7 +778,7 @@ const shells: Record<string, PageShell> = {
 
   <section>
     <h2>The substantial and at-risk investment requirement</h2>
-    <p>There is no fixed legal minimum, but the investment must be "substantial" relative to the total cost of the business and must be irrevocably committed and genuinely at commercial risk. A properly structured purchase contingent on E-2 visa approval can use escrow; your independent attorney should review the commitment, release and refund terms. This does not remove the risk of business losses. A New Dawn franchise investment from $295,000 funds a real, operating U.S. business across Property Management, Telecom, or Insurance — capital placed at risk in an active enterprise.</p>
+    <p>There is no fixed legal minimum, but the investment must be "substantial" relative to the total cost of the business and must be irrevocably committed and genuinely at commercial risk. A properly structured purchase contingent on E-2 visa approval can use escrow; your independent attorney should review the commitment, release and refund terms. This does not remove the risk of business losses.</p>
   </section>
 
   <section>
@@ -973,11 +861,11 @@ const shells: Record<string, PageShell> = {
   "/request-fdd": {
     title: `Request the FDD | E-2 Visa Franchise Information | ${SITE}`,
     description:
-      "Request the New Dawn Franchising Franchise Disclosure Document (FDD) and investor overview. Tell us your treaty country and vertical of interest — Property Management, Telecom, or Insurance — and we'll schedule an intro call.",
+      "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.",
     html: `
 <main>
   <h1>Request the Franchise Disclosure Document (FDD)</h1>
-  <p>Request the New Dawn Franchising FDD and investor overview. Share your name, email, phone, nationality/treaty country, and which vertical interests you — Property Management, Telecom, or Insurance — and our team will follow up to schedule an intro call.</p>
+  <p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio. You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement. You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p>
   <section>
     <h2>What happens next</h2>
     <ol>
@@ -1030,11 +918,11 @@ const shells: Record<string, PageShell> = {
     html: `
 <main>
   <h1>What Makes New Dawn Different</h1>
-  <p>New Dawn Franchising was designed from the ground up for the E-2 Treaty Investor Visa, across three recurring-revenue verticals — Property Management, Telecom, and Insurance. You own and direct a real U.S. business; New Dawn implements the day-to-day operations under your direction.</p>
+  <p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio. You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement. You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p>
   <section>
     <h2>Built around the E-2 investor</h2>
     <ul>
-      <li>A multi-vertical platform — choose Property Management, Telecom, or Insurance.</li>
+      <li>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.</li>
       <li>Owner control and oversight: you keep ownership, manage the bank account, make the payments, and make the key decisions.</li>
       <li>Proprietary technology and owner dashboards built for E-2 investor oversight.</li>
       <li>Backed by the New Dawn Franchising Group of Companies — real estate, financing, and legal teams.</li>
@@ -1196,8 +1084,8 @@ export function getPageShell(pathname: string): PageShell | null {
 }
 
 export const defaultShell: PageShell = {
-  title: `${SITE} | E-2 Visa Franchise Platform — Property Management, Telecom & Insurance | El Paso, TX`,
+  title: `${SITE} | Franchise models | El Paso, TX`,
   description:
-    "New Dawn Franchising is a multi-vertical franchisor for E-2 visa investors — choose from Property Management, Telecom, or Insurance. You own and direct the business; New Dawn implements the day-to-day operations under your direction. FDD available upon request.",
-  html: `<main><h1>${SITE}</h1><p>A multi-vertical franchisor for E-2 visa investors — Property Management, Telecom, and Insurance.</p><p>${TAGLINE}</p></main>`,
+      "Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.",
+  html: `<main><h1>${SITE}</h1><p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.</p><nav><a href="/property-management">Property management</a> · <a href="/pool-service">Pool service</a> · <a href="/eb-5">EB-5 portfolio</a></nav></main>`,
 };

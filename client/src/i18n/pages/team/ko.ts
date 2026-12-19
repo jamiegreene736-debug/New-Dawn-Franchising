@@ -5,7 +5,7 @@ const ko: TeamCopy = {
     eyebrow: "팀 소개",
     title: "New Dawn을 이끄는 사람들.",
     titleSoft: "누구와 함께 일하는지 확인하십시오.",
-    lead: "E-2 조약 투자자 비자 신청자를 위해 만든 다업종 프랜차이즈 플랫폼으로, 부동산 관리, 통신, 보험 분야의 운영 모델을 갖추고 있습니다.",
+    lead: "New Dawn Franchising | 부동산 관리 · 수영장 관리 · EB-5 포트폴리오",
   },
   leadership: {
     eyebrow: "리더십",

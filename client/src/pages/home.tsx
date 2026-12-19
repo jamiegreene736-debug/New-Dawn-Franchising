@@ -9,6 +9,7 @@ import {
   DiscoverySection,
 } from "@/components/franchise/home-sections";
 import { usePageMeta } from "@/i18n";
+import { ModelComparison } from "./franchise-models";
 import homeMeta from "@/i18n/pages/home/meta";
 
 export default function Home() {
@@ -16,6 +17,7 @@ export default function Home() {
   return (
     <div data-testid="page-home">
       <HeroSection />
+      <ModelComparison />
       <StatsSection />
       <BusinessSection />
       <HowItWorksSection />

@@ -72,7 +72,7 @@ const en = {
       },
       "non-marginal": {
         title: "A real, non-marginal enterprise",
-        desc: "Every vertical is a real operating business that generates recurring revenue — telecom residuals, property management fees, or insurance renewal commissions — and employs trained U.S. workers. Recurring revenue plus real jobs is the profile that speaks to non-marginality.",
+        desc: "You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement."
       },
       substantial: {
         title: "A substantial, at-risk investment",
@@ -144,7 +144,7 @@ const en = {
     humansTitle: "Humans do",
     humansLabel: "Day-to-day operations — 100% human",
     humansItems: [
-      "Serve customers, place tenants, service policies, and sign telecom subscribers",
+      "Service customers and coordinate local maintenance",
       "Answer the phone and solve problems in real time",
       "Build the relationships that drive retention and compound recurring revenue",
       "Fill real U.S. jobs — central to a non-marginal, active enterprise",

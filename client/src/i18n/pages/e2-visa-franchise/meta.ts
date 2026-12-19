@@ -1,42 +1,34 @@
 import type { PageMetaSet } from "@/i18n";
 
-// <title> and meta description per locale. The server's SEO shell reads these too.
 const meta: PageMetaSet = {
-  en: {
-    title: "The Franchisor Built for the E-2 Visa | New Dawn Franchising",
-    description:
-      "New Dawn Franchising is a multi-vertical franchisor built specifically for the E-2 Treaty Investor Visa. Choose Property Management, Telecom, or Insurance — own and direct a real U.S. business from $295,000. FDD available upon request.",
+  "en": {
+    "title": "The Franchisor Built for the E-2 Visa | New Dawn Franchising",
+    "description": "You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement."
   },
-  es: {
-    title: "El franquiciante creado para la visa E-2 | New Dawn Franchising",
-    description:
-      "New Dawn Franchising es un franquiciante multisectorial creado específicamente para la visa de inversionista por tratado E-2. Elija Administración de Propiedades, Telecomunicaciones o Seguros, y sea propietario y dirija un negocio real en EE. UU. desde $295,000. FDD disponible a solicitud.",
+  "es": {
+    "title": "El franquiciante creado para la visa E-2 | New Dawn Franchising",
+    "description": "Usted controla los contratos, el presupuesto y las decisiones clave. New Dawn gestiona los alquileres, las solicitudes de inquilinos y el mantenimiento según el acuerdo operativo."
   },
-  fr: {
-    title: "Le franchiseur conçu pour le visa E-2 | New Dawn Franchising",
-    description:
-      "New Dawn Franchising est un franchiseur multisectoriel conçu spécifiquement pour le visa d'investisseur par traité E-2. Choisissez la Gestion immobilière, les Télécommunications ou l'Assurance — détenez et dirigez une véritable entreprise aux États-Unis à partir de $295,000. FDD disponible sur demande.",
+  "fr": {
+    "title": "Le franchiseur conçu pour le visa E-2 | New Dawn Franchising",
+    "description": "Vous détenez les contrats et décidez du budget et des priorités. New Dawn gère les locations, les demandes des locataires et les interventions selon le contrat d’exploitation."
   },
-  zh: {
-    title: "专为 E-2 签证打造的特许经营商 | New Dawn Franchising",
-    description:
-      "New Dawn Franchising 是专为 E-2 条约投资者签证打造的多行业特许经营商。选择物业管理、电信或保险——以 $295,000 起的投资，拥有并主导一家真实的美国企业。FDD 可应要求提供。",
+  "zh": {
+    "title": "专为 E-2 签证打造的特许经营商 | New Dawn Franchising",
+    "description": "您持有管理合同，决定预算和重大事项。New Dawn 根据运营协议负责租赁、租户服务及维修协调。"
   },
-  ja: {
-    title: "E-2ビザのために設計されたフランチャイザー | New Dawn Franchising",
-    description:
-      "New Dawn Franchising は、E-2条約投資家ビザのために特別に設計されたマルチ業種フランチャイザーです。不動産管理、テレコム、保険からお選びいただき、$295,000から実際の米国事業を所有し指揮できます。FDDはご要望に応じてご提供します。",
+  "ja": {
+    "title": "E-2ビザのために設計されたフランチャイザー | New Dawn Franchising",
+    "description": "オーナーが管理契約を保有し、予算や重要事項を決めます。New Dawn が運営契約に基づき賃貸、入居者対応、修繕手配を担当します。"
   },
-  ko: {
-    title: "E-2 비자를 위해 설계된 프랜차이즈 본사 | New Dawn Franchising",
-    description:
-      "New Dawn Franchising은 E-2 조약 투자자 비자를 위해 특별히 설계된 다업종 프랜차이즈 본사입니다. 부동산 관리, 통신, 보험 중에서 선택하여 $295,000부터 실제 미국 사업을 소유하고 지휘하십시오. FDD는 요청 시 제공됩니다.",
+  "ko": {
+    "title": "E-2 비자를 위해 설계된 프랜차이즈 본사 | New Dawn Franchising",
+    "description": "소유주는 관리 계약을 보유하고 예산과 주요 사항을 결정합니다. New Dawn은 운영 계약에 따라 임대, 세입자 응대 및 수리 조율을 담당합니다."
   },
-  tr: {
-    title: "E-2 vizesi için kurulmuş franchise veren | New Dawn Franchising",
-    description:
-      "New Dawn Franchising, özellikle E-2 anlaşmalı yatırımcı vizesi için kurulmuş, çok sektörlü bir franchise verendir. Mülk Yönetimi, Telekom veya Sigorta'yı seçin; yatırımı $295,000 ile başlayan gerçek bir ABD işletmesine sahip olun ve onu yönetin. FDD talep üzerine sunulur.",
-  },
+  "tr": {
+    "title": "E-2 vizesi için kurulmuş franchise veren | New Dawn Franchising",
+    "description": "Yönetim sözleşmeleri size aittir. Bütçeyi ve önemli kararları siz belirlersiniz. New Dawn işletme sözleşmesi kapsamında kiralama, kiracı talepleri ve bakımı yönetir."
+  }
 };
 
 export default meta;

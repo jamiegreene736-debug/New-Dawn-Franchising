@@ -1,43 +1,34 @@
 import type { PageMetaSet } from "@/i18n";
 
-// <title> and meta description per locale. The server's SEO shell reads these too.
-// en is the page's own SEO copy (formerly set by hand in territories.tsx).
 const meta: PageMetaSet = {
-  en: {
-    title: "Where You Operate | Territories & Nationwide Verticals | New Dawn Franchising",
-    description:
-      "Each New Dawn vertical has its own footprint: Property Management runs in defined local territories (El Paso, TX), while Telecom and Insurance are recurring-revenue businesses that serve clients across the United States. Investment from $295,000.",
+  "en": {
+    "title": "El Paso, TX | Property management · Pool service | New Dawn Franchising",
+    "description": "Ask about available homes and pool routes in your area. Our property management team operates in El Paso, Texas."
   },
-  es: {
-    title: "Dónde opera | Territorios y sectores a nivel nacional | New Dawn Franchising",
-    description:
-      "Cada sector de New Dawn tiene su propio alcance: Administración de Propiedades opera en territorios locales definidos (El Paso, TX), mientras que Telecomunicaciones y Seguros son negocios de ingresos recurrentes que atienden a clientes en todo Estados Unidos. Inversión desde $295,000.",
+  "es": {
+    "title": "El Paso, TX | Administración de propiedades · Servicio de piscinas | New Dawn Franchising",
+    "description": "Consulte la disponibilidad de viviendas y rutas de piscinas. Nuestro equipo administra propiedades en El Paso, Texas."
   },
-  fr: {
-    title: "Où vous exercez | Territoires et secteurs nationaux | New Dawn Franchising",
-    description:
-      "Chaque secteur de New Dawn a sa propre empreinte : la gestion immobilière s’exerce dans des territoires locaux définis (El Paso, TX), tandis que les télécommunications et l’assurance sont des activités à revenus récurrents qui servent des clients partout aux États-Unis. Investissement à partir de $295,000.",
+  "fr": {
+    "title": "El Paso, TX | Gestion immobilière · Entretien de piscines | New Dawn Franchising",
+    "description": "Demandez quelles propriétés et tournées sont disponibles. Notre équipe gère des biens à El Paso, au Texas."
   },
-  zh: {
-    title: "经营范围 | 经营区域与全国性业务 | New Dawn Franchising",
-    description:
-      "New Dawn 的每个行业都有各自的经营范围：物业管理在划定的本地区域内运营（德克萨斯州埃尔帕索），而电信和保险是服务全美客户的经常性收入业务。投资额 $295,000 起。",
+  "zh": {
+    "title": "El Paso, TX | 物业管理 · 泳池服务 | New Dawn Franchising",
+    "description": "请咨询可用房源和泳池服务路线。物业团队位于得克萨斯州埃尔帕索。"
   },
-  ja: {
-    title: "事業エリア | テリトリーと全米展開の業種 | New Dawn Franchising",
-    description:
-      "New Dawnの各業種には、それぞれの事業エリアがあります。不動産管理は定められた地域テリトリー（テキサス州エルパソ）で運営され、テレコムと保険は全米の顧客にサービスを提供する継続収益型の事業です。投資額は$295,000から。",
+  "ja": {
+    "title": "El Paso, TX | 不動産管理 · プール管理 | New Dawn Franchising",
+    "description": "物件と巡回ルートの空き状況はお問い合わせください。不動産管理の拠点はテキサス州エルパソです。"
   },
-  ko: {
-    title: "사업 지역 | 지역 및 전국 단위 업종 | New Dawn Franchising",
-    description:
-      "New Dawn의 각 업종은 고유한 사업 범위를 갖습니다. 부동산 관리는 지정된 지역(텍사스주 엘패소)에서 운영되며, 통신과 보험은 미국 전역의 고객에게 서비스를 제공하는 반복 수익 사업입니다. 투자 금액은 $295,000부터입니다.",
+  "ko": {
+    "title": "El Paso, TX | 부동산 관리 · 수영장 관리 | New Dawn Franchising",
+    "description": "가능한 주택과 수영장 경로를 문의하세요. 부동산 관리팀은 텍사스주 엘패소에 있습니다."
   },
-  tr: {
-    title: "Nerede faaliyet gösterirsiniz | Bölgeler ve ülke çapındaki sektörler | New Dawn Franchising",
-    description:
-      "New Dawn'ın her sektörünün kendi faaliyet alanı vardır: Mülk Yönetimi tanımlı yerel bölgelerde (El Paso, TX) faaliyet gösterirken Telekom ve Sigorta, Amerika Birleşik Devletleri genelinde müşterilere hizmet veren yinelenen gelir işleridir. Yatırım $295,000'dan başlar.",
-  },
+  "tr": {
+    "title": "El Paso, TX | Mülk yönetimi · Havuz bakımı | New Dawn Franchising",
+    "description": "Uygun konut ve havuz rotalarını sorun. Mülk yönetimi ekibimiz El Paso, Teksas’ta çalışır."
+  }
 };
 
 export default meta;

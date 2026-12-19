@@ -293,8 +293,7 @@ const fr: PropertyManagementCopy = {
     ],
     otherEyebrow: "L’un des trois secteurs de New Dawn",
     otherTitle: "Vous hésitez encore ?",
-    otherBody:
-      "Lors de la phase de découverte, nous comparons la Gestion immobilière aux Télécommunications et à l’Assurance en fonction de vos objectifs, de l’adéquation au marché, de vos préférences d’investissement et de votre stratégie E-2, puis nous vous présentons l’option la plus adaptée.",
+    otherBody: "Gestion immobilière · Entretien de piscines · Portefeuille EB-5",
   },
 
   faq: {

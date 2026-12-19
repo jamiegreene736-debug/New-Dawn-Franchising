@@ -42,7 +42,7 @@ There is no fixed legal minimum for the E-2 visa, but the investment must be sub
 
 ## Why "built for the E-2 visa" matters
 
-New Dawn Franchising was designed from the ground up for E-2 investors. Its legal structure, operating model, and proprietary technology all reflect what the visa requires. Investors choose one of three recurring-revenue verticals — Property Management, Telecom, or Insurance — and direct the business while approved local teams handle the day-to-day execution.
+Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.
 
 ## What you get with New Dawn
 
@@ -88,37 +88,6 @@ New Dawn is built with investor protection in mind. Your funds are held in escro
 ## Next steps
 
 Request the FDD to review the complete investment breakdown, including the estimated initial investment and any financial performance representations. Contact New Dawn Franchising to get started.
-
-This article is general information, not legal or immigration advice. Consult a qualified immigration attorney about your specific situation.`,
-  },
-  {
-    title: "Is a Telecom Franchise a Good E-2 Visa Business?",
-    slug: "telecom-franchise-e2-visa",
-    excerpt:
-      "Yes — telecom's recurring revenue, documented systems, and supervisory owner role make it a strong fit for the E-2 visa. Here's how it works.",
-    daysAgo: 3,
-    content: `Yes — a telecom franchise can be a strong E-2 visa business because it is built on recurring revenue, documented operating systems, and a clear supervisory owner role, all of which support a credible E-2 petition. Telecom is one of three verticals New Dawn Franchising offers specifically for E-2 investors.
-
-## Why recurring-revenue businesses suit the E-2 visa
-
-The E-2 visa favors businesses that are active, real, and "more than marginal" — meaning they generate meaningful, ongoing income. Recurring-service models like telecom fit naturally because they:
-
-- Produce predictable, repeat revenue
-- Rely on documented systems and reporting
-- Support a supervisory owner role rather than manual day-to-day labor
-- Can scale with staffing and process rather than the owner's hours
-
-## What a New Dawn telecom franchise involves
-
-In the telecom vertical, you own and direct the business while centralized systems, sales workflows, and oversight dashboards support operations. Approved local teams handle execution; you focus on direction, oversight, and growth — consistent with the E-2 "develop and direct" standard.
-
-## Telecom vs. the other verticals
-
-New Dawn offers three E-2-ready verticals: Property Management, Telecom, and Insurance. All three were chosen for the same reasons — recurring revenue, documented systems, supervisory control, staffing, and renewal-ready reporting. The right choice depends on your goals, budget, and operational comfort, which the discovery process helps you compare.
-
-## Next steps
-
-If telecom interests you, request the Franchise Disclosure Document to review the model in detail and compare it with the other verticals. Contact New Dawn Franchising to request the FDD and schedule a call.
 
 This article is general information, not legal or immigration advice. Consult a qualified immigration attorney about your specific situation.`,
   },

@@ -5,8 +5,7 @@ const fr: E2VisaFranchiseCopy = {
     eyebrow: "Franchise et visa E-2",
     title: "Le franchiseur conçu pour le visa E-2.",
     titleSoft: "Détenez et dirigez une véritable entreprise aux États-Unis.",
-    lead:
-      "New Dawn Franchising est un franchiseur multisectoriel conçu pour les investisseurs du visa d'investisseur par traité E-2. Choisissez l'une de trois franchises à revenus récurrents : Gestion immobilière, Télécommunications ou Assurance. Vous gérez le compte bancaire, effectuez les paiements et prenez les décisions clés. New Dawn met en œuvre les opérations quotidiennes sous votre direction.",
+    lead: "Vous détenez les contrats et décidez du budget et des priorités. New Dawn gère les locations, les demandes des locataires et les interventions selon le contrat d’exploitation.",
     why: "Pourquoi le visa E-2 ?",
     fdd: "Demander le FDD",
   },
@@ -30,8 +29,8 @@ const fr: E2VisaFranchiseCopy = {
         desc: "Vous êtes propriétaire de la franchise, gérez le compte bancaire, effectuez les paiements, approuvez les recrutements et prenez les décisions clés. New Dawn met en œuvre les opérations quotidiennes sous votre direction.",
       },
       marginal: {
-        title: "Plus qu'une entreprise marginale",
-        desc: "Les trois secteurs sont des activités à revenus récurrents conçues pour générer une activité réelle et continue — et non des placements passifs.",
+        title: "Gestion immobilière",
+        desc: "Demandez quelles propriétés et tournées sont disponibles. Notre équipe gère des biens à El Paso, au Texas.",
       },
       treaty: {
         title: "Ouvert aux ressortissants des pays signataires",
@@ -50,26 +49,25 @@ const fr: E2VisaFranchiseCopy = {
     },
   },
   verticals: {
-    eyebrow: "Trois secteurs",
-    title: "Choisissez le secteur de votre franchise.",
-    titleSoft: "Trois secteurs à revenus récurrents.",
-    lead:
-      "Nous avons retenu trois secteurs qui se prêtent aux revenus récurrents, aux processus opérationnels documentés, au contrôle de la supervision, à la constitution d'équipes et à un reporting prêt pour les renouvellements — autant de caractéristiques qui étayent une entreprise E-2 crédible.",
+    eyebrow: "New Dawn",
+    title: "Comparer les franchises",
+    titleSoft: "",
+    lead: "Qui assure le travail quotidien ?",
     items: {
       "property-management": {
         title: "Gestion immobilière",
         desc: "Des activités de gestion locative de longue durée, avec des équipes d'exécution locales et un reporting destiné au propriétaire.",
         explore: "Découvrir la Gestion immobilière",
       },
-      telecom: {
-        title: "Télécommunications",
-        desc: "Des activités de télécommunications à services récurrents, appuyées par des systèmes centralisés, des processus de vente et des tableaux de bord de supervision.",
-        explore: "Découvrir les Télécommunications",
+      poolService: {
+        title: "Entretien de piscines",
+        desc: "Vous assurez une tournée de 50 contrats. New Dawn vous forme sur le terrain. Une licence est nécessaire avant de commencer.",
+        explore: "Entretien de piscines",
       },
-      insurance: {
-        title: "Assurance",
-        desc: "Des activités de franchise dans le secteur de l'assurance, conçues autour d'une supervision conforme, du service client et de revenus récurrents.",
-        explore: "Découvrir l'Assurance",
+      eb5: {
+        title: "Portefeuille EB-5",
+        desc: "Le projet à El Paso associe 10 contrats de gestion locative et 260 comptes de piscines. New Dawn gère le quotidien sous votre direction.",
+        explore: "Portefeuille EB-5",
       },
     },
   },
@@ -84,19 +82,19 @@ const fr: E2VisaFranchiseCopy = {
       },
       verticals: {
         q: "Quels secteurs de franchise New Dawn propose-t-il ?",
-        a: "Trois secteurs à revenus récurrents choisis pour leur adéquation au E-2 : Gestion immobilière, Télécommunications et Assurance. Vous choisissez celui qui correspond le mieux à vos objectifs au cours de la phase de découverte.",
+        a: "Gestion immobilière · Entretien de piscines · Portefeuille EB-5",
       },
       invest: {
         q: "Combien dois-je investir ?",
-        a: "L'investissement dans la franchise commence à $295,000 et est structuré pour satisfaire à l'exigence d'investissement substantiel du E-2. Des options de financement sont disponibles.",
+        a: "Demander le FDD · Contacter notre équipe",
       },
       "who-directs": {
         q: "Qui dirige l'entreprise : le franchisé ou New Dawn ?",
-        a: "C'est le franchisé qui dirige l'entreprise. Vous contrôlez le compte bancaire, effectuez tous les paiements, approuvez les recrutements et les décisions importantes, et définissez la stratégie. New Dawn met en œuvre les opérations quotidiennes sous votre direction et vous rend compte ; il ne détient, ne contrôle ni ne dirige votre entreprise.",
+        a: "Vous détenez les contrats et décidez du budget et des priorités. New Dawn gère les locations, les demandes des locataires et les interventions selon le contrat d’exploitation.",
       },
       "director-led": {
         q: "Dois-je gérer l'entreprise au quotidien ?",
-        a: "Non. Chaque secteur est structuré pour que vous soyez le dirigeant et le décideur de l'entreprise. Vous conservez le contrôle en tant que propriétaire, gérez le compte bancaire et effectuez les paiements, tandis que l'équipe locale formée de New Dawn assure le travail quotidien sous votre direction.",
+        a: "Vous détenez les contrats et décidez du budget et des priorités. New Dawn gère les locations, les demandes des locataires et les interventions selon le contrat d’exploitation. Vous assurez une tournée de 50 contrats. New Dawn vous forme sur le terrain. Une licence est nécessaire avant de commencer.",
       },
       live: {
         q: "Puis-je superviser l'entreprise à distance ?",
@@ -105,10 +103,9 @@ const fr: E2VisaFranchiseCopy = {
     },
   },
   cta: {
-    title: "Comparez les trois secteurs.",
-    titleSoft: "Commencez par le FDD.",
-    lead:
-      "Demandez le Document d'information sur la franchise (FDD) et planifiez un appel de présentation. Nous vous aiderons à comparer les trois secteurs et à trouver celui qui s'adapte le mieux à votre stratégie E-2.",
+    title: "Comparer les franchises",
+    titleSoft: "",
+    lead: "Gestion immobilière · Entretien de piscines · Portefeuille EB-5",
     process: "Voir le processus E-2",
     fdd: "Demander le FDD",
   },

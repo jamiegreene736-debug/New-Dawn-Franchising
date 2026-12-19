@@ -5,7 +5,7 @@ const fr: TeamCopy = {
     eyebrow: "Notre équipe",
     title: "Les personnes derrière New Dawn.",
     titleSoft: "Sachez avec qui vous travaillez.",
-    lead: "Une plateforme de franchise multisectorielle conçue pour les candidats au visa d’investisseur par traité E-2, avec des modèles d’exploitation en gestion immobilière, télécommunications et assurance.",
+    lead: "New Dawn Franchising | Gestion immobilière · Entretien de piscines · Portefeuille EB-5",
   },
   leadership: {
     eyebrow: "Direction",

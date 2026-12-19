@@ -293,8 +293,7 @@ const zh: PropertyManagementCopy = {
     ],
     otherEyebrow: "New Dawn 三大业务领域之一",
     otherTitle: "还没想好？",
-    otherBody:
-      "在初步了解阶段，我们会根据您的目标、市场契合度、投资偏好和 E-2 策略，将物业管理与电信和保险进行比较，并为您说明最契合的选择。",
+    otherBody: "物业管理 · 泳池服务 · EB-5 组合项目",
   },
 
   faq: {

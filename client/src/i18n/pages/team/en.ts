@@ -5,7 +5,7 @@ const en = {
     eyebrow: "Meet the team",
     title: "The people behind New Dawn.",
     titleSoft: "Know who you're working with.",
-    lead: "A multi-vertical franchise platform built for E-2 Treaty Investor Visa applicants, with operating models across Property Management, Telecom, and Insurance.",
+    lead: "New Dawn Franchising | Property management · Pool service · EB-5 portfolio",
   },
   leadership: {
     eyebrow: "Leadership",

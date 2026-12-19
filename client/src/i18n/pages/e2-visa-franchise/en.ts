@@ -5,8 +5,7 @@ const en = {
     eyebrow: "E-2 Visa Franchise",
     title: "The franchisor built for the E-2 visa.",
     titleSoft: "Own and direct a real U.S. business.",
-    lead:
-      "New Dawn Franchising is a multi-vertical franchisor designed for E-2 Treaty Investor Visa investors. Choose one of three recurring-revenue franchises: Property Management, Telecom, or Insurance. You manage the bank account, make the payments, and make the key decisions. New Dawn implements the day-to-day operations under your direction.",
+    lead: "You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement.",
     why: "Why the E-2 visa?",
     fdd: "Request the FDD",
   },
@@ -30,8 +29,8 @@ const en = {
         desc: "You own the franchise, manage the bank account, make the payments, approve hiring, and make the key decisions. New Dawn implements the day-to-day operations under your direction.",
       },
       marginal: {
-        title: "More than a marginal enterprise",
-        desc: "All three verticals are recurring-revenue businesses built to generate real, ongoing activity — not passive holdings.",
+        title: "Property management",
+        desc: "Ask about available homes and pool routes in your area. Our property management team operates in El Paso, Texas.",
       },
       treaty: {
         title: "Open to treaty nationals",
@@ -51,26 +50,25 @@ const en = {
     },
   },
   verticals: {
-    eyebrow: "Three verticals",
-    title: "Choose your franchise vertical.",
-    titleSoft: "Three recurring-revenue industries.",
-    lead:
-      "We selected three industries that lend themselves to recurring revenue, documented operating systems, supervisory control, staffing, and renewal-ready reporting — traits that support a credible E-2 business.",
+    eyebrow: "New Dawn",
+    title: "Compare franchise models",
+    titleSoft: "",
+    lead: "Who handles the daily work?",
     items: {
       "property-management": {
         title: "Property Management",
         desc: "Long-term rental management operations with local execution teams and owner-level reporting.",
         explore: "Explore Property Management",
       },
-      telecom: {
-        title: "Telecom",
-        desc: "Recurring-service telecom operations supported by centralized systems, sales workflows, and oversight dashboards.",
-        explore: "Explore Telecom",
+      poolService: {
+        title: "Pool service",
+        desc: "You service a route of 50 pool contracts. New Dawn trains you on the job. You’ll need a pool license before you begin.",
+        explore: "Pool service",
       },
-      insurance: {
-        title: "Insurance",
-        desc: "Insurance-sector franchise operations designed around compliant supervision, client service, and recurring revenue.",
-        explore: "Explore Insurance",
+      eb5: {
+        title: "EB-5 portfolio",
+        desc: "The proposed El Paso business combines 10 rental management contracts and 260 pool service accounts. New Dawn manages daily operations under your direction.",
+        explore: "EB-5 portfolio",
       },
     },
   },
@@ -85,19 +83,19 @@ const en = {
       },
       verticals: {
         q: "Which franchise verticals does New Dawn offer?",
-        a: "Three recurring-revenue industries chosen for E-2 fit: Property Management, Telecom, and Insurance. You select the one that best matches your goals during the discovery process.",
+        a: "Property management · Pool service · EB-5 portfolio",
       },
       invest: {
         q: "How much do I need to invest?",
-        a: "Franchise investment starts at $295,000, structured to meet the E-2 substantial-investment requirement. Financing options are available.",
+        a: "Request the FDD · Talk to our team",
       },
       "who-directs": {
         q: "Who directs the business — the franchisee or New Dawn?",
-        a: "The franchisee directs the business. You control the bank account, make all payments, approve hiring and major decisions, and set strategy. New Dawn implements the day-to-day operations under your direction and reports to you; it does not own, control, or direct your business.",
+        a: "You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement.",
       },
       "director-led": {
         q: "Do I have to run the business day-to-day?",
-        a: "No. Each vertical is structured so you are the business director and decision-maker. You keep ownership control, manage the bank account, and make the payments while New Dawn's trained local team implements the day-to-day work under your direction.",
+        a: "You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement. You service a route of 50 pool contracts. New Dawn trains you on the job. You’ll need a pool license before you begin.",
       },
       live: {
         q: "Can I oversee the business remotely?",
@@ -106,10 +104,9 @@ const en = {
     },
   },
   cta: {
-    title: "Compare the three verticals.",
-    titleSoft: "Start with the FDD.",
-    lead:
-      "Request the Franchise Disclosure Document and schedule an intro call. We’ll help you compare the three verticals and find the strongest fit for your E-2 strategy.",
+    title: "Compare franchise models",
+    titleSoft: "",
+    lead: "Property management · Pool service · EB-5 portfolio",
     process: "See the E-2 process",
     fdd: "Request the FDD",
   },

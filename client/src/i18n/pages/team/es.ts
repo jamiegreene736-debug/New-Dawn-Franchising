@@ -5,7 +5,7 @@ const es: TeamCopy = {
     eyebrow: "Conozca al equipo",
     title: "Las personas detrás de New Dawn.",
     titleSoft: "Sepa con quién trabaja.",
-    lead: "Una plataforma de franquicias multisectorial creada para solicitantes de la visa de inversionista por tratado E-2, con modelos operativos en Administración de Propiedades, Telecomunicaciones y Seguros.",
+    lead: "New Dawn Franchising | Administración de propiedades · Servicio de piscinas · Cartera EB-5",
   },
   leadership: {
     eyebrow: "Liderazgo",

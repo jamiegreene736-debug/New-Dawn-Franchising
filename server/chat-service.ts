@@ -1,14 +1,10 @@
 const SITE_KNOWLEDGE = `
 ABOUT NEW DAWN FRANCHISING
-New Dawn Franchising LLC is a multi-vertical franchise platform specifically designed for E-2 visa investors. Founded by Dylan Delaney and based in El Paso, Texas, we help international investors enter the U.S. market through franchise options in Property Management, Telecom, and Insurance.
-
-THE FRANCHISE MODEL
-- Investment: $225,000 minimum (satisfies E-2 visa substantial investment requirement)
-- Business types: Property Management, Telecom, or Insurance franchise options
-- Franchise provides: Systems, training, vendor relationships, proprietary software, AI-enabled dashboards, and ongoing support
-- The investor directs and controls the business without doing day-to-day manual operations
-- New Dawn selected these industries because they can support recurring revenue, supervisory control, documented operations, staffing, and renewal-ready reporting
-- This structure satisfies the USCIS "direct and control" requirement for the E-2 visa
+New Dawn Franchising is based in El Paso, Texas. Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.
+- Property management: You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement.
+- Pool service: You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training. The proposed $130,000 package includes all 50 contracts and the $40,000 franchise fee. Budget another $25,000 for a vehicle, setup, supplies, business insurance, licensing, phone and working capital. That brings estimated startup costs to $155,000.
+- EB-5 portfolio: The proposed El Paso business combines 10 rental management contracts and 260 pool service accounts. New Dawn manages daily operations under your direction. The plan calls for new customer agreements. It budgets $1 million for the portfolio, plus a $35,000 franchise fee, $50,000 in working capital and $135,000–$160,000 for trucks, equipment and supplies. Closing costs and coverage are extra. The staffing plan proposes 10 full-time W-2 positions, including five pool technicians, a maintenance lead and four office staff. Review the business plan and job creation requirements with independent immigration counsel. Jobs, returns and visa approval are not guaranteed.
+The following E-2 information concerns managed property only. Never promise eligibility, returns or approval.
 
 THE E-2 VISA
 - Non-immigrant treaty investor visa allowing eligible nationals to work in the U.S.
@@ -16,7 +12,7 @@ THE E-2 VISA
 - Must be from a treaty country (most countries qualify)
 - Allows the investor and their family to live and work in the U.S.
 - Must be able to "direct and develop" the enterprise
-- Our $225,000 franchise investment clearly satisfies the substantial investment requirement
+- Confirm current property management investment terms in the FDD.
 - No minimum wage requirement — you earn from the business profits
 - Renewable every 2-5 years indefinitely as long as the business operates
 
@@ -50,7 +46,7 @@ WHO THIS IS FOR
 - Relocation consultants working with international families
 
 INVESTMENT STRUCTURE
-- $225,000 total investment
+- Request the current property management FDD.
 - Covers franchise fee, initial working capital, setup costs
 - Revenue model depends on the selected vertical and is reviewed through the FDD and discovery process
 - New Dawn focuses on recurring-revenue industries with systems for reporting and owner oversight

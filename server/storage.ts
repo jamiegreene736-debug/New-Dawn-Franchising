@@ -132,6 +132,13 @@ export interface IStorage {
 
 type ContactDatabase = Pick<typeof db, "select" | "insert" | "update">;
 
+// Keep archived articles in the database without advertising retired franchises.
+function currentArticle(post: BlogPost) {
+  return !/\b(?:telecom(?:munications)?|voip|insurance (?:agency|franchise|vertical))\b/i.test(
+    [post.slug, post.title, post.excerpt, post.content].join(" "),
+  );
+}
+
 export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
@@ -158,12 +165,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBlogPosts(): Promise<BlogPost[]> {
-    return db.select().from(blogPosts).orderBy(desc(blogPosts.publishedAt));
+    const posts = await db.select().from(blogPosts).orderBy(desc(blogPosts.publishedAt));
+    return posts.filter(currentArticle);
   }
 
   async getBlogPostBySlug(slug: string): Promise<BlogPost | undefined> {
     const [post] = await db.select().from(blogPosts).where(eq(blogPosts.slug, slug));
-    return post;
+    return post && currentArticle(post) ? post : undefined;
   }
 
   async createBlogPost(post: InsertBlogPost): Promise<BlogPost> {

@@ -3,8 +3,8 @@ import type { E2VisaProcessCopy } from ".";
 const fr: E2VisaProcessCopy = {
   verticals: {
     propertyManagement: "Gestion immobilière",
-    telecom: "Télécommunications",
-    insurance: "Assurance",
+    poolService: "Entretien de piscines",
+    eb5: "Portefeuille EB-5",
   },
   hero: {
     eyebrow: "Pour les investisseurs par traité qui envisagent les États-Unis",
@@ -20,10 +20,10 @@ const fr: E2VisaProcessCopy = {
     title: "Qu'est-ce que le visa E-2 ?",
     body:
       "Le E-2 est un visa de non-immigrant pour investisseurs par traité qui permet au ressortissant d'un pays signataire de venir aux États-Unis pour développer et diriger une entreprise dans laquelle il a investi un capital substantiel. Il est renouvelable tant que l'entreprise continue de remplir les conditions. Le conjoint peut généralement obtenir une autorisation de travail, et les enfants célibataires de moins de 21 ans peuvent accompagner l'investisseur en tant que personnes à charge.",
-    verticalsBefore: "New Dawn Franchising est un franchiseur enregistré qui propose trois secteurs à revenus récurrents — ",
+    verticalsBefore: "Comparer les franchises · ",
     verticalsSep1: ", ",
     verticalsSep2: " et ",
-    verticalsAfter: " —, chacun conçu pour être une véritable entreprise en activité qu'un investisseur peut détenir et diriger.",
+    verticalsAfter: "",
   },
   treaty: {
     eyebrow: "Qui est admissible selon la nationalité",
@@ -93,7 +93,7 @@ const fr: E2VisaProcessCopy = {
     steps: [
       {
         title: "Découverte et choix du secteur",
-        desc: "Nous comparons la Gestion immobilière, les Télécommunications et l'Assurance au regard de vos objectifs, de votre marché et de votre stratégie E-2, et confirmons avec votre avocat la voie d'admissibilité liée à votre pays signataire.",
+        desc: "Qui assure le travail quotidien ? Vous détenez les contrats et décidez du budget et des priorités. New Dawn gère les locations, les demandes des locataires et les interventions selon le contrat d’exploitation."
       },
       {
         title: "Contrat de franchise et investissement",
@@ -164,10 +164,10 @@ const fr: E2VisaProcessCopy = {
   cta: {
     title: "Détenez et dirigez une véritable entreprise aux États-Unis",
     titleSoft: "conçue pour le visa E-2",
-    leadBefore: "Demandez le FDD et planifiez un appel de présentation pour voir comment une franchise New Dawn — en ",
+    leadBefore: "Comparer les franchises · ",
     leadSep1: ", ",
     leadSep2: " ou ",
-    leadAfter: " — s'inscrit dans votre stratégie E-2.",
+    leadAfter: "",
     call: (phone: string) => `Appeler le ${phone}`,
     fdd: "Demander le FDD",
   },

@@ -27,9 +27,8 @@ import BlogPostPage from "@/pages/blog-post";
 import ProcessPage from "@/pages/process";
 import MarketingPage from "@/pages/marketing";
 import RealEstatePage from "@/pages/real-estate";
-import TelecomPage from "@/pages/telecom";
+import { PoolServicePage, Eb5Page } from "@/pages/franchise-models";
 import PropertyManagementPage from "@/pages/property-management";
-import InsurancePage from "@/pages/insurance";
 import WhyNewDawnPage from "@/pages/why-new-dawn";
 import PartnersPage from "@/pages/partners";
 import PrivacyPolicyPage from "@/pages/privacy-policy";
@@ -79,9 +78,9 @@ const localizedRoutes = [
   <Route key="/process" path="/process" component={ProcessPage} />,
   <Route key="/marketing" path="/marketing" component={MarketingPage} />,
   <Route key="/real-estate" path="/real-estate" component={RealEstatePage} />,
-  <Route key="/telecom" path="/telecom" component={TelecomPage} />,
+  <Route key="/pool-service" path="/pool-service" component={PoolServicePage} />,
   <Route key="/property-management" path="/property-management" component={PropertyManagementPage} />,
-  <Route key="/insurance" path="/insurance" component={InsurancePage} />,
+  <Route key="/eb-5" path="/eb-5" component={Eb5Page} />,
   <Route key="/why-new-dawn" path="/why-new-dawn" component={WhyNewDawnPage} />,
   <Route key="/partners" path="/partners" component={PartnersPage} />,
   <Route key="/contact" path="/contact" component={ContactPage} />,

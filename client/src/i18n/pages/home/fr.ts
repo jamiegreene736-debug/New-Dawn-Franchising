@@ -4,8 +4,7 @@ const fr: HomeCopy = {
   hero: {
     titleLead: "Immigrer en devenant",
     titleSoft: "propriétaire d’une entreprise.",
-    subtitle:
-      "Nous vous aidons à simplifier les démarches du visa E-2 grâce à une franchise de gestion immobilière aux États-Unis. Notre équipe locale gère le quotidien, tandis que vous êtes propriétaire de l’entreprise et gardez la main sur ses décisions clés.",
+    subtitle: "Gestion immobilière · Entretien de piscines · Portefeuille EB-5",
     referClients: "Recommander des clients",
     imageAlt:
       "Image conceptuelle de la statue de la Liberté, des gratte-ciel de New York et d’un drapeau américain au lever du soleil",
@@ -20,7 +19,7 @@ const fr: HomeCopy = {
     rateLabel: "des demandes approuvées",
   },
   business: {
-    eyebrow: "La franchise",
+    eyebrow: "Gestion immobilière",
     titleLead: "Vous dirigez.",
     titleSoft: "Nous gérons le travail quotidien.",
     lead: "Une entreprise fondée sur des honoraires récurrents de gestion immobilière. Voici ce qui l’accompagne.",

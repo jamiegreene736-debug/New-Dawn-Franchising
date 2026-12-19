@@ -6,8 +6,7 @@ const tr: E2VisaFranchiseCopy = {
     eyebrow: "E-2 yatırımcıları için",
     title: "E-2 vizesi için kurulmuş franchise veren.",
     titleSoft: "Gerçek bir ABD işletmesine sahip olun ve onu yönetin.",
-    lead:
-      "New Dawn Franchising, E-2 anlaşmalı yatırımcı vizesiyle yatırım yapanlar için tasarlanmış, çok sektörlü bir franchise verendir. Yinelenen gelir sağlayan üç franchise'tan birini seçin: Mülk Yönetimi, Telekom veya Sigorta. Banka hesabını siz idare eder, ödemeleri siz yapar ve kilit kararları siz verirsiniz. New Dawn, günlük operasyonları sizin yönetiminiz altında uygular.",
+    lead: "Yönetim sözleşmeleri size aittir. Bütçeyi ve önemli kararları siz belirlersiniz. New Dawn işletme sözleşmesi kapsamında kiralama, kiracı talepleri ve bakımı yönetir.",
     why: "Neden E-2 vizesi?",
     fdd: "FDD'yi talep edin",
   },
@@ -31,8 +30,8 @@ const tr: E2VisaFranchiseCopy = {
         desc: "Franchise'ın sahibi sizsiniz; banka hesabını idare eder, ödemeleri yapar, işe alımları onaylar ve kilit kararları verirsiniz. New Dawn, günlük operasyonları sizin yönetiminiz altında uygular.",
       },
       marginal: {
-        title: "Marjinal bir işletmeden fazlası",
-        desc: "Üç sektör de pasif varlıklar değil, gerçek ve sürekli faaliyet yaratmak üzere kurulmuş, yinelenen gelir sağlayan işletmelerdir.",
+        title: "Mülk yönetimi",
+        desc: "Uygun konut ve havuz rotalarını sorun. Mülk yönetimi ekibimiz El Paso, Teksas’ta çalışır.",
       },
       treaty: {
         title: "Anlaşmalı ülke vatandaşlarına açık",
@@ -51,26 +50,25 @@ const tr: E2VisaFranchiseCopy = {
     },
   },
   verticals: {
-    eyebrow: "Üç sektör",
-    title: "Franchise sektörünüzü seçin.",
-    titleSoft: "Yinelenen gelir sağlayan üç sektör.",
-    lead:
-      "Yinelenen gelire, belgelenmiş işletme sistemlerine, denetim kontrolüne, personel istihdamına ve yenilemeye hazır raporlamaya elverişli üç sektör seçtik; bunlar güvenilir bir E-2 işletmesini destekleyen özelliklerdir.",
+    eyebrow: "New Dawn",
+    title: "Franchise modellerini karşılaştırın",
+    titleSoft: "",
+    lead: "Günlük işleri kim yürütür?",
     items: {
       "property-management": {
         title: "Mülk Yönetimi",
         desc: "Yerel uygulama ekipleri ve mülk sahibi düzeyinde raporlama ile uzun vadeli kiralama yönetimi operasyonları.",
         explore: "Mülk Yönetimi'ni keşfedin",
       },
-      telecom: {
-        title: "Telekom",
-        desc: "Merkezi sistemler, satış iş akışları ve denetim panolarıyla desteklenen, yinelenen hizmete dayalı telekom operasyonları.",
-        explore: "Telekom'u keşfedin",
+      poolService: {
+        title: "Havuz bakımı",
+        desc: "50 sözleşmeli havuzun bakımını siz yaparsınız. New Dawn uygulamalı eğitim verir. Başlamadan önce havuz bakım ruhsatı gerekir.",
+        explore: "Havuz bakımı",
       },
-      insurance: {
-        title: "Sigorta",
-        desc: "Mevzuata uygun denetim, müşteri hizmeti ve yinelenen gelir etrafında tasarlanmış sigorta sektörü franchise operasyonları.",
-        explore: "Sigorta'yı keşfedin",
+      eb5: {
+        title: "EB-5 portföyü",
+        desc: "El Paso projesinde 10 kira yönetimi sözleşmesi ve 260 havuz hesabı planlanıyor. New Dawn günlük işleri sizin yönetiminizde yürütür.",
+        explore: "EB-5 portföyü",
       },
     },
   },
@@ -85,19 +83,19 @@ const tr: E2VisaFranchiseCopy = {
       },
       verticals: {
         q: "New Dawn hangi franchise sektörlerini sunuyor?",
-        a: "E-2'ye uygunlukları nedeniyle seçilmiş, yinelenen gelir sağlayan üç sektör: Mülk Yönetimi, Telekom ve Sigorta. Keşif sürecinde hedeflerinize en uygun olanı seçersiniz.",
+        a: "Mülk yönetimi · Havuz bakımı · EB-5 portföyü",
       },
       invest: {
         q: "Ne kadar yatırım yapmam gerekiyor?",
-        a: "Franchise yatırımı $295,000 ile başlar ve E-2'nin önemli miktarda yatırım şartını karşılayacak şekilde yapılandırılmıştır. Finansman seçenekleri mevcuttur.",
+        a: "FDD talep edin · Bize ulaşın",
       },
       "who-directs": {
         q: "İşletmeyi kim yönetir: franchise alan mı, New Dawn mı?",
-        a: "İşletmeyi franchise alan yönetir. Banka hesabını siz kontrol eder, tüm ödemeleri yapar, işe alımları ve önemli kararları onaylar ve stratejiyi belirlersiniz. New Dawn, günlük operasyonları sizin yönetiminiz altında uygular ve size rapor verir; işletmenize sahip olmaz, onu kontrol etmez veya yönetmez.",
+        a: "Yönetim sözleşmeleri size aittir. Bütçeyi ve önemli kararları siz belirlersiniz. New Dawn işletme sözleşmesi kapsamında kiralama, kiracı talepleri ve bakımı yönetir.",
       },
       "director-led": {
         q: "İşletmeyi günlük olarak ben mi yürütmek zorundayım?",
-        a: "Hayır. Her sektör, işletmenin yöneticisi ve karar vericisi siz olacak şekilde yapılandırılmıştır. Sahip olarak kontrolü elinizde tutar, banka hesabını idare eder ve ödemeleri yaparsınız; New Dawn'ın eğitimli yerel ekibi ise günlük işleri sizin yönetiminiz altında yürütür.",
+        a: "Yönetim sözleşmeleri size aittir. Bütçeyi ve önemli kararları siz belirlersiniz. New Dawn işletme sözleşmesi kapsamında kiralama, kiracı talepleri ve bakımı yönetir. 50 sözleşmeli havuzun bakımını siz yaparsınız. New Dawn uygulamalı eğitim verir. Başlamadan önce havuz bakım ruhsatı gerekir.",
       },
       live: {
         q: "İşletmeyi uzaktan denetleyebilir miyim?",
@@ -106,10 +104,9 @@ const tr: E2VisaFranchiseCopy = {
     },
   },
   cta: {
-    title: "Üç sektörü karşılaştırın.",
-    titleSoft: "FDD ile başlayın.",
-    lead:
-      "Franchise Açıklama Belgesi'ni (FDD) talep edin ve bir tanışma görüşmesi planlayın. Üç sektörü karşılaştırmanıza ve E-2 stratejinize en uygun olanı bulmanıza yardımcı olacağız.",
+    title: "Franchise modellerini karşılaştırın",
+    titleSoft: "",
+    lead: "Mülk yönetimi · Havuz bakımı · EB-5 portföyü",
     process: "E-2 sürecini görün",
     fdd: "FDD'yi talep edin",
   },

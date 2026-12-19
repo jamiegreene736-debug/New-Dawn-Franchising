@@ -4,8 +4,7 @@ const ko: HomeCopy = {
   hero: {
     titleLead: "사업체를 소유하여",
     titleSoft: "이민의 길을 엽니다.",
-    subtitle:
-      "미국 부동산 관리 프랜차이즈를 통해 E-2 비자 여정을 간소화할 수 있도록 돕습니다. 현지 팀이 일상 업무를 처리하는 동안 귀하는 사업체를 소유하고 주요 결정을 직접 내립니다.",
+    subtitle: "부동산 관리 · 수영장 관리 · EB-5 포트폴리오",
     referClients: "고객 추천하기",
     imageAlt: "해 뜰 무렵의 자유의 여신상, 뉴욕 스카이라인, 미국 국기를 담은 콘셉트 이미지",
   },
@@ -19,7 +18,7 @@ const ko: HomeCopy = {
     rateLabel: "청원 승인율",
   },
   business: {
-    eyebrow: "프랜차이즈",
+    eyebrow: "부동산 관리",
     titleLead: "방향은 귀하가 정합니다.",
     titleSoft: "일상 업무는 저희가 맡습니다.",
     lead: "반복적인 부동산 관리 수수료를 기반으로 하는 사업입니다. 포함된 내용은 다음과 같습니다.",

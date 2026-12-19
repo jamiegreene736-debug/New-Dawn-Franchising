@@ -4,8 +4,7 @@ const es: HomeCopy = {
   hero: {
     titleLead: "Inmigración a través de",
     titleSoft: "ser dueño de un negocio.",
-    subtitle:
-      "Le ayudamos a simplificar el camino hacia la visa E-2 mediante una franquicia de administración de propiedades en EE. UU. Nuestro equipo local se encarga del día a día, mientras usted es el dueño del negocio y controla sus decisiones clave.",
+    subtitle: "Administración de propiedades · Servicio de piscinas · Cartera EB-5",
     referClients: "Referir clientes",
     imageAlt:
       "Imagen conceptual de la Estatua de la Libertad, el horizonte de Nueva York y una bandera estadounidense al amanecer",
@@ -20,7 +19,7 @@ const es: HomeCopy = {
     rateLabel: "de las peticiones aprobadas",
   },
   business: {
-    eyebrow: "La franquicia",
+    eyebrow: "Administración de propiedades",
     titleLead: "Usted dirige.",
     titleSoft: "Nosotros nos encargamos del trabajo diario.",
     lead: "Un negocio basado en honorarios recurrentes de administración de propiedades. Esto es lo que incluye.",

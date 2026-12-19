@@ -71,7 +71,7 @@ const tr: WhyNewDawnCopy = {
       },
       "non-marginal": {
         title: "Gerçek ve marjinal olmayan bir işletme",
-        desc: "Her sektör, yinelenen gelir (telekom yinelenen komisyonları, mülk yönetimi ücretleri veya sigorta yenileme komisyonları) üreten ve eğitimli ABD'li çalışanlar istihdam eden gerçek, faal bir işletmedir. Yinelenen gelir artı gerçek istihdam, marjinal olmama şartını destekleyen profildir.",
+        desc: "Yönetim sözleşmeleri size aittir. Bütçeyi ve önemli kararları siz belirlersiniz. New Dawn işletme sözleşmesi kapsamında kiralama, kiracı talepleri ve bakımı yönetir."
       },
       substantial: {
         title: "Önemli ve risk altındaki bir yatırım",
@@ -140,7 +140,7 @@ const tr: WhyNewDawnCopy = {
     humansTitle: "İnsanların yaptıkları",
     humansLabel: "Günlük operasyonlar: %100 insan",
     humansItems: [
-      "Müşterilere hizmet vermek, kiracı yerleştirmek, poliçeleri yönetmek ve telekom abonesi kazanmak",
+      "Müşterilere hizmet vermek ve yerel bakımı koordine etmek",
       "Telefonlara yanıt vermek ve sorunları anında çözmek",
       "Müşteri bağlılığını artıran ve yinelenen geliri büyüten ilişkiler kurmak",
       "Gerçek ABD istihdamı sağlamak: marjinal olmayan, aktif bir işletmenin özü",

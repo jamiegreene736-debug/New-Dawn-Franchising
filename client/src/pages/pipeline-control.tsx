@@ -22,6 +22,7 @@ export function usePipeline(filters: {
   q?: string;
   stage?: string;
   view?: string;
+  outreach?: "all" | "due";
   historyScope?: HistoryScope;
   mode?: string;
   limit?: number;

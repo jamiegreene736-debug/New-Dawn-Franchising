@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { OutreachSummary } from "./partner-outreach";
+import type { OutreachFilter } from "@shared/partner-outreach";
 import { FollowupReminder } from "./pipeline-followup";
 import { ReviewBar } from "./pipeline-review";
 import { PipelineExplanation } from "./pipeline-explanation";
@@ -39,6 +41,7 @@ const stageColors: Record<Stage | "", string> = {
 };
 
 export default function CrmPipelinePage() {
+  const [outreach, setOutreach] = useState<OutreachFilter>();
   const [stage, setStage] = useState<Stage | "">("interested");
   const [view, setView] = useState<ReviewView>();
   const [historyScope, setHistoryScope] = useState<HistoryScope>("all");
@@ -53,7 +56,8 @@ export default function CrmPipelinePage() {
   const [sort, setSort] = useState("latest");
   const [offset, setOffset] = useState(0);
   const { data, isLoading, isError, refetch } = usePipeline({
-    stage: view ? "" : stage,
+    stage: view || outreach ? "" : stage,
+    outreach,
     view,
     historyScope: view === "history" ? historyScope : undefined,
     q,
@@ -73,7 +77,7 @@ export default function CrmPipelinePage() {
           <h1>Pipeline</h1>
           <p className="max-w-2xl">
             The CRM updates stages from replies, meetings and signed documents.
-            Choose a stage manually to keep it fixed. You decide when to contact each lead.
+            Open a lead to choose an outreach path. You review and send each email yourself.
           </p>
         </div>
         <div className="nd-filters">
@@ -114,20 +118,34 @@ export default function CrmPipelinePage() {
           setOffset(0);
         }}
         onSelect={(v) => {
+          setOutreach(undefined);
           setView(v);
           setHistoryScope("all");
           setOffset(0);
         }}
       />
+      <div className="nd-outreach-filters" role="group" aria-label="Manual outreach">
+        {(["due", "all"] as const).map(filter => (
+          <button key={filter} aria-pressed={outreach === filter}
+            onClick={() => {
+              setView(undefined);
+              setOutreach(outreach === filter ? undefined : filter);
+              setOffset(0);
+            }}>
+            {filter === "due" ? "Outreach due" : "All outreach"} <b>{data?.outreachCounts?.[filter] ?? "–"}</b>
+          </button>
+        ))}
+      </div>
       <nav aria-label="Filter by pipeline stage">
         {(["", ...stageKeys] as const).map((s) => (
           <button
             type="button"
             key={s}
             data-stage={s}
-            aria-pressed={!view && stage === s}
+            aria-pressed={!outreach && !view && stage === s}
             onClick={() => {
               setView(undefined);
+              setOutreach(undefined);
               setStage(s);
               setOffset(0);
             }}
@@ -158,7 +176,7 @@ export default function CrmPipelinePage() {
         <>
           <div className="nd-summary">
             <h2>
-              {view ? reviewViews[view] : stage ? stages[stage] : "All stages"}
+              {outreach ? (outreach === "due" ? "Outreach due" : "All outreach") : view ? reviewViews[view] : stage ? stages[stage] : "All stages"}
               {view === "history" &&
                 historyScope === "current" &&
                 " · Currently Interested"}
@@ -186,6 +204,13 @@ export default function CrmPipelinePage() {
               <article
                 key={d.key}
                 draggable
+                className="cursor-pointer"
+                onClick={(event) => {
+                  if (!event.currentTarget.contains(event.target as Node) ||
+                      (event.target as Element).closest("button,a,input,textarea,select,summary,label,[role=button]") ||
+                      window.getSelection()?.toString()) return;
+                  event.currentTarget.querySelector<HTMLButtonElement>("[data-open-lead]")?.click();
+                }}
                 onDragStart={(e) => {
                   if (e.currentTarget.querySelector(".nd-inline-edit input")) {
                     e.preventDefault();
@@ -214,11 +239,12 @@ export default function CrmPipelinePage() {
                 </div>
                 <PipelineExplanation deal={d} view={view} />
                 <StageControl deal={d} compact />
-                <FollowupReminder deal={d} />
+                {d.outreach ? <OutreachSummary deal={d} plan={d.outreach} /> : <FollowupReminder deal={d} />}
                 <footer>
                   {view === "risk" ? <LastContact deal={d} /> : <LastContactLink deal={d} />}
                   <button
                     type="button"
+                    data-open-lead
                     onClick={(e) => openLead(d, e.currentTarget)}
                   >
                     Open lead →

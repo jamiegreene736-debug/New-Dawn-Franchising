@@ -1,3 +1,5 @@
+import { changePartnerPlan, partnerDeal, partnerPlans } from "./partner-outreach";
+import { partnerStatus } from "../shared/partner-outreach";
 import { normalizePhone } from "../shared/workspace-texts";
 import { pipeline, chooseStage, editPipelineLabel } from "./lead-pipeline";
 
@@ -123,8 +125,13 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
   setInterval(() => {
     void resumePhoneSearches().catch(() => console.warn("[Lead inbox] Could not refresh phone searches"));
   }, 4000).unref();
+  app.post(path+"/partner-outreach",auth,guarded(async(req,res)=>{
+    const outreach = await changePartnerPlan(req.body, req.session.adminId!);
+    res.json({outreach});
+  }));
   app.post(path+"/pipeline",auth,guarded(async(req,res)=>{
-    const {keys,contactId,q,stage,mode,limit,offset,sort,view,historyScope} = z.object({
+    const {keys,contactId,q,stage,mode,limit,offset,sort,view,historyScope,outreach} = z.object({
+      outreach:z.enum(["all","due"]).optional(),
       view:z.enum(["history","risk","audit"]).optional(),
       historyScope:z.enum(["all","current","other"]).default("all"),
       sort:z.enum(["latest","oldest"]).default("latest"),offset:z.number().int().nonnegative().default(0),keys:z.array(keyField).max(500).optional(), contactId:keyField.optional(),
@@ -137,10 +144,14 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
     const rows = [];
     let total = 0;
     const all = await pipeline();
+    const plans = await partnerPlans();
+    const recipients = new Map(all.map(({deal}) => [deal.key,deal]));
+    const outreachCounts = {due: 0, all: 0};
     const review = {...all.review,history:0,historyCurrent:0,risk:0,audit:0};
     const ordered = sort==="oldest" ? [...all].sort((a,b)=>
       new Date(a.deal.firstAt).getTime()-new Date(b.deal.firstAt).getTime() || a.deal.key.localeCompare(b.deal.key)) : all;
-    for (const {deal,contacts} of ordered) {
+    for (const {deal:original,contacts} of ordered) {
+      const deal = original.email ? partnerDeal(original, recipients.get("email:" + original.email.toLowerCase())) : original;
       if (selected && !selected.has(deal.key) || contactId && !contacts.includes(contactId)) continue;
       if (mode!=="all" && deal.manual !== (mode==="manual")) continue;
       if (search && ![deal.name,deal.email,deal.inboxEmail || "",deal.phone,deal.company,deal.country,deal.role || ""].some(v=>v.toLowerCase().includes(search))) continue;
@@ -151,6 +162,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       }
       if (deal.risks?.length) review.risk++;
       if (deal.auditedReplies) review.audit++;
+      const plan = plans.get(deal.key);
+      const due = plan && partnerStatus(deal, plan) === "due";
+      if (plan) outreachCounts.all++;
+      if (due) outreachCounts.due++;
+      if (outreach && (!plan || (outreach === "due" && !due))) continue;
       if (view==="history") {
         if (!deal.historicalInterest) continue;
         if (historyScope==="current" && deal.stage!=="interested") continue;
@@ -160,11 +176,11 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       if (view==="audit" && !deal.auditedReplies) continue;
       if (!view && stage && stage!==deal.stage) continue;
       total++;
-      if (total > offset && rows.length < (keys?.length ?? limit)) rows.push(deal);
+      if (total > offset && rows.length < (keys?.length ?? limit)) rows.push(plan ? {...deal,outreach:plan} : deal);
     }
     if (view!=="risk") review.unmatched=[];
     if (view!=="audit") review.missing=[];
-    res.json({counts,total,rows,review});
+    res.json({counts,total,rows,review,outreachCounts});
   }));
   app.post(path+"/pipeline-label",auth,guarded(async(req,res)=>{
     const label = z.string().trim().max(90).regex(/^[^\r\n]*$/);

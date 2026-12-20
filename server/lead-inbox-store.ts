@@ -36,6 +36,9 @@ export function prepareInbox() {
     );
     ALTER TABLE lead_pipeline_labels ADD COLUMN IF NOT EXISTS contact_email text;
     ALTER TABLE lead_pipeline_labels ADD COLUMN IF NOT EXISTS contact_phone text;
+    CREATE TABLE IF NOT EXISTS lead_partner_outreach (
+      lead_key text PRIMARY KEY, plan jsonb NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS lead_stage_choices(
       anchor text NOT NULL, stage text NOT NULL, admin_id text NOT NULL, changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
     );

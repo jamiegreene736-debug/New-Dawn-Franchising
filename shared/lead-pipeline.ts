@@ -1,3 +1,4 @@
+import type { PartnerPlan } from "./partner-outreach";
 export const stages = {
   new: "New",
   contacted: "Contacted",
@@ -16,6 +17,8 @@ export const stages = {
 export type Stage = keyof typeof stages;
 export const stageKeys = Object.keys(stages) as Stage[];
 export type Deal = {
+  outreach?: PartnerPlan;
+  lastInboundAt?: string;
   key: string;
   name: string;
   email: string;
@@ -65,6 +68,7 @@ export type Deal = {
   };
 };
 export type Board = {
+  outreachCounts?: { due: number; all: number };
   review?: ReviewSummary;
   counts: Record<Stage, number>;
   total: number;

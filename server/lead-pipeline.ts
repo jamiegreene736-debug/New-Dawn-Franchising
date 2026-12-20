@@ -247,6 +247,7 @@ async function load() {
       role: f.role || undefined,
       suppressed: Boolean(f.blocked || f.suppressed),
       lastContact: f.lastContact || undefined,
+      lastInboundAt: f.inboundAt ? new Date(f.inboundAt).toISOString() : undefined,
       automatic,
       reason,
       manual,

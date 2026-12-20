@@ -561,3 +561,112 @@
   max-width: 100%;
   min-width: 0;
 }
+
+.nd-outreach-filters, .nd-paths {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.nd-outreach-filters {
+  margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 410px;
+}
+.nd-outreach-filters button, .nd-partner .nd-paths button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid #b6d6d0;
+  background: white;
+  border-radius: 10px;
+  color: #00665c;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 8px;
+}
+.nd-outreach-filters button[aria-pressed=true], .nd-partner button.nd-primary {
+  background: #006e62;
+  color: white;
+}
+.nd-partner {
+  background: #f1f8f7;
+  border: 1px solid #cce5e1;
+  border-radius: 16px;
+  margin-bottom: 18px;
+  padding: clamp(12px, 2vw, 20px);
+  overflow-wrap: anywhere;
+  scroll-margin: 16px;
+  container-type: inline-size;
+}
+.nd-partner button, .nd-partner summary {
+  color: #00665c;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 42px;
+}
+.nd-partner summary { padding: 10px 0 }
+.nd-partner button:disabled { opacity: .55; cursor: default }
+.nd-partner .nd-paths button { text-align: left; padding: 14px; justify-content: start }
+.nd-partner .nd-paths svg { flex-shrink: 0 }
+.nd-partner button:hover:not(:disabled) { text-decoration: underline }
+.nd-sequence {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.nd-sequence li {
+  display: flex;
+  align-items: start;
+  gap: 6px;
+  padding: 8px;
+  font-size: 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+.nd-sequence li[aria-current] { background: white; border-color: #44a699 }
+.nd-sequence li button { min-height: 0; text-align: left; text-decoration: underline }
+.nd-step {
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #d4ebe6;
+  color: #00665c;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  font-weight: bold;
+}
+[aria-current] .nd-step { background:#00665c; color:white }
+@container (max-width: 410px) {
+  .nd-sequence { grid-template-columns: 1fr; gap: 2px }
+  .nd-sequence li { padding: 5px }
+}
+@container (min-width: 640px) {
+  .nd-sequence { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+}
+.nd-editor {
+  background: white;
+  padding: clamp(10px, 2vw, 20px);
+  border: 1px solid #cddde4;
+  border-radius: 12px;
+  scroll-margin: 16px;
+}
+.nd-partner label { display: block; min-width: 0; max-width: 100%; font-size: 13px; font-weight: 600; margin-top: 12px }
+.nd-partner input, .nd-partner textarea {
+  display: block;
+  padding: 9px;
+  margin: 4px 0 8px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.45;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid #c7d5e0;
+}

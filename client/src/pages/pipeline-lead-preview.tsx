@@ -1,3 +1,4 @@
+import { PartnerOutreach } from "./partner-outreach";
 import { phoneCheckLabel } from "./phone-search";
 import { MessagePanel } from "./pipeline-message";
 import { ReviewEvidence } from "./pipeline-review";
@@ -418,6 +419,7 @@ export function PipelineLeadPage() {
               </a>
             </div>
           </header>
+          <PartnerOutreach deal={deal} />
           <LeadDetails deal={deal} full />
         </>
       )}
@@ -426,7 +428,7 @@ export function PipelineLeadPage() {
 }
 
 export function LeadPreview({
-  deal,
+  deal: initial,
   onClose,
   restoreFocus,
 }: {
@@ -434,6 +436,9 @@ export function LeadPreview({
   onClose: () => void;
   restoreFocus: () => void;
 }) {
+  // Sending or pausing can move this lead out of the current board filter.
+  const details = usePipeline({ keys: [initial.key] });
+  const deal = details.data?.rows.find(row => row.key === initial.key) ?? initial;
   return (
     <Dialog
       open
@@ -473,6 +478,7 @@ export function LeadPreview({
           role="region"
           aria-label="Lead details"
         >
+          <PartnerOutreach deal={deal} />
           <LeadDetails deal={deal} />
         </div>
       </DialogContent>

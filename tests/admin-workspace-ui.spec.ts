@@ -649,9 +649,10 @@ test("pipeline keeps failed edits visible, cancels on Escape and confirms only a
   await expect(email).toHaveValue("edited@example.test");
   await expect(page.getByText("Saved",{exact:true})).toHaveCount(0);
   await email.press("Escape");
-  await expect(tile.getByRole("button",{name:contact.email,exact:true})).toBeVisible();
-  await tile.getByRole("button",{name:contact.name,exact:true}).click();
+  await expect(tile.getByRole("button",{name:contact.email,exact:true})).toBeFocused();
+  await tile.getByRole("button",{name:contact.name,exact:true}).press("F2");
   const name=tile.getByRole("textbox",{name:"Name",exact:true});
+  await expect(name).toBeFocused();
   await name.fill("Temporary");
   await name.press("Escape");
   await expect(tile.getByRole("button",{name:contact.name,exact:true})).toBeVisible();
@@ -898,7 +899,7 @@ test("a missing message shows a labeled preview and retries only that message",a
 });
 
 for (const width of [390, 1366]) {
-  test(`pipeline saves a name on blur after one click at ${width}px`, async ({page}) => {
+  test(`pipeline saves a name on blur after F2 at ${width}px`, async ({page}) => {
     await page.setViewportSize({width,height:760});
     await mockPortal(page);
     let saved = "";
@@ -915,7 +916,7 @@ for (const width of [390, 1366]) {
     });
     await page.goto("/crm/pipeline");
     const tile=page.getByRole("article");
-    await tile.getByRole("button",{name:contact.name,exact:true}).click();
+    await tile.getByRole("button",{name:contact.name,exact:true}).press("F2");
     const name=tile.getByRole("textbox",{name:"Name",exact:true});
     await expect(name).toBeFocused();
     await page.keyboard.type("Avery Morgan");

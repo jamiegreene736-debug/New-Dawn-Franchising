@@ -12,9 +12,11 @@ const empty = { name: "Add name", email: "Add email", phone: "Add phone", role: 
 export function InlineField({
   deal,
   field,
+  onOpenLead,
 }: {
   deal: Deal;
   field: keyof typeof labels;
+  onOpenLead?: (trigger: HTMLButtonElement) => void;
 }) {
   const qc = useQueryClient();
   const fallback =
@@ -129,7 +131,9 @@ export function InlineField({
               cancel.current = true;
               setDraft(null);
               setError("");
-              requestAnimationFrame(() => trigger.current?.focus());
+              requestAnimationFrame(() => {
+                if (document.activeElement === document.body) trigger.current?.focus();
+              });
             }
           }}
         />
@@ -148,9 +152,9 @@ export function InlineField({
         ref={trigger}
         className={"nd-field nd-field-" + field}
         data-empty={!value}
-        aria-haspopup={contact && value ? "dialog" : undefined}
+        aria-haspopup={onOpenLead || (contact && value) ? "dialog" : undefined}
         aria-keyshortcuts="F2"
-        title={hint}
+        title={onOpenLead ? "Open lead · Press F2 to edit name" : hint}
         onBlur={stopClick}
         onDoubleClick={edit}
         onKeyDown={(e) => {
@@ -161,7 +165,9 @@ export function InlineField({
           }
         }}
         onClick={(e) => {
-          if (field === "name" || (contact && !value) || (!contact && e.detail === 0)) {
+          if (onOpenLead) {
+            onOpenLead(e.currentTarget);
+          } else if (field === "name" || (contact && !value) || (!contact && e.detail === 0)) {
             edit();
           } else if (e.detail === 0) {
             stopClick();
@@ -177,7 +183,7 @@ export function InlineField({
           }
         }}
       >
-        {value || empty[field]}
+        {value || (onOpenLead ? deal.name : empty[field])}
       </button>
       {recipient === value && contact && (
         <Suspense fallback={<small role="status">Opening…</small>}>

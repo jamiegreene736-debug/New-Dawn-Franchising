@@ -4,11 +4,20 @@ import { z } from "zod";
 import { pool } from "./db";
 import { CAMPAIGN_TEMPLATES, CAMPAIGN_TEMPLATE_GUIDANCE, TEMPLATE_OUTREACH_POLICY, templateStepValues } from "@shared/campaign-templates";
 import { validRecipientTimezone, smsPermissionIssue } from "./campaign-template-safety";
+import { invalidatePipeline, pipeline } from "./lead-pipeline";
+import { contactRestriction } from "@shared/partner-outreach";
+import { isOnDnc } from "./agent-service";
+import { templateRecipientOptedOut } from "./campaign-template-dispatch";
+import { InboxError } from "./lead-inbox-instantly";
 
 export const templateCreateSchema = z.object({
   name: z.string().trim().min(1).max(150),
   includeSms: z.boolean().default(true),
   requestKey: z.string().uuid(),
+  lead: z.object({
+    key: z.string().min(3).max(400),
+    email: z.string().trim().email().max(254).transform(email=>email.toLowerCase()),
+  }).strict().optional(),
 }).strict();
 
 export const smsPermissionSchema = z.object({
@@ -24,7 +33,8 @@ export const smsPermissionSchema = z.object({
 export async function createTemplateCampaign(templateId: string, input: z.infer<typeof templateCreateSchema>) {
   const template = CAMPAIGN_TEMPLATES.find(t => t.id === templateId);
   if (!template) return undefined;
-  const includeSms = input.includeSms && template.steps.some(step => step.channel === "sms");
+  const includeSms = !input.lead && input.includeSms && template.steps.some(step => step.channel === "sms");
+  const recipient = input.lead ? await campaignRecipient(input.lead) : undefined;
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -34,7 +44,11 @@ export async function createTemplateCampaign(templateId: string, input: z.infer<
     if (previous.rows[0]) {
       const row = previous.rows[0];
       const sms = await client.query("SELECT 1 FROM drip_steps WHERE campaign_id=$1 AND step_type='sms'", [row.id]);
-      if (row.template_id !== templateId || row.name !== input.name || (sms.rowCount! > 0) !== includeSms) {
+      const matchingRecipient = !recipient || (await client.query(
+        "SELECT 1 FROM drip_enrollments WHERE campaign_id=$1 AND lower(trim(prospect_email))=$2",
+        [row.id,recipient.email],
+      )).rowCount;
+      if (row.template_id !== templateId || row.name !== input.name || (sms.rowCount! > 0) !== includeSms || !matchingRecipient) {
         await client.query("ROLLBACK");
         return { conflict: true as const };
       }
@@ -48,12 +62,40 @@ export async function createTemplateCampaign(templateId: string, input: z.infer<
       await client.query(`INSERT INTO drip_steps(id,campaign_id,step_order,delay_days,step_type,step_name,subject,body_html,preview_text,trigger_type)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'time')`, [randomUUID(),id,step.stepOrder,step.delayDays,step.stepType,step.stepName,step.subject,step.bodyHtml,step.previewText]);
     }
+    if (recipient) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["pipeline-prospect:" + recipient.email]);
+      const {rows: [existing]} = await client.query<{id: string}>(
+        "SELECT id FROM prospects WHERE lower(trim(email))=$1 ORDER BY created_at,id LIMIT 1", [recipient.email],
+      );
+      const prospectId = existing?.id ?? randomUUID();
+      if (!existing) await client.query(`INSERT INTO prospects(id,name,email,phone,company,category,location,source)
+        VALUES($1,$2,$3,$4,$5,$6,$7,'Pipeline')`, [prospectId,recipient.name,recipient.email,
+        recipient.phone || null,recipient.company || null,template.audienceType,recipient.country]);
+      await client.query(`INSERT INTO drip_enrollments(campaign_id,prospect_id,prospect_email,prospect_name)
+        VALUES($1,$2,$3,$4)`, [id,prospectId,recipient.email,recipient.name]);
+    }
     await client.query("COMMIT");
     return { id, replayed: false, isActive: false };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
   } finally { client.release(); }
+}
+
+async function campaignRecipient(input: NonNullable<z.infer<typeof templateCreateSchema>["lead"]>) {
+  invalidatePipeline();
+  const board = await pipeline();
+  const deal = board.find(row => row.deal.key === input.key)?.deal;
+  if (!deal || deal.email.trim().toLowerCase() !== input.email)
+    throw new InboxError(409, "This lead or its email address changed. Reopen the lead before creating a draft.");
+  const restriction = contactRestriction(deal);
+  if (restriction) throw new InboxError(409, restriction);
+  const exactAddress = board.find(row=>row.deal.key === "email:" + input.email)?.deal;
+  const blockedImport = await pool.query("SELECT 1 FROM directory_instantly_leads WHERE email=$1 AND blocked LIMIT 1", [input.email]);
+  if ((exactAddress && exactAddress.key !== deal.key && contactRestriction(exactAddress)) || blockedImport.rowCount ||
+    await isOnDnc(input.email,deal.phone,input.email.split("@")[1]) || await templateRecipientOptedOut(input.email,deal.phone))
+    throw new InboxError(409, "This recipient is on the do-not-contact list.");
+  return {...deal,email:input.email};
 }
 
 export function registerCampaignTemplateRoutes(app: Express, auth: RequestHandler) {
@@ -69,6 +111,7 @@ export function registerCampaignTemplateRoutes(app: Express, auth: RequestHandle
       if ("conflict" in campaign) return res.status(409).json({ message: "This request key already belongs to a different draft" });
       res.status(campaign.replayed ? 200 : 201).json(campaign);
     } catch (error) {
+      if (error instanceof InboxError) return res.status(error.status).json({ message: error.message });
       console.error("[Campaign templates] Draft creation failed", error);
       res.status(500).json({ message: "Could not create the draft. Retry to recover the same campaign." });
     }

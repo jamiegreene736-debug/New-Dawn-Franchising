@@ -23,7 +23,10 @@ ${contactActivity}, touches AS (
   SELECT key,(array_agg(trim(p.title) ORDER BY p.at DESC NULLS LAST,p.id)
     FILTER (WHERE trim(p.title)<>'' AND length(p.title)<=90))[1] AS title,
     string_agg(DISTINCT replace(p.evidence,'_',' '),' ') AS evidence,
-    bool_or(p.blocked) AS suppressed
+    bool_or(p.blocked) AS suppressed,bool_or(p.origin='Instantly') AS instantly,
+    (array_agg(trim(p.name) ORDER BY p.at DESC NULLS LAST,p.id)
+      FILTER (WHERE p.origin='Instantly' AND trim(p.name)<>''
+        AND lower(trim(p.name)) NOT IN ('newsletter subscriber',lower(trim(p.email)))))[1] AS "instantlyName"
   FROM targets JOIN all_profiles p ON targets.key=CASE
     WHEN coalesce(trim(p.email),'')<>'' THEN 'email:'||lower(trim(p.email))
     WHEN coalesce(p.phone,'')<>'' THEN 'tel:'||regexp_replace(regexp_replace(p.phone,'[^0-9]','','g'),'^1([0-9]{10})$','\\1')
@@ -38,7 +41,8 @@ ${contactActivity}, touches AS (
       WHEN evidence ~* '\\mbusiness migration agent\\M' THEN 'Business migration agent'
       WHEN evidence ~* '\\mrelocation consultant\\M' THEN 'Relocation consultant'
       WHEN evidence ~* '\\minternational tax advisor\\M' THEN 'International tax advisor'
-    END,replace(title,'_',' '),nullif(${inferredRole},'Unclassified')) AS profession,suppressed FROM professional
+    END,replace(title,'_',' '),nullif(${inferredRole},'Unclassified')) AS profession,
+    suppressed,instantly,"instantlyName" FROM professional
 ), labels AS (
   SELECT DISTINCT ON (t.key) t.key,n.anchor,n.name,n.role,n.contact_email,n.contact_phone FROM lead_pipeline_labels n JOIN timeline t ON t.id=n.anchor
   ORDER BY t.key,n.changed_at DESC,n.anchor

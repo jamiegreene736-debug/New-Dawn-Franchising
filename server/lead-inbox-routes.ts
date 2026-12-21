@@ -154,7 +154,7 @@ export function registerLeadInbox(app: Express, auth: RequestHandler, primaryEma
       const deal = original.email ? partnerDeal(original, recipients.get("email:" + original.email.toLowerCase())) : original;
       if (selected && !selected.has(deal.key) || contactId && !contacts.includes(contactId)) continue;
       if (mode!=="all" && deal.manual !== (mode==="manual")) continue;
-      if (search && ![deal.name,deal.email,deal.inboxEmail || "",deal.phone,deal.company,deal.country,deal.role || ""].some(v=>v.toLowerCase().includes(search))) continue;
+      if (search && ![deal.name,deal.email,deal.inboxEmail || "",deal.phone,deal.company,deal.country,deal.role || "",...(deal.sources || [])].some(v=>v.toLowerCase().includes(search))) continue;
       counts[deal.stage]++;
       if (deal.historicalInterest) {
         review.history++;

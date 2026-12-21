@@ -30,6 +30,7 @@ const STATEMENTS: string[] = [
   mailPersonalizationSchema,
   inboxAiSchema,
   `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS template_id text`,
+  `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS personalized_email text`,
   `ALTER TABLE drip_campaigns ADD COLUMN IF NOT EXISTS template_request_key text`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_campaign_template_request ON drip_campaigns(template_request_key) WHERE template_request_key IS NOT NULL`,
   `CREATE TABLE IF NOT EXISTS campaign_sms_permissions (

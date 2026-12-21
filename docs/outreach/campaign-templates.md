@@ -1,6 +1,6 @@
 # Campaign templates: email and consented text
 
-Research reviewed: October 1, 2026. Status: implemented as a template library and paused-draft creation flow. Activating a campaign and enrolling a real audience are separate operator actions.
+Research reviewed: October 1, 2026. Status: implemented as a template library and paused-draft creation flow. Library drafts start empty. Pipeline drafts include the reviewed recipient and stay paused until staff activate them. The global outreach switch still applies.
 
 ## Product and campaign strategy
 
@@ -8,7 +8,15 @@ Build three distinct sequences: brokers who can introduce clients, attorneys who
 
 Only email and SMS are supported in these templates. The first email offers a guide without an attachment or booking demand. Do not claim an unverified relationship, revenue, portfolio size, guaranteed immigration outcome, reduced investment risk, or compensation agreement. Any broker compensation belongs in its separate signed agreement; the attorney campaign offers no compensation.
 
-The implementation plan was: (1) research copy, reputation and messaging permission; (2) reuse the CRM's existing campaign editor and sender safeguards; (3) implement the three complete sequences and source-backed guidance; (4) create atomic paused drafts and record text permissions; (5) verify persistence, retries, suppression and timing; (6) merge and verify production.
+## Pipeline review
+
+Select a sequence on the lead and choose **Review campaign**. The broker sequence offers a guide, four screening questions and an introduction note. The attorney sequence offers a guide and disclosure materials, explains consent and confidentiality, and leaves legal assessment to independent counsel. Both close without asking for a meeting. Pipeline drafts use email only.
+
+The server checks the latest inbound Instantly message for the exact recipient. It ignores quoted history and automated replies, and blocks known refusals. A New lead gets a Dylan introduction. A personal reply can add an acknowledgment. The Dallas–Fort Worth example requires a broker offer mentioning both buyers and sellers and the market. An imported address or an Interested label alone cannot supply those facts.
+
+With `XAI_API_KEY` configured, Grok selects among supported openings when there is a choice. `XAI_MODEL` overrides the model. The request contains a limited excerpt with contact details filtered and the candidate openings. Raw model text never becomes email copy. Missing credentials or a failed request use local matching. Review shows the source of the opening. Staff should check it against the conversation.
+
+Saving rechecks the lead and preview version, without another model request. A changed reply or template requires a fresh review. Personalized campaigns and their duplicates retain the recipient restriction during dispatch. Creating or reviewing a draft does not activate delivery or change an existing sequence.
 
 ## Cadence and rationale
 

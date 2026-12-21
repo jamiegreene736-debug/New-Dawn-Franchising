@@ -6,6 +6,8 @@ import type { Deal } from "@shared/lead-pipeline";
 import { contactRestriction } from "@shared/partner-outreach";
 import { greetingName } from "@shared/greeting-name";
 
+type Review = { template: CampaignTemplate; version?: string; note?: string; personalized?: boolean };
+
 export function PipelineCampaignSetup({ deal, visible }: { deal: Deal; visible: boolean }) {
   const cache = useQueryClient();
   const restriction = contactRestriction(deal);
@@ -15,10 +17,25 @@ export function PipelineCampaignSetup({ deal, visible }: { deal: Deal; visible: 
   });
   const [templateId, setTemplateId] = useState("");
   const [name, setName] = useState("");
-  const [review, setReview] = useState(false);
   const request = useRef<{ templateId: string; name: string; email: string; key: string }>(null);
   const template = data?.templates.find(item=>item.id === templateId);
-  const emails = template?.steps.filter(step=>step.channel === "email") ?? [];
+  const preview = useMutation({
+    mutationFn: async (): Promise<Review> => {
+      if (!template || restriction) throw new Error("Choose an available template.");
+      if (template.steps.length === 1) return { template };
+      const response = await fetch(`/api/crm/campaign-templates/${encodeURIComponent(templateId)}/review`, {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: deal.key, email: deal.email }),
+      });
+      const result = await response.json().catch(()=>null);
+      if (!response.ok || !result?.version || result.template?.id !== templateId)
+        throw new Error(result?.message || "Couldn’t load the campaign review. Please retry.");
+      return result;
+    },
+  });
+  const review = preview.data;
+  const emails = (review?.template ?? template)?.steps.filter(step=>step.channel === "email") ?? [];
   const mutation = useMutation({
     mutationFn: async () => {
       const nextName = name.trim();
@@ -32,7 +49,7 @@ export function PipelineCampaignSetup({ deal, visible }: { deal: Deal; visible: 
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: nextName, includeSms: false, requestKey: request.current.key,
+          name: nextName, includeSms: false, requestKey: request.current.key, reviewVersion: review.version,
           lead: { key: deal.key, email: deal.email },
         }),
       });
@@ -65,9 +82,10 @@ export function PipelineCampaignSetup({ deal, visible }: { deal: Deal; visible: 
           {!review && (
             <label className="block">
               <span className="mb-1 block font-semibold">Campaign template</span>
-              <select className="w-full min-w-0 rounded-lg border bg-white p-2" value={templateId}
+              <select disabled={preview.isPending} className="w-full min-w-0 rounded-lg border bg-white p-2" value={templateId}
                 onChange={event=>{
                   const next = data?.templates.find(item=>item.id === event.target.value);
+                  preview.reset();
                   setTemplateId(next?.id || "");
                   setName(next ? `${next.name} — ${deal.name}`.slice(0,150) : "");
                 }}>
@@ -86,6 +104,8 @@ export function PipelineCampaignSetup({ deal, visible }: { deal: Deal; visible: 
                 </label>
               )}
               <p className="text-xs text-slate-600">{emails.length} email{emails.length===1?"":"s"} · {template.description}</p>
+              {review?.note && <p role="status" className="text-sm">{review.note}
+                {review.personalized && " This sequence is restricted to this recipient."}</p>}
               {review && (
                 <ol className="space-y-2">
                   {emails.map((step,index)=><li key={index} className="rounded-lg border border-slate-200 bg-white p-3">
@@ -99,16 +119,19 @@ export function PipelineCampaignSetup({ deal, visible }: { deal: Deal; visible: 
               <div className="flex flex-wrap gap-2">
                 {review ? (
                   <>
-                    <button type="button" disabled={mutation.isPending} onClick={()=>{setReview(false); mutation.reset();}}>Back to edit</button>
+                    <button type="button" disabled={mutation.isPending} onClick={()=>{preview.reset(); mutation.reset();}}>Back to edit</button>
                     <button type="submit" className="nd-primary" disabled={mutation.isPending}>
                       {mutation.isPending ? "Creating paused draft…" : "Create paused campaign"}
                     </button>
                   </>
-                ) : <button type="button" className="nd-primary" disabled={!name.trim()} onClick={()=>setReview(true)}>Review campaign</button>}
+                ) : <button type="button" className="nd-primary" disabled={!name.trim() || preview.isPending} onClick={()=>preview.mutate()}>
+                  {preview.isPending ? "Preparing review…" : "Review campaign"}
+                </button>}
               </div>
               <p className="text-xs text-slate-600">The campaign stays paused until you activate it in the campaign editor.</p>
             </>
           )}
+          {preview.error && <p role="alert" className="text-red-800">{preview.error.message}</p>}
           {mutation.error && <p role="alert" className="text-red-800">{mutation.error.message}</p>}
         </form>
       )}

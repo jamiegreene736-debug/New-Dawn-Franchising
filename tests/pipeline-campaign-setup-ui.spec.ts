@@ -34,6 +34,15 @@ for (const width of [390,1366]) {
         const lead=new URL(req.url()).searchParams.get("key")===imported.key ? imported : interested;
         return route.fulfill({json:{lead,directoryOrigins:[],details:[],campaigns:[],notes:[],events:[],blocked:false}});
       }
+      if (path.endsWith("/review")) {
+        const template = CAMPAIGN_TEMPLATES.find(t => path.endsWith(`/${t.id}/review`))!;
+        const broker = template.id === "broker-introductions";
+        const lead = broker ? interested : imported;
+        expect(req.postDataJSON()).toEqual({key:lead.key,email:lead.email});
+        return route.fulfill({json:{template:broker ? {...template,steps:template.steps.map(step=>step.day===0
+          ? {...step,subject:"Your offer to help with Dallas–Fort Worth clients",body:"Hi {{firstName}},\n\nThanks for your offer."} : step)} : template,
+          note:broker?"Using the latest Instantly reply.":"No personal Instantly reply found.",personalized:broker,version:"a".repeat(64)}});
+      }
       if (req.method()!=="GET") writes.push({path,body:req.postDataJSON()});
       if (path==="/api/crm/campaign-templates/direct-client/create")
         return route.fulfill({status:201,json:{id:"saved-campaign",isActive:false}});
@@ -49,6 +58,11 @@ for (const width of [390,1366]) {
     await expect(interestDialog.getByRole("group",{name:"Manual outreach",exact:true})).toBeVisible();
     await interestDialog.getByRole("button",{name:"Campaign templates",exact:true}).click();
     await expect(interestDialog.getByRole("combobox",{name:"Campaign template"})).toBeVisible();
+    await interestDialog.getByRole("combobox",{name:"Campaign template"}).selectOption("broker-introductions");
+    await interestDialog.getByRole("button",{name:"Review campaign"}).click();
+    await expect(interestDialog.getByText(/Day 0 · Your offer to help/)).toBeVisible();
+    await expect(interestDialog.locator("details[open]").getByText(/Hi Morgan,/)).toBeVisible();
+    await expect(interestDialog.getByText(/restricted to this recipient/)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(interestedName).toBeFocused();
 
@@ -72,7 +86,7 @@ for (const width of [390,1366]) {
     expect(requests[0]).toBe("interested");
     expect(writes).toEqual([{
       path:"/api/crm/campaign-templates/direct-client/create",
-      body:{name:"Avery franchise inquiry",includeSms:false,requestKey:expect.any(String),lead:{key:imported.key,email:imported.email}},
+      body:{name:"Avery franchise inquiry",includeSms:false,requestKey:expect.any(String),reviewVersion:"a".repeat(64),lead:{key:imported.key,email:imported.email}},
     }]);
   });
 }

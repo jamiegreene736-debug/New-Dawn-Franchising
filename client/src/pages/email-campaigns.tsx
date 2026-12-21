@@ -3,6 +3,7 @@ import { CampaignTemplates } from "@/components/campaign-templates";
 import { TEMPLATE_OUTREACH_POLICY } from "@shared/campaign-templates";
 import { OutreachReadiness } from "@/components/outreach-readiness";
 import { useState, useMemo } from "react";
+import { useSearch } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -2774,6 +2775,7 @@ function BlastCampaignTab({ channel }: { channel: "sms" | "whatsapp" }) {
 // ─── Campaigns Hub (outer sub-tab switcher) ──────────────────────────────────
 
 export default function CampaignsHub() {
+  const search = useSearch();
   const [tab, setTab] = useState<"email" | "sms" | "whatsapp" | "templates">("email");
   const [templateCampaignId, setTemplateCampaignId] = useState<string | null>(null);
 
@@ -2800,7 +2802,7 @@ export default function CampaignsHub() {
         ))}
       </div>
 
-      {tab === "email" && <EmailCampaignTab initialCampaignId={templateCampaignId} />}
+      {tab === "email" && <EmailCampaignTab initialCampaignId={templateCampaignId ?? new URLSearchParams(search).get("campaign")} />}
       {tab === "sms" && <BlastCampaignTab channel="sms" />}
       {tab === "whatsapp" && <BlastCampaignTab channel="whatsapp" />}
       {tab === "templates" && <CampaignTemplates onCreated={id => { setTemplateCampaignId(id); setTab("email"); }} />}

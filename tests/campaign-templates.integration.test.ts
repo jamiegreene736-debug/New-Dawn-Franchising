@@ -11,6 +11,9 @@ import { createTemplateCampaign, registerCampaignTemplateRoutes } from "../serve
 import { getTemplateSmsPermission, templateRecipientReplied, templateRecipientOptedOut } from "../server/campaign-template-dispatch";
 import { smsPermissionIssue } from "../server/campaign-template-safety";
 import nodemailer from "nodemailer";
+import { prepareInbox } from "../server/lead-inbox-store";
+import { bookingSchema } from "../server/calendar-bookings";
+import { invalidatePipeline, pipeline } from "../server/lead-pipeline";
 
 const testUrl = process.env.TEMPLATE_TEST_DATABASE_URL;
 const skip = !testUrl;
@@ -97,6 +100,58 @@ async function request(path: string, body?: unknown, admin = true) {
   return fetch(base+path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", ...(admin ? { "x-test-admin": "fixture" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
 }
 function fixturePhone() { return "+1512"+String(Math.floor(Math.random()*10000000)).padStart(7,"0"); }
+
+test("newsletter-only records stay out of Pipeline and Instantly leads can seed one paused campaign", { skip }, async () => {
+  await prepareInbox();
+  await pool.query(bookingSchema);
+  const id=randomUUID();
+  const newsletter=`newsletter-${id}@example.com`;
+  const imported=`imported-${id}@example.com`;
+  const other=`other-${id}@example.com`;
+  await pool.query(`INSERT INTO crm_clients(full_name,email,lead_source,status) VALUES
+    ('Newsletter Subscriber',$1,'newsletter','new'),('Newsletter Subscriber',$2,'newsletter','new'),('Morgan Ellis',$3,'apollo','new')`,
+  [newsletter,imported,other]);
+  await pool.query(`INSERT INTO directory_instantly_leads(id,name,email,phone,company,title,blocked,created_at,seen_at)
+    VALUES($1,'Casey Reeves',$2,'','Reeves Co','Broker',false,now(),now())`,[id,imported]);
+  await pool.query("INSERT INTO leads(full_name,email,message) VALUES ('Newsletter Subscriber',$1,'[Newsletter Signup] Website footer')",[newsletter]);
+  invalidatePipeline();
+  const board=(await pipeline()).map(({deal})=>deal);
+  assert.ok(!board.some(row=>row.email===newsletter));
+  const lead=board.find(row=>row.email===imported)!;
+  assert.equal(lead.name,"Casey Reeves");
+  assert.equal(lead.stage,"new");
+  assert.deepEqual(lead.sources,["Instantly"]);
+  assert.deepEqual(board.find(row=>row.email===other)?.sources,["Apollo"]);
+
+  const path="/api/crm/campaign-templates/direct-client/create";
+  const input={name:"Fixture imported lead",includeSms:true,requestKey:randomUUID(),lead:{key:lead.key,email:lead.email}};
+  assert.equal((await request(path,{...input,lead:{...input.lead,email:other}})).status,409);
+  const results=await Promise.all([request(path,input),request(path,input)]);
+  assert.deepEqual(results.map(response=>response.status).sort(),[200,201]);
+  const [first,second]=await Promise.all(results.map(response=>response.json()));
+  assert.equal(first.id,second.id);
+  const saved=await pool.query("SELECT is_active FROM drip_campaigns WHERE id=$1",[first.id]);
+  assert.equal(saved.rows[0].is_active,false);
+  const audience=await pool.query("SELECT prospect_email,prospect_name FROM drip_enrollments WHERE campaign_id=$1",[first.id]);
+  assert.deepEqual(audience.rows,[{prospect_email:imported,prospect_name:"Casey Reeves"}]);
+  const steps=await pool.query("SELECT DISTINCT step_type FROM drip_steps WHERE campaign_id=$1",[first.id]);
+  assert.deepEqual(steps.rows,[{step_type:"email"}]);
+  const savedPassword=process.env.GMAIL_APP_PASSWORD_DYLAN;
+  process.env.GMAIL_APP_PASSWORD_DYLAN="fixture-only-never-used";
+  const transport=mock.method(nodemailer,"createTransport",()=>{throw new Error("Paused campaigns must not open a transport");});
+  try {
+    await processDripEmails({force:true,campaignId:first.id});
+    assert.equal(transport.mock.callCount(),0);
+  } finally {
+    transport.mock.restore();
+    if (savedPassword===undefined) delete process.env.GMAIL_APP_PASSWORD_DYLAN;
+    else process.env.GMAIL_APP_PASSWORD_DYLAN=savedPassword;
+  }
+  const sent=await pool.query("SELECT 1 FROM drip_sends s JOIN drip_enrollments e ON e.id=s.enrollment_id WHERE e.campaign_id=$1",[first.id]);
+  assert.equal(sent.rowCount,0);
+  await pool.query("UPDATE directory_instantly_leads SET blocked=true WHERE id=$1",[id]);
+  assert.equal((await request(path,{...input,requestKey:randomUUID()})).status,409);
+});
 
 test("library, creation and permissions are admin-only", { skip }, async () => {
   for (const [path,body] of [["/api/crm/campaign-templates",undefined],["/api/crm/campaign-templates/broker-introductions/create",{}],["/api/crm/sms-permissions",undefined],["/api/crm/sms-permissions",{}],[`/api/crm/sms-permissions/${randomUUID()}/revoke`,{}]] as const) assert.equal((await request(path,body,false)).status,401);

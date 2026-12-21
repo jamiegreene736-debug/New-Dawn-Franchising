@@ -17,6 +17,7 @@ export const stages = {
 export type Stage = keyof typeof stages;
 export const stageKeys = Object.keys(stages) as Stage[];
 export type Deal = {
+  sources?: string[];
   outreach?: PartnerPlan;
   lastInboundAt?: string;
   key: string;

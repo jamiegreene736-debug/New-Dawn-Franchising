@@ -212,7 +212,7 @@ export const rawRows = `
   UNION ALL
   SELECT 'web:'||id,'Website',full_name,CASE WHEN lower(email)='chat-widget@newdawnfranchising.com' THEN '' ELSE email END,
     phone,created_at,'Website inquiry',message,false,'','','','' FROM leads
-    WHERE coalesce(message,'') NOT ILIKE '[Newsletter Signup]%'
+    WHERE coalesce(message,'') NOT ILIKE '%[Newsletter Signup]%'
       AND NOT EXISTS (SELECT 1 FROM lead_inbox_events e WHERE e.id='web:'||leads.id)
   UNION ALL
   SELECT 'call:'||p.id,'Phone call',coalesce(c.full_name,p.caller_name),c.email,

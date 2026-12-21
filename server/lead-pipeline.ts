@@ -144,13 +144,25 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
 ), facts AS (
   SELECT t.key,least(min(t.at),min(l.first_seen),min(o.first_at),min(k.first_at)) AS "firstAt",
     bool_and(l.id IS NOT NULL) legacy_only,
+    bool_and(c.id IS NOT NULL AND coalesce(
+      lower(trim(c.lead_source))='newsletter' OR (nullif(trim(c.lead_source),'') IS NULL AND lower(trim(c.full_name))='newsletter subscriber'),false)) newsletter_only,
+    bool_or(t.id LIKE 'inst:%' OR t.id LIKE 'dir:inst:%' OR
+      coalesce(c.lead_source,p.source,'') ILIKE '%instantly%') instantly,
+    array_remove(array_agg(DISTINCT CASE
+      WHEN t.source='Website' OR lower(c.lead_source) IN ('website','brochure-investor','partner-broker') THEN 'Website'
+      WHEN t.source IN ('LinkedIn','Referral') THEN t.source
+      WHEN coalesce(c.lead_source,p.source,'') ILIKE '%apollo%' THEN 'Apollo'
+      WHEN coalesce(c.lead_source,p.source,'') ILIKE '%seamless%' THEN 'Seamless.AI'
+      WHEN coalesce(c.lead_source,p.source,'') ILIKE '%origami%' THEN 'Origami'
+      WHEN c.id IS NOT NULL AND lower(trim(c.lead_source)) IS DISTINCT FROM 'newsletter' OR p.id IS NOT NULL THEN 'CRM'
+      WHEN t.source IN ('Email','Cold email','Phone call','Text') THEN t.source END),NULL) sources,
     bool_or(h.was_interested) "manualInterest",
     array_agg(t.id) FILTER (WHERE NOT t.outgoing AND t.id LIKE 'inst:%') "instantIds",
     bool_or(l.state='interested') legacy_interest,
     max(t.address) email,max(t.phone) phone,greatest(max(t.at),max(o.at),max(k.attempted_at)) at,
     (array_agg(t.id ORDER BY t.at,t.id))[1] anchor,
     (array_agg(nullif(trim(t.name),'') ORDER BY (t.id LIKE 'dir:%') DESC,t.at DESC,t.id)
-      FILTER (WHERE trim(t.name)<>'' AND lower(t.name)<>t.address))[1] name,
+      FILTER (WHERE trim(t.name)<>'' AND lower(trim(t.name)) NOT IN (t.address,'newsletter subscriber')))[1] name,
     max(coalesce(c.company_name,p.firm_name,'')) company,max(coalesce(c.country,p.country,'')) country,
     array_remove(array_agg(DISTINCT p.id),NULL) contacts,
     array_remove(array_agg(DISTINCT lower(coalesce(c.status,p.status,CASE WHEN l.state IN ('converted','active_partner','opted_out','closed','declined') THEN l.state END))),NULL) statuses,
@@ -176,7 +188,7 @@ export const pipelineSQL = `WITH legacy(id,name,email,phone,at,state,blocked,fir
 SELECT f.*,sm.saved_mobile AS "savedMobile",prior.interest "pastInterest",prior.evidence "previousMessage",
   msg."receivedAt" "inboundAt",msg.preview "inboundText",r.remind_at reminder,labels.anchor AS "labelAnchor",labels.contact_email AS "contactEmail",labels.contact_phone AS "contactPhone",msg.interest,touch."lastContact",labels.name "displayName",labels.role "displayRole",
   coalesce(nullif(labels.role,''),nullif(sr.role,'Unclassified'),roles.profession,st.kind) role,
-  roles.suppressed,
+  roles.suppressed,roles."instantlyName",coalesce(f.instantly,false) OR coalesce(roles.instantly,false) "fromInstantly",
   CASE WHEN msg.declined OR msg.signal IS NOT NULL THEN json_build_object(
     'id',msg."eventId",'source',msg.source,'receivedAt',msg."receivedAt",'preview',msg.preview
   ) END AS "responseMessage",
@@ -202,6 +214,7 @@ LEFT JOIN saved_mobiles sm ON sm.lead_key=CASE
   THEN '['||to_json(f.key)::text||','||to_json(labels.contact_email)::text||']' ELSE f.key END
 LEFT JOIN saved_roles sr ON sr.key=f.key
 LEFT JOIN saved_types st ON st.key=f.key
+WHERE NOT f.newsletter_only OR coalesce(roles.instantly,false)
 ORDER BY f.at DESC NULLS LAST,f.key`;
 
 type Facts = Evidence & ReviewFacts &
@@ -214,6 +227,8 @@ type Facts = Evidence & ReviewFacts &
     anchor: string;
     contacts: string[];
     choice: string;
+    fromInstantly?: boolean;
+    instantlyName?: string;
   };
 async function load() {
   await updateSignals();
@@ -223,6 +238,8 @@ async function load() {
     const manual = stageKeys.includes(f.choice as Stage);
     const { key, email, company, country, at } = f;
     const phone = f.contactPhone || f.phone || f.savedMobile || "";
+    const sources = (f.sources || []).sort();
+    if (f.fromInstantly) sources.unshift("Instantly");
     const deal: Deal = {
       key,
       email: f.contactEmail || email,
@@ -233,9 +250,11 @@ async function load() {
       country,
       at,
       firstAt: f.firstAt ?? at,
+      sources,
       name:
         f.displayName ||
         usableName(f.name) ||
+        usableName(f.instantlyName) ||
         usableName(company) ||
         f.contactEmail ||
         email ||

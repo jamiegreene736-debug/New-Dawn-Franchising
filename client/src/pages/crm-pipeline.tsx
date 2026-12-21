@@ -224,7 +224,8 @@ export default function CrmPipelinePage() {
                   <span aria-hidden>{d.name.slice(0, 1).toUpperCase()}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-1">
-                      <InlineField deal={d} field="name" />
+                      <InlineField deal={d} field="name" onOpenLead={d.stage === "new" || d.stage === "interested"
+                        ? trigger=>openLead(d,trigger) : undefined} />
                       <ContactActions deal={d} />
                     </div>
                     <small className="line-clamp-2">
@@ -232,6 +233,7 @@ export default function CrmPipelinePage() {
                         .filter(Boolean)
                         .join(" · ")}
                     </small>
+                    {d.sources?.length ? <small className="block font-medium">{d.sources.join(" · ")}</small> : null}
                     <InlineField deal={d} field="email" />
                     <InlineField deal={d} field="phone" />
                     <InlineField deal={d} field="role" />
@@ -247,7 +249,7 @@ export default function CrmPipelinePage() {
                     data-open-lead
                     onClick={(e) => openLead(d, e.currentTarget)}
                   >
-                    Open lead →
+                    {d.stage === "new" ? "Set up outreach →" : "Open lead →"}
                   </button>
                 </footer>
               </article>
@@ -278,6 +280,7 @@ export default function CrmPipelinePage() {
       )}
       {selected && (
         <LeadPreview
+          key={selected.key}
           deal={data?.rows.find((row) => row.key === selected.key) ?? selected}
           onClose={() => setSelected(null)}
           restoreFocus={() => opener.current?.focus()}

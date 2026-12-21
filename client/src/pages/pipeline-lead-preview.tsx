@@ -3,10 +3,12 @@ import { phoneCheckLabel } from "./phone-search";
 import { MessagePanel } from "./pipeline-message";
 import { ReviewEvidence } from "./pipeline-review";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSearch } from "wouter";
 import { StageControl, usePipeline } from "./pipeline-control";
 import { InlineField } from "./pipeline-inline-field";
 import { ContactActions, LastContact } from "./pipeline-contact";
+import { PipelineCampaignSetup } from "./pipeline-campaign-setup";
 import { Expand, MessageSquareQuote } from "lucide-react";
 import {
   Dialog,
@@ -439,6 +441,7 @@ export function LeadPreview({
   // Sending or pausing can move this lead out of the current board filter.
   const details = usePipeline({ keys: [initial.key] });
   const deal = details.data?.rows.find(row => row.key === initial.key) ?? initial;
+  const [path, setPath] = useState<"manual" | "campaign">(initial.stage === "new" ? "campaign" : "manual");
   return (
     <Dialog
       open
@@ -478,7 +481,12 @@ export function LeadPreview({
           role="region"
           aria-label="Lead details"
         >
-          <PartnerOutreach deal={deal} />
+          <div className="nd-outreach-filters" role="group" aria-label="Lead outreach options">
+            <button type="button" aria-pressed={path === "manual"} onClick={()=>setPath("manual")}>Manual outreach</button>
+            <button type="button" aria-pressed={path === "campaign"} onClick={()=>setPath("campaign")}>Campaign templates</button>
+          </div>
+          <div hidden={path !== "manual"}><PartnerOutreach deal={deal} /></div>
+          <div hidden={path !== "campaign"}><PipelineCampaignSetup deal={deal} visible={path === "campaign"} /></div>
           <LeadDetails deal={deal} />
         </div>
       </DialogContent>

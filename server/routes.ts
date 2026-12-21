@@ -3706,7 +3706,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
       if (req.body.outreachPolicy !== undefined && !["cold", "broker_nurture_10", TEMPLATE_OUTREACH_POLICY].includes(req.body.outreachPolicy)) return res.status(400).json({ message: "Invalid outreach policy" });
       const existing = await storage.getDripCampaign(campaignId);
       if (!existing) return res.status(404).json({ message: "Campaign not found" });
-      if (existing.templateId && ((req.body.outreachPolicy !== undefined && req.body.outreachPolicy !== TEMPLATE_OUTREACH_POLICY) || req.body.templateId !== undefined || req.body.templateRequestKey !== undefined)) return res.status(400).json({ message: "Template safety settings cannot be changed" });
+      if (existing.templateId && ((req.body.outreachPolicy !== undefined && req.body.outreachPolicy !== TEMPLATE_OUTREACH_POLICY) || req.body.templateId !== undefined || req.body.templateRequestKey !== undefined || req.body.personalizedEmail !== undefined)) return res.status(400).json({ message: "Template safety settings cannot be changed" });
       if ((req.body.outreachPolicy ?? existing.outreachPolicy) === "broker_nurture_10" && (req.body.audienceType ?? existing.audienceType) !== "broker") return res.status(400).json({ message: "Broker nurture requires a broker audience" });
       const updated = await storage.updateDripCampaign(campaignId, req.body);
       // Turning a campaign ON shouldn't wait for the next top-of-hour cron tick —
@@ -3745,6 +3745,7 @@ First decide: is this person a REFERRAL PARTNER (attorney/broker/advisor who ref
         audienceType: src.audienceType ?? "broker",
         outreachPolicy: src.outreachPolicy,
         templateId: src.templateId,
+        personalizedEmail: src.personalizedEmail,
       } as any);
       for (const s of steps) {
         await storage.createDripStep({

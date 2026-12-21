@@ -124,7 +124,12 @@ test("newsletter-only records stay out of Pipeline and Instantly leads can seed 
   assert.deepEqual(board.find(row=>row.email===other)?.sources,["Apollo"]);
 
   const path="/api/crm/campaign-templates/direct-client/create";
-  const input={name:"Fixture imported lead",includeSms:true,requestKey:randomUUID(),lead:{key:lead.key,email:lead.email}};
+  const target={key:lead.key,email:lead.email};
+  const review = await request(path.replace("/create","/review"),target);
+  assert.equal(review.status,200);
+  const { version, personalized }=await review.json();
+  assert.equal(personalized,false);
+  const input={name:"Fixture imported lead",includeSms:true,requestKey:randomUUID(),lead:target,reviewVersion:version};
   assert.equal((await request(path,{...input,lead:{...input.lead,email:other}})).status,409);
   const results=await Promise.all([request(path,input),request(path,input)]);
   assert.deepEqual(results.map(response=>response.status).sort(),[200,201]);
@@ -154,7 +159,7 @@ test("newsletter-only records stay out of Pipeline and Instantly leads can seed 
 });
 
 test("library, creation and permissions are admin-only", { skip }, async () => {
-  for (const [path,body] of [["/api/crm/campaign-templates",undefined],["/api/crm/campaign-templates/broker-introductions/create",{}],["/api/crm/sms-permissions",undefined],["/api/crm/sms-permissions",{}],[`/api/crm/sms-permissions/${randomUUID()}/revoke`,{}]] as const) assert.equal((await request(path,body,false)).status,401);
+  for (const [path,body] of [["/api/crm/campaign-templates",undefined],["/api/crm/campaign-templates/broker-introductions/create",{}],["/api/crm/campaign-templates/broker-introductions/review",{}],["/api/crm/sms-permissions",undefined],["/api/crm/sms-permissions",{}],[`/api/crm/sms-permissions/${randomUUID()}/revoke`,{}]] as const) assert.equal((await request(path,body,false)).status,401);
   const response = await request("/api/crm/campaign-templates");
   assert.equal(response.status,200); assert.equal((await response.json()).templates.length,4);
 });
@@ -302,5 +307,120 @@ test("Dylan intro creates one paused email and dispatches once through a mock ma
     transport.mock.restore();
     delete process.env.GMAIL_APP_PASSWORD_DYLAN;
     await pool.query("UPDATE drip_campaigns SET is_active=false WHERE id=$1",[id]);
+  }
+});
+
+test("pipeline review uses only the recipient's authored reply and saves the reviewed sequence once", { skip }, async () => {
+  const id = randomUUID(), email = `broker-${id}@example.com`;
+  const lead = {key: "email:" + email, email};
+  const path = "/api/crm/campaign-templates/broker-introductions";
+  const offer = "I’m happy to help buyers and sellers in DFW.\nCheers\nPrivate signature";
+  await pool.query(`INSERT INTO lead_inbox_events(id,source,name,email,at,body,intake_interest,outgoing) VALUES
+    ($1,'Cold email','Morgan Reed',$2,now()-interval '2 hours',$3,true,false),
+    ($4,'Cold email','Morgan Reed',$2,now()-interval '1 hour','Our own message',false,true)`,
+    ["inst:"+id, email, offer, "inst:out:"+id]);
+  const preview = await request(path+"/review",lead);
+  assert.equal(preview.status,200);
+  const { template, version, personalized } = await preview.json();
+  assert.ok(personalized);
+  assert.equal(template.steps[0].subject,"Your offer to help with Dallas–Fort Worth clients");
+  assert.match(template.steps[0].body,/your earlier offer to be a resource for buyers or sellers in the Dallas–Fort Worth market/);
+  assert.doesNotMatch(template.steps[0].body,/Private signature|Our own message/);
+  assert.match(template.steps[1].body,/Which Dallas–Fort Worth areas interest you/);
+  const input={ name:"Broker review", requestKey:randomUUID(), lead, reviewVersion:version };
+  assert.equal((await request(path+"/create",{...input,reviewVersion:"0".repeat(64)})).status,409);
+  const saved=await request(path+"/create",input);
+  assert.equal(saved.status,201);
+  const draft=await saved.json();
+  assert.equal(draft.isActive,false);
+  const result=await pool.query(`SELECT subject,body_html,delay_days,personalized_email FROM drip_steps
+    JOIN drip_campaigns ON drip_campaigns.id=campaign_id WHERE campaign_id=$1 ORDER BY step_order`,[draft.id]);
+  assert.deepEqual(result.rows.map(s=>s.delay_days),[0,4,11,21]);
+  assert.equal(result.rows[0].personalized_email,email);
+  assert.equal(result.rows[0].subject,template.steps[0].subject);
+  assert.match(result.rows[0].body_html,/earlier offer/);
+  assert.match(result.rows[1].body_html,/Dallas–Fort Worth/);
+  await pool.query("UPDATE lead_inbox_events SET body='Thank you for your email. Our office will be closed beginning Friday.',intake_interest=false WHERE id=$1",["inst:"+id]);
+  assert.equal((await request(path+"/create",{...input,requestKey:randomUUID()})).status,409);
+  assert.equal((await (await request(path+"/create",input)).json()).id,draft.id);
+  const cold=await request("/api/crm/campaign-templates/attorney-introductions/review",lead);
+  assert.equal(cold.status,200);
+  const attorney=await cold.json();
+  assert.equal(attorney.personalized,false);
+  assert.match(attorney.template.steps[0].body,/I’m Dylan Delaney with New Dawn Franchising/);
+  assert.doesNotMatch(JSON.stringify(attorney.template),/Dallas|your earlier offer/);
+
+  const other = randomUUID();
+  await pool.query("INSERT INTO prospects(id,name,email,category,location) VALUES($1,'Different Recipient',$2,'broker','US')",[other,other+"@example.com"]);
+  await pool.query("INSERT INTO drip_enrollments(id,campaign_id,prospect_id,prospect_email,prospect_name) VALUES($1,$2,$1,$3,'Different Recipient')",[other,draft.id,other+"@example.com"]);
+  await pool.query("UPDATE drip_enrollments SET status='paused' WHERE campaign_id=$1 AND id<>$2",[draft.id,other]);
+  await pool.query("UPDATE drip_campaigns SET is_active=true WHERE id=$1",[draft.id]);
+  const password=process.env.GMAIL_APP_PASSWORD_DYLAN;
+  process.env.GMAIL_APP_PASSWORD_DYLAN="fixture-only";
+  const transport=mock.method(nodemailer,"createTransport",()=>{throw new Error("Wrong recipient");});
+  try {
+    await processDripEmails({force:true,campaignId:draft.id});
+    assert.equal(transport.mock.callCount(),0);
+    const held=await pool.query("SELECT status,hold_reason FROM drip_enrollments WHERE id=$1",[other]);
+    assert.equal(held.rows[0].status,"paused");
+    assert.match(held.rows[0].hold_reason,/different lead/);
+  } finally {
+    transport.mock.restore();
+    if (password === undefined) delete process.env.GMAIL_APP_PASSWORD_DYLAN;
+    else process.env.GMAIL_APP_PASSWORD_DYLAN=password;
+    await pool.query("UPDATE drip_campaigns SET is_active=false WHERE id=$1",[draft.id]);
+  }
+});
+
+test("Grok can select only supported openings and failure falls back without resending the reply", { skip }, async () => {
+  const { reviewIntroduction } = await import("../server/campaign-introduction");
+  const { CAMPAIGN_TEMPLATES } = await import("../shared/campaign-templates");
+  const email = randomUUID()+"@example.com";
+  const lead = { key:"email:"+email, email, name:"Alex Reed", stage:"interested" as const, automatic:"interested" as const,
+    company:"",phone:"",country:"",manual:false,reason:"Reply",at:"",firstAt:"" };
+  await pool.query(`INSERT INTO lead_inbox_events(id,source,email,at,body) VALUES
+    ($1,'Cold email',$2,now(),'Could you explain costs and staffing? Contact me at private@example.com')`, ["inst:"+randomUUID(),email]);
+  const previous = process.env.XAI_API_KEY;
+  process.env.XAI_API_KEY = "fixture-only";
+  let choice="staffing";
+  const api=mock.method(globalThis, "fetch", async (url: string | Request, options?: RequestInit) => {
+    assert.equal(String(url),"https://api.grok.com/v1/responses");
+    const payload=JSON.parse(String(options?.body));
+    assert.equal(payload.store,false);
+    assert.doesNotMatch(payload.input,/private@example.com/);
+    assert.deepEqual(payload.text.format.schema.properties.opening.enum,["costs","staffing","reply"]);
+    return Response.json({model:"mock",status:"completed",output:[{type:"message",role:"assistant",
+      content:[{type:"output_text",text:JSON.stringify({opening:choice})}]}]});
+  });
+  const review = (version?: string) => reviewIntroduction(pool,CAMPAIGN_TEMPLATES[1],lead,version);
+  try {
+    const selected=await review();
+    assert.match(selected.note || "", /Grok selected/);
+    assert.match(selected.template.steps[0].body,/note about staffing/);
+    assert.deepEqual((await review(selected.version)).template,selected.template);
+    assert.equal(api.mock.callCount(),1);
+    choice="dfw";
+    const fallback=await review();
+    assert.match(fallback.template.steps[0].body,/note about the costs/);
+    assert.doesNotMatch(fallback.template.steps[0].body,/Dallas/);
+    await review();
+    assert.equal(api.mock.callCount(),2);
+    let now = Date.now();
+    const clock=mock.method(Date,"now",()=>now);
+    try {
+      for (const status of [401,429,408]) {
+        now += 65_000;
+        api.mock.mockImplementation(async () => Response.json({error:{message:"fixture"}},{status,headers:{"retry-after-ms":"1"}}));
+        const before = api.mock.callCount();
+        const failed = await review();
+        assert.ok(api.mock.callCount()>before);
+        assert.match(failed.note || "",/local matching/);
+        assert.match(failed.template.steps[0].body,/note about the costs/);
+      }
+    } finally { clock.mock.restore(); }
+  } finally {
+    api.mock.restore();
+    if (previous === undefined) delete process.env.XAI_API_KEY;
+    else process.env.XAI_API_KEY = previous;
   }
 });

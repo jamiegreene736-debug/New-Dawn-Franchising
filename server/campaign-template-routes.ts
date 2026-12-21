@@ -9,15 +9,19 @@ import { contactRestriction } from "@shared/partner-outreach";
 import { isOnDnc } from "./agent-service";
 import { templateRecipientOptedOut } from "./campaign-template-dispatch";
 import { InboxError } from "./lead-inbox-instantly";
+import { reviewIntroduction } from "./campaign-introduction";
+
+const leadSchema = z.object({
+  key: z.string().min(3).max(400),
+  email: z.string().trim().email().max(254).transform(email=>email.toLowerCase()),
+}).strict();
 
 export const templateCreateSchema = z.object({
   name: z.string().trim().min(1).max(150),
   includeSms: z.boolean().default(true),
   requestKey: z.string().uuid(),
-  lead: z.object({
-    key: z.string().min(3).max(400),
-    email: z.string().trim().email().max(254).transform(email=>email.toLowerCase()),
-  }).strict().optional(),
+  lead: leadSchema.optional(),
+  reviewVersion: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }).strict();
 
 export const smsPermissionSchema = z.object({
@@ -55,10 +59,15 @@ export async function createTemplateCampaign(templateId: string, input: z.infer<
       await client.query("COMMIT");
       return { id: row.id, replayed: true, isActive: row.is_active };
     }
+    let reviewed;
+    if (recipient && template.steps.length > 1) {
+      if (!input.reviewVersion) throw new InboxError(409, "Review the campaign for this lead before saving.");
+      reviewed = await reviewIntroduction(client, template, recipient, input.reviewVersion);
+    }
     const id = randomUUID();
-    await client.query(`INSERT INTO drip_campaigns(id,name,description,is_active,audience_type,outreach_policy,template_id,template_request_key)
-      VALUES($1,$2,$3,false,$4,$5,$6,$7)`, [id, input.name, template.description, template.audienceType, TEMPLATE_OUTREACH_POLICY, templateId, input.requestKey]);
-    for (const step of templateStepValues(template, includeSms)) {
+    await client.query(`INSERT INTO drip_campaigns(id,name,description,is_active,audience_type,outreach_policy,template_id,template_request_key,personalized_email)
+      VALUES($1,$2,$3,false,$4,$5,$6,$7,$8)`, [id, input.name, template.description, template.audienceType, TEMPLATE_OUTREACH_POLICY, templateId, input.requestKey, reviewed?.personalized ? recipient?.email : null]);
+    for (const step of templateStepValues(reviewed?.template ?? template, includeSms)) {
       await client.query(`INSERT INTO drip_steps(id,campaign_id,step_order,delay_days,step_type,step_name,subject,body_html,preview_text,trigger_type)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'time')`, [randomUUID(),id,step.stepOrder,step.delayDays,step.stepType,step.stepName,step.subject,step.bodyHtml,step.previewText]);
     }
@@ -101,6 +110,21 @@ async function campaignRecipient(input: NonNullable<z.infer<typeof templateCreat
 export function registerCampaignTemplateRoutes(app: Express, auth: RequestHandler) {
   app.get("/api/crm/campaign-templates", auth, (_req, res) => {
     res.json({ templates: CAMPAIGN_TEMPLATES, guidance: CAMPAIGN_TEMPLATE_GUIDANCE });
+  });
+  app.post("/api/crm/campaign-templates/:id/review", auth, async (req, res) => {
+    const lead = leadSchema.safeParse(req.body);
+    if (!lead.success) return res.status(400).json({ message: "Choose a valid pipeline lead." });
+    const template = CAMPAIGN_TEMPLATES.find(item => item.id === req.params.id && item.steps.length > 1);
+    if (!template) return res.status(404).json({ message: "Sequence not found." });
+    try {
+      const recipient = await campaignRecipient(lead.data);
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await reviewIntroduction(pool, template, recipient));
+    } catch (error) {
+      if (error instanceof InboxError) return res.status(error.status).json({ message: error.message });
+      console.error("[Campaign templates] Review failed", error);
+      res.status(500).json({ message: "Could not review this campaign. Please retry." });
+    }
   });
   app.post("/api/crm/campaign-templates/:id/create", auth, async (req, res) => {
     const parsed = templateCreateSchema.safeParse(req.body);

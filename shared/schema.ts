@@ -352,6 +352,7 @@ export const dripCampaigns = pgTable("drip_campaigns", {
   outreachPolicy: text("outreach_policy").notNull().default("cold"),
   templateId: text("template_id"),
   templateRequestKey: text("template_request_key").unique(),
+  personalizedEmail: text("personalized_email"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

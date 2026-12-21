@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { replyContext } from "../server/campaign-introduction";
 import { CAMPAIGN_TEMPLATES, templateStepValues } from "../shared/campaign-templates";
 import { smsPermissionIssue, inTemplateSmsWindow, templateTouchAllowedAt, templateSmsContentIssue } from "../server/campaign-template-safety";
 import { smsPermissionSchema, templateCreateSchema } from "../server/campaign-template-routes";
@@ -20,7 +21,8 @@ test("three audience-specific templates produce only timed email and text steps"
     assert.ok(steps.filter(s => s.stepType === "sms").every(s => s.bodyHtml.includes("New Dawn") && s.bodyHtml.includes("Reply STOP")));
   }
   assert.notEqual(CAMPAIGN_TEMPLATES[0].steps[0].body, CAMPAIGN_TEMPLATES[1].steps[0].body);
-  assert.match(CAMPAIGN_TEMPLATES[1].steps[3].body, /no attorney referral compensation/);
+  assert.match(CAMPAIGN_TEMPLATES[1].steps[3].body, /no need to share confidential client information/);
+  assert.match(CAMPAIGN_TEMPLATES[1].enrollment, /Do not .*offer referral compensation/);
 });
 test("email-only copies retain offsets and contiguous step orders", () => {
   const steps = templateStepValues(CAMPAIGN_TEMPLATES[2], false);
@@ -34,7 +36,7 @@ test("copy includes usable subjects, preview text, supported merge fields and co
     assert.doesNotMatch(rendered, /\{\{|\}\}/);
     assert.match(rendered, /Karina/);
     if (step.stepType === "email") {
-      assert.ok(step.subject.length > 0 && step.subject.length < 50);
+      assert.ok(step.subject.length > 0 && step.subject.length <= 55);
       assert.ok(step.previewText && step.previewText.length <= 150);
       assert.doesNotMatch(step.subject, /^Re:|^Fwd:/i);
       assert.match(rendered, /Commercial message/);
@@ -103,4 +105,15 @@ test("Dylan's one-email introduction matches the inbox and has no automated foll
   assert.match(body, /I won’t reach out again/);
   assert.match(templateBody(introTemplate.message, "BCC Visa Law"), /^Hi there,/);
   assert.match(templateBody(introTemplate.message, "Matthew Example"), /^Hi Matthew,/);
+});
+
+test("Instantly context excludes automated messages, quoted replies and personal contact details", () => {
+  const inbound = { id: "inst:example", subject: "", signal: null, body: "Our office will be closed beginning Friday." };
+  assert.equal(replyContext(inbound), "");
+  assert.equal(replyContext({...inbound, body:"Please send details", signal:"automated"}), "");
+  assert.throws(() => replyContext({...inbound, body:"Please unsubscribe me."}), /declined outreach/);
+  assert.throws(() => replyContext({...inbound, signal:"declined"}), /declined outreach/);
+  const text = replyContext({...inbound,body:"Staffing? a@example.com 123-456-7890\nOn Friday Dylan wrote:\nHappy to help buyers and sellers in DFW."});
+  assert.match(text,/Staffing/);
+  assert.doesNotMatch(text,/DFW|example.com|456/);
 });

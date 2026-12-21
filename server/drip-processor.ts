@@ -9,7 +9,7 @@ import { nextEmailAllowedAt, preferFirstContact } from "./drip-scheduling";
 import { campaignMessageId } from "./campaign-replies";
 import cron from "node-cron";
 import { storage } from "./storage";
-import { sendEmailFromSender, chooseSenderForKey, getAvailableSenders, getSenderPassword } from "./email-service";
+import { SIGNATURE_SENTINEL, sendEmailFromSender, chooseSenderForKey, getAvailableSenders, getSenderPassword } from "./email-service";
 import {
   allSendersDisabled,
   isRecipientFailure,
@@ -281,6 +281,11 @@ export async function processDripEmails(opts: { force?: boolean; campaignId?: st
         const existingSends = await storage.getDripSends(enrollment.id);
         if (templateTextsOnly && step.stepType !== "sms") break;
         if (templateCampaign) {
+          if (campaign.personalizedEmail && campaign.personalizedEmail !== recipientKey) {
+            await storage.updateDripEnrollment(enrollment.id, { status: "paused" });
+            await pool.query("UPDATE drip_enrollments SET hold_reason=$2 WHERE id=$1", [enrollment.id, "This sequence was personalized for a different lead. Use a new template."]);
+            break;
+          }
           if (!["email", "sms"].includes(step.stepType)) {
             await pool.query("UPDATE drip_enrollments SET hold_reason=$2 WHERE id=$1", [enrollment.id, "Template campaigns support email and text only. Remove this unsupported step."]);
             break;
@@ -397,7 +402,10 @@ export async function processDripEmails(opts: { force?: boolean; campaignId?: st
           const freshEnrollment = await storage.getDripEnrollment(enrollment.id);
           if (freshEnrollment?.status !== "active") break;
           const firstEmail = !existingSends.some(s => s.channel === "email" && s.sentAt);
-          const renderedBody = (campaign.templateId !== dylanIntro.id && campaign.outreachPolicy !== "broker_nurture_10" && firstEmail && firmHook ? `<p>${firmHook}</p>` : "") + personalize(step.bodyHtml);
+          const reviewedIntro = campaign.templateId === dylanIntro.id || campaign.personalizedEmail ||
+            (templateCampaign && step.bodyHtml.includes(SIGNATURE_SENTINEL));
+          const addHook = firstEmail && firmHook && !reviewedIntro && campaign.outreachPolicy !== "broker_nurture_10";
+          const renderedBody = (addHook ? `<p>${firmHook}</p>` : "") + personalize(step.bodyHtml);
           const send = await storage.createDripSend({
             enrollmentId: enrollment.id,
             stepId: step.id,

@@ -486,7 +486,7 @@ export function LeadPreview({
             <button type="button" aria-pressed={path === "campaign"} onClick={()=>setPath("campaign")}>Campaign templates</button>
           </div>
           <div hidden={path !== "manual"}><PartnerOutreach deal={deal} /></div>
-          <div hidden={path !== "campaign"}><PipelineCampaignSetup deal={deal} visible={path === "campaign"} /></div>
+          <div hidden={path !== "campaign"}><PipelineCampaignSetup key={JSON.stringify([deal.key,deal.email,deal.stage,deal.name])} deal={deal} visible={path === "campaign"} /></div>
           <LeadDetails deal={deal} />
         </div>
       </DialogContent>

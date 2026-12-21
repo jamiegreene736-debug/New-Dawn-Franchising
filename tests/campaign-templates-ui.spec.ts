@@ -30,7 +30,7 @@ test("templates preview and create a paused editable email/text campaign", async
   await expect(page.getByTestId('use-template-broker-introductions')).toBeVisible();
   await expect(page.getByTestId('use-template-direct-client')).toBeVisible();
   await page.getByTestId('preview-template-attorney-introductions').click();
-  await expect(page.getByTestId('template-preview')).toContainText('Immigration eligibility');
+  await expect(page.getByTestId('template-preview')).toContainText('current Franchise Disclosure Document for independent review');
   await page.getByText('Reply resources and introduction notes',{exact:true}).click();
   await expect(page.getByRole('heading',{name:'Client-approved attorney introduction note'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Client-approved broker introduction note'})).toHaveCount(0);

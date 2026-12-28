@@ -7,7 +7,7 @@ import { pool } from "./db";
 import { InboxError } from "./lead-inbox-instantly";
 import { invalidatePipeline, pipeline } from "./lead-pipeline";
 import { deliverMail, mailSendSchema } from "./mail-compose";
-import { draftIntroduction } from "./partner-introduction";
+import { draftPartnerEmail } from "./partner-draft";
 
 const track = z.enum(["attorney", "consultant"]);
 const base = z
@@ -98,7 +98,7 @@ export async function changePartnerPlan(
   body: unknown,
   admin: string,
   deliver = deliverMail,
-  compose = draftIntroduction,
+  compose = draftPartnerEmail,
 ): Promise<PartnerPlan> {
   const input = request.parse(body);
   const { key, email, revision } = input;
@@ -161,11 +161,10 @@ export async function changePartnerPlan(
     case "save":
       return store(key, revision, { ...plan, draft: { subject: input.subject, text: input.text } });
     case "draft": {
-      // Only step 1 answers the lead. This saves text for review and never sends it.
-      if (plan.history.length) conflict();
+      // This saves text for staff review and never sends it.
       const pending =
         drafting.get(plan.revision) ??
-        compose(deal, plan.track)
+        compose(deal, plan.track, plan.history.length)
           .then((draft) => store(key, revision, { ...plan, draft }))
           .finally(() => drafting.delete(plan.revision));
       drafting.set(plan.revision, pending);

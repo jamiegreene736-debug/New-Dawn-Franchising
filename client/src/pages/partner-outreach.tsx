@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type UseMutationOptions } from "@tanstack/react-query";
 import { BriefcaseBusiness, Check, Mail, Scale, Send, Sparkles } from "lucide-react";
 import type { Board, Deal } from "@shared/lead-pipeline";
-import { contactRestriction, partnerStatus, type PartnerPlan } from "@shared/partner-outreach";
+import { contactRestriction, needsAiDraft, partnerStatus, type PartnerPlan } from "@shared/partner-outreach";
 import { partnerSteps, partnerTemplate, type PartnerTrack } from "@shared/partner-templates";
 
 const paths = {
@@ -81,8 +81,8 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
   const panel = useRef<HTMLElement>(null);
   const plan = deal.outreach;
   const restriction = contactRestriction(deal);
-  const update = useMutation({
-    mutationFn: async (input: Action) => {
+  const options: UseMutationOptions<PartnerPlan, Error, Action & { revision: string | null }> = {
+    mutationFn: async (input) => {
       const response = await fetch("/api/crm/inbox/partner-outreach", {
         method: "POST",
         credentials: "same-origin",
@@ -91,7 +91,6 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
           ...input,
           key: deal.key,
           email: deal.email,
-          revision: plan?.revision ?? null,
         }),
       });
       const result = await response.json().catch(() => null);
@@ -123,7 +122,17 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
       if (input.action === "draft") return;
       requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "start" }));
     },
-  });
+  };
+  const update = useMutation(options);
+  // The next draft starts as soon as a step is sent. Keep "Email sent" on screen.
+  const draft = useMutation(options);
+  const act = (action: Action) => {
+    // Send the revision being shown. A draft can start before the mutations see a new plan.
+    const input = { ...action, revision: plan?.revision ?? null };
+    if (input.action === "draft") return draft.mutate(input);
+    draft.reset();
+    update.mutate(input);
+  };
 
   return (
     <section ref={panel} className="nd-partner" role="group" aria-label="Manual outreach">
@@ -146,13 +155,23 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
           {notices[update.variables.action]}
         </p>
       )}
-      {update.isPending && update.variables.action !== "draft" && (
+      {draft.isError && (
+        <p role="alert" className="mt-2 text-red-800">
+          {draft.error.message}
+        </p>
+      )}
+      {draft.isSuccess && (
+        <p role="status" className="mt-2 font-semibold text-teal-800">
+          {notices.draft}
+        </p>
+      )}
+      {update.isPending && (
         <p role="status">{update.variables.action === "send" ? "Sending…" : "Saving…"}</p>
       )}
       {restriction ? (
         <p className="mt-2">{restriction}</p>
       ) : (
-        <fieldset disabled={update.isPending} className="mt-3 min-w-0">
+        <fieldset disabled={update.isPending || draft.isPending} className="mt-3 min-w-0">
           {!plan ? (
             <>
               <legend className="mb-2 font-semibold">Choose a path for {deal.email}</legend>
@@ -163,7 +182,7 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
                     <button
                       type="button"
                       key={track}
-                      onClick={() => update.mutate({ action: "start", track })}
+                      onClick={() => act({ action: "start", track })}
                     >
                       <Icon size={20} aria-hidden />
                       <span>
@@ -180,8 +199,7 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
               </p>
             </>
           ) : (
-            <Sequence key={plan.revision} deal={deal} plan={plan} act={update.mutate}
-              drafting={update.isPending && update.variables.action === "draft"} />
+            <Sequence key={plan.revision} deal={deal} plan={plan} act={act} drafting={draft.isPending} />
           )}
         </fieldset>
       )}
@@ -342,11 +360,10 @@ function Editor({ deal, plan, act, drafting }: StepProps) {
   const [review, setReview] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const valid = !!subject.trim() && !!text.trim();
-  // Step 1 answers the lead's own email. Later steps use the reviewed templates.
-  const canDraft = step === 0 && !!deal.lastInboundAt;
-  const wantsDraft = canDraft && !plan.draft;
+  // Every step works from the lead's own emails. Without one, use the reviewed template.
+  const canDraft = !!deal.lastInboundAt;
   useEffect(() => {
-    if (wantsDraft) act({ action: "draft" });
+    if (needsAiDraft(deal, plan)) act({ action: "draft" });
     // Once per saved revision. A failed draft leaves the template in place.
   }, []);
   function toggleReview(value: boolean) {
@@ -365,14 +382,15 @@ function Editor({ deal, plan, act, drafting }: StepProps) {
       </div>
       {drafting ? (
         <p role="status" className="my-4 flex items-center gap-2 font-semibold text-teal-800">
-          <Sparkles size={16} className="animate-pulse" aria-hidden /> Reading their email and writing a reply…
+          <Sparkles size={16} className="animate-pulse" aria-hidden /> {step ? "Reading the conversation and writing this email…" : "Reading their email and writing a reply…"}
         </p>
       ) : !review ? (
         <>
           {plan.draft?.ai && (
             <div className="mt-3 rounded-lg bg-[#f1f8f7] p-3 text-xs leading-5">
               <strong className="flex items-center gap-1.5 text-teal-800">
-                <Sparkles size={14} aria-hidden /> AI draft answering their {stamp(plan.draft.ai.at)} message
+                <Sparkles size={14} aria-hidden /> {plan.draft.ai.followUp ? "AI follow-up to" : "AI draft answering"} their{" "}
+                {stamp(plan.draft.ai.at)} message
               </strong>
               <p className="mt-1 max-h-28 overflow-y-auto whitespace-pre-wrap text-slate-700">
                 {plan.draft.ai.excerpt}
@@ -410,7 +428,7 @@ function Editor({ deal, plan, act, drafting }: StepProps) {
                   setText(template.body);
                 }}
               >
-                Use the standard introduction
+                Use the standard {step ? "email" : "introduction"}
               </button>
             </div>
           )}

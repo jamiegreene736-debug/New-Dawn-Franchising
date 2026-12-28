@@ -8,8 +8,12 @@ export type PartnerPlan = {
   paused: boolean;
   reviewedAt: string;
   dueAt: string;
-  // `ai` marks an unedited AI reply and the message it answers. Saving edits clears it.
-  draft?: { subject: string; text: string; ai?: { at: string; excerpt: string } };
+  // `ai` marks an unedited AI draft and the lead's message behind it. Saving edits clears it.
+  draft?: {
+    subject: string;
+    text: string;
+    ai?: { at: string; excerpt: string; writtenAt?: string; followUp?: boolean };
+  };
   sendingAt?: string;
   history: {
     track: PartnerTrack;
@@ -30,6 +34,15 @@ export function contactRestriction(deal: Deal) {
     return "Do not contact. Outreach is disabled for this lead.";
   if (!deal.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deal.email))
     return "Add a valid email address on the lead before starting outreach.";
+}
+
+/** An AI draft is out of date once another email has gone out since it was written. */
+export function needsAiDraft(deal: Deal, plan: PartnerPlan) {
+  if (!deal.lastInboundAt) return false;
+  if (!plan.draft) return true;
+  const written = plan.draft.ai?.writtenAt;
+  const last = deal.lastContact;
+  return !!written && !!last?.outgoing && last.channel === "Email" && Date.parse(last.at) > Date.parse(written);
 }
 
 export function partnerStatus(deal: Deal, plan: PartnerPlan, now = Date.now()) {

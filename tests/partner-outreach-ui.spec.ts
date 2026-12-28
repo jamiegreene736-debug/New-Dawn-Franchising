@@ -109,6 +109,62 @@ for (const [track, width] of [
   });
 }
 
+test("choosing a path and sending each start the next AI draft on the current plan", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const email = "avery@example.test";
+  const now = new Date().toISOString();
+  const lead = {
+    email, key: "email:" + email, name: "Avery Ellis", stage: "interested", automatic: "interested",
+    manual: false, reason: "Requested details", firstAt: now, at: now, lastInboundAt: now,
+    company: "", country: "", phone: "",
+  };
+  let outreach: PartnerPlan | undefined;
+  const actions: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const reply = (json: unknown) => route.fulfill({ json });
+    if (path === "/api/auth/me") return reply({ role: "admin", email: "staff@example.test" });
+    if (path === "/api/crm/inbox/pipeline")
+      return reply({ rows: [{ ...lead, outreach }], total: 1, counts: { interested: 1 }, outreachCounts: { all: 1, due: 1 } });
+    if (path === "/api/crm/inbox/card")
+      return reply({ lead, directoryOrigins: [], campaigns: [], details: [], notes: [] });
+    if (path === "/api/crm/inbox/conversation") return reply({ lead, events: [], campaigns: {}, blocked: false });
+    if (path === "/api/crm/inbox/partner-outreach") {
+      const body = route.request().postDataJSON();
+      actions.push(body.action);
+      if (body.revision !== (outreach?.revision ?? null))
+        return route.fulfill({ status: 409, json: { message: "This lead changed." } });
+      const step = outreach?.history.length ?? 0;
+      const revision = randomUUID();
+      if (body.action === "start")
+        outreach = { email, track: body.track, history: [], revision, dueAt: now, paused: false, reviewedAt: now };
+      else if (body.action === "draft")
+        outreach = { ...outreach!, revision, draft: { subject: "Step " + (step + 1), text: "AI email " + (step + 1),
+          ai: { at: now, excerpt: "Tell me more", writtenAt: new Date().toISOString(), followUp: step > 0 } } };
+      else if (body.action === "send")
+        outreach = { ...outreach!, revision, draft: undefined, history: [...outreach!.history, { kind: "sent", track: "consultant", by: "staff", at: now }] };
+      return reply({ outreach });
+    }
+    return reply([]);
+  });
+  await page.goto("/crm/pipeline");
+  await page.locator(".nd-identity > span").click();
+  const dialog = page.getByRole("dialog");
+  const message = dialog.getByRole("textbox", { name: "Message", exact: true });
+  await dialog.getByRole("button", { name: /Immigration consultant/ }).click();
+  for (let step = 1; step <= 4; step++) {
+    await expect(message).toHaveValue("AI email " + step);
+    await expect(dialog).toContainText(step === 1 ? "AI draft answering" : "AI follow-up to");
+    if (step > 1) await expect(dialog).toContainText("Email sent.");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    if (step === 2) await page.screenshot({ path: test.info().outputPath("follow-up.png") });
+    await dialog.getByRole("button", { name: "Review email" }).click();
+    await dialog.getByRole("button", { name: "Send email now" }).click();
+  }
+  await expect(dialog).toContainText("All four steps are finished");
+  expect(actions).toEqual(["start", ...Array(4).fill(["draft", "send"]).flat()]);
+});
+
 for (const outcome of ["draft", "unavailable"] as const) {
   test(`opening a lead who emailed writes an AI reply for step 1: ${outcome}`, async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 900 });

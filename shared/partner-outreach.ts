@@ -8,7 +8,8 @@ export type PartnerPlan = {
   paused: boolean;
   reviewedAt: string;
   dueAt: string;
-  draft?: { subject: string; text: string };
+  // `ai` marks an unedited AI reply and the message it answers. Saving edits clears it.
+  draft?: { subject: string; text: string; ai?: { at: string; excerpt: string } };
   sendingAt?: string;
   history: {
     track: PartnerTrack;

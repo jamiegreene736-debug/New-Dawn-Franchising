@@ -7,6 +7,7 @@ import { pool } from "./db";
 import { InboxError } from "./lead-inbox-instantly";
 import { invalidatePipeline, pipeline } from "./lead-pipeline";
 import { deliverMail, mailSendSchema } from "./mail-compose";
+import { draftIntroduction } from "./partner-introduction";
 
 const track = z.enum(["attorney", "consultant"]);
 const base = z
@@ -31,6 +32,7 @@ const request = z.discriminatedUnion("action", [
   base.extend({ action: z.literal("reschedule"), dueAt: z.string().datetime() }),
   base.extend({ action: z.literal("save"), ...message }),
   base.extend({ action: z.literal("send"), confirmed: z.literal(true), ...message }),
+  base.extend({ action: z.literal("draft") }),
   base.extend({ action: z.enum(["pause", "resume", "skip", "rebind", "verified"]) }),
 ]);
 
@@ -89,10 +91,14 @@ function advance(
   };
 }
 
+// Reopening a lead while its draft is being written joins that request.
+const drafting = new Map<string, Promise<PartnerPlan>>();
+
 export async function changePartnerPlan(
   body: unknown,
   admin: string,
   deliver = deliverMail,
+  compose = draftIntroduction,
 ): Promise<PartnerPlan> {
   const input = request.parse(body);
   const { key, email, revision } = input;
@@ -140,7 +146,13 @@ export async function changePartnerPlan(
     return store(key, revision, { ...plan, email, paused: true, draft: undefined });
   if (plan.email !== email) conflict();
   if (input.action === "resume" && (status === "paused" || status === "reply"))
-    return store(key, revision, { ...plan, paused: false, reviewedAt: now });
+    return store(key, revision, {
+      ...plan,
+      paused: false,
+      reviewedAt: now,
+      // An unedited AI reply answers the previous message, so write a new one.
+      draft: status === "reply" && plan.draft?.ai ? undefined : plan.draft,
+    });
   if (status !== "due" && status !== "upcoming") conflict();
 
   switch (input.action) {
@@ -148,6 +160,17 @@ export async function changePartnerPlan(
       return store(key, revision, { ...plan, paused: true });
     case "save":
       return store(key, revision, { ...plan, draft: { subject: input.subject, text: input.text } });
+    case "draft": {
+      // Only step 1 answers the lead. This saves text for review and never sends it.
+      if (plan.history.length) conflict();
+      const pending =
+        drafting.get(plan.revision) ??
+        compose(deal, plan.track)
+          .then((draft) => store(key, revision, { ...plan, draft }))
+          .finally(() => drafting.delete(plan.revision));
+      drafting.set(plan.revision, pending);
+      return pending;
+    }
     case "switch":
       return store(key, revision, { ...plan, track: input.track, draft: undefined });
     case "reschedule":
@@ -155,7 +178,7 @@ export async function changePartnerPlan(
     case "skip":
       return store(key, revision, advance(plan, "skipped", admin, now));
     case "send": {
-      // Only this explicit, single-step action can send. No scheduled job or AI composer.
+      // Only this explicit, single-step action can send. No scheduled job or AI draft sends.
       const mail = mailSendSchema.parse({
         mode: "new",
         parent: null,

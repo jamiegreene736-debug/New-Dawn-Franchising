@@ -629,7 +629,7 @@
 }
 .nd-sequence li[aria-current] { background: white; border-color: #44a699 }
 .nd-sequence li button { min-height: 0; text-align: left; text-decoration: underline }
-.nd-step {
+.nd-sequence-number {
   flex: none;
   display: grid;
   place-items: center;
@@ -640,7 +640,7 @@
   height: 21px;
   font-weight: bold;
 }
-[aria-current] .nd-step { background:#00665c; color:white }
+[aria-current] .nd-sequence-number { background:#00665c; color:white }
 @container (max-width: 410px) {
   .nd-sequence { grid-template-columns: 1fr; gap: 2px }
   .nd-sequence li { padding: 5px }

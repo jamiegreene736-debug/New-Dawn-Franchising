@@ -76,7 +76,7 @@ export interface AiMessage {
   date: string;
   body: string;
 }
-function context(messages: AiMessage[]) {
+export function context(messages: AiMessage[]) {
   return messages.slice(-8).map((m, index) => ({
     index,
     subject: m.subject.slice(0, 300),

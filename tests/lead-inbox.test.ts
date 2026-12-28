@@ -15,6 +15,7 @@ import {
   refreshDirectory,
   feedStatus,
 } from "../server/lead-inbox-instantly";
+import { draftIntroduction } from "../server/partner-introduction";
 import { registerLeadInbox } from "../server/lead-inbox-routes";
 import { randomUUID } from "node:crypto";
 import { processOutbox, queuePrivateDraft } from "../server/mail-outbox";
@@ -144,6 +145,13 @@ try {
   const before = await readLead("email:" + a);
   assert.equal(before?.events.length, 3);
   assert.equal(before?.lead.source, "Website");
+  // Manual outreach reads the lead's own stored email, not directory or call rows.
+  const introduction = await draftIntroduction({ key: "email:" + a, email: a, name: "Case Smith" } as any, "consultant",
+    async (_prompt, data: any) => {
+      assert.equal(data.evidence.at(-1).body, "The actual reply");
+      return { subject: "Your reply", body: "Thanks for the note." };
+    });
+  assert.deepEqual(introduction.ai, { at: "2026-11-03T10:00:00.000Z", excerpt: "The actual reply" });
   assert.equal((await listLeads("Case", "Website")).leads.length, 1);
   assert.equal((await listLeads("", "Phone call")).leads.length, 1);
   const routes = new Map<string, Function>();

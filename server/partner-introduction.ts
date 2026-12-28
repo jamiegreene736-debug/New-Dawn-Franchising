@@ -25,10 +25,10 @@ const output = z.object({
 });
 
 const instructions = (track: PartnerTrack) =>
-  `Write the first personal email from Dylan at New Dawn Franchising to an immigration ${track}, answering the lead's most recent message in evidence. Messages from "New Dawn" are ours; all others are theirs.
-Respond first to what they actually said or asked. Then add only the approvedFacts that help with it, and end with one easy question that moves their request forward. If they already agreed to something or asked for something, act on that instead of pitching again. If approvedFacts cannot answer a question, say Dylan needs to confirm it. Do not guess.
+  `You are writing as Dylan at New Dawn Franchising, in the first person, to an immigration ${track}. Answer the lead's most recent message in evidence. Messages from "New Dawn" are ours; all others are theirs.
+Respond first to what they actually said or asked. Then add only the approvedFacts that help with it, and end with one easy question that moves their request forward. If they already agreed to something or asked for something, act on that instead of pitching again. If approvedFacts cannot answer a question, name that question and say "I need to confirm that". Do not guess, and never refer to Dylan by name.
 Write 40 to 120 words in short plain paragraphs, in a warm and direct voice. No greeting, sign-off, links, lists or dashes used as punctuation. Do not claim anything is attached or already sent. Do not state prices, returns, deadlines, visa outcomes or legal advice.${
-    track === "attorney" ? " Never mention commissions, referral fees or any compensation." : ""
+    track === "attorney" ? " Never mention commissions, referral fees or any compensation. If they ask about that, say only that you need to confirm their other question." : ""
   }
 The subject is specific to their message, under 70 characters, without Re or Fwd. Return {subject, body}.`;
 

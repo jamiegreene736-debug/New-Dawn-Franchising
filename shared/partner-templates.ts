@@ -87,13 +87,17 @@ export function partnerTemplate(track: PartnerTrack, step: number, name: string,
   const template = templates[track]?.[step];
   if (!template) throw new RangeError("Unknown partner outreach step");
 
+  return { subject: template.subject, body: partnerEmailBody(name, sender, template.body) };
+}
+
+/** The approved product claims an AI draft may draw on for this audience. */
+export const partnerFacts = (track: PartnerTrack) => templates[track].map((email) => email.body);
+
+export function partnerEmailBody(name: string, sender: string, body: string) {
   const { firstName } = greetingName(name);
   const greeting = /^[\p{L}][\p{L}\p{M}’'.-]*$/u.test(firstName) ? `Hi ${firstName},` : "Hi there,";
   const from = sender.trim().replace(/\s+/g, " ");
   const signoff = [from, "New Dawn Franchising"].filter(Boolean).join("\n");
   // The single-recipient mailer adds the postal address and unsubscribe link.
-  return {
-    subject: template.subject,
-    body: [greeting, template.body, signoff, "Franchise advertisement"].join("\n\n"),
-  };
+  return [greeting, body, signoff, "Franchise advertisement"].join("\n\n");
 }

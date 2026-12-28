@@ -108,3 +108,70 @@ for (const [track, width] of [
     expect(unexpected).toEqual([]);
   });
 }
+
+for (const outcome of ["draft", "unavailable"] as const) {
+  test(`opening a lead who emailed writes an AI reply for step 1: ${outcome}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    const email = "avery@example.test";
+    const now = new Date().toISOString();
+    const lead = {
+      email, key: "email:" + email, name: "Avery Ellis", stage: "interested", automatic: "interested",
+      manual: false, reason: "Requested details", firstAt: now, at: now, lastInboundAt: now,
+      company: "", country: "", phone: "",
+    };
+    let outreach: PartnerPlan = {
+      email, track: "consultant", history: [], revision: randomUUID(), dueAt: now, paused: false, reviewedAt: now,
+    };
+    const actions: string[] = [];
+    let release = () => {};
+    const written = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const reply = (json: unknown) => route.fulfill({ json });
+      if (path === "/api/auth/me") return reply({ role: "admin", email: "staff@example.test" });
+      if (path === "/api/crm/inbox/pipeline")
+        return reply({ rows: [{ ...lead, outreach }], total: 1, counts: { interested: 1 }, outreachCounts: { all: 1, due: 1 } });
+      if (path === "/api/crm/inbox/card")
+        return reply({ lead, directoryOrigins: [], campaigns: [], details: [], notes: [] });
+      if (path === "/api/crm/inbox/conversation") return reply({ lead, events: [], campaigns: {}, blocked: false });
+      if (path === "/api/crm/inbox/partner-outreach") {
+        const body = route.request().postDataJSON();
+        actions.push(body.action);
+        expect(body.revision).toBe(outreach.revision);
+        await written;
+        if (outcome === "unavailable")
+          return route.fulfill({ status: 503, json: { message: "The AI draft isn’t available right now." } });
+        outreach = {
+          ...outreach, revision: randomUUID(),
+          draft: { subject: "Your pool route question", text: "A reply to Avery.", ai: { at: now, excerpt: "How many pools are on a route?" } },
+        };
+        return reply({ outreach });
+      }
+      return reply([]);
+    });
+    await page.goto("/crm/pipeline");
+    await page.locator(".nd-identity > span").click();
+    const dialog = page.getByRole("dialog");
+    const message = dialog.getByRole("textbox", { name: "Message", exact: true });
+    await expect(dialog).toContainText("Reading their email and writing a reply");
+    await expect(message).toHaveCount(0);
+    release();
+    if (outcome === "draft") {
+      await expect(message).toHaveValue("A reply to Avery.");
+      await expect(dialog).toContainText("How many pools are on a route?");
+      await page.screenshot({ path: test.info().outputPath("ai-draft.png") });
+      const number = await dialog.locator(".nd-sequence-number").first().boundingBox();
+      expect(number!.width).toBeLessThan(24);
+      await dialog.getByRole("button", { name: "Use the standard introduction" }).click();
+    } else await expect(dialog.getByRole("alert")).toContainText("isn’t available");
+    await expect(message).toHaveValue(/commission on eligible referrals/);
+    // Reopening keeps the saved draft; nothing is sent without a click.
+    expect(actions).toEqual(["draft"]);
+    if (outcome === "draft") {
+      await page.keyboard.press("Escape");
+      await page.locator(".nd-identity > span").click();
+      await expect(message).toHaveValue("A reply to Avery.");
+      expect(actions).toEqual(["draft"]);
+    }
+  });
+}

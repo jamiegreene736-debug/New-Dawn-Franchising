@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BriefcaseBusiness, Check, Mail, Scale, Send } from "lucide-react";
+import { BriefcaseBusiness, Check, Mail, Scale, Send, Sparkles } from "lucide-react";
 import type { Board, Deal } from "@shared/lead-pipeline";
 import { contactRestriction, partnerStatus, type PartnerPlan } from "@shared/partner-outreach";
 import { partnerSteps, partnerTemplate, type PartnerTrack } from "@shared/partner-templates";
@@ -57,6 +57,7 @@ export function OutreachSummary({ deal, plan }: { deal: Deal; plan: PartnerPlan 
 type Action =
   | { action: "start" | "switch"; track: PartnerTrack }
   | { action: "pause" | "resume" | "skip" | "rebind" | "verified" }
+  | { action: "draft" }
   | { action: "reschedule"; dueAt: string }
   | { action: "save"; subject: string; text: string }
   | { action: "send"; confirmed: true; subject: string; text: string };
@@ -68,6 +69,7 @@ const notices = {
   skip: "Step skipped. No email sent.",
   pause: "Reminders paused.",
   resume: "Outreach resumed.",
+  draft: "AI draft ready. Check it before you send.",
   save: "Draft saved for the team.",
   reschedule: "Reminder updated.",
   rebind: "Address updated. Resume when ready.",
@@ -109,7 +111,7 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
           },
       );
     },
-    onSettled() {
+    onSettled(_plan, _error, input) {
       for (const queryKey of [
         ["lead-pipeline"],
         ["lead-conversation", deal.key],
@@ -117,6 +119,8 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
         ["lead-card", deal.key],
       ])
         void cache.invalidateQueries({ queryKey });
+      // The AI draft starts when a lead opens. Do not move someone who is reading.
+      if (input.action === "draft") return;
       requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "start" }));
     },
   });
@@ -142,7 +146,7 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
           {notices[update.variables.action]}
         </p>
       )}
-      {update.isPending && (
+      {update.isPending && update.variables.action !== "draft" && (
         <p role="status">{update.variables.action === "send" ? "Sending…" : "Saving…"}</p>
       )}
       {restriction ? (
@@ -176,7 +180,8 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
               </p>
             </>
           ) : (
-            <Sequence key={plan.revision} deal={deal} plan={plan} act={update.mutate} />
+            <Sequence key={plan.revision} deal={deal} plan={plan} act={update.mutate}
+              drafting={update.isPending && update.variables.action === "draft"} />
           )}
         </fieldset>
       )}
@@ -184,15 +189,14 @@ export function PartnerOutreach({ deal }: { deal: Deal }) {
   );
 }
 
-function Sequence({
-  deal,
-  plan,
-  act,
-}: {
+type StepProps = {
   deal: Deal;
   plan: PartnerPlan;
   act: (action: Action) => void;
-}) {
+  drafting: boolean;
+};
+
+function Sequence({ deal, plan, act, drafting }: StepProps) {
   const current = plan.history.length;
   const status = partnerStatus(deal, plan);
   const other = plan.track === "attorney" ? "consultant" : "attorney";
@@ -207,7 +211,7 @@ function Sequence({
           const record = plan.history[i];
           return (
             <li key={i} aria-current={i === current ? "step" : undefined}>
-              <span className="nd-step">
+              <span className="nd-sequence-number">
                 {record && record.kind !== "skipped" ? <Check size={14} /> : i + 1}
               </span>
               <div>
@@ -298,7 +302,7 @@ function Sequence({
       )}
       {(status === "due" || status === "upcoming") && (
         <>
-          <Editor deal={deal} plan={plan} act={act} />
+          <Editor deal={deal} plan={plan} act={act} drafting={drafting} />
           <details className="mt-3">
             <summary>Change reminder, skip or switch path</summary>
             <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -330,7 +334,7 @@ function Sequence({
   );
 }
 
-function Editor({ deal, plan, act }: { deal: Deal; plan: PartnerPlan; act: (action: Action) => void }) {
+function Editor({ deal, plan, act, drafting }: StepProps) {
   const step = plan.history.length;
   const template = partnerTemplate(plan.track, step, deal.name, "Dylan");
   const [subject, setSubject] = useState(plan.draft?.subject ?? template.subject);
@@ -338,6 +342,13 @@ function Editor({ deal, plan, act }: { deal: Deal; plan: PartnerPlan; act: (acti
   const [review, setReview] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const valid = !!subject.trim() && !!text.trim();
+  // Step 1 answers the lead's own email. Later steps use the reviewed templates.
+  const canDraft = step === 0 && !!deal.lastInboundAt;
+  const wantsDraft = canDraft && !plan.draft;
+  useEffect(() => {
+    if (wantsDraft) act({ action: "draft" });
+    // Once per saved revision. A failed draft leaves the template in place.
+  }, []);
   function toggleReview(value: boolean) {
     setReview(value);
     requestAnimationFrame(() => box.current?.focus());
@@ -352,8 +363,22 @@ function Editor({ deal, plan, act }: { deal: Deal; plan: PartnerPlan; act: (acti
         <br />
         To <strong>{deal.email}</strong>
       </div>
-      {!review ? (
+      {drafting ? (
+        <p role="status" className="my-4 flex items-center gap-2 font-semibold text-teal-800">
+          <Sparkles size={16} className="animate-pulse" aria-hidden /> Reading their email and writing a reply…
+        </p>
+      ) : !review ? (
         <>
+          {plan.draft?.ai && (
+            <div className="mt-3 rounded-lg bg-[#f1f8f7] p-3 text-xs leading-5">
+              <strong className="flex items-center gap-1.5 text-teal-800">
+                <Sparkles size={14} aria-hidden /> AI draft answering their {stamp(plan.draft.ai.at)} message
+              </strong>
+              <p className="mt-1 max-h-28 overflow-y-auto whitespace-pre-wrap text-slate-700">
+                {plan.draft.ai.excerpt}
+              </p>
+            </div>
+          )}
           <label>
             Subject
             <input maxLength={400} value={subject} onChange={(e) => setSubject(e.target.value)} />
@@ -376,6 +401,19 @@ function Editor({ deal, plan, act }: { deal: Deal; plan: PartnerPlan; act: (acti
             </button>
             <button onClick={() => act({ action: "pause" })}>Pause</button>
           </div>
+          {canDraft && (
+            <div className="flex flex-wrap items-center gap-x-4">
+              <button onClick={() => act({ action: "draft" })}>Write a new AI draft</button>
+              <button
+                onClick={() => {
+                  setSubject(template.subject);
+                  setText(template.body);
+                }}
+              >
+                Use the standard introduction
+              </button>
+            </div>
+          )}
           <p className="mt-1 text-xs text-slate-600">Save edits before pausing or closing.</p>
         </>
       ) : (

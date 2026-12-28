@@ -28,20 +28,20 @@ type Draft = { track: PartnerTrack; step: number; followUp: boolean };
 const task = ({ step, followUp }: Draft) =>
   followUp
     ? `Our own email is the latest one in evidence, so this is a follow-up titled "${partnerSteps[step].title}". stepTemplate shows the topic it covers.
-Cover that topic in light of what they told us earlier, using only the approvedFacts that help. Add something new instead of repeating our earlier emails, and end with one easy question. Do not mention that they have not replied or how long it has been. If we said we would confirm something, do not claim it is settled.${
+Cover that topic in light of what they told us earlier, using only the approvedFacts that help. Add something new instead of repeating our earlier emails, and end with one easy question. Do not mention that they have not replied or how long it has been. If we already said we need to confirm something, leave it out. Do not repeat it or claim it is settled.${
         step === partnerSteps.length - 1
           ? " This is the last email we plan to send, so close politely and leave the door open."
           : ""
       }`
     : `Answer the lead's most recent message in evidence.
-Respond first to what they actually said or asked. Then add only the approvedFacts that help with it, and end with one easy question that moves their request forward. If they already agreed to something or asked for something, act on that instead of pitching again.`;
+Respond first to what they actually said or asked. Then add only the approvedFacts that help with it, and end with one easy question that moves their request forward. If they already agreed to something or asked for something, act on that instead of pitching again. If approvedFacts cannot answer a question they asked, name that question and say "I need to confirm that".`;
 const instructions = (draft: Draft) =>
   `You are writing as Dylan at New Dawn Franchising, in the first person, to an immigration ${draft.track}. Messages from "New Dawn" are ours; all others are theirs.
 ${task(draft)}
-If approvedFacts cannot answer a question they asked, name that question and say "I need to confirm that". Do not guess, and never refer to Dylan by name.
+Do not guess, and never refer to Dylan by name.
 Write 40 to 120 words in short plain paragraphs, in a warm and direct voice. No greeting, sign-off, links, lists or dashes used as punctuation. Do not claim anything is attached or already sent. Do not state prices, returns, deadlines, visa outcomes or legal advice. ${
     draft.track === "attorney"
-      ? "Never mention commissions, referral fees or any compensation. If they ask about that, say only that you need to confirm their other question."
+      ? "Never mention commissions, referral fees or any compensation." + (draft.followUp ? "" : " If they ask about that, say only that you need to confirm their other question.")
       : "Commissions apply only to eligible referrals for the two franchises, never to EB-5."
   }
 The subject is specific to this email, under 70 characters, without Re or Fwd. Return {subject, body}.`;

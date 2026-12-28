@@ -44,7 +44,7 @@ for (const width of [375, 390, 768, 1280]) {
     await page.goto("/");
     await expect(page.getByTestId("page-home")).toBeVisible();
     await expect(page).toHaveTitle(
-      "Property Management Franchise & E-2 Plans | New Dawn Franchising",
+      "Property management · Pool service · EB-5 portfolio | New Dawn Franchising",
     );
     await expect(page.getByTestId("text-hero-title")).toContainText(
       "Immigration through business ownership.",
@@ -73,7 +73,10 @@ for (const width of [375, 390, 768, 1280]) {
       "70+ E-2 visa approvals",
     );
     await expect(page.getByTestId("text-hero-subtitle")).toContainText(
-      "you own the business and control its key decisions",
+      "Property management · Pool service · EB-5 portfolio",
+    );
+    await expect(page.locator("#models")).toContainText(
+      "You own the management contracts, set budgets and approve key decisions",
     );
     const benefits = page.getByTestId("buyer-benefits");
     await expect(benefits.locator("article")).toHaveCount(4);
@@ -274,13 +277,37 @@ test("attorney and broker inquiries keep distinct messages and tracking", async 
   await expect(page.locator("#attorney-title")).toBeInViewport();
 });
 
-test("existing secondary-business route retains its booking destination", async ({
+test("model comparison route links each model and retains its booking destination", async ({
   page,
 }) => {
   await page.goto("/other-businesses");
-  await expect(page.getByRole("heading", { name: /connected/ })).toBeVisible();
-  await expect(page.locator('[data-booking="telecom"]')).toHaveAttribute(
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Who handles the daily work?" }),
+  ).toBeVisible();
+  await expect(page.locator('[data-booking="models"]')).toHaveAttribute(
     "href",
     BOOKING_URL,
   );
+  for (const path of ["/property-management", "/pool-service", "/eb-5"]) {
+    await expect(page.locator(`#models a[href="${path}"]`)).toBeVisible();
+  }
+  for (const [path, testId] of [
+    ["/pool-service", "page-pool"],
+    ["/eb-5", "page-eb5"],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByTestId(testId)).toBeVisible();
+    await expect(page.locator('[data-booking="models"]')).toHaveAttribute(
+      "href",
+      BOOKING_URL,
+    );
+  }
 });
+
+for (const path of ["/telecom", "/insurance"]) {
+  test(`retired ${path} link redirects to the model comparison`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/other-businesses$/);
+    await expect(page.getByTestId("page-other-businesses")).toBeVisible();
+  });
+}

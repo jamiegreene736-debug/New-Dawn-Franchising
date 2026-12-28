@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { nextElement, parseHtml, select, selectFirst, textOf } from "./html-document";
 
 const TEAM_PATHS = [
   "/team", "/about", "/about-us", "/attorneys", "/staff", "/partners",
@@ -305,24 +305,23 @@ function isSkippableHeading(text: string): boolean {
  * ONLY accepts a person if a job title can be found in nearby text.
  */
 function extractPeopleFromHeadings(html: string): ScrapedPerson[] {
-  const $ = cheerio.load(html);
+  const page = parseHtml(html);
   const results: ScrapedPerson[] = [];
   const seen = new Set<string>();
 
-  $("h1, h2, h3").each((_, el) => {
-    const headingText = $(el).text().trim();
+  select("h1, h2, h3", page).forEach((el) => {
+    const headingText = textOf(el).trim();
     if (isSkippableHeading(headingText)) return;
 
     const names = extractNamesFromText(headingText);
     if (names.length === 0) return;
 
     // Look at surrounding context for title + contact info
-    const $parent = $(el).parent();
-    const contextText = $parent.text().trim().slice(0, 600);
+    const contextText = textOf(el.parent).trim().slice(0, 600);
 
     // Also check next 2 siblings
-    const sibText = [$(el).next(), $(el).next().next()]
-      .map(s => s.text().trim())
+    const sibText = [nextElement(el), nextElement(nextElement(el))]
+      .map(s => textOf(s).trim())
       .join(" ")
       .slice(0, 200);
 
@@ -372,19 +371,19 @@ function extractPeopleFromHeadings(html: string): ScrapedPerson[] {
  * Very strict — requires both a name AND a title in the same block.
  */
 function extractPeopleFromBodyText(html: string): ScrapedPerson[] {
-  const $ = cheerio.load(html);
+  const page = parseHtml(html);
   const results: ScrapedPerson[] = [];
   const seen = new Set<string>();
 
-  $("body").find("p, div, article, section").each((_, el) => {
+  select("body p, body div, body article, body section", page).forEach((el) => {
     // Skip nav, header, footer, sidebar elements — they contain menus not person bios
-    const tag = (el as { tagName?: string }).tagName?.toLowerCase() || "";
-    const cls = ($(el).attr("class") || "").toLowerCase();
-    const id  = ($(el).attr("id") || "").toLowerCase();
+    const tag = el.name.toLowerCase();
+    const cls = (el.attribs.class || "").toLowerCase();
+    const id  = (el.attribs.id || "").toLowerCase();
     if (["nav","header","footer","aside"].includes(tag)) return;
     if (/nav|menu|sidebar|footer|header|breadcrumb|widget/.test(cls + id)) return;
 
-    const text = $(el).text().trim();
+    const text = textOf(el).trim();
     // Minimum 80 chars — rules out 1-3 word navigation labels
     if (text.length < 80 || text.length > 800) return;
 
@@ -436,7 +435,7 @@ function extractPeopleFromBodyText(html: string): ScrapedPerson[] {
  * Handles @type: Person, Attorney, Employee and org member/employee arrays.
  */
 function extractFromStructuredData(html: string): ScrapedPerson[] {
-  const $ = cheerio.load(html);
+  const page = parseHtml(html);
   const results: ScrapedPerson[] = [];
   const seen = new Set<string>();
 
@@ -472,9 +471,9 @@ function extractFromStructuredData(html: string): ScrapedPerson[] {
     });
   };
 
-  $("script[type='application/ld+json']").each((_, el) => {
+  select("script[type='application/ld+json']", page).forEach((el) => {
     try {
-      const data = JSON.parse($(el).html() || "{}");
+      const data = JSON.parse(textOf(el) || "{}");
       const entries = Array.isArray(data) ? data : [data];
       for (const entry of entries) {
         const type = String((entry as Record<string, unknown>)["@type"] || "");
@@ -495,15 +494,15 @@ function extractFromStructuredData(html: string): ScrapedPerson[] {
   });
 
   // Also check HTML microdata (itemprop="name" within itemtype containing "Person")
-  $("[itemtype]").each((_, el) => {
-    const itemtype = $(el).attr("itemtype") || "";
+  select("[itemtype]", page).forEach((el) => {
+    const itemtype = el.attribs.itemtype || "";
     if (!itemtype.toLowerCase().includes("person") && !itemtype.toLowerCase().includes("attorney")) return;
-    const name = $(el).find("[itemprop='name']").first().text().trim()
-      || $(el).find("[itemprop='givenName'], [itemprop='familyName']").map((_, n) => $(n).text().trim()).get().join(" ");
+    const name = textOf(selectFirst("[itemprop='name']", el)).trim()
+      || select("[itemprop='givenName'], [itemprop='familyName']", el).map(n => textOf(n).trim()).join(" ");
     if (!name) return;
-    const jobTitle = $(el).find("[itemprop='jobTitle']").first().text().trim() || null;
-    const email = $(el).find("[itemprop='email']").first().text().replace(/^mailto:/, "").trim() || null;
-    const phone = $(el).find("[itemprop='telephone']").first().text().replace(/^tel:/, "").trim() || null;
+    const jobTitle = textOf(selectFirst("[itemprop='jobTitle']", el)).trim() || null;
+    const email = textOf(selectFirst("[itemprop='email']", el)).replace(/^mailto:/, "").trim() || null;
+    const phone = textOf(selectFirst("[itemprop='telephone']", el)).replace(/^tel:/, "").trim() || null;
     addPerson({ name, jobTitle, email, telephone: phone } as Record<string, unknown>);
   });
 
@@ -576,12 +575,12 @@ export async function scrapeTeamPage(websiteRaw: string): Promise<ScrapedPerson[
   const homepage = await fetchPage(base);
   if (!homepage) return [];
 
-  const $ = cheerio.load(homepage);
+  const page = parseHtml(homepage);
 
   // Collect team/about page links found on homepage
   const teamUrls: string[] = [];
-  $("a[href]").each((_, el) => {
-    const href = $(el).attr("href") || "";
+  select("a[href]", page).forEach((el) => {
+    const href = el.attribs.href || "";
     const full = href.startsWith("http") ? href : `${base}${href.startsWith("/") ? "" : "/"}${href}`;
     if (full.includes(domain) && TEAM_PATHS.some(p => href.toLowerCase().includes(p))) {
       if (!teamUrls.includes(full)) teamUrls.push(full);
@@ -616,7 +615,7 @@ export async function scrapeTeamPage(websiteRaw: string): Promise<ScrapedPerson[
 }
 
 export function extractEmailsFromPage(html: string): string[] {
-  const text = cheerio.load(html).text();
+  const text = textOf(parseHtml(html));
   return extractEmails(text);
 }
 

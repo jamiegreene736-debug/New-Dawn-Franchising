@@ -88,7 +88,7 @@ test.describe("Navigation", () => {
   });
 
   test("other businesses opens a separate page and the brand returns home", async ({ page }) => {
-    const otherBusinesses = page.getByTestId("footer-site").getByRole("link", { name: /Other businesses/ });
+    const otherBusinesses = page.getByTestId("footer-site").getByRole("link", { name: /Compare franchise models/ });
     await expect(otherBusinesses).toHaveAttribute("href", "/other-businesses");
     await otherBusinesses.click();
     await expect(page).toHaveURL(/\/other-businesses$/);

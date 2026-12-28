@@ -25,7 +25,7 @@ const shells: Record<string, PageShell> = {
 <section aria-labelledby="hero-title">
 <h1 id="hero-title">Immigration through <span>business ownership.</span>
 </h1>
-<p>Compare hands-off property management, hands-on pool service and the proposed El Paso EB-5 portfolio.</p><nav><a href="/property-management">Property management</a> · <a href="/pool-service">Pool service</a> · <a href="/eb-5">EB-5 portfolio</a></nav>
+<p><a href="/property-management">Property management</a> · <a href="/pool-service">Pool service</a> · <a href="/eb-5">EB-5 portfolio</a></p>
 <div>
 <a href="https://calendly.com/dylan-newdawnfranchising/30min" target="_blank" rel="noopener">Book a discovery call<span aria-hidden="true">↗</span>
 </a>
@@ -33,6 +33,16 @@ const shells: Record<string, PageShell> = {
 <figure>
 <img src="/images/arrival-hero.png" alt="Concept image of the Statue of Liberty, New York skyline, and an American flag at sunrise"/>
 </figure>
+</section>
+<section id="models" aria-labelledby="models-heading">
+<div>Compare franchise models</div>
+<h2 id="models-heading">Who handles the daily work?</h2>
+<h3>Property management</h3>
+<p>You own the management contracts, set budgets and approve key decisions. New Dawn handles leasing, tenant requests and maintenance coordination under your operations agreement.</p>
+<h3>Pool service</h3>
+<p>You clean and maintain pools on your own route of 50 service contracts. Once you obtain your pool license, New Dawn provides hands-on training.</p>
+<h3>EB-5 portfolio</h3>
+<p>The proposed El Paso business combines 10 rental management contracts and 260 pool service accounts. New Dawn manages daily operations under your direction.</p>
 </section>
 <section aria-label="At a glance">
 <div>
@@ -51,7 +61,7 @@ const shells: Record<string, PageShell> = {
 </section>
 <section id="opportunities" aria-labelledby="business-title">
 <div>
-<div>THE FRANCHISE</div>
+<div>Property management</div>
 <h2 id="business-title">You direct. <span>We handle the daily work.</span>
 </h2>
 <p>A business built around recurring property management fees. Here is what comes with it.</p>

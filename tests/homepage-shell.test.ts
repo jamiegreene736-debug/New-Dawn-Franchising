@@ -24,7 +24,10 @@ test("homepage search content describes the approved offer without old visa prom
   assert.match(home.html, /FOR BROKERS/);
   assert.equal(home.title, PARTNER_HOME_TITLE);
   assert.equal(home.description, PARTNER_HOME_DESCRIPTION);
-  assert.match(home.html, /property management franchise/i);
+  for (const model of ["/property-management", "/pool-service", "/eb-5"]) {
+    assert.ok(home.html.includes(`<a href="${model}">`), `Missing link to ${model}`);
+  }
+  assert.match(home.html, /You own the management contracts, set budgets and approve key decisions/);
   assert.match(home.html, /70\+ E-2 visa approvals/);
   assert.match(home.html, /supported by our team/);
   assert.match(home.html, /All franchise investment funds are held in escrow/);
@@ -61,8 +64,16 @@ test("homepage search content describes the approved offer without old visa prom
 test("secondary-business search content follows the same route variants as the UI", () => {
   const other = getPageShell("/other-businesses");
   assert.ok(other);
-  assert.match(other.html, /Telecom/i);
-  assert.match(other.html, /Insurance/i);
+  for (const [path, name] of [
+    ["/property-management", "Property management"],
+    ["/pool-service", "Pool service"],
+    ["/eb-5", "EB-5 portfolio"],
+  ]) {
+    assert.ok(other.html.includes(`<h2>${name}</h2>`), `Missing ${name}`);
+    assert.ok(other.html.includes(`<a href="${path}">`), `Missing link to ${path}`);
+    assert.ok(getPageShell(path), `Missing search content for ${path}`);
+  }
+  assert.doesNotMatch(other.html, /Telecom|Insurance/i);
   assert.equal(getPageShell("/other-businesses/"), other);
   assert.equal(getPageShell("/Other-Businesses"), other);
   assert.equal(getPageShell("/not-a-public-page"), null);

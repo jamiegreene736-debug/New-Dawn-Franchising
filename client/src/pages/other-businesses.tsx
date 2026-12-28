@@ -4,5 +4,9 @@ import { ModelComparison } from "./franchise-models";
 
 export default function OtherBusinessesPage() {
   usePageMeta(otherBusinessesMeta);
-  return <ModelComparison standalone />;
+  return (
+    <div data-testid="page-other-businesses">
+      <ModelComparison standalone />
+    </div>
+  );
 }

@@ -3,7 +3,7 @@
  * Used only in the first email so it doesn't read like a blast.
  */
 
-import * as cheerio from "cheerio";
+import { parseHtml, removeAll, select, selectFirst, textOf } from "./html-document";
 
 const HOOK_RE =
   /\b(e-?2|treaty investor|investor visa|eb-?5|visa inversionista|franchise|immigration|inmigraci[oó]n|relocati|wealth|private client)\b/i;
@@ -27,12 +27,12 @@ export async function fetchFirmHook(website: string | null | undefined): Promise
     });
     if (!res.ok) return null;
     const html = await res.text();
-    const $ = cheerio.load(html);
-    $("script, style, nav, footer").remove();
+    const page = parseHtml(html);
+    removeAll("script, style, nav, footer", page);
     const chunks = [
-      $("meta[name='description']").attr("content") ?? "",
-      $("h1").first().text(),
-      $("p").slice(0, 8).text(),
+      selectFirst("meta[name='description']", page)?.attribs.content ?? "",
+      textOf(selectFirst("h1", page)),
+      select("p", page).slice(0, 8).map(textOf).join(""),
     ];
     for (const chunk of chunks) {
       if (HOOK_RE.test(chunk)) {

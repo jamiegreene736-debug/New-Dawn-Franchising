@@ -1,5 +1,4 @@
-import { load } from "cheerio";
-import type { AnyNode } from "domhandler";
+import { parseHtml, selectFirst, type AnyNode } from "../html-document";
 import {
   mailTextTags,
   publicMailLink,
@@ -58,7 +57,7 @@ export function readFormattedMail(html: string): {
   nodes: MailTextNode[];
   text: string;
 } {
-  const $ = load(html.slice(0, 300000));
+  const body = selectFirst("body", parseHtml(html.slice(0, 300000)));
   let count = 0,
     remaining = 80000;
   function convert(source: AnyNode[], depth: number): MailTextNode[] {
@@ -102,7 +101,7 @@ export function readFormattedMail(html: string): {
     }
     return output;
   }
-  const nodes = convert($("body").contents().toArray(), 0);
+  const nodes = convert(body?.children ?? [], 0);
   const text = (parts: MailTextNode[]): string =>
     parts
       .map((p) =>
